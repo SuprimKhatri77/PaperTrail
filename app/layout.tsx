@@ -2,7 +2,6 @@ import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
 
 import { site } from "@/lib/site";
-import { sidebarScript } from "@/lib/shell";
 import { themeScript } from "@/lib/theme";
 import { Providers } from "./providers";
 import "./globals.css";
@@ -53,7 +52,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${sans.variable} ${mono.variable} h-full antialiased`}
     >
       <head>
-        <script dangerouslySetInnerHTML={{ __html: `${themeScript};${sidebarScript}` }} />
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body className="flex min-h-full flex-col">
         <Providers>{children}</Providers>

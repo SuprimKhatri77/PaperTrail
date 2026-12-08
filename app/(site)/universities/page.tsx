@@ -70,11 +70,11 @@ async function Universities() {
             </Td>
             <Td className="hidden text-ink-muted md:table-cell">{university.location ?? "—"}</Td>
             <Td>
-              <div className="flex flex-wrap gap-1">
+              <div className="flex flex-wrap gap-x-3 gap-y-1">
                 {university.programs.map((program) => (
                   // Above the row link overlay so each program is its own link.
                   <Link key={program.id} href={programHref(university.slug, program.slug)} className="relative z-10">
-                    <Badge className="transition-colors hover:border-line-strong hover:text-ink">
+                    <Badge className="transition-colors hover:text-ink">
                       {program.shortName ?? program.name}
                     </Badge>
                   </Link>

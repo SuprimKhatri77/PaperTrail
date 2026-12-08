@@ -4,6 +4,9 @@
    in app/layout.tsx (system preference unless the visitor picked one). */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
+/* Inside the public site shell (shared components restyle there, admin keeps its look). */
+@custom-variant site (&:where(.site-theme *));
+
 /* ---------------------------------------------------------------------------
    Tokens: the Langfuse app palette (zinc greys, indigo accent). Dark mode
    keeps text soft grey on near-black, as Langfuse does.
@@ -50,6 +53,8 @@
   --lp-line: #d6d6cf;
   --lp-hatch: rgb(24 24 27 / 0.045);
   --lp-mark: #f1f47e;
+  --lp-sunken: #ecece5;
+  --lp-line-strong: #c2c2b9;
 
   --shadow-sm: 0 1px 2px rgb(9 9 11 / 0.04);
   --shadow-float: 0 10px 30px -8px rgb(9 9 11 / 0.16),
@@ -95,10 +100,25 @@
   --lp-line: #2b2b28;
   --lp-hatch: rgb(255 255 255 / 0.035);
   --lp-mark: rgb(232 238 96 / 0.24);
+  --lp-sunken: #1a1a18;
+  --lp-line-strong: #3a3a36;
 
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
   --shadow-float: 0 16px 40px -8px rgb(0 0 0 / 0.7),
     0 2px 6px rgb(0 0 0 / 0.4);
+}
+
+/* The public pages take the landing's palette: warm grey paper and the
+   darker landing hairlines. Set on :root (while the shell is on the page) so
+   dialogs and popovers rendered in portals follow too. Comes after the dark
+   tokens: the lp-* values already switch with the theme. */
+:root:has(.site-theme) {
+  --paper: var(--lp-bg);
+  --surface: var(--lp-panel);
+  --surface-raised: var(--lp-panel);
+  --sunken: var(--lp-sunken);
+  --line: var(--lp-line);
+  --line-strong: var(--lp-line-strong);
 }
 
 @theme inline {
@@ -283,40 +303,6 @@
   }
 }
 
-/* Sidebar collapsed on desktop: set before paint by the inline script in
-   app/layout.tsx, toggled by the shell. */
-:root[data-sidebar="collapsed"] .app-sidebar {
-  width: 0;
-  border-right-color: transparent;
-  /* Out of the tab order once hidden (visibility flips after the slide). */
-  visibility: hidden;
-}
-
-:root[data-sidebar="collapsed"] .app-sidebar-inner {
-  transform: translateX(-1.5rem);
-  opacity: 0;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .app-sidebar {
-    transition:
-      width 280ms var(--ease-out),
-      border-color 280ms var(--ease-out),
-      visibility 0s;
-  }
-  :root[data-sidebar="collapsed"] .app-sidebar {
-    transition:
-      width 280ms var(--ease-out),
-      border-color 280ms var(--ease-out),
-      visibility 0s 280ms;
-  }
-  .app-sidebar-inner {
-    transition:
-      transform 280ms var(--ease-out),
-      opacity 200ms var(--ease-out);
-  }
-}
-
 @keyframes sheet-in {
   from {
     transform: translateX(24px);
@@ -336,6 +322,49 @@
 /* Diagonal hatching behind framed content, as on langfuse.com. */
 .lp-hatch {
   background-image: repeating-linear-gradient(135deg, var(--lp-hatch) 0 1px, transparent 1px 9px);
+}
+
+/* Tree connectors, like the `tree` command: ├ for each child, └ for the last.
+   The elbow meets the middle of the row; set --tree-mid on the list when rows
+   can grow (a node whose children are open). */
+.lp-tree > li {
+  position: relative;
+  padding-left: 1.125rem;
+}
+.lp-tree > li::before,
+.lp-tree > li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  left: 0.3125rem;
+  top: 0;
+  border-color: var(--lp-line-strong);
+  border-left-style: solid;
+  border-left-width: 1px;
+}
+.lp-tree > li::before {
+  width: 0.5625rem;
+  height: var(--tree-mid, 50%);
+  border-bottom-style: solid;
+  border-bottom-width: 1px;
+}
+.lp-tree > li:not(:last-child)::after {
+  bottom: 0;
+}
+
+/* The same connectors in a table's first cell, under a group band (drawn as
+   backgrounds, so the row-wide link overlay keeps working). Unlayered, so the
+   padding wins over the cell's utility padding. */
+td.lp-tree-cell {
+  padding-left: 2.5rem;
+  --tree-line: linear-gradient(var(--lp-line-strong), var(--lp-line-strong));
+  background:
+    var(--tree-line) no-repeat 1.4375rem 0 / 1px 100%,
+    var(--tree-line) no-repeat 1.4375rem 50% / 0.625rem 1px;
+}
+td.lp-tree-cell-last {
+  background-size:
+    1px 50%,
+    0.625rem 1px;
 }
 
 /* Highlighter: a marker stroke behind words. */

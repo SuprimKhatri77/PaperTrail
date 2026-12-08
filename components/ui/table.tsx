@@ -51,6 +51,8 @@ export function Th({ className, ...props }: ComponentProps<"th">) {
     <th
       className={cn(
         "h-9 border-b border-line bg-surface px-2 text-sm font-medium whitespace-nowrap text-ink-muted",
+        // Public pages: monospace column labels, as on the landing.
+        "site:font-mono site:text-[11px] site:font-normal",
         edge,
         className,
       )}

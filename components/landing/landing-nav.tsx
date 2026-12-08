@@ -25,7 +25,7 @@ export type NavUniversity = {
   name: string;
   shortName: string | null;
   items: number;
-  programs: { slug: string; label: string }[];
+  programs: { slug: string; label: string; items: number }[];
 };
 export type NavClass = { slug: string; name: string; items: number };
 
@@ -137,24 +137,28 @@ export function LandingNav({ universities, classes }: { universities: NavUnivers
                 <div className="w-[640px] p-2">
                   <ul className="grid grid-cols-2 gap-px">
                     {universities.map((university) => (
-                      <li key={university.slug}>
+                      <li key={university.slug} className="p-3">
                         <MenuLink
                           href={`/u/${university.slug}`}
-                          className="group block p-3 transition-colors hover:bg-lp-bg"
+                          className="group flex items-baseline justify-between gap-3 text-[13px] font-medium text-ink"
                         >
-                          <span className="flex items-baseline justify-between gap-3">
-                            <span className="text-[13px] font-medium text-ink">{university.name}</span>
-                            <span className="font-mono text-[11px] text-ink-muted">{university.items} items</span>
-                          </span>
-                          <span className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
-                            {university.programs.map((program) => (
-                              <span key={program.slug} className="inline-flex items-center gap-1.5 text-[12px] text-ink-soft">
-                                <span aria-hidden className="size-1 shrink-0 rounded-full bg-ink/35" />
-                                {program.label}
-                              </span>
-                            ))}
-                          </span>
+                          <span className="underline-offset-4 group-hover:underline">{university.name}</span>
+                          <span className="font-mono text-[11px] font-normal text-ink-muted">{university.items} items</span>
                         </MenuLink>
+                        {/* Programs hang off the university with tree(1)-style connectors. */}
+                        <ul className="lp-tree mt-1.5">
+                          {university.programs.map((program) => (
+                            <li key={program.slug}>
+                              <MenuLink
+                                href={`/u/${university.slug}/${program.slug}`}
+                                className="flex items-baseline justify-between gap-3 py-1 pr-1 pl-1.5 text-[12.5px] text-ink-soft transition-colors hover:bg-lp-bg hover:text-ink"
+                              >
+                                {program.label}
+                                <span className="font-mono text-[10.5px] text-ink-muted">{program.items}</span>
+                              </MenuLink>
+                            </li>
+                          ))}
+                        </ul>
                       </li>
                     ))}
                   </ul>
@@ -293,9 +297,23 @@ function MobileMenu({ universities, classes }: { universities: NavUniversity[]; 
             ))}
             <Mono className="mt-5 block">universities</Mono>
             {universities.map((university) => (
-              <Link key={university.slug} href={`/u/${university.slug}` as Route} className={link}>
-                {university.name}
-              </Link>
+              <div key={university.slug}>
+                <Link href={`/u/${university.slug}` as Route} className={link}>
+                  {university.name}
+                </Link>
+                <ul className="lp-tree mb-1">
+                  {university.programs.map((program) => (
+                    <li key={program.slug}>
+                      <Link
+                        href={`/u/${university.slug}/${program.slug}` as Route}
+                        className="block py-1 pl-1.5 text-[14px] text-ink-muted hover:text-ink"
+                      >
+                        {program.label}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             ))}
             <Mono className="mt-5 block">school</Mono>
             {classes.map((schoolClass) => (
