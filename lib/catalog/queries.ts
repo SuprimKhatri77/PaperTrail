@@ -30,14 +30,17 @@ import { parseTermSlug } from "./terms";
 
 const published = sql`${resources.status} = 'published'`;
 
-/** Count of published resources of one kind for the outer subjects row. */
+/**
+ * Count of published resources of one kind for the outer subjects row.
+ * db.$count always qualifies columns with their table; a hand-written
+ * subquery does not when the outer query has a single table, which would
+ * silently compare against the inner table's columns.
+ */
 function publishedCount(kind: "question_paper" | "note") {
-  return sql<number>`(
-    select count(*)::int from ${resources}
-    where ${resources.subjectId} = ${subjects.id}
-      and ${resources.kind} = ${kind}
-      and ${published}
-  )`;
+  return db.$count(
+    resources,
+    and(eq(resources.subjectId, subjects.id), eq(resources.kind, kind), eq(resources.status, "published")),
+  );
 }
 
 const subjectSummaryColumns = {
@@ -159,10 +162,7 @@ export async function listSchoolClasses() {
       slug: schoolClasses.slug,
       name: schoolClasses.name,
       grade: schoolClasses.grade,
-      subjectCount: sql<number>`(
-        select count(*)::int from ${subjects}
-        where ${subjects.classId} = ${schoolClasses.id}
-      )`,
+      subjectCount: db.$count(subjects, eq(subjects.classId, schoolClasses.id)),
     })
     .from(schoolClasses)
     .orderBy(desc(schoolClasses.grade));
