@@ -1,4 +1,4 @@
-import { ArrowRight, ArrowUpRight, Books, GraduationCap, MagnifyingGlass, Plus } from "@phosphor-icons/react/ssr";
+import { ArrowRight, ArrowUpRight, MagnifyingGlass, Plus } from "@phosphor-icons/react/ssr";
 import type { Metadata, Route } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -18,6 +18,7 @@ import {
 import { SiteFooter } from "@/components/landing/site-footer";
 import { SiteNav } from "@/components/landing/site-nav";
 import { ToolTabs } from "@/components/landing/tool-tabs";
+import { HoverGlide } from "@/components/ui/hover-glide";
 import { formatCompact } from "@/components/site/dashboard";
 import { JsonLd } from "@/components/site/json-ld";
 import { RailSection } from "@/components/site/rail";
@@ -467,13 +468,13 @@ export default async function LandingPage() {
                       </Link>
                       <Mono>{university.location}</Mono>
                     </div>
-                    <div className="mt-4 flex flex-wrap gap-1.5">
+                    <HoverGlide items="a[href]" pad={6} className="mt-4 flex flex-wrap gap-x-5 gap-y-2">
                       {university.programs.map((item) => (
-                        <ChipLink key={item.id} href={programHref(university.slug, item.slug)} icon={<Books size={12} aria-hidden />}>
+                        <DotLink key={item.id} href={programHref(university.slug, item.slug)}>
                           {item.shortName ?? item.name}
-                        </ChipLink>
+                        </DotLink>
                       ))}
-                    </div>
+                    </HoverGlide>
                     <Mono className="mt-auto pt-5">
                       {plural(place.subjects, "subject", "subjects")} · {plural(place.papers, "paper", "papers")} ·{" "}
                       {plural(place.notes, "note", "notes")}
@@ -487,13 +488,13 @@ export default async function LandingPage() {
                     </Link>
                     <Mono>board exams</Mono>
                   </div>
-                  <div className="mt-4 flex flex-wrap gap-1.5">
+                  <HoverGlide items="a[href]" pad={6} className="mt-4 flex flex-wrap gap-x-5 gap-y-2">
                     {classTotals.map(({ schoolClass }) => (
-                      <ChipLink key={schoolClass.id} href={classHref(schoolClass.slug)} icon={<GraduationCap size={12} aria-hidden />}>
+                      <DotLink key={schoolClass.id} href={classHref(schoolClass.slug)}>
                         {schoolClass.name}
-                      </ChipLink>
+                      </DotLink>
                     ))}
-                  </div>
+                  </HoverGlide>
                   <Mono className="mt-auto pt-5">
                     {(() => {
                       const school = sumCounts(classTotals.map((item) => item.totals));
@@ -646,19 +647,17 @@ function PlaceTile({ href, mark, name, meta }: { href: Route; mark: string; name
       <Link href={href} className="group flex h-full flex-col items-center px-3 py-5 text-center transition-colors hover:bg-lp-bg">
         <span className="text-[22px] font-semibold tracking-[-0.02em] text-ink/60 transition-colors group-hover:text-ink">{mark}</span>
         <span className="mt-1 line-clamp-1 text-[11px] text-ink-muted">{name}</span>
-        <span className="mt-1.5 bg-ink/6 px-1.5 font-mono text-[10px] text-ink-muted">{meta}</span>
+        <span className="mt-1.5 font-mono text-[10px] text-ink-muted">{meta}</span>
       </Link>
     </li>
   );
 }
 
-function ChipLink({ href, icon, children }: { href: Route; icon: ReactNode; children: ReactNode }) {
+/** A course or class name behind a small dot: plain text, no box. */
+function DotLink({ href, children }: { href: Route; children: ReactNode }) {
   return (
-    <Link
-      href={href}
-      className="inline-flex items-center gap-1.5 border border-lp-line bg-paper px-2 py-1 text-[13px] text-ink-soft transition-[border-color,color,transform] duration-150 hover:-translate-y-px hover:border-ink/30 hover:text-ink"
-    >
-      <span className="text-ink-muted">{icon}</span>
+    <Link href={href} className="inline-flex items-center gap-2 text-[14px] text-ink-soft transition-colors hover:text-ink">
+      <span aria-hidden className="size-1 shrink-0 rounded-full bg-ink/40" />
       {children}
     </Link>
   );
