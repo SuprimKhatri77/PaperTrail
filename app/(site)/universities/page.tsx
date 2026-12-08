@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { PageHeading, SitePage } from "@/components/site/page";
@@ -27,9 +26,6 @@ export default function UniversitiesPage() {
 }
 
 async function Universities() {
-  // WORKAROUND: prerendering a page that reads the remote cache hangs the
-  // build (60s page timeout), so defer the read to request time.
-  await connection();
   const universities = await listUniversities();
   if (universities.length === 0) return <UniversitiesEmpty />;
   return <UniversityGrid universities={universities} />;

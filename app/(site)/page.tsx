@@ -7,7 +7,6 @@ import {
 } from "@phosphor-icons/react/ssr";
 import type { ComponentProps, ReactNode } from "react";
 import Link from "next/link";
-import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { ClassGrid, ClassGridSkeleton } from "@/components/site/class-grid";
@@ -202,9 +201,6 @@ function EmptyNote({ children }: { children: ReactNode }) {
 }
 
 async function Stats() {
-  // WORKAROUND: prerendering a page that reads the remote cache hangs the
-  // build (60s page timeout), so defer the read to request time.
-  await connection();
   const stats = await getCatalogStats();
   const items = [
     ["papers", stats.papers],
@@ -236,9 +232,6 @@ function StatsSkeleton() {
 }
 
 async function Universities() {
-  // WORKAROUND: prerendering a page that reads the remote cache hangs the
-  // build (60s page timeout), so defer the read to request time.
-  await connection();
   const universities = await listUniversities();
   if (universities.length === 0)
     return <EmptyNote>No universities have been added yet.</EmptyNote>;
@@ -246,9 +239,6 @@ async function Universities() {
 }
 
 async function Classes() {
-  // WORKAROUND: prerendering a page that reads the remote cache hangs the
-  // build (60s page timeout), so defer the read to request time.
-  await connection();
   const classes = await listSchoolClasses();
   if (classes.length === 0)
     return <EmptyNote>No school classes have been added yet.</EmptyNote>;
@@ -258,9 +248,6 @@ async function Classes() {
 const dateFormat = new Intl.DateTimeFormat("en", { dateStyle: "medium" });
 
 async function Recent() {
-  // WORKAROUND: prerendering a page that reads the remote cache hangs the
-  // build (60s page timeout), so defer the read to request time.
-  await connection();
   const rows = await listRecentResources(8);
   const items = rows.flatMap((row) => {
     const path = subjectPathOf(row);

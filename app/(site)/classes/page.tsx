@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { connection } from "next/server";
 import { Suspense } from "react";
 
 import {
@@ -27,9 +26,6 @@ export default function ClassesPage() {
 }
 
 async function Classes() {
-  // WORKAROUND: prerendering a page that reads the remote cache hangs the
-  // build (60s page timeout), so defer the read to request time.
-  await connection();
   const classes = await listSchoolClasses();
   if (classes.length === 0) return <ClassesEmpty />;
   return <ClassGrid classes={classes} />;
