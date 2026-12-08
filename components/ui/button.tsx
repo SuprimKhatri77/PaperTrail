@@ -3,6 +3,7 @@ import type { ComponentProps, ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 import { Kbd } from "./kbd";
+import { Spinner } from "./spinner";
 
 type Variant = "primary" | "secondary" | "ghost" | "danger";
 type Size = "sm" | "md" | "lg" | "icon";
@@ -48,17 +49,22 @@ export function Button({
   variant,
   size,
   shortcut,
+  pending = false,
   className,
   children,
   type = "button",
+  disabled,
   ...props
-}: ButtonOwnProps & ComponentProps<"button">) {
+}: ButtonOwnProps & { pending?: boolean } & ComponentProps<"button">) {
   return (
     <button
       type={type}
       className={buttonClasses({ variant, size, className })}
+      disabled={disabled || pending}
+      aria-busy={pending || undefined}
       {...props}
     >
+      {pending ? <Spinner /> : null}
       {children}
       {shortcut ? <ButtonKbd variant={variant}>{shortcut}</ButtonKbd> : null}
     </button>

@@ -46,6 +46,14 @@ Local services use offset ports so they can run next to other projects:
 | `bun run db:studio` | Drizzle Studio |
 | `bun run services:up` / `services:down` | Start or stop Docker services |
 
+## Admin access
+
+Admins sign in at `/admin/sign-in` with email and password (Better Auth). Only emails listed in
+`ADMIN_EMAILS` can create an account, and the list is checked on every admin request, so removing
+an email revokes access straight away. New accounts confirm their email first; locally every email
+lands in Mailpit at http://localhost:8026. Production sends through Resend when `RESEND_API_KEY`
+is set.
+
 ## Caching
 
 Public catalog reads (`lib/catalog/queries.ts`) use `'use cache: remote'`. Entries are stored in
