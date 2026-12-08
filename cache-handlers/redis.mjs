@@ -14,8 +14,6 @@
  * instances pick them up in refreshTags(), throttled to one read per
  * TAG_REFRESH_INTERVAL_MS so each request does not pay a round trip.
  */
-import { Redis } from "@upstash/redis";
-
 const ENTRY_PREFIX = "pt:cache:";
 const TAGS_KEY = "pt:tags";
 const MAX_TTL_SECONDS = 30 * 24 * 60 * 60;
@@ -198,6 +196,70 @@ export function createRedisCacheHandler(redis, options = {}) {
   };
 }
 
+/**
+ * Next patches the global fetch, and while a page is prerendered the patched
+ * fetch never resolves uncached requests. The handler is called inside that
+ * render, so it must use the original fetch or every remote cache read during
+ * `next build` hangs until the page times out. @upstash/redis always calls the
+ * global fetch, hence this small client for the four commands used here.
+ *
+ * @returns {typeof fetch}
+ */
+function unpatchedFetch() {
+  const current = /** @type {typeof fetch & { _nextOriginalFetch?: typeof fetch }} */ (
+    globalThis.fetch
+  );
+  return current._nextOriginalFetch ?? current;
+}
+
+/**
+ * Minimal Upstash REST client (https://upstash.com/docs/redis/features/restapi).
+ *
+ * @param {string} url
+ * @param {string} token
+ * @param {() => typeof fetch} [getFetch]
+ * @returns {RedisLike}
+ */
+export function createRestClient(url, token, getFetch = unpatchedFetch) {
+  /** @param {(string | number)[]} command */
+  async function call(command) {
+    const response = await getFetch()(url, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify(command),
+      cache: "no-store",
+    });
+    const body = /** @type {{ result?: unknown, error?: string }} */ (
+      await response.json().catch(() => ({}))
+    );
+    if (!response.ok || body.error) {
+      throw new Error(`Redis ${command[0]} failed: ${body.error ?? response.status}`);
+    }
+    return body.result;
+  }
+
+  return {
+    async get(key) {
+      const result = await call(["GET", key]);
+      return typeof result === "string" ? result : null;
+    },
+    set(key, value, { ex }) {
+      return call(["SET", key, value, "EX", ex]);
+    },
+    async hgetall(key) {
+      const flat = await call(["HGETALL", key]);
+      if (!Array.isArray(flat) || flat.length === 0) return null;
+      /** @type {Record<string, unknown>} */
+      const record = {};
+      for (let i = 0; i + 1 < flat.length; i += 2) record[String(flat[i])] = flat[i + 1];
+      return record;
+    },
+    hset(key, values) {
+      return call(["HSET", key, ...Object.entries(values).flat()]);
+    },
+  };
+}
+
 function createClientFromEnv() {
   const url = process.env.UPSTASH_REDIS_REST_URL;
   const token = process.env.UPSTASH_REDIS_REST_TOKEN;
@@ -205,9 +267,7 @@ function createClientFromEnv() {
     console.warn("[redis-cache] UPSTASH_REDIS_REST_URL/TOKEN not set; remote cache disabled");
     return null;
   }
-  return /** @type {RedisLike} */ (
-    /** @type {unknown} */ (new Redis({ url, token, automaticDeserialization: false }))
-  );
+  return createRestClient(url, token);
 }
 
 export default createRedisCacheHandler(createClientFromEnv(), {

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { createRedisCacheHandler } from "./redis.mjs";
+import { createRedisCacheHandler, createRestClient } from "./redis.mjs";
 
 class FakeRedis {
   strings = new Map<string, string>();
@@ -96,5 +96,49 @@ describe("redis cache handler", () => {
     await handler.refreshTags();
     await handler.updateTags(["catalog"]);
     expect(await handler.get("k", [])).toBeUndefined();
+  });
+});
+
+describe("rest client", () => {
+  function fakeFetch(result: unknown, status = 200) {
+    const calls: { url: string; init: RequestInit }[] = [];
+    const fetch = (async (url: string, init: RequestInit) => {
+      calls.push({ url, init });
+      return new Response(JSON.stringify(status === 200 ? { result } : { error: "ERR bad" }), {
+        status,
+      });
+    }) as unknown as typeof globalThis.fetch;
+    return { calls, getFetch: () => fetch };
+  }
+
+  test("sends each command as a JSON array with the token", async () => {
+    const { calls, getFetch } = fakeFetch("OK");
+    await createRestClient("https://redis.test", "secret", getFetch).set("k", "v", { ex: 60 });
+    expect(calls[0]?.url).toBe("https://redis.test");
+    expect(JSON.parse(String(calls[0]?.init.body))).toEqual(["SET", "k", "v", "EX", 60]);
+    expect((calls[0]?.init.headers as Record<string, string>).Authorization).toBe("Bearer secret");
+  });
+
+  test("hset flattens the fields", async () => {
+    const { calls, getFetch } = fakeFetch(2);
+    await createRestClient("https://redis.test", "t", getFetch).hset("h", { a: "1", b: "2" });
+    expect(JSON.parse(String(calls[0]?.init.body))).toEqual(["HSET", "h", "a", "1", "b", "2"]);
+  });
+
+  test("hgetall folds the flat reply into a record, empty into null", async () => {
+    const client = createRestClient("https://redis.test", "t", fakeFetch(["a", "1", "b", "2"]).getFetch);
+    expect(await client.hgetall("h")).toEqual({ a: "1", b: "2" });
+    const empty = createRestClient("https://redis.test", "t", fakeFetch([]).getFetch);
+    expect(await empty.hgetall("h")).toBeNull();
+  });
+
+  test("get returns null for a missing key", async () => {
+    const client = createRestClient("https://redis.test", "t", fakeFetch(null).getFetch);
+    expect(await client.get("k")).toBeNull();
+  });
+
+  test("an error reply throws", async () => {
+    const client = createRestClient("https://redis.test", "t", fakeFetch(null, 400).getFetch);
+    expect(client.get("k")).rejects.toThrow("Redis GET failed: ERR bad");
   });
 });
