@@ -1,53 +1,34 @@
+import { FeedIndex } from "@/components/site/feed-client";
 import { PageTitle, SitePage, SitePageSkeleton } from "@/components/site/page";
-import { SubjectRail } from "@/components/site/rail";
-import {
-  filesSummary,
-  formatDate,
-  plural,
-  type SubjectData,
-  subjectCrumbs,
-} from "@/components/site/resource-meta";
-import { type ResourceRow, ResourceTable } from "@/components/site/resource-table";
+import { RailSection, SubjectRail } from "@/components/site/rail";
+import { plural, type SubjectData, subjectCrumbs } from "@/components/site/resource-meta";
+import { feedIndex, SubjectFeed } from "@/components/site/subject-feed";
 import { Badge } from "@/components/ui/badge";
-import { TableSkeleton } from "@/components/ui/table";
-import { resourceHref } from "@/lib/catalog/paths";
 import type { SubjectPath } from "@/lib/catalog/queries";
 import { termLabel } from "@/lib/catalog/terms";
 
-type Item = SubjectData["papers"][number];
-
 export function SubjectView({ subject, path }: { subject: SubjectData; path: SubjectPath }) {
   const { papers, notes } = subject;
-
-  const toRow = (item: Item, lead: string, label: string): ResourceRow => ({
-    id: item.id,
-    key: item.slug,
-    slug: item.slug,
-    href: resourceHref(path, item.slug),
-    title: item.title,
-    subjectName: subject.name,
-    lead,
-    label,
-    filesSummary: filesSummary(item.files),
-    published: formatDate(item.publishedAt),
-    files: item.files.map((file) => ({
-      id: file.id,
-      kind: file.kind,
-      url: file.url,
-      name: file.name,
-      sizeBytes: file.sizeBytes,
-      width: file.width,
-      height: file.height,
-    })),
-  });
+  const index = feedIndex(subject);
 
   return (
-    <SitePage crumbs={subjectCrumbs(subject, path, true)} rail={<SubjectRail path={path} />}>
+    <SitePage
+      crumbs={subjectCrumbs(subject, path, true)}
+      rail={
+        <>
+          {index.length ? (
+            <RailSection title="On this page">
+              <FeedIndex sections={index} />
+            </RailSection>
+          ) : null}
+          <SubjectRail path={path} />
+        </>
+      }
+    >
       <PageTitle
         title={subject.name}
         description={
-          subject.description ??
-          `${plural(papers.length, "question paper")} and ${plural(notes.length, "note")}`
+          subject.description ?? `${plural(papers.length, "question paper")} and ${plural(notes.length, "note")}`
         }
         meta={
           <>
@@ -60,15 +41,7 @@ export function SubjectView({ subject, path }: { subject: SubjectData; path: Sub
           </>
         }
       />
-      <ResourceTable
-        subjectName={subject.name}
-        papers={papers.map((item) =>
-          toRow(item, item.year ? String(item.year) : "—", item.examLabel || item.title),
-        )}
-        notes={notes.map((item) =>
-          toRow(item, item.unitNumber ? `Unit ${item.unitNumber}` : "—", item.title),
-        )}
-      />
+      <SubjectFeed subject={subject} path={path} />
     </SitePage>
   );
 }
@@ -88,7 +61,10 @@ function contextBadges(subject: SubjectData) {
 export function SubjectViewSkeleton() {
   return (
     <SitePageSkeleton rail>
-      <TableSkeleton rows={5} columns={4} />
+      <div className="grid gap-6 px-4 py-6 sm:px-6">
+        <span className="skeleton block h-6 w-48" />
+        <span className="skeleton block h-[60vh] w-full" />
+      </div>
     </SitePageSkeleton>
   );
 }
