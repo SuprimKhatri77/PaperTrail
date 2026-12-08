@@ -1,0 +1,268 @@
+import { relations, sql } from "drizzle-orm";
+import {
+  check,
+  index,
+  integer,
+  pgEnum,
+  pgTable,
+  smallint,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
+
+/*
+ * Catalog hierarchy
+ *
+ *   University → Program → term (semester or year number) → Subject
+ *   School class → Subject
+ *
+ *   Subject → Resource (question paper or note) → files (one PDF, or images as pages)
+ *
+ * Deletes are restricted along the hierarchy so removing a parent never
+ * silently removes uploads (their stored files must be cleaned up first).
+ */
+
+export const programLevel = pgEnum("program_level", [
+  "diploma",
+  "bachelor",
+  "master",
+  "mphil",
+  "phd",
+]);
+
+export const termSystem = pgEnum("term_system", ["semester", "annual"]);
+
+export const resourceKind = pgEnum("resource_kind", ["question_paper", "note"]);
+
+export const resourceStatus = pgEnum("resource_status", ["draft", "published"]);
+
+export const fileKind = pgEnum("file_kind", ["pdf", "image"]);
+
+const timestamps = {
+  createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp({ withTimezone: true })
+    .notNull()
+    .defaultNow()
+    .$onUpdate(() => new Date()),
+};
+
+export const universities = pgTable("universities", {
+  id: uuid().primaryKey().defaultRandom(),
+  slug: text().notNull().unique(),
+  name: text().notNull(),
+  shortName: text(),
+  location: text(),
+  website: text(),
+  description: text(),
+  ...timestamps,
+});
+
+export const programs = pgTable(
+  "programs",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    universityId: uuid()
+      .notNull()
+      .references(() => universities.id, { onDelete: "restrict" }),
+    slug: text().notNull(),
+    name: text().notNull(),
+    shortName: text(),
+    level: programLevel().notNull(),
+    termSystem: termSystem().notNull(),
+    termCount: smallint().notNull(),
+    description: text(),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("programs_university_slug_key").on(t.universityId, t.slug),
+    check("programs_term_count_range", sql`${t.termCount} between 1 and 12`),
+  ],
+);
+
+export const schoolClasses = pgTable(
+  "school_classes",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    slug: text().notNull().unique(),
+    name: text().notNull(),
+    grade: smallint().notNull().unique(),
+    description: text(),
+    ...timestamps,
+  },
+  (t) => [check("school_classes_grade_range", sql`${t.grade} between 1 and 12`)],
+);
+
+export const subjects = pgTable(
+  "subjects",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    slug: text().notNull(),
+    name: text().notNull(),
+    code: text(),
+    description: text(),
+    programId: uuid().references(() => programs.id, { onDelete: "restrict" }),
+    /** Semester or year number within the program (1-based). */
+    term: smallint(),
+    classId: uuid().references(() => schoolClasses.id, {
+      onDelete: "restrict",
+    }),
+    ...timestamps,
+  },
+  (t) => [
+    // A subject sits either in a program term or in a school class, never both.
+    check(
+      "subjects_single_parent",
+      sql`(${t.programId} is not null and ${t.term} is not null and ${t.classId} is null)
+        or (${t.classId} is not null and ${t.programId} is null and ${t.term} is null)`,
+    ),
+    check("subjects_term_positive", sql`${t.term} is null or ${t.term} >= 1`),
+    uniqueIndex("subjects_program_term_slug_key")
+      .on(t.programId, t.term, t.slug)
+      .where(sql`${t.programId} is not null`),
+    uniqueIndex("subjects_class_slug_key")
+      .on(t.classId, t.slug)
+      .where(sql`${t.classId} is not null`),
+  ],
+);
+
+export const resources = pgTable(
+  "resources",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    subjectId: uuid()
+      .notNull()
+      .references(() => subjects.id, { onDelete: "restrict" }),
+    kind: resourceKind().notNull(),
+    slug: text().notNull(),
+    title: text().notNull(),
+    description: text(),
+    /** Exam year for question papers; optional for notes. */
+    year: smallint(),
+    /** e.g. "Fall regular", "Spring back", "Model question". */
+    examLabel: text(),
+    /** Notes only: unit number, or null for a whole-subject note. */
+    unitNumber: smallint(),
+    unitTitle: text(),
+    status: resourceStatus().notNull().default("draft"),
+    publishedAt: timestamp({ withTimezone: true }),
+    viewCount: integer().notNull().default(0),
+    downloadCount: integer().notNull().default(0),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("resources_subject_slug_key").on(t.subjectId, t.slug),
+    index("resources_subject_kind_status_idx").on(
+      t.subjectId,
+      t.kind,
+      t.status,
+    ),
+    index("resources_published_recent_idx")
+      .on(t.publishedAt.desc())
+      .where(sql`${t.status} = 'published'`),
+    check(
+      "resources_paper_has_year",
+      sql`${t.kind} <> 'question_paper' or ${t.year} is not null`,
+    ),
+    check(
+      "resources_units_only_on_notes",
+      sql`${t.kind} = 'note' or (${t.unitNumber} is null and ${t.unitTitle} is null)`,
+    ),
+    check(
+      "resources_year_range",
+      sql`${t.year} is null or ${t.year} between 1950 and 2200`,
+    ),
+    check(
+      "resources_unit_positive",
+      sql`${t.unitNumber} is null or ${t.unitNumber} >= 1`,
+    ),
+    check(
+      "resources_published_has_date",
+      sql`${t.status} = 'draft' or ${t.publishedAt} is not null`,
+    ),
+  ],
+);
+
+export const resourceFiles = pgTable(
+  "resource_files",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    resourceId: uuid()
+      .notNull()
+      .references(() => resources.id, { onDelete: "cascade" }),
+    /** Page order for images; 0 for a single PDF. */
+    position: smallint().notNull().default(0),
+    kind: fileKind().notNull(),
+    /** Storage key (UploadThing file key). */
+    storageKey: text().notNull().unique(),
+    url: text().notNull(),
+    name: text().notNull(),
+    mimeType: text().notNull(),
+    sizeBytes: integer().notNull(),
+    width: integer(),
+    height: integer(),
+    pageCount: smallint(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("resource_files_resource_position_key").on(
+      t.resourceId,
+      t.position,
+    ),
+    check("resource_files_size_positive", sql`${t.sizeBytes} > 0`),
+  ],
+);
+
+export const universitiesRelations = relations(universities, ({ many }) => ({
+  programs: many(programs),
+}));
+
+export const programsRelations = relations(programs, ({ one, many }) => ({
+  university: one(universities, {
+    fields: [programs.universityId],
+    references: [universities.id],
+  }),
+  subjects: many(subjects),
+}));
+
+export const schoolClassesRelations = relations(schoolClasses, ({ many }) => ({
+  subjects: many(subjects),
+}));
+
+export const subjectsRelations = relations(subjects, ({ one, many }) => ({
+  program: one(programs, {
+    fields: [subjects.programId],
+    references: [programs.id],
+  }),
+  schoolClass: one(schoolClasses, {
+    fields: [subjects.classId],
+    references: [schoolClasses.id],
+  }),
+  resources: many(resources),
+}));
+
+export const resourcesRelations = relations(resources, ({ one, many }) => ({
+  subject: one(subjects, {
+    fields: [resources.subjectId],
+    references: [subjects.id],
+  }),
+  files: many(resourceFiles),
+}));
+
+export const resourceFilesRelations = relations(resourceFiles, ({ one }) => ({
+  resource: one(resources, {
+    fields: [resourceFiles.resourceId],
+    references: [resources.id],
+  }),
+}));
+
+export type University = typeof universities.$inferSelect;
+export type Program = typeof programs.$inferSelect;
+export type SchoolClass = typeof schoolClasses.$inferSelect;
+export type Subject = typeof subjects.$inferSelect;
+export type Resource = typeof resources.$inferSelect;
+export type ResourceFile = typeof resourceFiles.$inferSelect;
+export type ProgramLevel = (typeof programLevel.enumValues)[number];
+export type TermSystem = (typeof termSystem.enumValues)[number];
+export type ResourceKind = (typeof resourceKind.enumValues)[number];

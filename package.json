@@ -10,10 +10,12 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "bun test",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate",
+    "db:migrate": "bun scripts/migrate.ts",
     "db:studio": "drizzle-kit studio",
     "services:up": "docker compose up -d",
-    "services:down": "docker compose down"
+    "services:down": "docker compose down",
+    "db:migrate:deploy": "bun scripts/migrate.ts --deploy",
+    "db:seed": "bun scripts/seed.ts"
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",
