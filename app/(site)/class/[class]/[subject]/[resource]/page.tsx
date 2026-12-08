@@ -1,0 +1,42 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+
+import { subjectContextLabel } from "@/components/site/resource-meta";
+import { ResourceView, ResourceViewSkeleton } from "@/components/site/resource-view";
+import { getResource, type SubjectPath } from "@/lib/catalog/queries";
+import { resourceKindLabel } from "@/lib/catalog/resources";
+
+type Props = PageProps<"/class/[class]/[subject]/[resource]">;
+
+async function pathOf(params: Props["params"]) {
+  const { class: schoolClass, subject, resource } = await params;
+  const path: SubjectPath = { kind: "class", schoolClass, subject };
+  return { path, slug: resource };
+}
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { path, slug } = await pathOf(params);
+  const resource = await getResource(path, slug);
+  if (!resource) return { title: "Not found" };
+  const kind = resourceKindLabel[resource.kind].toLowerCase();
+  return {
+    title: `${resource.title} · ${resource.subject.name} ${kind}`,
+    description: `${resource.title}, ${resource.subject.name} ${kind} for ${subjectContextLabel(resource.subject)}. Read it online or download.`,
+  };
+}
+
+export default function ResourcePage({ params }: Props) {
+  return (
+    <Suspense fallback={<ResourceViewSkeleton />}>
+      <ResourceContent params={params} />
+    </Suspense>
+  );
+}
+
+async function ResourceContent({ params }: { params: Props["params"] }) {
+  const { path, slug } = await pathOf(params);
+  const resource = await getResource(path, slug);
+  if (!resource) notFound();
+  return <ResourceView resource={resource} path={path} />;
+}
