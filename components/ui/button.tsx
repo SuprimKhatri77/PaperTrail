@@ -95,13 +95,7 @@ function ButtonKbd({
   children: ReactNode;
 }) {
   return (
-    <Kbd
-      className={cn(
-        "-mr-1.5",
-        variant === "primary" &&
-          "border-primary-ink/20 bg-primary-ink/10 text-primary-ink/80",
-      )}
-    >
+    <Kbd className="-mr-1.5" tone={variant === "primary" ? "inverse" : "default"}>
       {children}
     </Kbd>
   );

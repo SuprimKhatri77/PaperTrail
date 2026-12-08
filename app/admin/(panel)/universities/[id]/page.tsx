@@ -5,7 +5,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { Breadcrumbs } from "@/components/ui/breadcrumbs";
+import { SetAdminCrumbs } from "@/components/admin/admin-top-bar";
 import { DataTable, EmptyState, Td, Th, Tr } from "@/components/ui/table";
 import { AdminPage, PageHeaderSkeleton } from "@/components/admin/page-header";
 import { ButtonLink } from "@/components/ui/button";
@@ -36,7 +36,7 @@ async function UniversityDetail({ params }: { params: Promise<{ id: string }> })
 
   return (
     <>
-      <Breadcrumbs items={[{ label: "Universities", href: "/admin/universities" }, { label: university.name }]} />
+      <SetAdminCrumbs items={[{ label: "Universities", href: "/admin/universities" }, { label: university.name }]} />
       <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
         <h1 className="text-base font-semibold text-ink">{university.name}</h1>
         <DeleteUniversity id={university.id} name={university.name} />

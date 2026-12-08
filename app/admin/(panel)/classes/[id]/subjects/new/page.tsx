@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { Breadcrumbs } from "@/components/ui/breadcrumbs";
+import { SetAdminCrumbs } from "@/components/admin/admin-top-bar";
 import { AdminPage, PageHeader, PageHeaderSkeleton } from "@/components/admin/page-header";
 import { getSchoolClassForAdmin } from "@/lib/admin/queries";
 import { requireAdmin } from "@/lib/auth/session";
@@ -29,7 +29,7 @@ async function NewClassSubject({ params }: { params: Promise<{ id: string }> }) 
 
   return (
     <>
-      <Breadcrumbs
+      <SetAdminCrumbs
         items={[
           { label: "School classes", href: "/admin/classes" },
           { label: schoolClass.name, href: `/admin/classes/${schoolClass.id}` },
