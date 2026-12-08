@@ -39,7 +39,7 @@ async function AccountSections() {
     .sort((a, b) => Number(b.current) - Number(a.current) || b.lastActive.localeCompare(a.lastActive));
 
   return (
-    <div className="divide-y divide-line rounded-xl border border-line bg-surface-raised shadow-sm animate-fade">
+    <div className="divide-y divide-line rounded-lg border border-line bg-surface-raised shadow-sm animate-fade">
       <Section title="Profile" description="Your name appears in the admin panel.">
         <ProfileForm name={user.name} email={user.email} />
       </Section>
@@ -55,7 +55,7 @@ async function AccountSections() {
 
 function AccountSkeleton() {
   return (
-    <div className="divide-y divide-line rounded-xl border border-line bg-surface-raised" aria-hidden>
+    <div className="divide-y divide-line rounded-lg border border-line bg-surface-raised" aria-hidden>
       {[3, 3, 2].map((rows, index) => (
         <div key={index} className="grid gap-4 px-5 py-6 sm:px-6 md:grid-cols-[220px_1fr] md:gap-10">
           <div className="grid content-start gap-2">
@@ -85,7 +85,7 @@ function Section({
   return (
     <section className="grid gap-4 px-5 py-6 sm:px-6 md:grid-cols-[220px_1fr] md:gap-10">
       <div>
-        <h2 className="text-[15px] font-medium">{title}</h2>
+        <h2 className="text-sm font-semibold">{title}</h2>
         <p className="mt-1 text-sm text-ink-soft">{description}</p>
       </div>
       <div className="min-w-0">{children}</div>

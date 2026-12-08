@@ -38,13 +38,13 @@ async function UniversityDetail({ params }: { params: Promise<{ id: string }> })
     <>
       <Breadcrumbs items={[{ label: "Universities", href: "/admin/universities" }, { label: university.name }]} />
       <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
-        <h1 className="text-2xl font-medium tracking-[-0.02em]">{university.name}</h1>
+        <h1 className="text-xl font-semibold tracking-[-0.015em]">{university.name}</h1>
         <DeleteUniversity id={university.id} name={university.name} />
       </div>
 
       <section aria-labelledby="programs-heading" className="mb-12">
         <div className="mb-3 flex items-center justify-between gap-4">
-          <h2 id="programs-heading" className="text-[15px] font-medium">
+          <h2 id="programs-heading" className="text-sm font-semibold">
             Programs
           </h2>
           <ButtonLink href={`/admin/universities/${university.id}/programs/new` as Route} variant="secondary" size="sm">
@@ -92,7 +92,7 @@ async function UniversityDetail({ params }: { params: Promise<{ id: string }> })
       </section>
 
       <section aria-labelledby="details-heading">
-        <h2 id="details-heading" className="mb-4 text-[15px] font-medium">
+        <h2 id="details-heading" className="mb-4 text-sm font-semibold">
           Details
         </h2>
         <UniversityForm university={university} />

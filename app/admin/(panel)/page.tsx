@@ -31,9 +31,9 @@ async function Stats() {
   return (
     <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       {figures.map((figure) => (
-        <div key={figure.label} className="rounded-lg border border-line bg-surface-raised px-4 py-4 shadow-sm">
-          <dt className="text-[13px] text-ink-soft">{figure.label}</dt>
-          <dd className="mt-2 font-mono text-[28px] leading-none tabular text-ink">
+        <div key={figure.label} className="rounded-md border border-line bg-surface-raised px-4 py-3.5">
+          <dt className="text-xs font-medium text-ink-muted">{figure.label}</dt>
+          <dd className="tabular mt-1.5 text-2xl font-semibold tracking-[-0.02em] text-ink">
             {figure.value.toLocaleString("en")}
           </dd>
         </div>

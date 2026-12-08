@@ -14,14 +14,14 @@ export const metadata: Metadata = {
 export default function AdminPanelLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-full flex-1">
-      <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-line bg-paper px-3 py-3 lg:flex">
-        <div className="flex h-11 items-center gap-2 px-2">
+      <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-line bg-sidebar px-3 pb-2.5 lg:flex">
+        <div className="flex h-12 items-center gap-2 px-1">
           <Logo />
           <span className="rounded-xs border border-line px-1.5 py-0.5 font-mono text-[11px] text-ink-muted">
             admin
           </span>
         </div>
-        <div className="mt-6 flex-1 overflow-y-auto">
+        <div className="mt-2 flex-1 overflow-y-auto">
           <Suspense fallback={<AdminNavLinks pathname={null} />}>
             <AdminNav />
           </Suspense>
@@ -34,7 +34,7 @@ export default function AdminPanelLayout({ children }: { children: React.ReactNo
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-line bg-paper/85 px-3 backdrop-blur-md lg:hidden">
+        <header className="sticky top-0 z-30 flex h-12 items-center gap-2 border-b border-line bg-paper/90 px-3 backdrop-blur-md lg:hidden">
           <MobileNav />
           <Logo />
           <div className="ml-auto">
@@ -43,7 +43,7 @@ export default function AdminPanelLayout({ children }: { children: React.ReactNo
             </Suspense>
           </div>
         </header>
-        <main className="flex-1 bg-surface lg:border-l-0">{children}</main>
+        <main className="flex-1 bg-paper">{children}</main>
       </div>
     </div>
   );
