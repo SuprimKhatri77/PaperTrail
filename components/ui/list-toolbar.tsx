@@ -53,15 +53,22 @@ export function ListToolbar({
     return (Array.isArray(value) ? value[0] : value) ?? "";
   };
 
-  // The box follows the URL (back button, "Clear") but keeps what is typed meanwhile.
+  // The box follows the URL when something else changed it (back button,
+  // "Clear"), but not when the URL catches up with a search sent from here:
+  // that would overwrite whatever was typed while the page loaded.
   const [query, setQuery] = useState(current("q"));
-  const [shownQuery, setShownQuery] = useState(current("q"));
-  if (current("q") !== shownQuery) {
-    setShownQuery(current("q"));
-    setQuery(current("q"));
+  const [urlQuery, setUrlQuery] = useState(current("q"));
+  const [sent, setSent] = useState(current("q"));
+  if (current("q") !== urlQuery) {
+    setUrlQuery(current("q"));
+    if (current("q") !== sent) {
+      setSent(current("q"));
+      setQuery(current("q"));
+    }
   }
 
   function go(change: Record<string, string | null>) {
+    if ("q" in change) setSent(change.q ?? "");
     startTransition(() => {
       router.replace(listHref(pathname, params, { ...change, page: null }) as Route, { scroll: false });
     });

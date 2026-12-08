@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { AdminShortcuts } from "@/components/admin/admin-shortcuts";
 import { AdminSidebar } from "@/components/admin/admin-sidebar";
 import { SidebarDrawer } from "@/components/shell/app-shell";
 import { ShellProvider } from "@/components/shell/shell-context";
@@ -18,6 +19,7 @@ export const metadata: Metadata = {
 export default function AdminPanelLayout({ children }: { children: React.ReactNode }) {
   return (
     <ShellProvider>
+      <AdminShortcuts />
       <div className="site-theme flex min-h-dvh bg-lp-bg text-ink">
         <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 border-r border-lp-line lg:block">
           <AdminSidebar />

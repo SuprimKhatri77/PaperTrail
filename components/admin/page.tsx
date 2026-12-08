@@ -32,7 +32,7 @@ export function AdminPage({
   return (
     <main className="flex min-w-0 flex-1 flex-col bg-paper">
       <AdminTopBar crumbs={crumbs} actions={actions} />
-      <div className="flex flex-1 flex-col pb-16">{children}</div>
+      <div className="flex flex-1 flex-col">{children}</div>
     </main>
   );
 }
