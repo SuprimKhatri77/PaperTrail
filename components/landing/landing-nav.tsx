@@ -87,9 +87,6 @@ export function LandingNav({ universities, classes }: { universities: NavUnivers
           <LogoMark className="h-[19px]" />
           PaperTrail
         </Link>
-        <span className="hidden border border-lp-line bg-lp-panel px-2 py-0.5 font-mono text-[11px] text-ink-muted md:inline">
-          free · no sign-up
-        </span>
 
         <NavigationMenu.Root delayDuration={60} className="relative mx-auto hidden lg:block" aria-label="Main">
           <NavigationMenu.List className="flex items-center">
@@ -149,9 +146,10 @@ export function LandingNav({ universities, classes }: { universities: NavUnivers
                             <span className="text-[13px] font-medium text-ink">{university.name}</span>
                             <span className="font-mono text-[11px] text-ink-muted">{university.items} items</span>
                           </span>
-                          <span className="mt-1.5 flex flex-wrap gap-1">
+                          <span className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
                             {university.programs.map((program) => (
-                              <span key={program.slug} className="border border-lp-line px-1.5 py-px text-[11px] text-ink-soft">
+                              <span key={program.slug} className="inline-flex items-center gap-1.5 text-[12px] text-ink-soft">
+                                <span aria-hidden className="size-1 shrink-0 rounded-full bg-ink/35" />
                                 {program.label}
                               </span>
                             ))}
