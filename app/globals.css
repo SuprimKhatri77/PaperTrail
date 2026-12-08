@@ -39,6 +39,11 @@
   --success: #16a34a;
   --success-soft: rgb(22 163 74 / 0.1);
 
+  /* Charts: papers in indigo, notes in sky; bar lists fill with --chart-bar. */
+  --chart-1: #6366f1;
+  --chart-2: #38bdf8;
+  --chart-bar: rgb(99 102 241 / 0.12);
+
   --shadow-sm: 0 1px 2px rgb(9 9 11 / 0.04);
   --shadow-float: 0 10px 30px -8px rgb(9 9 11 / 0.16),
     0 2px 6px rgb(9 9 11 / 0.06);
@@ -74,6 +79,10 @@
   --success: #4ade80;
   --success-soft: rgb(74 222 128 / 0.1);
 
+  --chart-1: #818cf8;
+  --chart-2: #38bdf8;
+  --chart-bar: rgb(129 140 248 / 0.16);
+
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
   --shadow-float: 0 16px 40px -8px rgb(0 0 0 / 0.7),
     0 2px 6px rgb(0 0 0 / 0.4);
@@ -101,6 +110,9 @@
   --color-danger-soft: var(--danger-soft);
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-bar: var(--chart-bar);
 
   --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-plex-mono), ui-monospace, SFMono-Regular, monospace;

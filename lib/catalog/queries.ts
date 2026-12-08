@@ -385,6 +385,11 @@ export async function listRecentResources(limit = 8) {
   cacheLife("catalog");
   cacheTag(CATALOG_TAG);
 
+  return resourcesWithPlace().where(published).orderBy(desc(resources.publishedAt)).limit(limit);
+}
+
+/** Resources with where they belong (subject → program → university, or class). */
+function resourcesWithPlace() {
   return db
     .select({
       id: resources.id,
@@ -393,6 +398,8 @@ export async function listRecentResources(limit = 8) {
       title: resources.title,
       year: resources.year,
       publishedAt: resources.publishedAt,
+      viewCount: resources.viewCount,
+      downloadCount: resources.downloadCount,
       subject: {
         slug: subjects.slug,
         name: subjects.name,
@@ -412,9 +419,111 @@ export async function listRecentResources(limit = 8) {
     .leftJoin(programs, eq(subjects.programId, programs.id))
     .leftJoin(universities, eq(programs.universityId, universities.id))
     .leftJoin(schoolClasses, eq(subjects.classId, schoolClasses.id))
-    .where(published)
-    .orderBy(desc(resources.publishedAt))
-    .limit(limit);
+    .$dynamic();
+}
+
+/**
+ * Everything the overview dashboard shows, in one cached call (seven queries
+ * in parallel). Counters (views, downloads) are as fresh as the catalog
+ * cache: at most a day old, or as of the last admin write.
+ */
+export async function getDashboard() {
+  "use cache: remote";
+  cacheLife("catalog");
+  cacheTag(CATALOG_TAG);
+
+  const isPaper = sql`${resources.kind} = 'question_paper'`;
+  const isNote = sql`${resources.kind} = 'note'`;
+  const recent = sql`${resources.publishedAt} > now() - interval '30 days'`;
+
+  const [totals, months, years, places, classes, topViewed, topDownloaded] = await Promise.all([
+    db
+      .select({
+        papers: count(sql`case when ${isPaper} then 1 end`),
+        notes: count(sql`case when ${isNote} then 1 end`),
+        papersRecent: count(sql`case when ${isPaper} and ${recent} then 1 end`),
+        notesRecent: count(sql`case when ${isNote} and ${recent} then 1 end`),
+        views: sql<number>`coalesce(sum(${resources.viewCount}), 0)::int`,
+        downloads: sql<number>`coalesce(sum(${resources.downloadCount}), 0)::int`,
+        subjects: sql<number>`(select count(*)::int from ${subjects})`,
+        universities: sql<number>`(select count(*)::int from ${universities})`,
+        classes: sql<number>`(select count(*)::int from ${schoolClasses})`,
+      })
+      .from(resources)
+      .where(published),
+    // Published per month over the last 12 months; empty months stay as zero.
+    db.execute<{ month: string; papers: number; notes: number }>(sql`
+      select to_char(m.month, 'YYYY-MM') as month,
+        count(r.id) filter (where r.kind = 'question_paper')::int as papers,
+        count(r.id) filter (where r.kind = 'note')::int as notes
+      from generate_series(
+        date_trunc('month', now()) - interval '11 months',
+        date_trunc('month', now()),
+        interval '1 month'
+      ) as m(month)
+      left join ${resources} r
+        on r.status = 'published' and date_trunc('month', r.published_at) = m.month
+      group by m.month
+      order by m.month`),
+    db
+      .select({ year: resources.year, papers: count() })
+      .from(resources)
+      .where(and(published, isPaper, sql`${resources.year} is not null`))
+      .groupBy(resources.year)
+      .orderBy(desc(resources.year))
+      .limit(10),
+    db
+      .select({
+        slug: universities.slug,
+        name: universities.name,
+        shortName: universities.shortName,
+        papers: count(sql`case when ${isPaper} then 1 end`),
+        notes: count(sql`case when ${isNote} then 1 end`),
+      })
+      .from(resources)
+      .innerJoin(subjects, eq(resources.subjectId, subjects.id))
+      .innerJoin(programs, eq(subjects.programId, programs.id))
+      .innerJoin(universities, eq(programs.universityId, universities.id))
+      .where(published)
+      .groupBy(universities.id)
+      .orderBy(desc(count()), asc(universities.name)),
+    db
+      .select({
+        slug: schoolClasses.slug,
+        name: schoolClasses.name,
+        papers: count(sql`case when ${isPaper} then 1 end`),
+        notes: count(sql`case when ${isNote} then 1 end`),
+      })
+      .from(resources)
+      .innerJoin(subjects, eq(resources.subjectId, subjects.id))
+      .innerJoin(schoolClasses, eq(subjects.classId, schoolClasses.id))
+      .where(published)
+      .groupBy(schoolClasses.id)
+      .orderBy(desc(schoolClasses.grade)),
+    resourcesWithPlace().where(published).orderBy(desc(resources.viewCount), asc(resources.id)).limit(6),
+    resourcesWithPlace().where(published).orderBy(desc(resources.downloadCount), asc(resources.id)).limit(6),
+  ]);
+
+  return {
+    totals: totals[0] ?? {
+      papers: 0,
+      notes: 0,
+      papersRecent: 0,
+      notesRecent: 0,
+      views: 0,
+      downloads: 0,
+      subjects: 0,
+      universities: 0,
+      classes: 0,
+    },
+    months: [...months],
+    // Oldest first, for the chart.
+    years: years.flatMap((row) => (row.year === null ? [] : [{ year: row.year, papers: row.papers }])).reverse(),
+    places,
+    classes,
+    topViewed,
+    topDownloaded,
+  };
 }
 
 /** `%word%` for ILIKE, with the pattern characters in the word escaped. */

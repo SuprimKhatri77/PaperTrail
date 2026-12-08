@@ -1,24 +1,27 @@
-import { MagnifyingGlass } from "@phosphor-icons/react/ssr";
+import { ArrowRight } from "@phosphor-icons/react/ssr";
+import type { Route } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import {
+  type BarItem,
+  BarList,
+  CardLink,
+  ColumnChart,
+  DashCard,
+  DashCardSkeleton,
+  formatCompact,
+  MetricCard,
+  MetricCardSkeleton,
+} from "@/components/site/dashboard";
 import { JsonLd } from "@/components/site/json-ld";
 import { PageBody, PageTitle, Panel, SitePage } from "@/components/site/page";
 import { Badge } from "@/components/ui/badge";
-import { StatCard, StatCardSkeleton } from "@/components/ui/card";
-import { Kbd } from "@/components/ui/kbd";
+import { ButtonLink } from "@/components/ui/button";
 import { DataTable, EmptyState, NumTd, NumTh, rowLinkClasses, TableSkeleton, Td, Th, Tr } from "@/components/ui/table";
-import {
-  classesHref,
-  classHref,
-  programHref,
-  resourceHref,
-  subjectPathOf,
-  universitiesHref,
-  universityHref,
-} from "@/lib/catalog/paths";
 import { papersHref } from "@/lib/catalog/explore";
-import { getCatalogStats, listRecentResources, listSchoolClasses, listUniversities } from "@/lib/catalog/queries";
+import { classesHref, classHref, resourceHref, subjectPathOf, universitiesHref, universityHref } from "@/lib/catalog/paths";
+import { getDashboard, listRecentResources } from "@/lib/catalog/queries";
 import { termLabel } from "@/lib/catalog/terms";
 import { absoluteUrl } from "@/lib/site";
 
@@ -35,237 +38,238 @@ const websiteJsonLd = {
   },
 };
 
-const viewAllClasses = "text-xs text-ink-muted transition-colors hover:text-ink";
-
 export default function HomePage() {
   return (
     <SitePage crumbs={[{ label: "Overview" }]}>
       <JsonLd data={websiteJsonLd} />
       <PageTitle
         title="Overview"
-        description="Past question papers and notes, by university course and school class."
-      />
-
-      <PageBody>
-      <Suspense fallback={<StatsSkeleton />}>
-        <Stats />
-      </Suspense>
-
-      <form action="/search" role="search" className="relative">
-        <label htmlFor="home-search" className="sr-only">
-          Search papers and notes
-        </label>
-        <MagnifyingGlass
-          size={15}
-          aria-hidden
-          className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink-muted"
-        />
-        <input
-          id="home-search"
-          name="q"
-          type="search"
-          placeholder="Search subjects, papers and notes"
-          autoComplete="off"
-          className="h-9 w-full rounded-md border border-line-strong bg-paper pr-14 pl-9 font-mono text-xs text-ink transition-[border-color,box-shadow] duration-150 placeholder:text-ink-faint hover:border-ink/30 focus-visible:border-ink/40 focus-visible:ring-3 focus-visible:ring-ink/10 focus-visible:outline-none"
-        />
-        <span aria-hidden className="pointer-events-none absolute top-1/2 right-2.5 hidden -translate-y-1/2 sm:block">
-          <Kbd>⌘K</Kbd>
-        </span>
-      </form>
-
-      <Panel
-        title="Recently added"
-        description="The newest papers and notes"
+        description="Past question papers and notes for university courses and school classes, free to view and download."
         actions={
-          <Link href={papersHref} className={viewAllClasses}>
-            View all<span className="sr-only"> papers and notes</span>
-          </Link>
+          <ButtonLink href={papersHref} variant="secondary" size="sm">
+            Browse all papers
+            <ArrowRight size={14} aria-hidden />
+          </ButtonLink>
         }
-      >
-        <Suspense fallback={<TableSkeleton rows={5} columns={4} />}>
-          <Recent />
+      />
+      <PageBody className="gap-3">
+        <Suspense fallback={<DashboardSkeleton />}>
+          <Dashboard />
         </Suspense>
-      </Panel>
-
-      <div className="grid items-start gap-4 lg:grid-cols-2">
-        <Panel
-          title="Universities"
-          actions={
-            <Link href={universitiesHref} className={viewAllClasses}>
-              View all<span className="sr-only"> universities</span>
-            </Link>
-          }
-        >
-          <Suspense fallback={<TableSkeleton rows={3} columns={2} />}>
-            <Universities />
-          </Suspense>
-        </Panel>
-        <Panel
-          title="School"
-          actions={
-            <Link href={classesHref} className={viewAllClasses}>
-              View all<span className="sr-only"> school classes</span>
-            </Link>
-          }
-        >
-          <Suspense fallback={<TableSkeleton rows={3} columns={2} />}>
-            <Classes />
-          </Suspense>
-        </Panel>
-      </div>
       </PageBody>
     </SitePage>
   );
 }
 
-const statsGrid = "grid grid-cols-2 gap-4 md:grid-cols-4";
+type Dashboard = Awaited<ReturnType<typeof getDashboard>>;
+type Ranked = Dashboard["topViewed"][number];
 
-async function Stats() {
-  const stats = await getCatalogStats();
+const monthShort = new Intl.DateTimeFormat("en", { month: "short", timeZone: "UTC" });
+const monthLong = new Intl.DateTimeFormat("en", { month: "long", year: "numeric", timeZone: "UTC" });
+
+const metricsGrid = "grid grid-cols-2 gap-3 lg:grid-cols-4";
+const row = "grid items-stretch gap-3 lg:grid-cols-3";
+
+function plural(value: number, one: string, many: string) {
+  return `${formatCompact(value)} ${value === 1 ? one : many}`;
+}
+
+/** "PU · BCA · Semester 1" or "Class 10". */
+function placeOf(item: Pick<Ranked, "university" | "program" | "schoolClass" | "subject">) {
+  if (item.schoolClass) return item.schoolClass.name;
+  return [
+    item.university?.shortName,
+    item.program?.shortName ?? item.program?.name,
+    item.program && item.subject.term !== null ? termLabel(item.program.termSystem, item.subject.term) : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+function rankedItems(rows: Ranked[], value: (row: Ranked) => number): BarItem[] {
+  return rows.flatMap((item) => {
+    const path = subjectPathOf(item);
+    if (!path) return [];
+    return [
+      {
+        key: item.id,
+        label: `${item.subject.name} · ${item.title}`,
+        detail: placeOf(item),
+        href: resourceHref(path, item.slug) as Route,
+        value: value(item),
+      },
+    ];
+  });
+}
+
+async function Dashboard() {
+  const { totals, months, years, places, classes, topViewed, topDownloaded } = await getDashboard();
+
   return (
-    <div className={statsGrid}>
-      <StatCard label="Papers" value={stats.papers} />
-      <StatCard label="Notes" value={stats.notes} />
-      <StatCard label="Subjects" value={stats.subjects} />
-      <StatCard label="Universities" value={stats.universities} />
-    </div>
+    <>
+      <div className={metricsGrid}>
+        <MetricCard label="Question papers" value={totals.papers} hint={`+${formatCompact(totals.papersRecent)} in the last 30 days`} />
+        <MetricCard label="Notes" value={totals.notes} hint={`+${formatCompact(totals.notesRecent)} in the last 30 days`} />
+        <MetricCard
+          label="Subjects"
+          value={totals.subjects}
+          hint={`${plural(totals.universities, "university", "universities")} · ${plural(totals.classes, "class", "classes")}`}
+        />
+        <MetricCard label="Views" value={totals.views} hint={`${plural(totals.downloads, "download", "downloads")}`} />
+      </div>
+
+      <div className={row}>
+        <DashCard
+          title="Added per month"
+          description="Papers and notes published over the last 12 months"
+          className="lg:col-span-2"
+        >
+          <ColumnChart
+            caption="Papers and notes published per month"
+            series={[
+              { key: "papers", label: "Papers", className: "bg-chart-1" },
+              { key: "notes", label: "Notes", className: "bg-chart-2" },
+            ]}
+            data={months.map((month) => {
+              const date = new Date(`${month.month}-01T00:00:00Z`);
+              return {
+                key: month.month,
+                label: monthShort.format(date),
+                title: monthLong.format(date),
+                values: [month.papers, month.notes],
+              };
+            })}
+          />
+        </DashCard>
+        <DashCard title="Papers by exam year" description="Question papers for each year's exams">
+          <ColumnChart
+            caption="Question papers per exam year"
+            series={[{ key: "papers", label: "Papers", className: "bg-chart-1" }]}
+            data={years.map((year) => ({
+              key: String(year.year),
+              label: `’${String(year.year).slice(2)}`,
+              title: String(year.year),
+              values: [year.papers],
+            }))}
+          />
+        </DashCard>
+      </div>
+
+      <div className={row}>
+        <DashCard title="Most viewed" description="Papers and notes opened most often">
+          <BarList unit="Views" items={rankedItems(topViewed, (item) => item.viewCount)} />
+        </DashCard>
+        <DashCard title="Most downloaded" description="Saved for offline study">
+          <BarList unit="Downloads" items={rankedItems(topDownloaded, (item) => item.downloadCount)} />
+        </DashCard>
+        <DashCard title="Universities" description="Papers and notes per university" action={<CardLink href={universitiesHref}>View all</CardLink>}>
+          <BarList
+            unit="Items"
+            empty="No universities yet"
+            items={places.map((place) => ({
+              key: place.slug,
+              label: place.name,
+              detail: `${place.papers} papers · ${place.notes} notes`,
+              href: universityHref(place.slug) as Route,
+              value: place.papers + place.notes,
+            }))}
+          />
+        </DashCard>
+      </div>
+
+      <div className={row}>
+        <Panel
+          title="Recently added"
+          description="The newest papers and notes"
+          className="lg:col-span-2"
+          actions={<CardLink href={papersHref}>View all</CardLink>}
+        >
+          <Suspense fallback={<TableSkeleton rows={6} columns={4} />}>
+            <Recent />
+          </Suspense>
+        </Panel>
+        <DashCard title="School" description="Papers and notes per class" action={<CardLink href={classesHref}>View all</CardLink>}>
+          <BarList
+            unit="Items"
+            empty="No school papers yet"
+            items={classes.map((schoolClass) => ({
+              key: schoolClass.slug,
+              label: schoolClass.name,
+              detail: `${schoolClass.papers} papers · ${schoolClass.notes} notes`,
+              href: classHref(schoolClass.slug) as Route,
+              value: schoolClass.papers + schoolClass.notes,
+            }))}
+          />
+        </DashCard>
+      </div>
+    </>
   );
 }
 
-function StatsSkeleton() {
+function DashboardSkeleton() {
   return (
-    <div className={statsGrid}>
-      {Array.from({ length: 4 }, (_, index) => (
-        <StatCardSkeleton key={index} />
-      ))}
-    </div>
-  );
-}
-
-async function Universities() {
-  const universities = await listUniversities();
-  if (universities.length === 0) {
-    return <EmptyState title="No universities yet" description="Universities and their courses will show up here." />;
-  }
-  return (
-    <DataTable minWidth={320}>
-      <thead>
-        <tr>
-          <Th>University</Th>
-          <Th>Programs</Th>
-        </tr>
-      </thead>
-      <tbody>
-        {universities.map((university) => (
-          <Tr key={university.id}>
-            <Td>
-              <Link href={universityHref(university.slug)} className={rowLinkClasses}>
-                {university.shortName ?? university.name}
-              </Link>
-            </Td>
-            <Td>
-              <div className="flex flex-wrap gap-1">
-                {university.programs.map((program) => (
-                  // Above the row link overlay so each program is its own link.
-                  <Link key={program.id} href={programHref(university.slug, program.slug)} className="relative z-10">
-                    <Badge className="transition-colors hover:border-line-strong hover:text-ink">
-                      {program.shortName ?? program.name}
-                    </Badge>
-                  </Link>
-                ))}
-              </div>
-            </Td>
-          </Tr>
+    <>
+      <div className={metricsGrid}>
+        {Array.from({ length: 4 }, (_, index) => (
+          <MetricCardSkeleton key={index} />
         ))}
-      </tbody>
-    </DataTable>
+      </div>
+      <div className={row}>
+        <DashCardSkeleton className="lg:col-span-2" height={268} />
+        <DashCardSkeleton height={268} />
+      </div>
+      <div className={row}>
+        <DashCardSkeleton />
+        <DashCardSkeleton />
+        <DashCardSkeleton />
+      </div>
+    </>
   );
 }
 
-async function Classes() {
-  const classes = await listSchoolClasses();
-  if (classes.length === 0) {
-    return <EmptyState title="No school classes yet" description="Classes and their subjects will show up here." />;
-  }
-  return (
-    <DataTable minWidth={320}>
-      <thead>
-        <tr>
-          <Th>Class</Th>
-          <NumTh className="w-24">Subjects</NumTh>
-        </tr>
-      </thead>
-      <tbody>
-        {classes.map((schoolClass) => (
-          <Tr key={schoolClass.id}>
-            <Td>
-              <Link href={classHref(schoolClass.slug)} className={rowLinkClasses}>
-                {schoolClass.name}
-              </Link>
-            </Td>
-            <NumTd>{schoolClass.subjectCount}</NumTd>
-          </Tr>
-        ))}
-      </tbody>
-    </DataTable>
-  );
-}
-
-const dateFormat = new Intl.DateTimeFormat("en", { dateStyle: "medium" });
+const dateFormat = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
 
 async function Recent() {
   const rows = await listRecentResources(8);
-  const items = rows.flatMap((row) => {
-    const path = subjectPathOf(row);
-    return path ? [{ row, href: resourceHref(path, row.slug) }] : [];
+  const items = rows.flatMap((item) => {
+    const path = subjectPathOf(item);
+    return path ? [{ item, href: resourceHref(path, item.slug) }] : [];
   });
   if (items.length === 0) {
     return <EmptyState title="Nothing published yet" description="New papers and notes will appear here." />;
   }
 
   return (
-    <DataTable minWidth={640}>
+    <DataTable minWidth={560}>
       <thead>
         <tr>
           <Th>Title</Th>
-          <Th className="hidden md:table-cell">Subject</Th>
-          <Th>Kind</Th>
-          <NumTh className="w-32">Added</NumTh>
+          <Th className="hidden md:table-cell">Where</Th>
+          <Th className="w-16">Kind</Th>
+          <NumTh className="w-28">Added</NumTh>
         </tr>
       </thead>
       <tbody>
-        {items.map(({ row, href }) => {
-          const parent = row.university
-            ? [row.university.shortName, row.program?.shortName ?? row.program?.name]
-            : [row.schoolClass?.name];
-          const context = [
-            ...parent,
-            row.program && row.subject.term !== null ? termLabel(row.program.termSystem, row.subject.term) : null,
-            row.subject.name,
-          ].filter(Boolean);
-          return (
-            <Tr key={row.id}>
-              <Td className="max-w-72">
-                <Link href={href} className={rowLinkClasses}>
-                  <span className="block truncate">{row.title}</span>
-                </Link>
-              </Td>
-              <Td className="hidden max-w-80 text-ink-muted md:table-cell">
-                <span className="block truncate">{context.join(" · ")}</span>
-              </Td>
-              <Td>
-                <Badge>{row.kind === "note" ? "Note" : "Paper"}</Badge>
-              </Td>
-              <NumTd className="whitespace-nowrap">
-                {row.publishedAt ? (
-                  <time dateTime={row.publishedAt.toISOString()}>{dateFormat.format(row.publishedAt)}</time>
-                ) : (
-                  "—"
-                )}
-              </NumTd>
-            </Tr>
-          );
-        })}
+        {items.map(({ item, href }) => (
+          <Tr key={item.id}>
+            <Td className="max-w-72">
+              <Link href={href} className={rowLinkClasses}>
+                <span className="block truncate">
+                  {item.subject.name} <span className="font-normal text-ink-muted">· {item.title}</span>
+                </span>
+              </Link>
+            </Td>
+            <Td className="hidden max-w-60 text-ink-muted md:table-cell">
+              <span className="block truncate">{placeOf(item)}</span>
+            </Td>
+            <Td>
+              <Badge tone={item.kind === "note" ? "accent" : "neutral"}>{item.kind === "note" ? "Note" : "Paper"}</Badge>
+            </Td>
+            <NumTd className="whitespace-nowrap">
+              {item.publishedAt ? <time dateTime={item.publishedAt.toISOString()}>{dateFormat.format(item.publishedAt)}</time> : "—"}
+            </NumTd>
+          </Tr>
+        ))}
       </tbody>
     </DataTable>
   );
