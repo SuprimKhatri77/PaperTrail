@@ -10,21 +10,30 @@ import {
   classesHref,
   classHref,
   programHref,
+  subjectHref,
   termHref,
   universitiesHref,
   universityHref,
 } from "@/lib/catalog/paths";
 import type { TermSystem } from "@/lib/db/schema";
-import { termLabel } from "@/lib/catalog/terms";
+import { termLabel, termSlug } from "@/lib/catalog/terms";
 import { cn } from "@/lib/utils";
 
+type TreeSubject = { slug: string; name: string; term: number | null };
 export type TreeUniversity = {
   slug: string;
   name: string;
   shortName: string | null;
-  programs: { slug: string; name: string; shortName: string | null; termSystem: TermSystem; termCount: number }[];
+  programs: {
+    slug: string;
+    name: string;
+    shortName: string | null;
+    termSystem: TermSystem;
+    termCount: number;
+    subjects: TreeSubject[];
+  }[];
 };
-export type TreeClass = { slug: string; name: string };
+export type TreeClass = { slug: string; name: string; subjects: TreeSubject[] };
 
 const itemClasses =
   "flex h-8 min-w-0 flex-1 items-center gap-2 px-2 text-[13px] transition-colors duration-100";
@@ -85,7 +94,7 @@ export function CatalogTreeView({
   const toggle = (key: string, auto: boolean) => setToggled((state) => ({ ...state, [key]: !isOpen(key, auto) }));
 
   return (
-    <div className="grid gap-5">
+    <div className="grid grid-cols-1 gap-5">
       {universities.length > 0 ? (
         <Group label="Universities" href={universitiesHref} active={pathname === universitiesHref}>
           {universities.map((university) => {
@@ -117,13 +126,49 @@ export function CatalogTreeView({
                       {Array.from({ length: program.termCount }, (_, index) => {
                         const term = index + 1;
                         const termPath = termHref(university.slug, program.slug, program.termSystem, term);
+                        const label = termLabel(program.termSystem, term);
+                        const termSubjects = program.subjects.filter((subject) => subject.term === term);
+                        if (termSubjects.length === 0) {
+                          // Lined up with sibling terms that have a toggle.
+                          return (
+                            <Leaf
+                              key={term}
+                              href={termPath}
+                              label={label}
+                              active={pathname === termPath}
+                              inset={program.subjects.length > 0}
+                            />
+                          );
+                        }
+                        const termKey = `t:${university.slug}/${program.slug}/${term}`;
+                        const termAuto = within(termPath);
                         return (
-                          <Leaf
+                          <Node
                             key={term}
                             href={termPath}
-                            label={termLabel(program.termSystem, term)}
-                            active={within(termPath)}
-                          />
+                            label={label}
+                            active={pathname === termPath}
+                            open={isOpen(termKey, termAuto)}
+                            onToggle={() => toggle(termKey, termAuto)}
+                          >
+                            {termSubjects.map((subject) => {
+                              const subjectPath = subjectHref({
+                                kind: "program",
+                                university: university.slug,
+                                program: program.slug,
+                                term: termSlug(program.termSystem, term),
+                                subject: subject.slug,
+                              });
+                              return (
+                                <Leaf
+                                  key={subject.slug}
+                                  href={subjectPath}
+                                  label={subject.name}
+                                  active={within(subjectPath)}
+                                />
+                              );
+                            })}
+                          </Node>
                         );
                       })}
                     </Node>
@@ -138,7 +183,28 @@ export function CatalogTreeView({
         <Group label="School" href={classesHref} active={pathname === classesHref}>
           {classes.map((schoolClass) => {
             const href = classHref(schoolClass.slug);
-            return <Leaf key={schoolClass.slug} href={href} label={schoolClass.name} active={within(href)} inset />;
+            if (schoolClass.subjects.length === 0) {
+              return <Leaf key={schoolClass.slug} href={href} label={schoolClass.name} active={within(href)} inset />;
+            }
+            const key = `c:${schoolClass.slug}`;
+            const auto = within(href);
+            return (
+              <Node
+                key={schoolClass.slug}
+                href={href}
+                label={schoolClass.name}
+                active={pathname === href}
+                open={isOpen(key, auto)}
+                onToggle={() => toggle(key, auto)}
+              >
+                {schoolClass.subjects.map((subject) => {
+                  const subjectPath = subjectHref({ kind: "class", schoolClass: schoolClass.slug, subject: subject.slug });
+                  return (
+                    <Leaf key={subject.slug} href={subjectPath} label={subject.name} active={within(subjectPath)} />
+                  );
+                })}
+              </Node>
+            );
           })}
         </Group>
       ) : null}
@@ -173,7 +239,7 @@ function Group({
           All
         </Link>
       </div>
-      <ul className="grid gap-px">{children}</ul>
+      <ul className="grid grid-cols-1 gap-px">{children}</ul>
     </div>
   );
 }
@@ -218,7 +284,7 @@ function Node({
           <span className="truncate">{label}</span>
         </Link>
       </div>
-      {open ? <ul className="lp-tree ml-3 grid animate-[rise_200ms_var(--ease-out)] gap-px [--tree-mid:1rem]">{children}</ul> : null}
+      {open ? <ul className="lp-tree ml-3 grid grid-cols-1 animate-[rise_200ms_var(--ease-out)] gap-px [--tree-mid:1rem]">{children}</ul> : null}
     </li>
   );
 }
@@ -233,7 +299,9 @@ function Leaf({ href, label, active, inset = false }: { href: string; label: str
         aria-current={active ? "page" : undefined}
         className={cn(itemClasses, active ? current : idle)}
       >
-        <span className="truncate">{label}</span>
+        <span className="truncate" title={label}>
+          {label}
+        </span>
       </Link>
     </li>
   );
