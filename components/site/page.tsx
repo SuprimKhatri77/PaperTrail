@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 import { Breadcrumbs, type Crumb } from "@/components/ui/breadcrumbs";
 import { cn } from "@/lib/utils";
+import { breadcrumbJsonLd, JsonLd } from "./json-ld";
 
 /** Content width and gutters shared by every public page. */
 export function SitePage({ className, children }: { className?: string; children: ReactNode }) {
@@ -32,7 +33,12 @@ export function PageHeading({
 }) {
   return (
     <header className="mb-10 animate-rise">
-      {crumbs ? <Breadcrumbs items={crumbs} className="mb-6" /> : null}
+      {crumbs ? (
+        <>
+          <Breadcrumbs items={crumbs} className="mb-6" />
+          <JsonLd data={breadcrumbJsonLd(crumbs)} />
+        </>
+      ) : null}
       <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
           {eyebrow ? <p className="mb-2 font-mono text-xs text-ink-muted">{eyebrow}</p> : null}
