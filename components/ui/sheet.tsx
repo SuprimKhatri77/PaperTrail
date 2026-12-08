@@ -1,0 +1,54 @@
+"use client";
+
+import { X } from "@phosphor-icons/react";
+import { Dialog } from "radix-ui";
+import type { ReactNode } from "react";
+
+/**
+ * Side panel that slides in from the right over the page ("peek"), for
+ * looking at one row of a table without leaving it.
+ */
+export function Sheet({
+  open,
+  onOpenChange,
+  title,
+  description,
+  actions,
+  children,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  title: ReactNode;
+  description?: ReactNode;
+  /** Buttons in the panel header, left of the close button. */
+  actions?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-50 animate-fade bg-black/20 dark:bg-black/50" />
+        <Dialog.Content className="fixed inset-y-0 right-0 z-50 flex w-full max-w-[min(56rem,100vw)] flex-col border-l border-line bg-paper shadow-float outline-none data-[state=open]:animate-[sheet-in_220ms_var(--ease-out)] sm:w-[85vw]">
+          <div className="flex h-12 shrink-0 items-center gap-2 border-b border-line pr-2 pl-4">
+            <div className="min-w-0 flex-1">
+              <Dialog.Title className="truncate text-sm font-semibold">{title}</Dialog.Title>
+              {description ? (
+                <Dialog.Description className="truncate text-xs text-ink-muted">{description}</Dialog.Description>
+              ) : (
+                <Dialog.Description className="sr-only">Details</Dialog.Description>
+              )}
+            </div>
+            {actions ? <div className="flex shrink-0 items-center gap-1">{actions}</div> : null}
+            <Dialog.Close
+              aria-label="Close"
+              className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-sunken hover:text-ink"
+            >
+              <X size={16} />
+            </Dialog.Close>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}

@@ -6,11 +6,12 @@ import { Command } from "cmdk";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { Dialog } from "radix-ui";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 
 import { Kbd } from "@/components/ui/kbd";
 import { Spinner } from "@/components/ui/spinner";
 import type { SearchHits } from "@/lib/catalog/search-results";
+import { cn } from "@/lib/utils";
 
 const examples = ["bca semester 1", "microprocessor", "2024 fall"];
 
@@ -40,13 +41,15 @@ function plural(value: number, one: string, many: string) {
   return `${value} ${value === 1 ? one : many}`;
 }
 
+const PaletteContext = createContext<(() => void) | null>(null);
+
 /**
- * Header trigger for the command palette. A real link to /search so it works
- * without JavaScript; with JavaScript it opens the palette instead. Also
- * registers the global shortcuts (Cmd/Ctrl+K and "/").
+ * Mounts the command palette once for the app and registers the global
+ * shortcuts (Cmd/Ctrl+K and "/"). Search buttons inside open it.
  */
-export function SearchButton() {
+export function PaletteProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
+  const openPalette = useCallback(() => setOpen(true), []);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -72,26 +75,39 @@ export function SearchButton() {
   }, []);
 
   return (
-    <>
-      <a
-        href="/search"
-        aria-label="Search papers and notes"
-        aria-keyshortcuts="Control+K Meta+K"
-        onClick={(event) => {
-          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
-          event.preventDefault();
-          setOpen(true);
-        }}
-        className="ml-auto inline-flex h-8 items-center gap-2 rounded-md border border-line bg-surface px-2 text-sm text-ink-muted transition-colors hover:border-line-strong hover:text-ink sm:w-56 sm:px-2.5"
-      >
-        <MagnifyingGlass size={15} aria-hidden />
-        <span className="hidden sm:inline">Search</span>
-        <span className="ml-auto hidden sm:inline-flex">
-          <Kbd>⌘K</Kbd>
-        </span>
-      </a>
+    <PaletteContext.Provider value={openPalette}>
+      {children}
       {open ? <Palette open={open} onOpenChange={setOpen} /> : null}
-    </>
+    </PaletteContext.Provider>
+  );
+}
+
+/**
+ * Opens the palette. A real link to /search, so it works without JavaScript
+ * (or outside a PaletteProvider).
+ */
+export function SearchButton({ className }: { className?: string }) {
+  const openPalette = useContext(PaletteContext);
+  return (
+    <a
+      href="/search"
+      aria-label="Search papers and notes"
+      aria-keyshortcuts="Control+K Meta+K"
+      onClick={(event) => {
+        if (!openPalette) return;
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+        event.preventDefault();
+        openPalette();
+      }}
+      className={cn(
+        "flex h-8 items-center gap-2 rounded-md border border-line bg-surface-raised px-2 text-[13px] text-ink-muted shadow-sm transition-colors hover:bg-sunken hover:text-ink",
+        className,
+      )}
+    >
+      <MagnifyingGlass size={14} aria-hidden />
+      <span>Search</span>
+      <Kbd className="ml-auto">⌘K</Kbd>
+    </a>
   );
 }
 
