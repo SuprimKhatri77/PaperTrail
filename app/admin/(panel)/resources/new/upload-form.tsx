@@ -20,7 +20,8 @@ function fileId(file: File) {
 
 export function UploadForm({ initialSubjectId }: { initialSubjectId?: string }) {
   const router = useRouter();
-  const [subjectId, setSubjectId] = useState("");
+  // The server checks the subject exists; an unknown id just fails with a message.
+  const [subjectId, setSubjectId] = useState(initialSubjectId ?? "");
   const [files, setFiles] = useState<File[]>([]);
   const [publish, setPublish] = useState(true);
   const [progress, setProgress] = useState<number | null>(null);
@@ -138,7 +139,7 @@ export function UploadForm({ initialSubjectId }: { initialSubjectId?: string }) 
 function Step({ number, title, children }: { number: number; title: string; children: React.ReactNode }) {
   return (
     <section className="grid gap-4 md:grid-cols-[200px_1fr] md:gap-10">
-      <h2 className="flex items-center gap-2.5 text-[15px] font-medium">
+      <h2 className="flex items-center gap-2.5 self-start text-[15px] font-medium">
         <span className="flex size-6 items-center justify-center rounded-full border border-line-strong font-mono text-xs text-ink-soft">
           {number}
         </span>

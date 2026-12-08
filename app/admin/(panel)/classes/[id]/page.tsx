@@ -1,3 +1,4 @@
+import type { Route } from "next";
 import { Plus } from "@phosphor-icons/react/ssr";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -45,7 +46,7 @@ async function ClassDetail({ params }: { params: Promise<{ id: string }> }) {
           <h2 id="subjects-heading" className="text-[15px] font-medium">
             Subjects
           </h2>
-          <ButtonLink href={`/admin/classes/${schoolClass.id}/subjects/new` as "/admin"} variant="secondary" size="sm">
+          <ButtonLink href={`/admin/classes/${schoolClass.id}/subjects/new` as Route} variant="secondary" size="sm">
             <Plus size={14} aria-hidden />
             Add subject
           </ButtonLink>

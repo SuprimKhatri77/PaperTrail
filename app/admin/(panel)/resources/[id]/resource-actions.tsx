@@ -1,5 +1,6 @@
 "use client";
 
+import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
@@ -29,7 +30,7 @@ export function ResourceActions({
         title="Delete this paper or note?"
         description="Its files are removed from storage too. This cannot be undone."
         action={() => deleteResource({ id })}
-        onDeleted={() => router.replace(`/admin/subjects/${subjectId}` as "/admin")}
+        onDeleted={() => router.replace(`/admin/subjects/${subjectId}` as Route)}
       />
       <Button
         variant={status === "published" ? "secondary" : "primary"}

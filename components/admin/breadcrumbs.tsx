@@ -1,3 +1,4 @@
+import type { Route } from "next";
 import { CaretRight } from "@phosphor-icons/react/ssr";
 import Link from "next/link";
 
@@ -11,7 +12,7 @@ export function Breadcrumbs({ items }: { items: Crumb[] }) {
           <li key={`${item.label}-${index}`} className="inline-flex items-center gap-1.5">
             {index > 0 ? <CaretRight size={11} aria-hidden /> : null}
             {item.href ? (
-              <Link href={item.href as "/admin"} className="transition-colors hover:text-ink">
+              <Link href={item.href as Route} className="transition-colors hover:text-ink">
                 {item.label}
               </Link>
             ) : (

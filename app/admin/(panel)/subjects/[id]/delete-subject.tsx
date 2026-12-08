@@ -1,5 +1,6 @@
 "use client";
 
+import type { Route } from "next";
 import { useRouter } from "next/navigation";
 
 import { ConfirmDelete } from "@/components/admin/confirm-delete";
@@ -12,7 +13,7 @@ export function DeleteSubject({ id, name, backHref }: { id: string; name: string
       title={`Delete ${name}?`}
       description="This removes the subject. It only works once its papers and notes are deleted, so nothing is lost by accident."
       action={() => deleteSubject({ id })}
-      onDeleted={() => router.replace(backHref as "/admin")}
+      onDeleted={() => router.replace(backHref as Route)}
     />
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import type { Route } from "next";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -32,7 +33,7 @@ export function AdminNavLinks({
             return (
               <Link
                 key={item.href}
-                href={item.href as "/admin"}
+                href={item.href as Route}
                 onClick={onNavigate}
                 aria-current={active ? "page" : undefined}
                 className={cn(

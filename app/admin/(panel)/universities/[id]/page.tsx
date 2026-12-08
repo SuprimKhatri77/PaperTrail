@@ -1,3 +1,4 @@
+import type { Route } from "next";
 import { Plus } from "@phosphor-icons/react/ssr";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -46,7 +47,7 @@ async function UniversityDetail({ params }: { params: Promise<{ id: string }> })
           <h2 id="programs-heading" className="text-[15px] font-medium">
             Programs
           </h2>
-          <ButtonLink href={`/admin/universities/${university.id}/programs/new` as "/admin"} variant="secondary" size="sm">
+          <ButtonLink href={`/admin/universities/${university.id}/programs/new` as Route} variant="secondary" size="sm">
             <Plus size={14} aria-hidden />
             Add program
           </ButtonLink>

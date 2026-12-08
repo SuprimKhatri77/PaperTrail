@@ -1,10 +1,17 @@
-import type { Metadata } from "next";
+import { Plus } from "@phosphor-icons/react/ssr";
+import type { Metadata, Route } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { Breadcrumbs, type Crumb } from "@/components/admin/breadcrumbs";
+import { DataTable, EmptyState, Td, Th, Tr } from "@/components/admin/data-table";
 import { AdminPage, PageHeaderSkeleton } from "@/components/admin/page-header";
+import { StatusBadge } from "@/components/admin/resources/status-badge";
+import { ButtonLink } from "@/components/ui/button";
 import { getSubjectForAdmin } from "@/lib/admin/queries";
+import { listResourcesForAdmin } from "@/lib/admin/resource-queries";
+import { resourceKindLabel } from "@/lib/catalog/resources";
 import { requireAdmin } from "@/lib/auth/session";
 import { termLabel } from "@/lib/catalog/terms";
 import { SubjectForm, type SubjectParent } from "../subject-form";
@@ -26,7 +33,10 @@ async function SubjectDetail({ params }: { params: Promise<{ id: string }> }) {
   await requireAdmin();
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const subject = await getSubjectForAdmin(id);
+  const [subject, items] = await Promise.all([
+    getSubjectForAdmin(id),
+    listResourcesForAdmin({ subjectId: id }),
+  ]);
   if (!subject) notFound();
 
   const { parent } = subject;
@@ -71,6 +81,54 @@ async function SubjectDetail({ params }: { params: Promise<{ id: string }> }) {
       </div>
 
       <div className="grid gap-12">
+        <section aria-labelledby="resources-heading">
+          <div className="mb-3 flex items-center justify-between gap-4">
+            <h2 id="resources-heading" className="text-[15px] font-medium">
+              Papers and notes
+            </h2>
+            <ButtonLink href={`/admin/resources/new?subject=${subject.id}` as Route} size="sm">
+              <Plus size={14} aria-hidden />
+              Upload
+            </ButtonLink>
+          </div>
+          {items.length === 0 ? (
+            <EmptyState
+              title="Nothing uploaded yet"
+              description="Upload past question papers by year, or notes for the whole subject or one unit."
+            />
+          ) : (
+            <DataTable>
+              <thead>
+                <tr>
+                  <Th>Title</Th>
+                  <Th>Type</Th>
+                  <Th>Status</Th>
+                  <Th className="text-right">Files</Th>
+                </tr>
+              </thead>
+              <tbody>
+                {items.map((item) => (
+                  <Tr key={item.id}>
+                    <Td>
+                      <Link
+                        href={`/admin/resources/${item.id}`}
+                        className="font-medium after:absolute after:inset-0 after:content-['']"
+                      >
+                        {item.title}
+                      </Link>
+                    </Td>
+                    <Td className="text-ink-soft">{resourceKindLabel[item.kind]}</Td>
+                    <Td>
+                      <StatusBadge status={item.status} />
+                    </Td>
+                    <Td className="text-right font-mono tabular text-ink-soft">{item.fileCount}</Td>
+                  </Tr>
+                ))}
+              </tbody>
+            </DataTable>
+          )}
+        </section>
+
         <section aria-labelledby="details-heading">
           <h2 id="details-heading" className="mb-4 text-[15px] font-medium">
             Details

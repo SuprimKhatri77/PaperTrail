@@ -1,3 +1,4 @@
+import type { Route } from "next";
 import { Plus } from "@phosphor-icons/react/ssr";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -59,7 +60,7 @@ async function ProgramDetail({ params }: { params: Promise<{ id: string }> }) {
               <div key={term} className="rounded-lg border border-line bg-surface-raised shadow-sm">
                 <div className="flex items-center justify-between gap-4 border-b border-line bg-paper px-4 py-2 rounded-t-lg">
                   <h3 className="text-[13px] font-medium text-ink-soft">{termLabel(program.termSystem, term)}</h3>
-                  <ButtonLink href={`/admin/programs/${program.id}/subjects/new?term=${term}` as "/admin"} variant="ghost" size="sm">
+                  <ButtonLink href={`/admin/programs/${program.id}/subjects/new?term=${term}` as Route} variant="ghost" size="sm">
                     <Plus size={14} aria-hidden />
                     Add subject
                   </ButtonLink>

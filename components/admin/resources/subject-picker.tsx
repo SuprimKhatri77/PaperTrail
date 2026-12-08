@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
 import { Field } from "@/components/ui/field";
 import { Select } from "@/components/ui/select";
@@ -32,51 +32,6 @@ export function SubjectPicker({
 }) {
   const tree = useQuery({ queryKey: ["admin", "catalog-tree"], queryFn: fetchTree });
 
-  const [track, setTrack] = useState<Track>("university");
-  const [universityId, setUniversityId] = useState("");
-  const [programId, setProgramId] = useState("");
-  const [term, setTerm] = useState("");
-  const [classId, setClassId] = useState("");
-  const [subjectId, setSubjectId] = useState("");
-  const [initialised, setInitialised] = useState(false);
-
-  // Pre-select the path to an initial subject once the tree has loaded.
-  useEffect(() => {
-    if (initialised || !tree.data) return;
-    setInitialised(true);
-    const subject = tree.data.subjects.find((item) => item.id === initialSubjectId);
-    if (!subject) return;
-    if (subject.classId) {
-      setTrack("school");
-      setClassId(subject.classId);
-    } else if (subject.programId) {
-      const university = tree.data.universities.find((item) =>
-        item.programs.some((program) => program.id === subject.programId),
-      );
-      setUniversityId(university?.id ?? "");
-      setProgramId(subject.programId);
-      setTerm(String(subject.term ?? ""));
-    }
-    setSubjectId(subject.id);
-    onChange(subject.id);
-  }, [tree.data, initialSubjectId, initialised, onChange]);
-
-  const university = tree.data?.universities.find((item) => item.id === universityId);
-  const program = university?.programs.find((item) => item.id === programId);
-
-  const subjectOptions = useMemo(() => {
-    if (!tree.data) return [];
-    if (track === "school") return tree.data.subjects.filter((item) => item.classId === classId && classId);
-    return tree.data.subjects.filter(
-      (item) => item.programId === programId && programId && String(item.term) === term,
-    );
-  }, [tree.data, track, classId, programId, term]);
-
-  function choose(next: string) {
-    setSubjectId(next);
-    onChange(next);
-  }
-
   if (tree.isPending) {
     return (
       <div className="grid gap-3" aria-busy>
@@ -95,6 +50,61 @@ export function SubjectPicker({
         Could not load universities and classes. Reload the page to try again.
       </p>
     );
+  }
+  return <PickerFields tree={tree.data} initialSubjectId={initialSubjectId} onChange={onChange} error={error} />;
+}
+
+/** The path (track, university, program, term, class) leading to a subject. */
+function initialPath(tree: CatalogTree, subjectId: string | undefined) {
+  const empty = { track: "university" as Track, universityId: "", programId: "", term: "", classId: "", subjectId: "" };
+  const subject = tree.subjects.find((item) => item.id === subjectId);
+  if (!subject) return empty;
+  if (subject.classId) return { ...empty, track: "school" as Track, classId: subject.classId, subjectId: subject.id };
+  const university = tree.universities.find((item) =>
+    item.programs.some((program) => program.id === subject.programId),
+  );
+  return {
+    ...empty,
+    universityId: university?.id ?? "",
+    programId: subject.programId ?? "",
+    term: String(subject.term ?? ""),
+    subjectId: subject.id,
+  };
+}
+
+function PickerFields({
+  tree,
+  initialSubjectId,
+  onChange,
+  error,
+}: {
+  tree: CatalogTree;
+  initialSubjectId?: string;
+  onChange: (subjectId: string) => void;
+  error?: string;
+}) {
+  // Mounted once the tree has loaded, so the initial path is derived directly.
+  const [initial] = useState(() => initialPath(tree, initialSubjectId));
+  const [track, setTrack] = useState<Track>(initial.track);
+  const [universityId, setUniversityId] = useState(initial.universityId);
+  const [programId, setProgramId] = useState(initial.programId);
+  const [term, setTerm] = useState(initial.term);
+  const [classId, setClassId] = useState(initial.classId);
+  const [subjectId, setSubjectId] = useState(initial.subjectId);
+
+  const university = tree.universities.find((item) => item.id === universityId);
+  const program = university?.programs.find((item) => item.id === programId);
+
+  const subjectOptions = useMemo(() => {
+    if (track === "school") return tree.subjects.filter((item) => classId && item.classId === classId);
+    return tree.subjects.filter(
+      (item) => programId && item.programId === programId && String(item.term) === term,
+    );
+  }, [tree, track, classId, programId, term]);
+
+  function choose(next: string) {
+    setSubjectId(next);
+    onChange(next);
   }
 
   return (
@@ -134,7 +144,7 @@ export function SubjectPicker({
               }}
             >
               <option value="">Choose a university</option>
-              {tree.data.universities.map((item) => (
+              {tree.universities.map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.name}
                 </option>
@@ -194,7 +204,7 @@ export function SubjectPicker({
               }}
             >
               <option value="">Choose a class</option>
-              {tree.data.classes.map((item) => (
+              {tree.classes.map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.name}
                 </option>
