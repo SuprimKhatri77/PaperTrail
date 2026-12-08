@@ -301,48 +301,54 @@ export default async function LandingPage() {
               </dl>
             </RailSection>
             <RailSection title="Most viewed" link={{ href: "/papers?sort=views" as Route, label: "View all" }}>
-              <ul className="grid gap-3">
-                {dashboard.topViewed.slice(0, 4).map((row) => {
-                  const path = subjectPathOf(row);
-                  return path ? (
-                    <li key={row.id}>
-                      <Link href={resourceHref(path, row.slug)} className="block text-[13px] leading-snug text-ink-soft hover:text-ink">
-                        {row.subject.name} · {row.title}
-                      </Link>
-                      <Mono>{formatCompact(row.viewCount)} views</Mono>
-                    </li>
-                  ) : null;
-                })}
-              </ul>
+              <HoverGlide items="li" pad={6}>
+                <ul className="grid gap-3">
+                  {dashboard.topViewed.slice(0, 4).map((row) => {
+                    const path = subjectPathOf(row);
+                    return path ? (
+                      <li key={row.id}>
+                        <Link href={resourceHref(path, row.slug)} className="block text-[13px] leading-snug text-ink-soft hover:text-ink">
+                          {row.subject.name} · {row.title}
+                        </Link>
+                        <Mono>{formatCompact(row.viewCount)} views</Mono>
+                      </li>
+                    ) : null;
+                  })}
+                </ul>
+              </HoverGlide>
             </RailSection>
             <RailSection title="Recently added" link={{ href: papersHref, label: "View all" }}>
-              <ul className="grid gap-3">
-                {recent.map((row) => {
-                  const path = subjectPathOf(row);
-                  return path ? (
-                    <li key={row.id}>
-                      <Link href={resourceHref(path, row.slug)} className="block text-[13px] leading-snug text-ink-soft hover:text-ink">
-                        {row.subject.name} · {row.title}
-                      </Link>
-                      <Mono>
-                        {row.publishedAt ? shortDate.format(row.publishedAt) : "—"} · {placeOf(row)}
-                      </Mono>
-                    </li>
-                  ) : null;
-                })}
-              </ul>
+              <HoverGlide items="li" pad={6}>
+                <ul className="grid gap-3">
+                  {recent.map((row) => {
+                    const path = subjectPathOf(row);
+                    return path ? (
+                      <li key={row.id}>
+                        <Link href={resourceHref(path, row.slug)} className="block text-[13px] leading-snug text-ink-soft hover:text-ink">
+                          {row.subject.name} · {row.title}
+                        </Link>
+                        <Mono>
+                          {row.publishedAt ? shortDate.format(row.publishedAt) : "—"} · {placeOf(row)}
+                        </Mono>
+                      </li>
+                    ) : null;
+                  })}
+                </ul>
+              </HoverGlide>
             </RailSection>
             <RailSection title="Universities" link={{ href: "/universities" as Route, label: "View all" }}>
-              <ul className="grid gap-1.5">
-                {universityTotals.map(({ university, totals: place }) => (
-                  <li key={university.id} className="flex items-baseline justify-between gap-2 text-[13px]">
-                    <Link href={universityHref(university.slug)} className="truncate text-ink-soft hover:text-ink">
-                      {university.name}
-                    </Link>
-                    <span className="tabular shrink-0 font-mono text-[11px] text-ink-muted">{place.papers + place.notes}</span>
-                  </li>
-                ))}
-              </ul>
+              <HoverGlide items="li" pad={6}>
+                <ul className="grid gap-1.5">
+                  {universityTotals.map(({ university, totals: place }) => (
+                    <li key={university.id} className="flex items-baseline justify-between gap-2 text-[13px]">
+                      <Link href={universityHref(university.slug)} className="truncate text-ink-soft hover:text-ink">
+                        {university.name}
+                      </Link>
+                      <span className="tabular shrink-0 font-mono text-[11px] text-ink-muted">{place.papers + place.notes}</span>
+                    </li>
+                  ))}
+                </ul>
+              </HoverGlide>
             </RailSection>
           </div>
         </aside>
