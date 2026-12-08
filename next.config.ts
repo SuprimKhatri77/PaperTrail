@@ -1,12 +1,14 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
   experimental: {
     agentFeedback: true,
+    optimizePackageImports: ["@phosphor-icons/react"],
   },
   cacheComponents: true,
   partialPrefetching: true,
+  poweredByHeader: false,
+  typedRoutes: true,
   turbopack: {
     rules: {
       "*.css": {

@@ -1,36 +1,54 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# PaperTrail
 
-## Getting Started
+Past-year question papers and notes for university and school students,
+organised by university → program → semester/year → subject, or class → subject.
 
-First, run the development server:
+## Stack
+
+Next.js 16 (App Router, Cache Components) · React 19 · TypeScript · Tailwind CSS 4 ·
+Drizzle ORM + Postgres · Upstash Redis · TanStack Query · Bun
+
+## Local development
+
+Requirements: [Bun](https://bun.sh) and Docker.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+bun install
+cp .env.example .env.local      # local defaults match docker-compose.yml
+bun run services:up             # Postgres, Redis (+ REST proxy), Mailpit
+bun run db:migrate
+bun run dev                     # http://localhost:3010
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Local services use offset ports so they can run next to other projects:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Service | URL |
+| --- | --- |
+| App | http://localhost:3010 |
+| Postgres | `localhost:5433` (user, password, db: `papertrail`) |
+| Redis REST proxy (Upstash API) | http://localhost:8079 |
+| Mailpit inbox | http://localhost:8026 |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Scripts
 
-## Learn More
+| Script | What it does |
+| --- | --- |
+| `bun run dev` | Dev server on port 3010 |
+| `bun run build` / `bun run start` | Production build and server |
+| `bun run lint` | ESLint |
+| `bun run typecheck` | Route types + `tsc --noEmit` |
+| `bun run test` | Unit tests (Bun test runner) |
+| `bun run db:generate` | Create a migration from schema changes |
+| `bun run db:migrate` | Apply migrations |
+| `bun run db:studio` | Drizzle Studio |
+| `bun run services:up` / `services:down` | Start or stop Docker services |
 
-To learn more about Next.js, take a look at the following resources:
+## Project layout
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```
+app/              routes ((site) = public pages)
+components/       shared UI (components/ui = primitives)
+lib/              env, database, redis, helpers
+lib/db/schema/    Drizzle tables
+drizzle/          generated migrations
+```
