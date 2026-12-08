@@ -1,11 +1,15 @@
 import type { Icon } from "@phosphor-icons/react";
-import { Buildings, Chalkboard, SquaresFour, UserCircle } from "@phosphor-icons/react/ssr";
+import { Buildings, Chalkboard, Files, SquaresFour, UserCircle } from "@phosphor-icons/react/ssr";
 
 export type AdminNavItem = { href: string; label: string; icon: Icon; exact?: boolean };
 export type AdminNavGroup = { label?: string; items: AdminNavItem[] };
 
 export const adminNav: AdminNavGroup[] = [
   { items: [{ href: "/admin", label: "Overview", icon: SquaresFour, exact: true }] },
+  {
+    label: "Content",
+    items: [{ href: "/admin/resources", label: "Papers and notes", icon: Files }],
+  },
   {
     label: "Catalog",
     items: [

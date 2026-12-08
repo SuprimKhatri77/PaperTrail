@@ -30,6 +30,9 @@ const serverSchema = z.object({
   /** When set, mail goes through Resend; otherwise through SMTP_URL (Mailpit locally). */
   RESEND_API_KEY: z.string().min(1).optional(),
   SMTP_URL: z.url().default("smtp://localhost:1026"),
+
+  /** UploadThing app token; uploads are disabled without it. */
+  UPLOADTHING_TOKEN: z.string().min(1).optional(),
 });
 
 export type ServerEnv = z.infer<typeof serverSchema>;

@@ -1,4 +1,5 @@
 import { relations, sql } from "drizzle-orm";
+import { user } from "./auth";
 import {
   check,
   index,
@@ -266,3 +267,24 @@ export type ResourceFile = typeof resourceFiles.$inferSelect;
 export type ProgramLevel = (typeof programLevel.enumValues)[number];
 export type TermSystem = (typeof termSystem.enumValues)[number];
 export type ResourceKind = (typeof resourceKind.enumValues)[number];
+
+/**
+ * Files uploaded to storage that are not attached to a resource yet.
+ * Written by the UploadThing completion callback (server side), so a
+ * resource can only be created from keys an admin really uploaded.
+ */
+export const pendingUploads = pgTable(
+  "pending_uploads",
+  {
+    storageKey: text().primaryKey(),
+    url: text().notNull(),
+    name: text().notNull(),
+    mimeType: text().notNull(),
+    sizeBytes: integer().notNull(),
+    uploadedBy: uuid()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("pending_uploads_uploaded_by_idx").on(t.uploadedBy, t.createdAt)],
+);
