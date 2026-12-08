@@ -129,14 +129,30 @@ function Palette({ open, onOpenChange }: { open: boolean; onOpenChange: (open: b
   const noResults = hasQuery && !pending && !error && !subjects.length && !resources.length;
   const searchHref = `/search?q=${encodeURIComponent(typed)}`;
 
+  // Highlight the top result when results change, not the "Search for" row
+  // that was the only item while the request was in flight.
+  const firstValue = subjects[0]
+    ? `subject-${subjects[0].id}`
+    : resources[0]
+      ? `resource-${resources[0].id}`
+      : "search-all";
+  const [selected, setSelected] = useState(firstValue);
+  const [selectedFor, setSelectedFor] = useState(firstValue);
+  if (selectedFor !== firstValue) {
+    setSelectedFor(firstValue);
+    setSelected(firstValue);
+  }
+
   return (
     <Command.Dialog
       open={open}
       onOpenChange={onOpenChange}
       label="Search papers and notes"
       shouldFilter={false}
+      value={selected}
+      onValueChange={setSelected}
       loop
-      overlayClassName="fixed inset-0 z-50 animate-fade bg-ink/20 backdrop-blur-[2px]"
+      overlayClassName="fixed inset-0 z-50 animate-fade bg-black/25 backdrop-blur-[2px] dark:bg-black/50"
       contentClassName="fixed inset-x-4 top-[15vh] z-50 mx-auto w-auto max-w-xl animate-rise overflow-hidden rounded-xl border border-line bg-surface-raised shadow-float focus:outline-none"
     >
       <Dialog.Title className="sr-only">Search papers and notes</Dialog.Title>
