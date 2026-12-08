@@ -19,8 +19,8 @@ import { ShellProvider, useShell } from "./shell-context";
  *
  * Pages render straight into the grid (see components/site/page.tsx): their
  * <main> takes the middle cell and their optional rail the right column, so
- * the footer sits between the two rails. The sidebar is a drawer below lg and
- * collapses on desktop (⌘B).
+ * the footer sits between the two rails. Below lg the sidebar is a drawer.
+ * `site-theme` gives everything inside the landing's palette (globals.css).
  */
 export function AppShell({
   nav,
@@ -36,15 +36,11 @@ export function AppShell({
   return (
     <PaletteProvider>
       <ShellProvider>
-        <div className="flex min-h-dvh flex-col bg-lp-bg text-ink">
+        <div className="site-theme flex min-h-dvh flex-col bg-lp-bg text-ink">
           {nav}
           <div className="mx-auto grid w-full max-w-[1440px] flex-1 grid-rows-[1fr_auto] lg:grid-cols-[auto_minmax(0,1fr)_auto]">
-            <aside
-              aria-label="Library"
-              className="app-sidebar hidden w-60 overflow-clip border-r border-lp-line lg:row-span-2 lg:block"
-            >
-              {/* Fixed width inside, so the content slides out instead of reflowing while the width animates. */}
-              <div className="app-sidebar-inner sticky top-14 flex h-[calc(100dvh-3.5rem)] w-60 flex-col">{sidebar}</div>
+            <aside aria-label="Library" className="hidden w-60 border-r border-lp-line lg:row-span-2 lg:block">
+              <div className="sticky top-14 flex h-[calc(100dvh-3.5rem)] flex-col">{sidebar}</div>
             </aside>
             <SidebarDrawer>{sidebar}</SidebarDrawer>
             {children}

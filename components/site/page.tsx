@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { Corners } from "@/components/landing/frame";
 import { SidebarToggle } from "@/components/shell/sidebar-toggle";
 import { Breadcrumbs, type Crumb } from "@/components/ui/breadcrumbs";
 import { cn } from "@/lib/utils";
@@ -59,12 +60,12 @@ const chromeRow = "flex h-11 shrink-0 items-center border-b border-line";
 /** Breadcrumbs under the site navigation, sticking below it while the page scrolls. */
 export function TopBar({ crumbs, actions }: { crumbs?: Crumb[]; actions?: ReactNode }) {
   return (
-    <header className={cn(chromeRow, "sticky top-14 z-30 gap-2 bg-paper/90 px-3 backdrop-blur-md")}>
+    <header className={cn(chromeRow, "sticky top-14 z-30 gap-2 bg-paper/90 px-3 backdrop-blur-md lg:px-4")}>
       <SidebarToggle />
-      <span aria-hidden className="h-4 w-px shrink-0 bg-line" />
+      <span aria-hidden className="h-4 w-px shrink-0 bg-line lg:hidden" />
       {crumbs && crumbs.length > 0 ? (
         <>
-          <Breadcrumbs items={crumbs} className="ml-1 flex-1" compact />
+          <Breadcrumbs items={crumbs} className="ml-1 flex-1 lg:ml-0" compact />
           <JsonLd data={breadcrumbJsonLd(crumbs)} />
         </>
       ) : (
@@ -75,7 +76,10 @@ export function TopBar({ crumbs, actions }: { crumbs?: Crumb[]; actions?: ReactN
   );
 }
 
-/** Title band under the top bar: badges, a large title and a lede, actions on the right. */
+/**
+ * Title band under the top bar, after the landing's hero: a framed panel with
+ * crop marks on the diagonal hatch. Facts go above the title as dotted text.
+ */
 export function PageTitle({
   title,
   description,
@@ -91,22 +95,22 @@ export function PageTitle({
   className?: string;
 }) {
   return (
-    <div
-      className={cn(
-        "flex flex-wrap items-end justify-between gap-x-6 gap-y-3 border-b border-line px-4 pt-7 pb-5 sm:px-6",
-        className,
-      )}
-    >
-      <div className="min-w-0 animate-[rise_380ms_var(--ease-out)]">
-        {meta ? <div className="mb-3 flex flex-wrap items-center gap-1.5">{meta}</div> : null}
-        <h1 className="text-[1.625rem] leading-[1.15] font-medium tracking-[-0.025em] text-ink sm:text-[2rem]">
-          {title}
-        </h1>
-        {description ? (
-          <p className="mt-2 max-w-2xl text-[15px] leading-relaxed text-ink-soft">{description}</p>
-        ) : null}
+    <div className={cn("lp-hatch border-b border-line px-4 py-6 sm:px-6", className)}>
+      <div className="relative border border-line bg-surface">
+        <Corners />
+        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 px-5 py-5 sm:px-6">
+          <div className="min-w-0 animate-[rise_380ms_var(--ease-out)]">
+            {meta ? <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1.5">{meta}</div> : null}
+            <h1 className="text-[1.625rem] leading-[1.15] font-medium tracking-[-0.025em] text-ink sm:text-[2rem]">
+              {title}
+            </h1>
+            {description ? (
+              <p className="mt-2 max-w-2xl text-[15px] leading-relaxed text-ink-soft">{description}</p>
+            ) : null}
+          </div>
+          {actions ? <div className="flex shrink-0 flex-wrap items-center gap-1.5">{actions}</div> : null}
+        </div>
       </div>
-      {actions ? <div className="flex shrink-0 flex-wrap items-center gap-1.5">{actions}</div> : null}
     </div>
   );
 }
@@ -120,7 +124,7 @@ export function StatStrip({ items }: { items: { label: string; value: ReactNode;
     <dl className="flex overflow-x-auto border-b border-line">
       {items.map((item) => (
         <div key={item.label} className="min-w-28 shrink-0 border-r border-line px-4 py-2.5 last:border-r-0 sm:min-w-36">
-          <dt className="text-xs text-ink-muted">{item.label}</dt>
+          <dt className="font-mono text-[11px] text-ink-muted">{item.label}</dt>
           <dd className="tabular mt-0.5 flex items-baseline gap-1.5 text-base font-semibold text-ink">
             {item.value}
             {item.hint ? <span className="text-xs font-normal text-ink-muted">{item.hint}</span> : null}
@@ -171,13 +175,15 @@ export function SitePageSkeleton({ rail = false, children }: { rail?: boolean; c
       <main className={mainCell} aria-busy>
         <header className={cn(chromeRow, "sticky top-14 z-30 gap-2 bg-paper/90 px-3 backdrop-blur-md")}>
           <SidebarToggle />
-          <span aria-hidden className="h-4 w-px bg-line" />
-          <span className="skeleton ml-1 block h-3 w-48" aria-hidden />
+          <span aria-hidden className="h-4 w-px bg-line lg:hidden" />
+          <span className="skeleton ml-1 block h-3 w-48 lg:ml-0" aria-hidden />
         </header>
         <div className="flex w-full flex-1 flex-col" aria-hidden>
-          <div className="border-b border-line px-4 pt-7 pb-5 sm:px-6">
-            <span className="skeleton block h-4 w-24" />
-            <span className="skeleton mt-4 block h-7 w-72 max-w-full" />
+          <div className="lp-hatch border-b border-line px-4 py-6 sm:px-6">
+            <div className="border border-line bg-surface px-5 py-5 sm:px-6">
+              <span className="skeleton block h-4 w-24" />
+              <span className="skeleton mt-4 block h-7 w-72 max-w-full" />
+            </div>
           </div>
           {children}
         </div>
