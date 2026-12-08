@@ -11,12 +11,15 @@ export function SearchField({
   onChange,
   placeholder,
   label,
+  name,
   className,
 }: {
   value: string;
   onChange: (value: string) => void;
   placeholder: string;
   label: string;
+  /** Form field name, when the box sits in a form. */
+  name?: string;
   className?: string;
 }) {
   return (
@@ -32,6 +35,7 @@ export function SearchField({
       </span>
       <input
         type="search"
+        name={name}
         value={value}
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={(event) => {

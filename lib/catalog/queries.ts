@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, count, desc, eq, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, or, type SQL, sql } from "drizzle-orm";
 import { cacheLife, cacheTag } from "next/cache";
 
 import { db } from "@/lib/db";
@@ -13,6 +13,7 @@ import {
   universities,
 } from "@/lib/db/schema";
 import { CATALOG_TAG } from "./cache";
+import { EXPLORE_PAGE_SIZE, type ExploreFilters } from "./explore";
 import { parseTermSlug } from "./terms";
 
 /*
@@ -401,6 +402,109 @@ export async function listRecentResources(limit = 8) {
     .where(published)
     .orderBy(desc(resources.publishedAt))
     .limit(limit);
+}
+
+/** `%word%` for ILIKE, with the pattern characters in the word escaped. */
+function containsPattern(word: string) {
+  return `%${word.replace(/[\\%_]/g, "\\$&")}%`;
+}
+
+/**
+ * One page of the /papers explorer and the total count for its filters.
+ * Two queries over the same joins (subject → program → university or class),
+ * so rows never multiply.
+ */
+export async function listResourcePage(filters: ExploreFilters) {
+  "use cache: remote";
+  cacheLife("catalog");
+  cacheTag(CATALOG_TAG);
+
+  const conditions: (SQL | undefined)[] = [published];
+  if (filters.kind) conditions.push(eq(resources.kind, filters.kind === "paper" ? "question_paper" : "note"));
+  if (filters.year) conditions.push(eq(resources.year, filters.year));
+  const where = filters.where;
+  if (where?.kind === "university") conditions.push(eq(universities.slug, where.university));
+  if (where?.kind === "program") {
+    conditions.push(eq(universities.slug, where.university), eq(programs.slug, where.program));
+  }
+  if (where?.kind === "class") conditions.push(eq(schoolClasses.slug, where.schoolClass));
+  // Every word has to appear in the title, exam label, subject name or code.
+  for (const word of filters.q.toLowerCase().split(/\s+/).filter(Boolean).slice(0, 8)) {
+    const pattern = containsPattern(word);
+    conditions.push(
+      or(
+        ilike(resources.title, pattern),
+        ilike(resources.examLabel, pattern),
+        ilike(subjects.name, pattern),
+        ilike(subjects.code, pattern),
+      ),
+    );
+  }
+  const matches = and(...conditions);
+
+  const order = {
+    added: [desc(resources.publishedAt)],
+    year: [sql`${resources.year} desc nulls last`, desc(resources.publishedAt)],
+    views: [desc(resources.viewCount), desc(resources.publishedAt)],
+    downloads: [desc(resources.downloadCount), desc(resources.publishedAt)],
+  }[filters.sort];
+
+  const [rows, [total]] = await Promise.all([
+    db
+      .select({
+        id: resources.id,
+        slug: resources.slug,
+        kind: resources.kind,
+        title: resources.title,
+        year: resources.year,
+        publishedAt: resources.publishedAt,
+        viewCount: resources.viewCount,
+        downloadCount: resources.downloadCount,
+        subject: { slug: subjects.slug, name: subjects.name, code: subjects.code, term: subjects.term },
+        program: {
+          slug: programs.slug,
+          shortName: programs.shortName,
+          name: programs.name,
+          termSystem: programs.termSystem,
+        },
+        university: { slug: universities.slug, shortName: universities.shortName, name: universities.name },
+        schoolClass: { slug: schoolClasses.slug, name: schoolClasses.name },
+      })
+      .from(resources)
+      .innerJoin(subjects, eq(resources.subjectId, subjects.id))
+      .leftJoin(programs, eq(subjects.programId, programs.id))
+      .leftJoin(universities, eq(programs.universityId, universities.id))
+      .leftJoin(schoolClasses, eq(subjects.classId, schoolClasses.id))
+      .where(matches)
+      // The id keeps the order stable between pages when the sort key ties.
+      .orderBy(...order, asc(resources.id))
+      .limit(EXPLORE_PAGE_SIZE)
+      .offset((filters.page - 1) * EXPLORE_PAGE_SIZE),
+    db
+      .select({ count: count() })
+      .from(resources)
+      .innerJoin(subjects, eq(resources.subjectId, subjects.id))
+      .leftJoin(programs, eq(subjects.programId, programs.id))
+      .leftJoin(universities, eq(programs.universityId, universities.id))
+      .leftJoin(schoolClasses, eq(subjects.classId, schoolClasses.id))
+      .where(matches),
+  ]);
+
+  return { rows, total: total?.count ?? 0 };
+}
+
+/** Years that have published resources, newest first (the explorer's year filter). */
+export async function listResourceYears() {
+  "use cache: remote";
+  cacheLife("catalog");
+  cacheTag(CATALOG_TAG);
+
+  const rows = await db
+    .selectDistinct({ year: resources.year })
+    .from(resources)
+    .where(and(published, sql`${resources.year} is not null`))
+    .orderBy(desc(resources.year));
+  return rows.flatMap((row) => (row.year === null ? [] : [row.year]));
 }
 
 export async function getCatalogStats() {

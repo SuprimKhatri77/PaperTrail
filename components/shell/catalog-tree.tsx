@@ -1,6 +1,6 @@
 "use client";
 
-import { CaretRight, House, MagnifyingGlass } from "@phosphor-icons/react";
+import { CaretRight, Files, House, MagnifyingGlass } from "@phosphor-icons/react";
 import type { Route } from "next";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -39,6 +39,7 @@ export function SidebarLinks() {
 export function SidebarLinksView({ pathname }: { pathname: string | null }) {
   const links = [
     { href: "/", label: "Overview", Icon: House, active: pathname === "/" },
+    { href: "/papers", label: "Papers and notes", Icon: Files, active: pathname === "/papers" },
     { href: "/search", label: "Search", Icon: MagnifyingGlass, active: pathname === "/search" },
   ];
   return (

@@ -17,6 +17,7 @@ import {
   universitiesHref,
   universityHref,
 } from "@/lib/catalog/paths";
+import { papersHref } from "@/lib/catalog/explore";
 import { getCatalogStats, listRecentResources, listSchoolClasses, listUniversities } from "@/lib/catalog/queries";
 import { termLabel } from "@/lib/catalog/terms";
 import { absoluteUrl } from "@/lib/site";
@@ -72,7 +73,15 @@ export default function HomePage() {
         </span>
       </form>
 
-      <Panel title="Recently added" description="The newest papers and notes">
+      <Panel
+        title="Recently added"
+        description="The newest papers and notes"
+        actions={
+          <Link href={papersHref} className={viewAllClasses}>
+            View all<span className="sr-only"> papers and notes</span>
+          </Link>
+        }
+      >
         <Suspense fallback={<TableSkeleton rows={5} columns={4} />}>
           <Recent />
         </Suspense>

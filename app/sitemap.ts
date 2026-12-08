@@ -11,6 +11,7 @@ import {
   universitiesHref,
   universityHref,
 } from "@/lib/catalog/paths";
+import { papersHref } from "@/lib/catalog/explore";
 import { listSitemapEntries } from "@/lib/catalog/queries";
 import { termNumbers } from "@/lib/catalog/terms";
 import { absoluteUrl } from "@/lib/site";
@@ -27,6 +28,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     url("/"),
     url(universitiesHref),
     url(classesHref),
+    url(papersHref),
     ...entries.universities.map((row) => url(universityHref(row.slug), row.updatedAt)),
     ...entries.programs.flatMap((row) => [
       url(programHref(row.university.slug, row.program.slug), row.updatedAt),
