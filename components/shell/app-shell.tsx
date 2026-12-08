@@ -8,24 +8,48 @@ import { PaletteProvider } from "@/components/site/command-palette";
 import { ShellProvider, useShell } from "./shell-context";
 
 /**
- * App layout: a sidebar on the left (a drawer below lg) and the page on the
- * right. Pages render their own top bar (see components/site/page.tsx), so
- * breadcrumbs come from the page's data.
+ * Public layout, after langfuse.com: the site navigation on top, then three
+ * columns that run to the bottom of the page.
+ *
+ *   ┌───────────────── nav ─────────────────┐
+ *   │ sidebar │ page <main>      │ page rail │
+ *   │         ├──────────────────┤           │
+ *   │         │ footer           │           │
+ *   └─────────┴──────────────────┴───────────┘
+ *
+ * Pages render straight into the grid (see components/site/page.tsx): their
+ * <main> takes the middle cell and their optional rail the right column, so
+ * the footer sits between the two rails. The sidebar is a drawer below lg and
+ * collapses on desktop (⌘B).
  */
-export function AppShell({ sidebar, children }: { sidebar: ReactNode; children: ReactNode }) {
+export function AppShell({
+  nav,
+  sidebar,
+  footer,
+  children,
+}: {
+  nav: ReactNode;
+  sidebar: ReactNode;
+  footer: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <PaletteProvider>
       <ShellProvider>
-        <div className="flex min-h-dvh">
-          <aside
-            aria-label="Sidebar"
-            className="app-sidebar sticky top-0 hidden h-dvh w-60 shrink-0 overflow-hidden border-r border-line bg-sidebar lg:block"
-          >
-            {/* Fixed width inside, so the content slides out instead of reflowing while the width animates. */}
-            <div className="app-sidebar-inner flex h-full w-60 flex-col">{sidebar}</div>
-          </aside>
-          <SidebarDrawer>{sidebar}</SidebarDrawer>
-          <div className="flex min-w-0 flex-1 flex-col">{children}</div>
+        <div className="flex min-h-dvh flex-col bg-lp-bg text-ink">
+          {nav}
+          <div className="mx-auto grid w-full max-w-[1440px] flex-1 grid-rows-[1fr_auto] lg:grid-cols-[auto_minmax(0,1fr)_auto]">
+            <aside
+              aria-label="Library"
+              className="app-sidebar hidden w-60 overflow-clip border-r border-lp-line lg:row-span-2 lg:block"
+            >
+              {/* Fixed width inside, so the content slides out instead of reflowing while the width animates. */}
+              <div className="app-sidebar-inner sticky top-14 flex h-[calc(100dvh-3.5rem)] w-60 flex-col">{sidebar}</div>
+            </aside>
+            <SidebarDrawer>{sidebar}</SidebarDrawer>
+            {children}
+            <div className="min-w-0 lg:col-start-2 lg:row-start-2">{footer}</div>
+          </div>
         </div>
       </ShellProvider>
     </PaletteProvider>
@@ -46,13 +70,13 @@ function SidebarDrawer({ children }: { children: ReactNode }) {
         <Dialog.Overlay className="fixed inset-0 z-50 animate-fade bg-black/30 lg:hidden" />
         <Dialog.Content
           onClick={onClick}
-          className="fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col border-r border-line bg-sidebar shadow-float outline-none data-[state=open]:animate-[slide-in_200ms_var(--ease-out)] lg:hidden"
+          className="fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col border-r border-lp-line bg-lp-bg shadow-float outline-none data-[state=open]:animate-[slide-in_200ms_var(--ease-out)] lg:hidden"
         >
-          <Dialog.Title className="sr-only">Navigation</Dialog.Title>
+          <Dialog.Title className="sr-only">Library</Dialog.Title>
           <Dialog.Description className="sr-only">Browse universities, programs and classes</Dialog.Description>
           <Dialog.Close
             aria-label="Close navigation"
-            className="absolute top-2.5 right-2.5 inline-flex size-8 items-center justify-center rounded-md text-ink-muted hover:bg-sunken hover:text-ink"
+            className="absolute top-2 right-2 z-10 inline-flex size-8 items-center justify-center text-ink-muted hover:bg-sunken hover:text-ink"
           >
             <X size={16} />
           </Dialog.Close>

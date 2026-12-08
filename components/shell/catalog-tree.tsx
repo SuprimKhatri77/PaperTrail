@@ -27,9 +27,10 @@ export type TreeUniversity = {
 export type TreeClass = { slug: string; name: string };
 
 const itemClasses =
-  "flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-[13px] transition-colors duration-100";
-const idle = "text-ink-soft hover:bg-sidebar-accent hover:text-ink";
-const current = "bg-sidebar-accent font-medium text-ink";
+  "flex h-8 min-w-0 flex-1 items-center gap-2 px-2 text-[13px] transition-colors duration-100";
+const idle = "text-ink-soft hover:bg-ink/5 hover:text-ink";
+// The current page gets a panel fill and an ink bar on its left edge, like a docs sidebar.
+const current = "bg-lp-panel font-medium text-ink shadow-[inset_2px_0_0_var(--color-ink)]";
 
 /** Primary links at the top of the sidebar. */
 export function SidebarLinks() {
@@ -158,13 +159,13 @@ function Group({
   return (
     <div>
       <div className="flex h-7 items-center justify-between px-2">
-        <p className="text-xs font-medium text-ink-muted">{label}</p>
+        <p className="font-mono text-[11px] text-ink-muted lowercase">{label}</p>
         <Link
           href={href as Route}
           aria-current={active ? "page" : undefined}
           aria-label={`All ${label.toLowerCase()}`}
           className={cn(
-            "rounded px-1 text-xs transition-colors hover:text-ink",
+            "px-1 font-mono text-[11px] underline-offset-2 transition-colors hover:text-ink hover:underline",
             active ? "font-medium text-ink" : "text-ink-muted",
           )}
         >
@@ -199,7 +200,7 @@ function Node({
           onClick={onToggle}
           aria-expanded={open}
           aria-label={`${open ? "Collapse" : "Expand"} ${label}`}
-          className="inline-flex size-6 shrink-0 items-center justify-center rounded text-ink-muted transition-colors hover:bg-sunken hover:text-ink"
+          className="inline-flex size-6 shrink-0 items-center justify-center text-ink-muted transition-colors hover:bg-ink/5 hover:text-ink"
         >
           <CaretRight
             size={11}
@@ -216,7 +217,7 @@ function Node({
           <span className="truncate">{label}</span>
         </Link>
       </div>
-      {open ? <ul className="ml-3 grid gap-px border-l border-line pl-2">{children}</ul> : null}
+      {open ? <ul className="ml-3 grid animate-[rise_200ms_var(--ease-out)] gap-px border-l border-lp-line pl-2">{children}</ul> : null}
     </li>
   );
 }

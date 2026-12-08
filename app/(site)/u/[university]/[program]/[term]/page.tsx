@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { PageTitle, SitePage, SitePageSkeleton } from "@/components/site/page";
+import { PlaceActivity, RailLinks, RailSection, termLinks } from "@/components/site/rail";
 import { SubjectTable, SubjectTableSkeleton } from "@/components/site/subject-list";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
@@ -37,7 +38,7 @@ export default function TermPage({ params }: PageProps<"/u/[university]/[program
   return (
     <Suspense
       fallback={
-        <SitePageSkeleton>
+        <SitePageSkeleton rail>
           <SubjectTableSkeleton />
         </SitePageSkeleton>
       }
@@ -74,6 +75,17 @@ async function TermDetail({
         },
         { label: termLabel(termSystem, term) },
       ]}
+      rail={
+        <>
+          <RailSection title={termSystem === "semester" ? "Semesters" : "Years"}>
+            <RailLinks links={termLinks(program, term)} />
+          </RailSection>
+          <PlaceActivity
+            where={{ kind: "program", university: university.slug, program: program.slug }}
+            place={program.shortName ?? program.name}
+          />
+        </>
+      }
       actions={
         <>
           {prev ? (

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { PageTitle, SitePage } from "@/components/site/page";
+import { PlaceActivity } from "@/components/site/rail";
 import { Badge } from "@/components/ui/badge";
 import { DataTable, EmptyState, NumTd, NumTh, rowLinkClasses, Td, Th, TableSkeleton, Tr } from "@/components/ui/table";
 import { FilterTable } from "@/components/ui/table-filter";
@@ -15,7 +16,7 @@ export const metadata: Metadata = { title: "Universities", description };
 
 export default function UniversitiesPage() {
   return (
-    <SitePage crumbs={[{ label: "Universities" }]}>
+    <SitePage crumbs={[{ label: "Universities" }]} rail={<PlaceActivity where={null} />}>
       <PageTitle title="Universities" description={description} />
       <Suspense fallback={<TableSkeleton rows={4} columns={6} />}>
         <Universities />

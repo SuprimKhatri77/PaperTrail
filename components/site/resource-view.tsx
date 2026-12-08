@@ -4,6 +4,7 @@ import { CopyLinkButton } from "@/components/site/copy-link-button";
 import { DownloadButton } from "@/components/site/download-button";
 import { downloadName } from "@/components/site/download-name";
 import { PageBody, PageTitle, SitePage, SitePageSkeleton } from "@/components/site/page";
+import { RailSection, SubjectRail } from "@/components/site/rail";
 import { Badge } from "@/components/ui/badge";
 import { filesSummary, formatDate, plural, subjectCrumbs } from "@/components/site/resource-meta";
 import { ResourceViewer } from "@/components/site/resource-viewer";
@@ -45,6 +46,34 @@ export async function ResourceView({ resource, path }: { resource: Resource; pat
   facts.push(["Views", resource.viewCount.toLocaleString("en-US")]);
   facts.push(["Downloads", resource.downloadCount.toLocaleString("en-US")]);
 
+  const details = (
+    <dl className="space-y-2 text-xs">
+      {facts.map(([term, value]) => (
+        <div key={term} className="flex items-baseline justify-between gap-4">
+          <dt className="text-ink-muted">{term}</dt>
+          <dd className="tabular min-w-0 text-right text-ink">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+  const more =
+    others.length === 0 ? (
+      <p className="text-[13px] text-ink-muted">Nothing else here yet.</p>
+    ) : (
+      <ul className="-mx-2 space-y-0.5">
+        {others.map((item) => (
+          <li key={item.id}>
+            <Link href={resourceHref(path, item.slug)} className="block px-2 py-1.5 transition-colors hover:bg-ink/5">
+              <span className="block truncate text-[13px] text-ink">{item.title}</span>
+              <span className="tabular block font-mono text-[11px] text-ink-muted">
+                {resourceKindLabel[item.kind]} · {filesSummary(item.files)}
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    );
+
   return (
     <SitePage
       crumbs={[...subjectCrumbs(subject, path, true), { label: resource.title }]}
@@ -61,6 +90,13 @@ export async function ResourceView({ resource, path }: { resource: Resource; pat
           <CopyLinkButton />
         </>
       }
+      rail={
+        <>
+          <RailSection title="Details">{details}</RailSection>
+          <RailSection title={`More from ${subject.name}`}>{more}</RailSection>
+          <SubjectRail path={path} exclude={resource.id} />
+        </>
+      }
     >
       <ViewBeacon resourceId={resource.id} />
       <PageTitle
@@ -74,63 +110,34 @@ export async function ResourceView({ resource, path }: { resource: Resource; pat
         }
       />
       <PageBody>
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
         <div className="min-w-0 lg:min-h-[75vh]">
-          <div>
-            <ResourceViewer
-              files={files.map((file) => ({
-                id: file.id,
-                kind: file.kind,
-                url: file.url,
-                name: file.name,
-                sizeBytes: file.sizeBytes,
-                width: file.width,
-                height: file.height,
-              }))}
-              title={resource.title}
-              resourceId={resource.id}
-              subjectName={subject.name}
-            />
-          </div>
+          <ResourceViewer
+            files={files.map((file) => ({
+              id: file.id,
+              kind: file.kind,
+              url: file.url,
+              name: file.name,
+              sizeBytes: file.sizeBytes,
+              width: file.width,
+              height: file.height,
+            }))}
+            title={resource.title}
+            resourceId={resource.id}
+            subjectName={subject.name}
+          />
         </div>
 
-        <aside className="space-y-4">
+        {/* On wide screens these sit in the right rail. */}
+        <div className="grid gap-4 sm:grid-cols-2 xl:hidden">
           <Card className="p-4">
             <h2 className="mb-3 text-sm font-medium">Details</h2>
-            <dl className="space-y-2 text-xs">
-              {facts.map(([term, value]) => (
-                <div key={term} className="flex items-baseline justify-between gap-4">
-                  <dt className="text-ink-muted">{term}</dt>
-                  <dd className="tabular min-w-0 text-right text-ink">{value}</dd>
-                </div>
-              ))}
-            </dl>
+            {details}
           </Card>
-
           <Card className="p-4">
             <h2 className="mb-2 text-sm font-medium">More from {subject.name}</h2>
-            {others.length === 0 ? (
-              <p className="text-[13px] text-ink-muted">Nothing else here yet.</p>
-            ) : (
-              <ul className="-mx-2 space-y-0.5">
-                {others.map((item) => (
-                  <li key={item.id}>
-                    <Link
-                      href={resourceHref(path, item.slug)}
-                      className="block rounded px-2 py-1.5 transition-colors hover:bg-sunken"
-                    >
-                      <span className="block truncate text-[13px] text-ink">{item.title}</span>
-                      <span className="tabular block font-mono text-[11px] text-ink-muted">
-                        {resourceKindLabel[item.kind]} · {filesSummary(item.files)}
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
+            {more}
           </Card>
-        </aside>
-      </div>
+        </div>
       </PageBody>
     </SitePage>
   );
@@ -138,12 +145,9 @@ export async function ResourceView({ resource, path }: { resource: Resource; pat
 
 export function ResourceViewSkeleton() {
   return (
-    <SitePageSkeleton>
+    <SitePageSkeleton rail>
       <PageBody>
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
-          <span className="skeleton block h-[60vh] w-full rounded-lg" />
-          <span className="skeleton block h-64 w-full rounded-lg" />
-        </div>
+        <span className="skeleton block h-[60vh] w-full" />
       </PageBody>
     </SitePageSkeleton>
   );
