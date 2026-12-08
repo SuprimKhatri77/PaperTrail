@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 
 import { SearchButton } from "@/components/site/command-palette";
+import { HoverGlide } from "@/components/ui/hover-glide";
 import { listSchoolClasses, listUniversities } from "@/lib/catalog/queries";
 import { CatalogTree, CatalogTreeView, SidebarLinks, SidebarLinksView } from "./catalog-tree";
 
@@ -19,14 +20,17 @@ export function SiteSidebar() {
         <SearchButton className="w-full" />
       </div>
       <nav aria-label="Library" className="min-h-0 flex-1 overflow-y-auto px-3 pt-4 pb-6">
-        <Suspense fallback={<SidebarLinksView pathname={null} />}>
-          <SidebarLinks />
-        </Suspense>
-        <div className="mt-6">
-          <Suspense fallback={<TreeSkeleton />}>
-            <Catalog />
+        {/* One highlight glides over every link in the rail. */}
+        <HoverGlide items="a[href]">
+          <Suspense fallback={<SidebarLinksView pathname={null} />}>
+            <SidebarLinks />
           </Suspense>
-        </div>
+          <div className="mt-6">
+            <Suspense fallback={<TreeSkeleton />}>
+              <Catalog />
+            </Suspense>
+          </div>
+        </HoverGlide>
       </nav>
     </div>
   );

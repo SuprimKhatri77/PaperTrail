@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Frame, Mono } from "@/components/landing/frame";
 import { LogoMark } from "@/components/logo";
 import { ThemeSwitcher } from "@/components/theme-switcher";
+import { HoverGlide } from "@/components/ui/hover-glide";
 import { papersHref } from "@/lib/catalog/explore";
 import { classHref, universityHref } from "@/lib/catalog/paths";
 import { listSchoolClasses, listUniversities } from "@/lib/catalog/queries";
@@ -54,21 +55,23 @@ export async function SiteFooter({ className }: { className?: string }) {
           </Link>
           <span className="text-[13px] text-ink-muted">Past papers and notes, sorted.</span>
         </div>
-        <nav aria-label="Footer" className="grid grid-cols-2 gap-8 px-5 py-6 sm:grid-cols-4">
-          {columns.map((column) => (
-            <div key={column.title} className="min-w-0">
-              <Mono className="text-[12px]">{column.title}</Mono>
-              <ul className="mt-3 grid gap-2.5">
-                {column.links.map((link) => (
-                  <li key={link.href}>
-                    <Link href={link.href} className="text-[14px] text-ink-soft transition-colors hover:text-ink">
-                      {link.label}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
+        <nav aria-label="Footer">
+          <HoverGlide items="a[href]" pad={6} className="grid grid-cols-2 gap-8 px-5 py-6 sm:grid-cols-4">
+            {columns.map((column) => (
+              <div key={column.title} className="min-w-0">
+                <Mono className="text-[12px]">{column.title}</Mono>
+                <ul className="mt-3 grid gap-2.5">
+                  {column.links.map((link) => (
+                    <li key={link.href}>
+                      <Link href={link.href} className="text-[14px] text-ink-soft transition-colors hover:text-ink">
+                        {link.label}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </HoverGlide>
         </nav>
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-lp-line px-5 py-3">
           <Mono className="text-[12px]">{site.name} · free past papers and notes</Mono>
