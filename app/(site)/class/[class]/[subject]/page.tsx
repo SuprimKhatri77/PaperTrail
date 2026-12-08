@@ -15,7 +15,7 @@ async function pathOf(params: Props["params"]): Promise<SubjectPath> {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const subject = await getSubject(await pathOf(params));
-  if (!subject) return { title: "Subject not found" };
+  if (!subject) notFound();
   const context = subjectContextLabel(subject);
   return {
     title: `${subject.name} · ${context}`,

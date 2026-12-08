@@ -1,17 +1,20 @@
-import { ArrowSquareOut, CaretRight, DownloadSimple, FilePdf } from "@phosphor-icons/react/ssr";
+import { ArrowSquareOut, CaretRight, FilePdf } from "@phosphor-icons/react/ssr";
 import Link from "next/link";
 
+import { DownloadButton } from "@/components/site/download-button";
 import { PageHeading, SitePage } from "@/components/site/page";
 import {
   filesSummary,
   formatDate,
   subjectCrumbs,
 } from "@/components/site/resource-meta";
+import { ViewBeacon } from "@/components/site/view-beacon";
 import { ButtonLink, buttonClasses } from "@/components/ui/button";
 import { Frame } from "@/components/ui/frame";
 import { resourceHref, subjectHref } from "@/lib/catalog/paths";
 import { getResource, getSubject, type SubjectPath } from "@/lib/catalog/queries";
 import { formatFileSize, resourceKindLabel } from "@/lib/catalog/resources";
+import { slugify } from "@/lib/catalog/slug";
 
 type Resource = NonNullable<Awaited<ReturnType<typeof getResource>>>;
 
@@ -38,6 +41,7 @@ export async function ResourceView({ resource, path }: { resource: Resource; pat
 
   return (
     <SitePage>
+      <ViewBeacon resourceId={resource.id} />
       <PageHeading
         crumbs={[...subjectCrumbs(subject, path, true), { label: resource.title }]}
         title={resource.title}
@@ -45,16 +49,11 @@ export async function ResourceView({ resource, path }: { resource: Resource; pat
         actions={
           <>
             {isPdf ? (
-              <a
-                href={first.url}
-                download
-                target="_blank"
-                rel="noopener"
-                className={buttonClasses({ variant: "primary" })}
-              >
-                <DownloadSimple size={16} aria-hidden />
-                Download
-              </a>
+              <DownloadButton
+                resourceId={resource.id}
+                url={first.url}
+                filename={downloadName(subject.name, resource.title, first.name)}
+              />
             ) : null}
             <ButtonLink href={subjectHref(path)} variant="secondary">
               Back to {subject.name}
@@ -81,7 +80,7 @@ export async function ResourceView({ resource, path }: { resource: Resource; pat
           ) : isPdf ? (
             <PdfViewer file={first} title={resource.title} />
           ) : (
-            <ImagePages files={files} title={resource.title} />
+            <ImagePages files={files} title={resource.title} resourceId={resource.id} subjectName={subject.name} />
           )}
         </div>
 
@@ -168,7 +167,17 @@ function PdfViewer({ file, title }: { file: FileRow; title: string }) {
   );
 }
 
-function ImagePages({ files, title }: { files: FileRow[]; title: string }) {
+function ImagePages({
+  files,
+  title,
+  resourceId,
+  subjectName,
+}: {
+  files: FileRow[];
+  title: string;
+  resourceId: string;
+  subjectName: string;
+}) {
   return (
     <ol className="space-y-6">
       {files.map((file, index) => (
@@ -178,17 +187,16 @@ function ImagePages({ files, title }: { files: FileRow[]; title: string }) {
               <span className="tabular font-mono text-xs text-ink-muted">
                 Page {index + 1} / {files.length}
               </span>
-              <a
-                href={file.url}
-                download
-                target="_blank"
-                rel="noopener"
-                className="inline-flex items-center gap-1.5 text-xs text-ink-soft transition-colors hover:text-ink"
+              <DownloadButton
+                resourceId={resourceId}
+                url={file.url}
+                filename={downloadName(subjectName, `${title} page ${index + 1}`, file.name)}
+                variant="ghost"
+                size="sm"
+                className="-my-1 -mr-2 h-7 px-2 text-xs"
               >
-                <DownloadSimple size={14} aria-hidden />
-                Download page
-                <span className="sr-only"> {index + 1}</span>
-              </a>
+                Download page<span className="sr-only"> {index + 1}</span>
+              </DownloadButton>
             </div>
             {/* Plain img: scans stay full resolution and skip the image optimizer. */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -227,3 +235,9 @@ export function ResourceViewSkeleton() {
   );
 }
 
+
+/** "microprocessor-2024-fall-regular.pdf", keeping the stored file's extension. */
+function downloadName(subject: string, title: string, storedName: string) {
+  const extension = /\.[a-z0-9]{2,5}$/i.exec(storedName)?.[0].toLowerCase() ?? "";
+  return `${slugify(`${subject} ${title}`) || "download"}${extension}`;
+}

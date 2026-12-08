@@ -16,7 +16,7 @@ export async function generateMetadata({
 }: PageProps<"/u/[university]">): Promise<Metadata> {
   const { university: slug } = await params;
   const university = await getUniversity(slug);
-  if (!university) return {};
+  if (!university) notFound();
   const names = university.programs.map((program) => program.shortName ?? program.name);
   return {
     title: university.name,

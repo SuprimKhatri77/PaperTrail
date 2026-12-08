@@ -1,5 +1,6 @@
 import type { Crumb } from "@/components/ui/breadcrumbs";
 import {
+  classesHref,
   classHref,
   programHref,
   subjectHref,
@@ -26,7 +27,7 @@ export function subjectCrumbs(subject: SubjectContext, path: SubjectPath, link: 
   const last: Crumb = { label: subject.name, href: link ? subjectHref(path) : undefined };
   if (subject.parent === "class" && subject.schoolClass) {
     return [
-      { label: "School", href: "/classes" },
+      { label: "School", href: classesHref },
       { label: subject.schoolClass.name, href: classHref(subject.schoolClass.slug) },
       last,
     ];

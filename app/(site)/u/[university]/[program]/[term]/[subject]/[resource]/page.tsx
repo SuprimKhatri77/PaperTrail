@@ -18,7 +18,7 @@ async function pathOf(params: Props["params"]) {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { path, slug } = await pathOf(params);
   const resource = await getResource(path, slug);
-  if (!resource) return { title: "Not found" };
+  if (!resource) notFound();
   const kind = resourceKindLabel[resource.kind].toLowerCase();
   return {
     title: `${resource.title} · ${resource.subject.name} ${kind}`,

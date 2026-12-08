@@ -12,7 +12,7 @@ export async function generateMetadata({
 }: PageProps<"/class/[class]">): Promise<Metadata> {
   const { class: slug } = await params;
   const schoolClass = await getSchoolClass(slug);
-  if (!schoolClass) return {};
+  if (!schoolClass) notFound();
   return {
     title: schoolClass.name,
     description: `Question papers and notes for every ${schoolClass.name} subject.`,

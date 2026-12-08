@@ -20,7 +20,7 @@ export async function generateMetadata({
 }: PageProps<"/u/[university]/[program]">): Promise<Metadata> {
   const { university, program: programSlug } = await params;
   const program = await getProgram(university, programSlug);
-  if (!program) return {};
+  if (!program) notFound();
   const unit = program.termSystem === "semester" ? "semester" : "year";
   return {
     title: `${program.shortName ?? program.name} · ${program.university.name}`,
