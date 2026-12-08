@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { PageHeading, PageHeadingSkeleton, SitePage } from "@/components/site/page";
-import { EmptyLine, SubjectList, SubjectListSkeleton } from "@/components/site/subject-list";
+import { PageTitle, SitePage, SitePageSkeleton } from "@/components/site/page";
+import { SubjectTable, SubjectTableSkeleton } from "@/components/site/subject-list";
+import { Badge } from "@/components/ui/badge";
+import { EmptyState } from "@/components/ui/table";
 import { classesHref, subjectHref } from "@/lib/catalog/paths";
 import { getSchoolClass } from "@/lib/catalog/queries";
 
@@ -21,11 +23,15 @@ export async function generateMetadata({
 
 export default function ClassPage({ params }: PageProps<"/class/[class]">) {
   return (
-    <SitePage>
-      <Suspense fallback={<ClassSkeleton />}>
-        <ClassDetail params={params} />
-      </Suspense>
-    </SitePage>
+    <Suspense
+      fallback={
+        <SitePageSkeleton>
+          <SubjectTableSkeleton />
+        </SitePageSkeleton>
+      }
+    >
+      <ClassDetail params={params} />
+    </Suspense>
   );
 }
 
@@ -34,32 +40,28 @@ async function ClassDetail({ params }: { params: PageProps<"/class/[class]">["pa
   const schoolClass = await getSchoolClass(slug);
   if (!schoolClass) notFound();
 
+  const count = schoolClass.subjects.length;
+
   return (
-    <>
-      <PageHeading
-        crumbs={[{ label: "School", href: classesHref }, { label: schoolClass.name }]}
+    <SitePage crumbs={[{ label: "School", href: classesHref }, { label: schoolClass.name }]}>
+      <PageTitle
         title={schoolClass.name}
         description={schoolClass.description}
+        meta={
+          <Badge>
+            {count} {count === 1 ? "subject" : "subjects"}
+          </Badge>
+        }
       />
-      {schoolClass.subjects.length > 0 ? (
-        <SubjectList
-          subjects={schoolClass.subjects}
-          hrefFor={(subject) =>
-            subjectHref({ kind: "class", schoolClass: schoolClass.slug, subject: subject.slug })
-          }
-        />
-      ) : (
-        <EmptyLine>No subjects have been added for this class yet.</EmptyLine>
-      )}
-    </>
-  );
-}
-
-function ClassSkeleton() {
-  return (
-    <>
-      <PageHeadingSkeleton />
-      <SubjectListSkeleton />
-    </>
+      <SubjectTable
+        subjects={schoolClass.subjects}
+        hrefFor={(subject) =>
+          subjectHref({ kind: "class", schoolClass: schoolClass.slug, subject: subject.slug })
+        }
+        empty={
+          <EmptyState title="No subjects yet" description="No subjects have been added for this class yet." />
+        }
+      />
+    </SitePage>
   );
 }
