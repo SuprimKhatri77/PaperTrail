@@ -1,8 +1,8 @@
 import type { Route } from "next";
-import { CaretRight } from "@phosphor-icons/react/ssr";
 import Link from "next/link";
+import type { ReactNode } from "react";
 
-import { cn } from "@/lib/utils";
+import { DataTable, NumTd, rowLinkClasses, TableSkeleton, Td, Th, Tr } from "@/components/ui/table";
 
 export type SubjectListItem = {
   id: string;
@@ -14,82 +14,114 @@ export type SubjectListItem = {
   noteCount: number;
 };
 
-function Count({ value, one, many }: { value: number; one: string; many: string }) {
+function SubjectRow({
+  subject,
+  href,
+  separateCode,
+}: {
+  subject: SubjectListItem;
+  href: Route;
+  separateCode: boolean;
+}) {
   return (
-    <span className={cn("tabular", value === 0 && "text-ink-muted/70")}>
-      {value} {value === 1 ? one : many}
-    </span>
+    <Tr>
+      <Td>
+        <Link href={href} className={rowLinkClasses}>
+          {subject.name}
+        </Link>
+        {!separateCode && subject.code ? (
+          <span className="ml-2 font-mono text-xs text-ink-muted">{subject.code}</span>
+        ) : null}
+      </Td>
+      {separateCode ? <Td className="font-mono text-xs text-ink-muted">{subject.code ?? "—"}</Td> : null}
+      <NumTd>{subject.paperCount}</NumTd>
+      <NumTd>{subject.noteCount}</NumTd>
+    </Tr>
   );
 }
 
-/** A list of subjects; each row links to the subject page given by `hrefFor`. */
-export function SubjectList({
+/** Flat table of subjects: Subject | Code | Papers | Notes. */
+export function SubjectTable({
   subjects,
   hrefFor,
-  className,
+  empty,
 }: {
   subjects: SubjectListItem[];
   hrefFor: (subject: SubjectListItem) => Route;
-  className?: string;
+  /** Shown instead of the table when there are no subjects. */
+  empty?: ReactNode;
+}) {
+  if (subjects.length === 0 && empty) return <>{empty}</>;
+  return (
+    <DataTable minWidth={480}>
+      <thead>
+        <tr>
+          <Th>Subject</Th>
+          <Th>Code</Th>
+          <Th className="text-right">Papers</Th>
+          <Th className="text-right">Notes</Th>
+        </tr>
+      </thead>
+      <tbody>
+        {subjects.map((subject) => (
+          <SubjectRow key={subject.id} subject={subject} href={hrefFor(subject)} separateCode />
+        ))}
+      </tbody>
+    </DataTable>
+  );
+}
+
+export type SubjectGroup = {
+  key: string | number;
+  /** Group header content (usually a link). */
+  label: ReactNode;
+  subjects: SubjectListItem[];
+};
+
+/** Subjects under group header rows (e.g. one band per semester). */
+export function GroupedSubjectTable({
+  groups,
+  hrefFor,
+}: {
+  groups: SubjectGroup[];
+  hrefFor: (subject: SubjectListItem) => Route;
 }) {
   return (
-    <ul
-      className={cn(
-        "divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface-raised",
-        className,
-      )}
-    >
-      {subjects.map((subject) => (
-        <li key={subject.id}>
-          <Link
-            href={hrefFor(subject)}
-            className="group flex items-center gap-3 px-4 py-3.5 transition-colors hover:bg-sunken"
-          >
-            <span className="min-w-0 flex-1">
-              <span className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-                <span className="text-[15px] font-medium text-ink">{subject.name}</span>
-                {subject.code ? (
-                  <span className="font-mono text-xs text-ink-muted">{subject.code}</span>
-                ) : null}
-              </span>
-              <span className="mt-0.5 block font-mono text-xs text-ink-muted">
-                <Count value={subject.paperCount} one="paper" many="papers" />
-                {" · "}
-                <Count value={subject.noteCount} one="note" many="notes" />
-              </span>
-            </span>
-            <CaretRight
-              size={14}
-              className="shrink-0 text-ink-muted transition-transform group-hover:translate-x-0.5"
-              aria-hidden
-            />
-          </Link>
-        </li>
+    <DataTable minWidth={480}>
+      <thead>
+        <tr>
+          <Th>Subject</Th>
+          <Th className="text-right">Papers</Th>
+          <Th className="text-right">Notes</Th>
+        </tr>
+      </thead>
+      {groups.map((group) => (
+        <tbody key={group.key}>
+          <tr className="bg-sunken/40">
+            <td colSpan={3} className="h-8 border-b border-line px-3 text-xs font-medium text-ink-muted">
+              {group.label}
+            </td>
+          </tr>
+          {group.subjects.length > 0 ? (
+            group.subjects.map((subject) => (
+              <SubjectRow key={subject.id} subject={subject} href={hrefFor(subject)} separateCode={false} />
+            ))
+          ) : (
+            <tr>
+              <Td colSpan={3} className="text-ink-muted">
+                No subjects yet
+              </Td>
+            </tr>
+          )}
+        </tbody>
       ))}
-    </ul>
+    </DataTable>
   );
 }
 
-export function SubjectListSkeleton({ rows = 3 }: { rows?: number }) {
-  return (
-    <div
-      className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface-raised"
-      aria-hidden
-    >
-      {Array.from({ length: rows }, (_, index) => (
-        <div key={index} className="px-4 py-3.5">
-          <span className="skeleton block h-4 w-48 max-w-full" />
-          <span className="skeleton mt-2 block h-3 w-32" />
-        </div>
-      ))}
-    </div>
-  );
+export function SubjectTableSkeleton({ rows = 5, columns = 4 }: { rows?: number; columns?: number }) {
+  return <TableSkeleton rows={rows} columns={columns} />;
 }
 
-export function EmptyLine({ children }: { children: string }) {
-  return (
-    <p className="rounded-lg border border-dashed border-line-strong px-4 py-5 text-sm text-ink-muted">
-      {children}
-    </p>
-  );
-}
+/** Kept for the search page, which still imports the old name. */
+export const SubjectListSkeleton = SubjectTableSkeleton;
