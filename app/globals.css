@@ -44,6 +44,13 @@
   --chart-2: #38bdf8;
   --chart-bar: rgb(99 102 241 / 0.12);
 
+  /* Landing page (langfuse.com look): warm paper, hairlines, highlighter. */
+  --lp-bg: #f5f5f0;
+  --lp-panel: #fafaf7;
+  --lp-line: #d6d6cf;
+  --lp-hatch: rgb(24 24 27 / 0.045);
+  --lp-mark: #f1f47e;
+
   --shadow-sm: 0 1px 2px rgb(9 9 11 / 0.04);
   --shadow-float: 0 10px 30px -8px rgb(9 9 11 / 0.16),
     0 2px 6px rgb(9 9 11 / 0.06);
@@ -83,6 +90,12 @@
   --chart-2: #38bdf8;
   --chart-bar: rgb(129 140 248 / 0.16);
 
+  --lp-bg: #0c0c0b;
+  --lp-panel: #121211;
+  --lp-line: #2b2b28;
+  --lp-hatch: rgb(255 255 255 / 0.035);
+  --lp-mark: rgb(232 238 96 / 0.24);
+
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
   --shadow-float: 0 16px 40px -8px rgb(0 0 0 / 0.7),
     0 2px 6px rgb(0 0 0 / 0.4);
@@ -113,6 +126,10 @@
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-bar: var(--chart-bar);
+  --color-lp-bg: var(--lp-bg);
+  --color-lp-panel: var(--lp-panel);
+  --color-lp-line: var(--lp-line);
+  --color-lp-mark: var(--lp-mark);
 
   --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-plex-mono), ui-monospace, SFMono-Regular, monospace;
@@ -308,6 +325,154 @@
   to {
     transform: translateX(0);
     opacity: 1;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Landing page motion. Everything here is decoration: without support (or
+   with reduced motion) the content simply shows.
+--------------------------------------------------------------------------- */
+
+/* Diagonal hatching behind framed content, as on langfuse.com. */
+.lp-hatch {
+  background-image: repeating-linear-gradient(135deg, var(--lp-hatch) 0 1px, transparent 1px 9px);
+}
+
+/* Highlighter: a marker stroke behind words. */
+/* The stroke is a fixed em-height band, so wrapped lines never overlap
+   (overlap would show as a darker stripe with the translucent dark-mode ink). */
+.lp-mark {
+  --mark-height: 1em;
+  background-image: linear-gradient(var(--lp-mark), var(--lp-mark));
+  background-repeat: no-repeat;
+  background-position: 0 62%;
+  background-size: 100% var(--mark-height);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  padding-inline: 0.06em;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* The hero's stroke sweeps in once on load. */
+  .lp-mark-sweep {
+    animation: mark-sweep 900ms 250ms var(--ease-out) both;
+  }
+
+  .lp-rise {
+    animation: rise 700ms var(--ease-out) both;
+  }
+
+  /* Sections rise and their highlights sweep as they scroll into view. */
+  @supports (animation-timeline: view()) {
+    .lp-reveal {
+      animation: rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 45%;
+    }
+    .lp-reveal .lp-mark {
+      animation: mark-sweep linear both;
+      animation-timeline: view();
+      animation-range: entry 20% entry 70%;
+    }
+  }
+
+  /* FAQ answers open and close smoothly where the browser can animate height. */
+  .lp-faq {
+    interpolate-size: allow-keywords;
+  }
+  .lp-faq::details-content {
+    height: 0;
+    overflow: clip;
+    transition:
+      height 260ms var(--ease-out),
+      content-visibility 260ms allow-discrete;
+  }
+  .lp-faq[open]::details-content {
+    height: auto;
+  }
+}
+
+@keyframes mark-sweep {
+  from {
+    background-size: 0% var(--mark-height);
+  }
+  to {
+    background-size: 100% var(--mark-height);
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Landing navbar: the dropdown panel grows in, and panels slide sideways
+   when moving between menus (Radix sets data-motion). */
+@keyframes nav-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes nav-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}
+
+@keyframes nav-from-start {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+}
+
+@keyframes nav-from-end {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+
+@keyframes nav-to-start {
+  to {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+}
+
+@keyframes nav-to-end {
+  to {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+/* In-page links on the landing page glide instead of jumping. */
+@media (prefers-reduced-motion: no-preference) {
+  html:has(.lp-root) {
+    scroll-behavior: smooth;
   }
 }
 

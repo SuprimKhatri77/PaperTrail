@@ -1,6 +1,7 @@
 import { ArrowRight } from "@phosphor-icons/react/ssr";
 import type { Route } from "next";
 import Link from "next/link";
+import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import {
@@ -14,7 +15,6 @@ import {
   MetricCard,
   MetricCardSkeleton,
 } from "@/components/site/dashboard";
-import { JsonLd } from "@/components/site/json-ld";
 import { PageBody, PageTitle, Panel, SitePage } from "@/components/site/page";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
@@ -23,25 +23,15 @@ import { papersHref } from "@/lib/catalog/explore";
 import { classesHref, classHref, resourceHref, subjectPathOf, universitiesHref, universityHref } from "@/lib/catalog/paths";
 import { getDashboard, listRecentResources } from "@/lib/catalog/queries";
 import { termLabel } from "@/lib/catalog/terms";
-import { absoluteUrl } from "@/lib/site";
 
-// Lets search engines offer a search box for the site in results.
-const websiteJsonLd = {
-  "@context": "https://schema.org",
-  "@type": "WebSite",
-  name: "PaperTrail",
-  url: absoluteUrl("/"),
-  potentialAction: {
-    "@type": "SearchAction",
-    target: `${absoluteUrl("/search")}?q={search_term_string}`,
-    "query-input": "required name=search_term_string",
-  },
+export const metadata: Metadata = {
+  title: "Overview",
+  description: "What is in the PaperTrail library: papers and notes per month, per exam year and per university, and the most viewed and downloaded.",
 };
 
-export default function HomePage() {
+export default function OverviewPage() {
   return (
     <SitePage crumbs={[{ label: "Overview" }]}>
-      <JsonLd data={websiteJsonLd} />
       <PageTitle
         title="Overview"
         description="Past question papers and notes for university courses and school classes, free to view and download."

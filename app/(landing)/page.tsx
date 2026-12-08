@@ -1,0 +1,871 @@
+import { ArrowRight, ArrowUpRight, Books, GraduationCap, MagnifyingGlass, Plus } from "@phosphor-icons/react/ssr";
+import type { Metadata, Route } from "next";
+import Link from "next/link";
+import type { ReactNode } from "react";
+
+import { Corners, Frame, Mark, Mono, Section, SectionHead } from "@/components/landing/frame";
+import { KeyLink, SearchKeyButton } from "@/components/landing/key-link";
+import { LandingNav } from "@/components/landing/landing-nav";
+import { OnThisPage } from "@/components/landing/on-this-page";
+import {
+  BrowsePreview,
+  type BrowseProgram,
+  ExplorerPreview,
+  OverviewPreview,
+  PeekPreview,
+  type PreviewRow,
+  SearchPreview,
+} from "@/components/landing/previews";
+import { ToolTabs } from "@/components/landing/tool-tabs";
+import { LogoMark } from "@/components/logo";
+import { formatCompact } from "@/components/site/dashboard";
+import { JsonLd } from "@/components/site/json-ld";
+import { ThemeSwitcher } from "@/components/theme-switcher";
+import { papersHref } from "@/lib/catalog/explore";
+import { classHref, programHref, resourceHref, subjectHref, subjectPathOf, universityHref } from "@/lib/catalog/paths";
+import {
+  getCatalogCounts,
+  getDashboard,
+  getProgram,
+  getSubject,
+  listRecentResources,
+  listResourcePage,
+  listResourceYears,
+  listSchoolClasses,
+  listUniversities,
+  noCounts,
+  sumCounts,
+} from "@/lib/catalog/queries";
+import { searchCatalog } from "@/lib/catalog/search";
+import { searchContext } from "@/lib/catalog/search-results";
+import { termLabel, termNumbers } from "@/lib/catalog/terms";
+import { absoluteUrl, site } from "@/lib/site";
+
+const description =
+  "Free past question papers and notes for university courses and school classes in Nepal, sorted by university, program, semester, subject and exam year.";
+
+export const metadata: Metadata = {
+  title: { absolute: `${site.name} · Past papers and notes, sorted` },
+  description,
+  alternates: { canonical: "/" },
+};
+
+// Lets search engines offer a search box for the site in results.
+const websiteJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  name: site.name,
+  url: absoluteUrl("/"),
+  potentialAction: {
+    "@type": "SearchAction",
+    target: `${absoluteUrl("/search")}?q={search_term_string}`,
+    "query-input": "required name=search_term_string",
+  },
+};
+
+const sections = [
+  { id: "top", label: "Every paper" },
+  { id: "how", label: "How it works" },
+  { id: "tools", label: "Tools" },
+  { id: "places", label: "Universities and classes" },
+  { id: "why", label: "Why PaperTrail" },
+  { id: "start", label: "Get started" },
+  { id: "faq", label: "FAQ" },
+];
+
+const shortDate = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", timeZone: "UTC" });
+const monthShort = new Intl.DateTimeFormat("en", { month: "short", timeZone: "UTC" });
+const monthLong = new Intl.DateTimeFormat("en", { month: "long", year: "numeric", timeZone: "UTC" });
+
+type Place = {
+  university: { shortName: string | null } | null;
+  program: { shortName: string | null; name: string; termSystem: "semester" | "annual" } | null;
+  schoolClass: { name: string } | null;
+  subject: { term: number | null };
+};
+
+/** "TU · BSc CSIT · Semester 2" or "Class 10". */
+function placeOf(row: Place) {
+  if (row.schoolClass) return row.schoolClass.name;
+  return [
+    row.university?.shortName,
+    row.program?.shortName ?? row.program?.name,
+    row.program && row.subject.term !== null ? termLabel(row.program.termSystem, row.subject.term) : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+function plural(count: number, one: string, many: string) {
+  return `${formatCompact(count)} ${count === 1 ? one : many}`;
+}
+
+export default async function LandingPage() {
+  const [dashboard, universities, classes, counts, popular, years, recent] = await Promise.all([
+    getDashboard(),
+    listUniversities(),
+    listSchoolClasses(),
+    getCatalogCounts(),
+    listResourcePage({ q: "", kind: null, where: null, year: null, sort: "views", page: 1 }),
+    listResourceYears(),
+    listRecentResources(4),
+  ]);
+  const { totals } = dashboard;
+
+  const universityTotals = universities.map((university) => ({
+    university,
+    totals: sumCounts(university.programs.map((program) => counts.programs[program.id])),
+  }));
+  const classTotals = classes.map((schoolClass) => ({ schoolClass, totals: counts.classes[schoolClass.id] ?? noCounts }));
+
+  // The program with the most subjects stands in for "browse".
+  const biggest = universities
+    .flatMap((university) => university.programs.map((program) => ({ university, program })))
+    .sort((a, b) => (counts.programs[b.program.id]?.subjects ?? 0) - (counts.programs[a.program.id]?.subjects ?? 0))[0];
+
+  const topPaper = popular.rows.find((row) => row.kind === "question_paper");
+  const topPaperPath = topPaper ? subjectPathOf(topPaper) : null;
+  const searchWord = (dashboard.topViewed[0]?.subject.name ?? "mathematics").split(/\s+/)[0]!.toLowerCase();
+
+  const [program, peekSubject, search] = await Promise.all([
+    biggest ? getProgram(biggest.university.slug, biggest.program.slug) : null,
+    topPaperPath ? getSubject(topPaperPath) : null,
+    searchCatalog(searchWord),
+  ]);
+
+  const browse: BrowseProgram | null =
+    program && biggest
+      ? (() => {
+          const firstTerm = program.subjects[0]?.term ?? 1;
+          return {
+            university: { name: program.university.name, slug: program.university.slug },
+            program: { label: program.shortName ?? program.name, slug: program.slug },
+            siblings: biggest.university.programs
+              .filter((sibling) => sibling.id !== program.id)
+              .map((sibling) => sibling.shortName ?? sibling.name),
+            term: termLabel(program.termSystem, firstTerm),
+            terms: termNumbers(Math.min(program.termCount, 5)).map((term) => termLabel(program.termSystem, term)),
+            subjects: program.subjects
+              .filter((subject) => subject.term === firstTerm)
+              .slice(0, 6)
+              .map((subject) => ({
+                id: subject.id,
+                name: subject.name,
+                code: subject.code,
+                papers: subject.paperCount,
+                notes: subject.noteCount,
+              })),
+          };
+        })()
+      : null;
+
+  const previewRows: PreviewRow[] = popular.rows.slice(0, 7).map((row) => ({
+    id: row.id,
+    title: row.title,
+    subject: row.subject.name,
+    where: placeOf(row),
+    kind: row.kind === "note" ? "note" : "paper",
+    year: row.year,
+    views: row.viewCount,
+    downloads: row.downloadCount,
+  }));
+
+  const months = dashboard.months.map((month) => {
+    const date = new Date(`${month.month}-01T00:00:00Z`);
+    return { key: month.month, label: monthShort.format(date), title: monthLong.format(date), values: [month.papers, month.notes] };
+  });
+
+  const oldestYear = years.at(-1);
+  const newestYear = years[0];
+
+  const tabs = [
+    {
+      id: "browse",
+      label: "Browse",
+      summary: "University, program, semester, subject: the catalog follows your syllabus, with counts on every row.",
+      href: "/universities" as Route,
+      cta: "Browse universities",
+      preview: browse ? <BrowsePreview data={browse} /> : <EmptyPreview />,
+    },
+    {
+      id: "explorer",
+      label: "Papers explorer",
+      summary: "Every paper and note in one table. Filter by place, kind and year, and sort by views or downloads.",
+      href: papersHref,
+      cta: "Open the explorer",
+      preview: previewRows.length ? <ExplorerPreview rows={previewRows} /> : <EmptyPreview />,
+    },
+    {
+      id: "peek",
+      label: "Peek",
+      summary: "Open a paper beside the list, step through the rest with j and k, and download without leaving the table.",
+      href: peekSubject && topPaperPath ? subjectHref(topPaperPath) : papersHref,
+      cta: "Try it on a subject",
+      preview: peekSubject ? (
+        <PeekPreview
+          subject={peekSubject.name}
+          rows={peekSubject.papers.slice(0, 7).map((paper) => ({
+            id: paper.id,
+            year: paper.year ? String(paper.year) : "—",
+            exam: paper.examLabel ?? paper.title,
+          }))}
+        />
+      ) : (
+        <EmptyPreview />
+      ),
+    },
+    {
+      id: "search",
+      label: "Search",
+      summary: "Press / or ⌘K anywhere. Type a subject, a course code or a year and jump straight to it.",
+      href: `/search?q=${encodeURIComponent(searchWord)}` as Route,
+      cta: `Search “${searchWord}”`,
+      preview: (
+        <SearchPreview
+          data={{
+            query: searchWord,
+            subjects: search.subjects.slice(0, 2).map((row) => ({
+              id: row.id,
+              name: row.subject.name,
+              code: row.subject.code,
+              context: searchContext(row),
+            })),
+            resources: search.resources.slice(0, 3).map((row) => ({
+              id: row.id,
+              kind: row.kind,
+              title: row.title,
+              context: `${row.subject.name} · ${searchContext(row)}`,
+            })),
+          }}
+        />
+      ),
+    },
+    {
+      id: "overview",
+      label: "Overview",
+      summary: "See what the library holds: papers and notes per month and exam year, and what other students open most.",
+      href: "/overview" as Route,
+      cta: "Open the overview",
+      preview: (
+        <OverviewPreview
+          months={months}
+          metrics={[
+            { label: "Question papers", value: totals.papers, hint: `+${totals.papersRecent} in 30 days` },
+            { label: "Notes", value: totals.notes, hint: `+${totals.notesRecent} in 30 days` },
+            { label: "Subjects", value: totals.subjects, hint: plural(totals.universities, "university", "universities") },
+            { label: "Views", value: totals.views, hint: plural(totals.downloads, "download", "downloads") },
+          ]}
+        />
+      ),
+    },
+  ];
+
+  return (
+    <>
+      <JsonLd data={websiteJsonLd} />
+      <Link
+        href={papersHref}
+        className="group flex h-8 items-center justify-center gap-1.5 bg-ink px-4 text-[12px] text-paper"
+      >
+        <span className="hidden sm:inline">New: every paper and note in one filterable table</span>
+        <span className="sm:hidden">New: the papers explorer</span>
+        <span className="inline-flex items-center gap-1 underline underline-offset-2">
+          Try it <ArrowRight size={11} aria-hidden className="transition-transform group-hover:translate-x-0.5" />
+        </span>
+      </Link>
+
+      <LandingNav
+        universities={universityTotals.map(({ university, totals: place }) => ({
+          slug: university.slug,
+          name: university.name,
+          shortName: university.shortName,
+          items: place.papers + place.notes,
+          programs: university.programs.map((item) => ({ slug: item.slug, label: item.shortName ?? item.name })),
+        }))}
+        classes={classTotals.map(({ schoolClass, totals: place }) => ({
+          slug: schoolClass.slug,
+          name: schoolClass.name,
+          items: place.papers + place.notes,
+        }))}
+      />
+
+      <div className="mx-auto grid w-full max-w-[1440px] flex-1 lg:grid-cols-[minmax(0,1fr)_220px] xl:grid-cols-[250px_minmax(0,1fr)_220px]">
+        <aside aria-label="Library at a glance" className="hidden border-r border-lp-line xl:block">
+          <div className="sticky top-14 max-h-[calc(100dvh-3.5rem)] overflow-y-auto">
+            <RailBlock title="Library">
+              <dl className="grid gap-2">
+                {[
+                  ["Question papers", totals.papers],
+                  ["Notes", totals.notes],
+                  ["Subjects", totals.subjects],
+                  ["Universities", totals.universities],
+                  ["Views", totals.views],
+                ].map(([label, value]) => (
+                  <div key={label} className="flex items-baseline justify-between text-[13px]">
+                    <dt className="text-ink-muted">{label}</dt>
+                    <dd className="tabular text-ink">{formatCompact(value as number)}</dd>
+                  </div>
+                ))}
+              </dl>
+            </RailBlock>
+            <RailBlock title="Most viewed" link={{ href: "/papers?sort=views" as Route, label: "View all" }}>
+              <ul className="grid gap-3">
+                {dashboard.topViewed.slice(0, 4).map((row) => {
+                  const path = subjectPathOf(row);
+                  return path ? (
+                    <li key={row.id}>
+                      <Link href={resourceHref(path, row.slug)} className="block text-[13px] leading-snug text-ink-soft hover:text-ink">
+                        {row.subject.name} · {row.title}
+                      </Link>
+                      <Mono>{formatCompact(row.viewCount)} views</Mono>
+                    </li>
+                  ) : null;
+                })}
+              </ul>
+            </RailBlock>
+            <RailBlock title="Recently added" link={{ href: papersHref, label: "View all" }}>
+              <ul className="grid gap-3">
+                {recent.map((row) => {
+                  const path = subjectPathOf(row);
+                  return path ? (
+                    <li key={row.id}>
+                      <Link href={resourceHref(path, row.slug)} className="block text-[13px] leading-snug text-ink-soft hover:text-ink">
+                        {row.subject.name} · {row.title}
+                      </Link>
+                      <Mono>
+                        {row.publishedAt ? shortDate.format(row.publishedAt) : "—"} · {placeOf(row)}
+                      </Mono>
+                    </li>
+                  ) : null;
+                })}
+              </ul>
+            </RailBlock>
+            <RailBlock title="Universities" link={{ href: "/universities" as Route, label: "View all" }}>
+              <ul className="grid gap-1.5">
+                {universityTotals.map(({ university, totals: place }) => (
+                  <li key={university.id} className="flex items-baseline justify-between gap-2 text-[13px]">
+                    <Link href={universityHref(university.slug)} className="truncate text-ink-soft hover:text-ink">
+                      {university.name}
+                    </Link>
+                    <span className="tabular shrink-0 font-mono text-[11px] text-ink-muted">{place.papers + place.notes}</span>
+                  </li>
+                ))}
+              </ul>
+            </RailBlock>
+          </div>
+        </aside>
+
+        <main className="lp-hatch min-w-0 lg:border-r lg:border-lp-line">
+          <div className="mx-auto max-w-[860px] px-4 sm:px-8">
+            {/* Hero */}
+            <section id="top" aria-labelledby="top-title" className="scroll-mt-24 pt-10 sm:pt-14">
+              <Frame className="lp-rise">
+                <p className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-lp-line px-4 py-2.5 text-[13px] text-ink-muted">
+                  <span>
+                    <b className="font-semibold text-ink">{formatCompact(totals.papers)}</b> question papers
+                  </span>
+                  <span aria-hidden>·</span>
+                  <span>
+                    <b className="font-semibold text-ink">{formatCompact(totals.notes)}</b> notes
+                  </span>
+                  <span aria-hidden>·</span>
+                  <span>
+                    <b className="font-semibold text-ink">{totals.universities}</b> universities and{" "}
+                    <b className="font-semibold text-ink">{totals.classes}</b> classes
+                  </span>
+                </p>
+                <div className="px-5 pt-12 pb-12 text-center sm:px-10 sm:pt-16">
+                  <h1
+                    id="top-title"
+                    className="mx-auto max-w-[14ch] text-[2.75rem] leading-[1.12] font-medium tracking-[-0.035em] text-ink sm:text-[4.25rem]"
+                  >
+                    <Mark sweep>Past papers and notes, sorted.</Mark>
+                  </h1>
+                  <p className="mx-auto mt-8 max-w-xl text-[15px] leading-relaxed text-ink-soft sm:text-base">
+                    Every question paper by exam year and every note by unit, for your university course or school class.
+                    Pick your course, open a paper in one click and download it for later. Free, with no sign-up.
+                  </p>
+                  <div className="mt-8 flex flex-wrap justify-center gap-3">
+                    <KeyLink href={papersHref} shortcut="b" tone="dark">
+                      Browse papers
+                    </KeyLink>
+                    <KeyLink href={"/universities" as Route} shortcut="u">
+                      Find your university
+                    </KeyLink>
+                    <SearchKeyButton>
+                      <MagnifyingGlass size={14} aria-hidden />
+                      Search
+                    </SearchKeyButton>
+                  </div>
+                </div>
+                <ul className="grid grid-cols-2 border-t border-lp-line sm:grid-cols-3 lg:grid-cols-5">
+                  {universityTotals.slice(0, 4).map(({ university, totals: place }) => (
+                    <PlaceTile
+                      key={university.id}
+                      href={universityHref(university.slug)}
+                      mark={university.shortName ?? university.name}
+                      name={university.name}
+                      meta={`${place.papers} papers`}
+                    />
+                  ))}
+                  <PlaceTile
+                    href={"/classes" as Route}
+                    mark="School"
+                    name={classes.map((schoolClass) => schoolClass.name.replace("Class ", "")).join(", ")}
+                    meta={`${sumCounts(classTotals.map((item) => item.totals)).papers} papers`}
+                  />
+                </ul>
+              </Frame>
+            </section>
+
+            {/* How it works */}
+            <Section id="how">
+              <SectionHead
+                id="how"
+                title={
+                  <>
+                    From your course to the right paper, <Mark>in four clicks.</Mark>
+                  </>
+                }
+                lede="PaperTrail is organised the way your exams are. Pick where you study, then the subject, and every paper and note for it is in one place, newest year first."
+              />
+              <Flow
+                steps={[
+                  { title: "University", detail: plural(totals.universities, "university", "universities"), example: biggest?.university.shortName ?? "TU" },
+                  { title: "Program", detail: plural(universities.reduce((sum, university) => sum + university.programs.length, 0), "program", "programs"), example: biggest ? biggest.program.shortName ?? biggest.program.name : "BCA" },
+                  { title: "Semester", detail: "semesters or years", example: browse?.term ?? "Semester 1" },
+                  { title: "Subject", detail: plural(totals.subjects, "subject", "subjects"), example: browse?.subjects[0]?.name ?? "Mathematics" },
+                  { title: "Paper", detail: `${plural(totals.papers, "paper", "papers")}, ${plural(totals.notes, "note", "notes")}`, example: newestYear ? `${newestYear} papers` : "Notes", highlight: true },
+                ]}
+              />
+            </Section>
+
+            {/* Tools */}
+            <Section id="tools" className="pt-4">
+              <SectionHead
+                id="tools"
+                title={
+                  <>
+                    All the tools, <Mark>one library.</Mark>
+                  </>
+                }
+                lede="Browse by course, filter every paper at once, peek without leaving the list, and search from anywhere with one key."
+              />
+              <Frame className="lp-reveal mt-10">
+                <ToolTabs tabs={tabs} />
+              </Frame>
+            </Section>
+
+            {/* Places */}
+            <Section id="places" className="pt-4">
+              <SectionHead
+                id="places"
+                title={
+                  <>
+                    Built around <Mark>your syllabus.</Mark>
+                  </>
+                }
+                lede={`Papers from ${universities.length === 1 ? "one university" : `${universities.length} universities`} and ${classes.length} school classes, each under its own program, semester and subject. More are added as they are collected.`}
+              />
+              <div className="lp-reveal mt-10 grid gap-3 sm:grid-cols-2">
+                {universityTotals.map(({ university, totals: place }) => (
+                  <Frame key={university.id} className="flex flex-col p-5">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <Link href={universityHref(university.slug)} className="text-[15px] font-medium text-ink hover:underline">
+                        {university.name}
+                      </Link>
+                      <Mono>{university.location}</Mono>
+                    </div>
+                    <div className="mt-4 flex flex-wrap gap-1.5">
+                      {university.programs.map((item) => (
+                        <ChipLink key={item.id} href={programHref(university.slug, item.slug)} icon={<Books size={12} aria-hidden />}>
+                          {item.shortName ?? item.name}
+                        </ChipLink>
+                      ))}
+                    </div>
+                    <Mono className="mt-auto pt-5">
+                      {plural(place.subjects, "subject", "subjects")} · {plural(place.papers, "paper", "papers")} ·{" "}
+                      {plural(place.notes, "note", "notes")}
+                    </Mono>
+                  </Frame>
+                ))}
+                <Frame className="flex flex-col p-5">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <Link href={"/classes" as Route} className="text-[15px] font-medium text-ink hover:underline">
+                      School
+                    </Link>
+                    <Mono>board exams</Mono>
+                  </div>
+                  <div className="mt-4 flex flex-wrap gap-1.5">
+                    {classTotals.map(({ schoolClass }) => (
+                      <ChipLink key={schoolClass.id} href={classHref(schoolClass.slug)} icon={<GraduationCap size={12} aria-hidden />}>
+                        {schoolClass.name}
+                      </ChipLink>
+                    ))}
+                  </div>
+                  <Mono className="mt-auto pt-5">
+                    {(() => {
+                      const school = sumCounts(classTotals.map((item) => item.totals));
+                      return `${plural(school.subjects, "subject", "subjects")} · ${plural(school.papers, "paper", "papers")} · ${plural(school.notes, "note", "notes")}`;
+                    })()}
+                  </Mono>
+                </Frame>
+              </div>
+            </Section>
+
+            {/* Why */}
+            <Section id="why" className="pt-4">
+              <SectionHead
+                id="why"
+                title={
+                  <>
+                    <Mark>Why use</Mark> PaperTrail?
+                  </>
+                }
+                lede="Past papers are the best way to prepare for an exam, but they are scattered across photos, group chats and photocopies. PaperTrail keeps them in one place, in order."
+              />
+              <dl className="lp-reveal mt-10 border-t border-lp-line">
+                {[
+                  ["Organised like your syllabus", "University, program, semester or year, then subject: the same path your exams follow."],
+                  [
+                    "Every year in one place",
+                    oldestYear && newestYear
+                      ? `Question papers by exam year, ${newestYear} back to ${oldestYear}, regular and back exams side by side.`
+                      : "Question papers by exam year, regular and back exams side by side.",
+                  ],
+                  ["Notes by unit", "Whole-subject notes and unit notes sit next to the papers they help with."],
+                  ["Opens in a click", "Peek at a paper beside the list and step through the rest with j and k."],
+                  ["Free, no account", "Nothing to sign up for. View and download every paper and note."],
+                  ["Fast on any phone", "Pages are light and cached, so they open quickly on mobile data."],
+                  ["Share the exact paper", "Every paper has its own link. Copy it into your class group."],
+                  ["Keyboard friendly", "Press / or ⌘K to search from any page; every main button has a key."],
+                ].map(([term, detail]) => (
+                  <div key={term} className="grid gap-1 border-b border-lp-line py-4 sm:grid-cols-[220px_1fr] sm:gap-6">
+                    <dt className="text-[15px] text-ink">{term}</dt>
+                    <dd className="text-[15px] leading-relaxed text-ink-soft">{detail}</dd>
+                  </div>
+                ))}
+              </dl>
+            </Section>
+
+            {/* Get started */}
+            <Section id="start" className="pt-4">
+              <div className="lp-reveal flex flex-wrap items-end justify-between gap-6">
+                <div>
+                  <h2 id="start-title" className="text-[2.25rem] leading-[1.08] font-medium tracking-[-0.03em] text-ink sm:text-[3.25rem]">
+                    <Mark>Find your next paper</Mark>
+                    <br />
+                    in seconds.
+                  </h2>
+                  <p className="mt-4 text-[15px] text-ink-soft">
+                    Free: <span className="text-ink">every paper and note</span>. No sign-up, no limits.
+                  </p>
+                </div>
+                <div className="grid gap-2">
+                  <KeyLink href={papersHref} shortcut="b" tone="dark" className="justify-between">
+                    Browse papers
+                  </KeyLink>
+                  <KeyLink href={"/universities" as Route} shortcut="u" className="justify-between">
+                    Find your university
+                  </KeyLink>
+                </div>
+              </div>
+              <Frame className="lp-reveal mt-10">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-lp-line px-5 py-3 text-[13px] text-ink-muted">
+                  <span className="text-ink">Try a search</span>
+                  <span>by subject, course code, year or exam</span>
+                </div>
+                <ul>
+                  {tryRows(dashboard, search, newestYear).map((row) => (
+                    <li key={row.label} className="border-b border-lp-line last:border-b-0">
+                      <Link
+                        href={`/search?q=${encodeURIComponent(row.query)}` as Route}
+                        className="group grid items-center gap-1 px-5 py-3.5 transition-colors hover:bg-lp-bg sm:grid-cols-[160px_1fr_auto] sm:gap-4"
+                      >
+                        <span className="text-[14px] text-ink">{row.label}</span>
+                        <span className="text-[14px] text-ink-soft">
+                          <b className="font-medium text-ink">Search:</b> {row.query}
+                        </span>
+                        <ArrowUpRight
+                          size={15}
+                          aria-hidden
+                          className="text-ink-muted transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-ink max-sm:hidden"
+                        />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+                <p className="border-t border-lp-line px-5 py-3 text-[13px] text-ink-muted">
+                  Can&rsquo;t find your course? —{" "}
+                  <Link href={"/universities" as Route} className="text-ink underline-offset-2 hover:underline">
+                    Browse all universities
+                  </Link>{" "}
+                  or{" "}
+                  <Link href={papersHref} className="text-ink underline-offset-2 hover:underline">
+                    filter every paper
+                  </Link>
+                  .
+                </p>
+              </Frame>
+            </Section>
+
+            {/* FAQ */}
+            <Section id="faq" className="pt-4">
+              <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
+                <h2 id="faq-title" className="lp-reveal text-[2.25rem] leading-[1.08] font-medium tracking-[-0.03em] text-ink">
+                  Questions &amp; <Mark>Answers</Mark>
+                </h2>
+                <div className="border-t border-lp-line">
+                  {faq(universities.map((university) => university.name), classes.map((schoolClass) => schoolClass.name)).map(
+                    ([question, answer], index) => (
+                      <details key={question} className="lp-faq group border-b border-lp-line" open={index === 0}>
+                        <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 text-[15px] text-ink [&::-webkit-details-marker]:hidden">
+                          {question}
+                          <Plus
+                            size={14}
+                            aria-hidden
+                            className="shrink-0 text-ink-muted transition-transform duration-300 ease-out group-open:rotate-45"
+                          />
+                        </summary>
+                        <div className="pb-5 text-[15px] leading-relaxed text-ink-soft">{answer}</div>
+                      </details>
+                    ),
+                  )}
+                </div>
+              </div>
+            </Section>
+          </div>
+        </main>
+
+        <aside className="hidden lg:block">
+          <div className="sticky top-14 p-5 pt-10">
+            <OnThisPage sections={sections} />
+          </div>
+        </aside>
+      </div>
+
+      <Footer
+        universities={universities.map((university) => ({ href: universityHref(university.slug), label: university.name }))}
+        classes={classes.map((schoolClass) => ({ href: classHref(schoolClass.slug), label: schoolClass.name }))}
+      />
+    </>
+  );
+}
+
+function RailBlock({ title, link, children }: { title: string; link?: { href: Route; label: string }; children: ReactNode }) {
+  return (
+    <section className="border-b border-lp-line px-4 py-4">
+      <div className="mb-3 flex items-baseline justify-between">
+        <h2 className="text-[13px] font-medium text-ink">{title}</h2>
+        {link ? (
+          <Link href={link.href} className="font-mono text-[11px] text-ink-muted underline underline-offset-2 hover:text-ink">
+            {link.label}
+          </Link>
+        ) : null}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function PlaceTile({ href, mark, name, meta }: { href: Route; mark: string; name: string; meta: string }) {
+  return (
+    <li className="border-lp-line not-last:border-r max-lg:nth-[2n]:border-r-0 max-sm:border-b">
+      <Link href={href} className="group flex h-full flex-col items-center px-3 py-5 text-center transition-colors hover:bg-lp-bg">
+        <span className="text-[22px] font-semibold tracking-[-0.02em] text-ink/60 transition-colors group-hover:text-ink">{mark}</span>
+        <span className="mt-1 line-clamp-1 text-[11px] text-ink-muted">{name}</span>
+        <span className="mt-1.5 bg-ink/6 px-1.5 font-mono text-[10px] text-ink-muted">{meta}</span>
+      </Link>
+    </li>
+  );
+}
+
+function ChipLink({ href, icon, children }: { href: Route; icon: ReactNode; children: ReactNode }) {
+  return (
+    <Link
+      href={href}
+      className="inline-flex items-center gap-1.5 border border-lp-line bg-paper px-2 py-1 text-[13px] text-ink-soft transition-[border-color,color,transform] duration-150 hover:-translate-y-px hover:border-ink/30 hover:text-ink"
+    >
+      <span className="text-ink-muted">{icon}</span>
+      {children}
+    </Link>
+  );
+}
+
+function Flow({ steps }: { steps: { title: string; detail: string; example: string; highlight?: boolean }[] }) {
+  return (
+    <div className="lp-reveal mt-12">
+      <div className="mb-3 hidden grid-cols-5 gap-4 sm:grid">
+        <span className="col-span-3">
+          <Mark>
+            <span className="text-[13px] text-ink">Where you study</span>
+          </Mark>
+        </span>
+        <span className="col-span-2">
+          <Mark>
+            <span className="text-[13px] text-ink">What you open</span>
+          </Mark>
+        </span>
+      </div>
+      <ol className="grid gap-4 sm:grid-cols-5">
+        {steps.map((step, index) => (
+          <li key={step.title} className="relative">
+            <div
+              className={
+                "relative flex h-full min-h-32 flex-col border bg-lp-panel p-3.5 transition-transform duration-200 hover:-translate-y-0.5 " +
+                (step.highlight ? "border-ink/60" : "border-lp-line")
+              }
+            >
+              <Corners />
+              <span className="flex items-start justify-between gap-2">
+                <span className="text-[19px] leading-tight font-medium tracking-[-0.02em] text-ink">{step.title}</span>
+                <span className={"mt-1.5 size-1.5 shrink-0 rounded-full " + (step.highlight ? "bg-success" : "bg-ink/25")} />
+              </span>
+              <span className="mt-auto pt-4 font-mono text-[10.5px] leading-snug text-ink-muted">
+                {step.example}
+                <br />
+                {step.detail}
+              </span>
+            </div>
+            {index < steps.length - 1 ? (
+              <ArrowRight
+                size={12}
+                aria-hidden
+                className="absolute top-1/2 -right-[14px] hidden -translate-y-1/2 text-ink/60 sm:block"
+              />
+            ) : null}
+          </li>
+        ))}
+      </ol>
+      <div className="relative mx-[10%] mt-3 hidden h-8 border-x border-b border-ink/30 sm:block">
+        <span className="absolute -bottom-2.5 left-1/2 -translate-x-1/2 border border-lp-line bg-lp-panel px-2 font-mono text-[10px] text-ink-muted">
+          next subject, next exam
+        </span>
+      </div>
+    </div>
+  );
+}
+
+type Search = Awaited<ReturnType<typeof searchCatalog>>;
+
+/** Example searches that work on the current catalog. */
+function tryRows(dashboard: Awaited<ReturnType<typeof getDashboard>>, search: Search, newestYear: number | undefined) {
+  const rows: { label: string; query: string }[] = [];
+  const coded = search.subjects.find((row) => row.subject.code) ?? null;
+  const top = dashboard.topViewed[0];
+  if (top) rows.push({ label: "Subject", query: top.subject.name });
+  if (coded?.subject.code) rows.push({ label: "Course code", query: coded.subject.code });
+  const paper = dashboard.topDownloaded.find((row) => row.kind === "question_paper") ?? null;
+  if (paper) rows.push({ label: "Subject and year", query: `${paper.subject.name} ${paper.year ?? ""}`.trim() });
+  if (newestYear) rows.push({ label: "Exam year", query: `${newestYear}` });
+  const school = dashboard.classes[0];
+  if (school) rows.push({ label: "School class", query: school.name });
+  return rows;
+}
+
+function faq(universities: string[], classes: string[]): [string, ReactNode][] {
+  const list = (items: string[]) =>
+    items.length <= 1 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
+  return [
+    [
+      "What is PaperTrail?",
+      "A free library of past question papers and notes for university courses and school classes. Papers are sorted by university, program, semester or year, subject and exam year, so you can find the exact paper you need.",
+    ],
+    ["Do I need an account?", "No. Everything is open: browse, view and download without signing up."],
+    [
+      "Which universities and classes are covered?",
+      <>
+        {universities.length ? `${list(universities)}` : "Universities are being added"}
+        {classes.length ? `, plus ${list(classes)}` : ""}. More are added as papers are collected —{" "}
+        <Link href={"/universities" as Route} className="text-ink underline underline-offset-2">
+          see every university
+        </Link>
+        .
+      </>,
+    ],
+    [
+      "How are papers and notes organised?",
+      "University papers sit under university → program → semester or year → subject; school papers under class → subject. Question papers are listed by exam year with the exam (regular, back, board); notes are either for the whole subject or for one unit.",
+    ],
+    [
+      "Can I download papers?",
+      "Yes. PDF papers download in one click from the list or the paper's page, and notes made of page images can be saved page by page.",
+    ],
+    [
+      "Where do the papers come from?",
+      "The PaperTrail team adds them. Each one is filed under its university, program and exam year (or class and board exam), so you can see exactly which exam it is from.",
+    ],
+    [
+      "Does it work on my phone?",
+      "Yes. The whole site works on small screens, papers open in the built-in viewer, and pages are light enough for mobile data.",
+    ],
+  ];
+}
+
+function Footer({ universities, classes }: { universities: { href: Route; label: string }[]; classes: { href: Route; label: string }[] }) {
+  const columns: { title: string; links: { href: Route; label: string }[] }[] = [
+    {
+      title: "Browse",
+      links: [
+        { href: "/overview" as Route, label: "Overview" },
+        { href: papersHref, label: "Papers and notes" },
+        { href: "/universities" as Route, label: "Universities" },
+        { href: "/classes" as Route, label: "School classes" },
+        { href: "/search" as Route, label: "Search" },
+      ],
+    },
+    { title: "Universities", links: universities },
+    { title: "School", links: classes },
+    {
+      title: "PaperTrail",
+      links: [
+        { href: "/#how" as Route, label: "How it works" },
+        { href: "/#why" as Route, label: "Why PaperTrail" },
+        { href: "/#faq" as Route, label: "FAQ" },
+      ],
+    },
+  ];
+  return (
+    <div className="mx-auto w-full max-w-[1100px] px-4 pt-6 pb-10 sm:px-8">
+      <Frame as="footer">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-lp-line px-5 py-4">
+          <Link href="/" className="inline-flex items-center gap-2 text-[15px] font-semibold text-ink">
+            <LogoMark className="h-[19px]" />
+            PaperTrail
+          </Link>
+          <span className="flex items-center gap-3 text-[13px] text-ink-muted">
+            Past papers and notes, sorted.
+          </span>
+        </div>
+        <nav aria-label="Footer" className="grid grid-cols-2 gap-8 px-5 py-6 sm:grid-cols-4">
+          {columns.map((column) => (
+            <div key={column.title}>
+              <Mono className="text-[12px]">{column.title}</Mono>
+              <ul className="mt-3 grid gap-2.5">
+                {column.links.map((link) => (
+                  <li key={link.href}>
+                    <Link href={link.href} className="text-[14px] text-ink-soft transition-colors hover:text-ink">
+                      {link.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </nav>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-lp-line px-5 py-3">
+          <Mono className="text-[12px]">{site.name} · free past papers and notes</Mono>
+          <ThemeSwitcher />
+        </div>
+      </Frame>
+    </div>
+  );
+}
+
+function EmptyPreview() {
+  return (
+    <div className="flex h-48 items-center justify-center border border-lp-line bg-paper text-[13px] text-ink-muted">
+      Nothing here yet — papers show up as they are added.
+    </div>
+  );
+}
