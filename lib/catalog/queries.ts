@@ -1,0 +1,421 @@
+import "server-only";
+
+import { and, asc, count, desc, eq, sql } from "drizzle-orm";
+import { cacheLife, cacheTag } from "next/cache";
+
+import { db } from "@/lib/db";
+import {
+  programs,
+  resourceFiles,
+  resources,
+  schoolClasses,
+  subjects,
+  universities,
+} from "@/lib/db/schema";
+import { CATALOG_TAG } from "./cache";
+import { parseTermSlug } from "./terms";
+
+/*
+ * Public catalog reads. Everything here is shared across visitors, cached in
+ * Redis ('use cache: remote') and invalidated by updateTag(CATALOG_TAG) after
+ * any admin write. Only published resources are visible.
+ *
+ * Query shape rules:
+ * - A fixed number of queries per call, never one per row (no N+1).
+ * - Joins only follow many-to-one links (subject → program → university), so
+ *   rows never multiply. One-to-many data comes either from the relational
+ *   builder (a single query with JSON aggregation per parent) or from
+ *   correlated count subqueries that use resources_subject_kind_status_idx.
+ */
+
+const published = sql`${resources.status} = 'published'`;
+
+/** Count of published resources of one kind for the outer subjects row. */
+function publishedCount(kind: "question_paper" | "note") {
+  return sql<number>`(
+    select count(*)::int from ${resources}
+    where ${resources.subjectId} = ${subjects.id}
+      and ${resources.kind} = ${kind}
+      and ${published}
+  )`;
+}
+
+const subjectSummaryColumns = {
+  id: subjects.id,
+  slug: subjects.slug,
+  name: subjects.name,
+  code: subjects.code,
+  term: subjects.term,
+  paperCount: publishedCount("question_paper"),
+  noteCount: publishedCount("note"),
+};
+
+export async function listUniversities() {
+  "use cache: remote";
+  cacheLife("catalog");
+  cacheTag(CATALOG_TAG);
+
+  return db.query.universities.findMany({
+    columns: { id: true, slug: true, name: true, shortName: true, location: true },
+    orderBy: asc(universities.name),
+    with: {
+      programs: {
+        columns: {
+          id: true,
+          slug: true,
+          name: true,
+          shortName: true,
+          level: true,
+          termSystem: true,
+          termCount: true,
+        },
+        orderBy: asc(programs.name),
+      },
+    },
+  });
+}
+
+export async function getUniversity(slug: string) {
+  "use cache: remote";
+  cacheLife("catalog");
+  cacheTag(CATALOG_TAG);
+
+  const university = await db.query.universities.findFirst({
+    where: eq(universities.slug, slug),
+    with: {
+      programs: {
+        columns: {
+          id: true,
+          slug: true,
+          name: true,
+          shortName: true,
+          level: true,
+          termSystem: true,
+          termCount: true,
+          description: true,
+        },
+        orderBy: [asc(programs.level), asc(programs.name)],
+      },
+    },
+  });
+  return university ?? null;
+}
+
+export async function getProgram(universitySlug: string, programSlug: string) {
+  "use cache: remote";
+  cacheLife("catalog");
+  cacheTag(CATALOG_TAG);
+
+  const matchesProgram = and(
+    eq(universities.slug, universitySlug),
+    eq(programs.slug, programSlug),
+  );
+
+  // Both lookups filter by the slugs, so they run in parallel.
+  const [programRows, subjectRows] = await Promise.all([
+    db
+      .select({
+        id: programs.id,
+        slug: programs.slug,
+        name: programs.name,
+        shortName: programs.shortName,
+        level: programs.level,
+        termSystem: programs.termSystem,
+        termCount: programs.termCount,
+        description: programs.description,
+        university: {
+          id: universities.id,
+          slug: universities.slug,
+          name: universities.name,
+          shortName: universities.shortName,
+        },
+      })
+      .from(programs)
+      .innerJoin(universities, eq(programs.universityId, universities.id))
+      .where(matchesProgram)
+      .limit(1),
+    db
+      .select(subjectSummaryColumns)
+      .from(subjects)
+      .innerJoin(programs, eq(subjects.programId, programs.id))
+      .innerJoin(universities, eq(programs.universityId, universities.id))
+      .where(matchesProgram)
+      .orderBy(asc(subjects.term), asc(subjects.name)),
+  ]);
+
+  const program = programRows[0];
+  if (!program) return null;
+  return { ...program, subjects: subjectRows };
+}
+
+export async function listSchoolClasses() {
+  "use cache: remote";
+  cacheLife("catalog");
+  cacheTag(CATALOG_TAG);
+
+  return db
+    .select({
+      id: schoolClasses.id,
+      slug: schoolClasses.slug,
+      name: schoolClasses.name,
+      grade: schoolClasses.grade,
+      subjectCount: sql<number>`(
+        select count(*)::int from ${subjects}
+        where ${subjects.classId} = ${schoolClasses.id}
+      )`,
+    })
+    .from(schoolClasses)
+    .orderBy(desc(schoolClasses.grade));
+}
+
+export async function getSchoolClass(slug: string) {
+  "use cache: remote";
+  cacheLife("catalog");
+  cacheTag(CATALOG_TAG);
+
+  const [classRows, subjectRows] = await Promise.all([
+    db
+      .select({
+        id: schoolClasses.id,
+        slug: schoolClasses.slug,
+        name: schoolClasses.name,
+        grade: schoolClasses.grade,
+        description: schoolClasses.description,
+      })
+      .from(schoolClasses)
+      .where(eq(schoolClasses.slug, slug))
+      .limit(1),
+    db
+      .select(subjectSummaryColumns)
+      .from(subjects)
+      .innerJoin(schoolClasses, eq(subjects.classId, schoolClasses.id))
+      .where(eq(schoolClasses.slug, slug))
+      .orderBy(asc(subjects.name)),
+  ]);
+
+  const schoolClass = classRows[0];
+  if (!schoolClass) return null;
+  return { ...schoolClass, subjects: subjectRows };
+}
+
+export type SubjectPath =
+  | {
+      kind: "program";
+      university: string;
+      program: string;
+      term: string;
+      subject: string;
+    }
+  | { kind: "class"; schoolClass: string; subject: string };
+
+const subjectContextColumns = {
+  id: subjects.id,
+  slug: subjects.slug,
+  name: subjects.name,
+  code: subjects.code,
+  description: subjects.description,
+  term: subjects.term,
+};
+
+/** Finds a subject by its URL path, with its parents. One query. */
+async function findSubject(path: SubjectPath) {
+  if (path.kind === "class") {
+    const [row] = await db
+      .select({
+        ...subjectContextColumns,
+        schoolClass: {
+          id: schoolClasses.id,
+          slug: schoolClasses.slug,
+          name: schoolClasses.name,
+          grade: schoolClasses.grade,
+        },
+      })
+      .from(subjects)
+      .innerJoin(schoolClasses, eq(subjects.classId, schoolClasses.id))
+      .where(
+        and(eq(schoolClasses.slug, path.schoolClass), eq(subjects.slug, path.subject)),
+      )
+      .limit(1);
+    return row ? { ...row, parent: "class" as const } : null;
+  }
+
+  // The term slug's number narrows the query; its prefix is checked against
+  // the program's term system below (semester-1 vs year-1).
+  const termNumber = Number(/-(\d{1,2})$/.exec(path.term)?.[1]);
+  if (!Number.isInteger(termNumber)) return null;
+
+  const [row] = await db
+    .select({
+      ...subjectContextColumns,
+      program: {
+        id: programs.id,
+        slug: programs.slug,
+        name: programs.name,
+        shortName: programs.shortName,
+        termSystem: programs.termSystem,
+        termCount: programs.termCount,
+      },
+      university: {
+        id: universities.id,
+        slug: universities.slug,
+        name: universities.name,
+        shortName: universities.shortName,
+      },
+    })
+    .from(subjects)
+    .innerJoin(programs, eq(subjects.programId, programs.id))
+    .innerJoin(universities, eq(programs.universityId, universities.id))
+    .where(
+      and(
+        eq(universities.slug, path.university),
+        eq(programs.slug, path.program),
+        eq(subjects.term, termNumber),
+        eq(subjects.slug, path.subject),
+      ),
+    )
+    .limit(1);
+
+  if (!row) return null;
+  if (parseTermSlug(row.program.termSystem, row.program.termCount, path.term) === null) {
+    return null;
+  }
+  return { ...row, parent: "program" as const };
+}
+
+const resourceListColumns = {
+  id: true,
+  slug: true,
+  kind: true,
+  title: true,
+  description: true,
+  year: true,
+  examLabel: true,
+  unitNumber: true,
+  unitTitle: true,
+  publishedAt: true,
+  viewCount: true,
+  downloadCount: true,
+} as const;
+
+const fileColumns = {
+  id: true,
+  position: true,
+  kind: true,
+  url: true,
+  name: true,
+  mimeType: true,
+  sizeBytes: true,
+  width: true,
+  height: true,
+  pageCount: true,
+} as const;
+
+/** A subject with all its published papers and notes (and their files). */
+export async function getSubject(path: SubjectPath) {
+  "use cache: remote";
+  cacheLife("catalog");
+  cacheTag(CATALOG_TAG);
+
+  const subject = await findSubject(path);
+  if (!subject) return null;
+
+  const items = await db.query.resources.findMany({
+    columns: resourceListColumns,
+    where: and(eq(resources.subjectId, subject.id), published),
+    // Notes: whole-subject first, then by unit. Papers (no unit): newest year first.
+    orderBy: [
+      sql`${resources.unitNumber} asc nulls first`,
+      sql`${resources.year} desc nulls last`,
+      asc(resources.title),
+    ],
+    with: {
+      files: { columns: fileColumns, orderBy: asc(resourceFiles.position) },
+    },
+  });
+
+  return {
+    ...subject,
+    papers: items.filter((item) => item.kind === "question_paper"),
+    notes: items.filter((item) => item.kind === "note"),
+  };
+}
+
+/** One published resource, its files and its subject context. */
+export async function getResource(path: SubjectPath, resourceSlug: string) {
+  "use cache: remote";
+  cacheLife("catalog");
+  cacheTag(CATALOG_TAG);
+
+  const subject = await findSubject(path);
+  if (!subject) return null;
+
+  const resource = await db.query.resources.findFirst({
+    columns: resourceListColumns,
+    where: and(
+      eq(resources.subjectId, subject.id),
+      eq(resources.slug, resourceSlug),
+      published,
+    ),
+    with: {
+      files: { columns: fileColumns, orderBy: asc(resourceFiles.position) },
+    },
+  });
+
+  return resource ? { ...resource, subject } : null;
+}
+
+/** Latest published resources across the catalog, with where they belong. */
+export async function listRecentResources(limit = 8) {
+  "use cache: remote";
+  cacheLife("catalog");
+  cacheTag(CATALOG_TAG);
+
+  return db
+    .select({
+      id: resources.id,
+      slug: resources.slug,
+      kind: resources.kind,
+      title: resources.title,
+      year: resources.year,
+      publishedAt: resources.publishedAt,
+      subject: {
+        slug: subjects.slug,
+        name: subjects.name,
+        term: subjects.term,
+      },
+      program: {
+        slug: programs.slug,
+        shortName: programs.shortName,
+        name: programs.name,
+        termSystem: programs.termSystem,
+      },
+      university: { slug: universities.slug, shortName: universities.shortName },
+      schoolClass: { slug: schoolClasses.slug, name: schoolClasses.name },
+    })
+    .from(resources)
+    .innerJoin(subjects, eq(resources.subjectId, subjects.id))
+    .leftJoin(programs, eq(subjects.programId, programs.id))
+    .leftJoin(universities, eq(programs.universityId, universities.id))
+    .leftJoin(schoolClasses, eq(subjects.classId, schoolClasses.id))
+    .where(published)
+    .orderBy(desc(resources.publishedAt))
+    .limit(limit);
+}
+
+export async function getCatalogStats() {
+  "use cache: remote";
+  cacheLife("catalog");
+  cacheTag(CATALOG_TAG);
+
+  const [row] = await db
+    .select({
+      papers: count(sql`case when ${resources.kind} = 'question_paper' then 1 end`),
+      notes: count(sql`case when ${resources.kind} = 'note' then 1 end`),
+      subjects: sql<number>`(select count(*)::int from ${subjects})`,
+      universities: sql<number>`(select count(*)::int from ${universities})`,
+    })
+    .from(resources)
+    .where(published);
+
+  return row ?? { papers: 0, notes: 0, subjects: 0, universities: 0 };
+}
