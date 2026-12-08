@@ -86,7 +86,9 @@ export function SearchButton() {
       >
         <MagnifyingGlass size={15} aria-hidden />
         <span className="hidden sm:inline">Search</span>
-        <Kbd className="ml-auto hidden sm:inline-flex">⌘K</Kbd>
+        <span className="ml-auto hidden sm:inline-flex">
+          <Kbd>⌘K</Kbd>
+        </span>
       </a>
       {open ? <Palette open={open} onOpenChange={setOpen} /> : null}
     </>

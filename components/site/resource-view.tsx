@@ -193,7 +193,7 @@ function ImagePages({
                 filename={downloadName(subjectName, `${title} page ${index + 1}`, file.name)}
                 variant="ghost"
                 size="sm"
-                className="-my-1 -mr-2 h-7 px-2 text-xs"
+                className="-my-1.5 -mr-2"
               >
                 Download page<span className="sr-only"> {index + 1}</span>
               </DownloadButton>
