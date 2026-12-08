@@ -2,52 +2,44 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { SetAdminCrumbs } from "@/components/admin/admin-top-bar";
-import { AdminPage, PageHeader, PageHeaderSkeleton } from "@/components/admin/page-header";
+import { AdminPage, AdminPageSkeleton, FormSection, FormSkeleton, PageTitle } from "@/components/admin/page";
 import { getUniversityForAdmin } from "@/lib/admin/queries";
 import { requireAdmin } from "@/lib/auth/session";
+import { isUuid } from "@/lib/list-params";
 import { ProgramForm } from "../../../../programs/program-form";
 
 export const metadata: Metadata = { title: "Add program" };
 
 export default function NewProgramPage({ params }: PageProps<"/admin/universities/[id]/programs/new">) {
   return (
-    <AdminPage>
-      <Suspense fallback={<NewProgramSkeleton />}>
-        <NewProgram params={params} />
-      </Suspense>
-    </AdminPage>
+    <Suspense fallback={<AdminPageSkeleton><FormSkeleton fields={5} /></AdminPageSkeleton>}>
+      <NewProgram params={params} />
+    </Suspense>
   );
 }
 
 async function NewProgram({ params }: { params: Promise<{ id: string }> }) {
   await requireAdmin();
   const { id } = await params;
-  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+  if (!isUuid(id)) notFound();
   const university = await getUniversityForAdmin(id);
   if (!university) notFound();
 
   return (
-    <>
-      <SetAdminCrumbs
-        items={[
-          { label: "Universities", href: "/admin/universities" },
-          { label: university.name, href: `/admin/universities/${university.id}` },
-          { label: "New program" },
-        ]}
-      />
-      <PageHeader title="Add program" description={`A program offered by ${university.name}.`} />
-      <ProgramForm university={{ id: university.id, slug: university.slug }} />
-    </>
-  );
-}
-
-function NewProgramSkeleton() {
-  return (
-    <div aria-hidden>
-      <span className="skeleton mb-4 block h-3.5 w-40" />
-      <PageHeaderSkeleton />
-      <span className="skeleton block h-40 rounded-lg" />
-    </div>
+    <AdminPage
+      crumbs={[
+        { label: "Universities", href: "/admin/universities" },
+        { label: university.name, href: `/admin/universities/${university.id}` },
+        { label: "New program" },
+      ]}
+    >
+      <PageTitle title="Add a program" description={`A program offered by ${university.name}. Subjects come next.`} />
+      <FormSection
+        title="Details"
+        description="Semester-wise programs hold exams every six months; yearly programs once a year. Subjects are grouped by these terms."
+      >
+        <ProgramForm university={{ id: university.id, slug: university.slug }} />
+      </FormSection>
+    </AdminPage>
   );
 }

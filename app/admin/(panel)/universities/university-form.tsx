@@ -17,7 +17,6 @@ type University = {
   slug: string;
   shortName: string | null;
   location: string | null;
-  website: string | null;
   description: string | null;
 };
 
@@ -29,7 +28,6 @@ function readForm(form: HTMLFormElement) {
     slug: text("slug"),
     shortName: text("shortName"),
     location: text("location"),
-    website: text("website"),
     description: text("description"),
   };
 }
@@ -73,15 +71,6 @@ export function UniversityForm({ university }: { university?: University }) {
           <Input id="location" name="location" defaultValue={university?.location ?? ""} maxLength={120} />
         </Field>
       </div>
-      <Field label="Website" htmlFor="website" error={fieldError(error, "website")}>
-        <Input
-          id="website"
-          name="website"
-          type="url"
-          placeholder="https://"
-          defaultValue={university?.website ?? ""}
-        />
-      </Field>
       <Field label="Description" htmlFor="description" hint="Optional. Shown on the university page.">
         <Textarea id="description" name="description" defaultValue={university?.description ?? ""} maxLength={2000} />
       </Field>

@@ -1,25 +1,36 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { MagnifyingGlass, X } from "@phosphor-icons/react";
+import { useId, useState } from "react";
 
-import { Field } from "@/components/ui/field";
-import { Select } from "@/components/ui/select";
-import type { CatalogTree } from "@/lib/admin/resource-queries";
-import { termLabel, termNumbers } from "@/lib/catalog/terms";
+import { HoverGlide } from "@/components/ui/hover-glide";
+import { Spinner } from "@/components/ui/spinner";
+import { resourceContextLabel } from "@/lib/admin/format";
+import type { PickerSubject } from "@/lib/admin/queries";
+import { useDebouncedCallback } from "@/lib/use-debounce";
 import { cn } from "@/lib/utils";
 
-async function fetchTree(): Promise<CatalogTree> {
-  const response = await fetch("/api/admin/catalog-tree", { cache: "no-store" });
-  if (!response.ok) throw new Error("Could not load the catalog");
-  return response.json();
+async function fetchSubjects(query: { q?: string; id?: string }): Promise<PickerSubject[]> {
+  const params = new URLSearchParams();
+  if (query.id) params.set("id", query.id);
+  else if (query.q) params.set("q", query.q);
+  const response = await fetch(`/api/admin/subjects?${params}`, { cache: "no-store" });
+  if (!response.ok) throw new Error("Could not load subjects");
+  return (await response.json()).subjects;
 }
 
-type Track = "university" | "school";
+/** "PU · BCA · Semester 1" or "Class 10". */
+function placeOf(subject: PickerSubject) {
+  return resourceContextLabel({ ...subject, subject: { name: "", term: subject.term } }) || "—";
+}
 
 /**
- * Picks where a paper or note belongs: University → Program → term → Subject,
- * or School class → Subject. Calls onChange with the subject id (or "").
+ * Picks the subject a paper or note belongs to by searching: type a few
+ * words from the subject and its place ("bca sem 1 micro") and pick from up
+ * to 12 matches. The server searches (debounced while typing), so nothing
+ * loads the whole catalog. Empty, it lists the subjects you uploaded to
+ * last. Calls onChange with the subject id (or "").
  */
 export function SubjectPicker({
   initialSubjectId,
@@ -30,229 +41,189 @@ export function SubjectPicker({
   onChange: (subjectId: string) => void;
   error?: string;
 }) {
-  const tree = useQuery({ queryKey: ["admin", "catalog-tree"], queryFn: fetchTree });
+  const [chosen, setChosen] = useState<PickerSubject | null>(null);
+  const [cleared, setCleared] = useState(false);
+  const preset = useQuery({
+    queryKey: ["admin", "subject", initialSubjectId],
+    queryFn: () => fetchSubjects({ id: initialSubjectId }),
+    enabled: Boolean(initialSubjectId),
+    staleTime: Infinity,
+  });
+  const selected = chosen ?? (cleared ? null : (preset.data?.[0] ?? null));
 
-  if (tree.isPending) {
+  if (initialSubjectId && preset.isPending && !chosen && !cleared) {
+    return <span className="skeleton block h-14 w-full max-w-md" aria-busy />;
+  }
+
+  if (selected) {
     return (
-      <div className="grid gap-3" aria-busy>
-        <span className="skeleton h-9 w-64" />
-        <div className="grid gap-3 sm:grid-cols-2">
-          {Array.from({ length: 4 }, (_, index) => (
-            <span key={index} className="skeleton h-10" />
-          ))}
+      <div className="grid gap-1.5">
+        <p className="text-xs text-ink-muted">Subject</p>
+        <div className="flex items-center gap-3 border-b border-ink py-2">
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-medium text-ink">
+              {selected.name}
+              {selected.code ? <span className="ml-2 font-mono text-[11px] font-normal text-ink-muted">{selected.code}</span> : null}
+            </p>
+            <p className="truncate text-xs text-ink-muted">{placeOf(selected)}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setChosen(null);
+              setCleared(true);
+              onChange("");
+            }}
+            className="shrink-0 text-xs text-ink-muted underline decoration-ink/25 underline-offset-4 hover:text-ink hover:decoration-ink"
+          >
+            Change
+          </button>
         </div>
       </div>
     );
   }
-  if (tree.isError) {
-    return (
-      <p role="alert" className="text-sm text-danger">
-        Could not load universities and classes. Reload the page to try again.
-      </p>
-    );
-  }
-  return <PickerFields tree={tree.data} initialSubjectId={initialSubjectId} onChange={onChange} error={error} />;
-}
-
-/** The path (track, university, program, term, class) leading to a subject. */
-function initialPath(tree: CatalogTree, subjectId: string | undefined) {
-  const empty = { track: "university" as Track, universityId: "", programId: "", term: "", classId: "", subjectId: "" };
-  const subject = tree.subjects.find((item) => item.id === subjectId);
-  if (!subject) return empty;
-  if (subject.classId) return { ...empty, track: "school" as Track, classId: subject.classId, subjectId: subject.id };
-  const university = tree.universities.find((item) =>
-    item.programs.some((program) => program.id === subject.programId),
-  );
-  return {
-    ...empty,
-    universityId: university?.id ?? "",
-    programId: subject.programId ?? "",
-    term: String(subject.term ?? ""),
-    subjectId: subject.id,
-  };
-}
-
-function PickerFields({
-  tree,
-  initialSubjectId,
-  onChange,
-  error,
-}: {
-  tree: CatalogTree;
-  initialSubjectId?: string;
-  onChange: (subjectId: string) => void;
-  error?: string;
-}) {
-  // Mounted once the tree has loaded, so the initial path is derived directly.
-  const [initial] = useState(() => initialPath(tree, initialSubjectId));
-  const [track, setTrack] = useState<Track>(initial.track);
-  const [universityId, setUniversityId] = useState(initial.universityId);
-  const [programId, setProgramId] = useState(initial.programId);
-  const [term, setTerm] = useState(initial.term);
-  const [classId, setClassId] = useState(initial.classId);
-  const [subjectId, setSubjectId] = useState(initial.subjectId);
-
-  const university = tree.universities.find((item) => item.id === universityId);
-  const program = university?.programs.find((item) => item.id === programId);
-
-  const subjectOptions = useMemo(() => {
-    if (track === "school") return tree.subjects.filter((item) => classId && item.classId === classId);
-    return tree.subjects.filter(
-      (item) => programId && item.programId === programId && String(item.term) === term,
-    );
-  }, [tree, track, classId, programId, term]);
-
-  function choose(next: string) {
-    setSubjectId(next);
-    onChange(next);
-  }
 
   return (
-    <div className="grid gap-4">
-      <div role="radiogroup" aria-label="Where it belongs" className="inline-flex w-fit gap-0.5 rounded-md border border-line bg-paper p-0.5">
-        {(["university", "school"] as const).map((value) => (
-          <button
-            key={value}
-            type="button"
-            role="radio"
-            aria-checked={track === value}
-            onClick={() => {
-              setTrack(value);
-              choose("");
+    <SubjectSearch
+      error={error}
+      onPick={(subject) => {
+        setChosen(subject);
+        onChange(subject.id);
+      }}
+    />
+  );
+}
+
+function SubjectSearch({ error, onPick }: { error?: string; onPick: (subject: PickerSubject) => void }) {
+  const listId = useId();
+  const [text, setText] = useState("");
+  const [query, setQuery] = useState("");
+  const [active, setActive] = useState(0);
+  const settle = useDebouncedCallback((value: string) => {
+    setQuery(value.trim());
+    setActive(0);
+  }, 250);
+
+  const results = useQuery({
+    queryKey: ["admin", "subjects", query],
+    queryFn: () => fetchSubjects({ q: query }),
+    placeholderData: keepPreviousData,
+  });
+  const options = results.data ?? [];
+  const optionId = (index: number) => `${listId}-${index}`;
+  const loading = results.isFetching || text.trim() !== query;
+
+  return (
+    <div className="grid gap-1.5">
+      <div className="field field-indent">
+        <div className="relative">
+          <input
+            id="pick-subject"
+            role="combobox"
+            aria-expanded
+            aria-controls={listId}
+            aria-autocomplete="list"
+            aria-activedescendant={options[active] ? optionId(active) : undefined}
+            aria-invalid={Boolean(error) || undefined}
+            aria-describedby={error ? "pick-subject-error" : undefined}
+            value={text}
+            placeholder="e.g. bca sem 1 micro"
+            autoComplete="off"
+            spellCheck={false}
+            onChange={(event) => {
+              setText(event.target.value);
+              settle.run(event.target.value);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "ArrowDown") {
+                event.preventDefault();
+                setActive((index) => Math.min(index + 1, options.length - 1));
+              } else if (event.key === "ArrowUp") {
+                event.preventDefault();
+                setActive((index) => Math.max(index - 1, 0));
+              } else if (event.key === "Enter" && options[active]) {
+                event.preventDefault();
+                onPick(options[active]);
+              } else if (event.key === "Escape" && text) {
+                event.preventDefault();
+                setText("");
+                settle.cancel();
+                setQuery("");
+              }
             }}
             className={cn(
-              "h-8 rounded-sm px-3 text-sm transition-colors",
-              track === value ? "bg-surface-raised font-medium text-ink shadow-sm" : "text-ink-soft hover:text-ink",
+              "h-9 w-full rounded-none border-0 border-b border-line-strong bg-transparent pr-8 pl-6 text-sm text-ink outline-none",
+              "bg-[linear-gradient(var(--color-ink),var(--color-ink))] bg-origin-border bg-[position:0_100%] bg-no-repeat bg-[length:0%_2px]",
+              "transition-[background-size,border-color] duration-300 ease-out hover:border-ink/40 focus:bg-[length:100%_2px]",
+              "aria-invalid:border-danger",
             )}
-          >
-            {value === "university" ? "University" : "School class"}
-          </button>
-        ))}
+          />
+          <MagnifyingGlass size={14} aria-hidden className="pointer-events-none absolute top-1/2 left-0 -translate-y-1/2 text-ink-faint" />
+          <span className="absolute top-1/2 right-0 flex -translate-y-1/2 items-center">
+            {loading ? (
+              <Spinner className="size-3.5 text-ink-muted" />
+            ) : text ? (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => {
+                  setText("");
+                  settle.cancel();
+                  setQuery("");
+                }}
+                className="text-ink-faint hover:text-ink"
+              >
+                <X size={12} />
+              </button>
+            ) : null}
+          </span>
+        </div>
+        <label htmlFor="pick-subject" className="field-label">
+          Find the subject
+        </label>
       </div>
+      {error ? (
+        <p id="pick-subject-error" role="alert" className="text-xs text-danger">
+          {error}
+        </p>
+      ) : null}
 
-      {track === "university" ? (
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="University" htmlFor="pick-university">
-            <Select
-              id="pick-university"
-              value={universityId}
-              onChange={(event) => {
-                setUniversityId(event.target.value);
-                setProgramId("");
-                setTerm("");
-                choose("");
-              }}
-            >
-              <option value="">Choose a university</option>
-              {tree.universities.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Program" htmlFor="pick-program">
-            <Select
-              id="pick-program"
-              value={programId}
-              disabled={!university}
-              onChange={(event) => {
-                setProgramId(event.target.value);
-                setTerm("");
-                choose("");
-              }}
-            >
-              <option value="">Choose a program</option>
-              {university?.programs.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.shortName ? `${item.shortName} · ${item.name}` : item.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label={program?.termSystem === "annual" ? "Year" : "Semester"} htmlFor="pick-term">
-            <Select
-              id="pick-term"
-              value={term}
-              disabled={!program}
-              onChange={(event) => {
-                setTerm(event.target.value);
-                choose("");
-              }}
-            >
-              <option value="">{program?.termSystem === "annual" ? "Choose a year" : "Choose a semester"}</option>
-              {program
-                ? termNumbers(program.termCount).map((number) => (
-                    <option key={number} value={number}>
-                      {termLabel(program.termSystem, number)}
-                    </option>
-                  ))
-                : null}
-            </Select>
-          </Field>
-          <SubjectSelect options={subjectOptions} value={subjectId} disabled={!term} onChange={choose} error={error} />
-        </div>
-      ) : (
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Class" htmlFor="pick-class">
-            <Select
-              id="pick-class"
-              value={classId}
-              onChange={(event) => {
-                setClassId(event.target.value);
-                choose("");
-              }}
-            >
-              <option value="">Choose a class</option>
-              {tree.classes.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <SubjectSelect options={subjectOptions} value={subjectId} disabled={!classId} onChange={choose} error={error} />
-        </div>
-      )}
+      <p className="mt-2 font-mono text-[11px] text-ink-muted">{query ? "matches" : "recently uploaded to"}</p>
+      <HoverGlide items='[role="option"]'>
+        <ul id={listId} role="listbox" aria-label="Subjects" className="grid">
+          {results.isError ? (
+            <li className="py-3 text-[13px] text-danger">Could not load subjects. Check your connection and try again.</li>
+          ) : options.length === 0 && !loading ? (
+            <li className="py-3 text-[13px] text-ink-muted">
+              {query
+                ? "No subject matches. Try fewer words, or add the subject from its program or class first."
+                : "Type a few words from the subject or where it's taught."}
+            </li>
+          ) : (
+            options.map((subject, index) => (
+              <li
+                key={subject.id}
+                id={optionId(index)}
+                role="option"
+                aria-selected={index === active}
+                onMouseEnter={() => setActive(index)}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => onPick(subject)}
+                className={cn(
+                  "flex cursor-pointer items-baseline justify-between gap-4 px-2 py-2 text-[13px]",
+                  index === active ? "text-ink" : "text-ink-soft",
+                )}
+              >
+                <span className="min-w-0 truncate">
+                  <span className="font-medium">{subject.name}</span>
+                  {subject.code ? <span className="ml-2 font-mono text-[11px] text-ink-muted">{subject.code}</span> : null}
+                </span>
+                <span className="shrink-0 truncate text-xs text-ink-muted">{placeOf(subject)}</span>
+              </li>
+            ))
+          )}
+        </ul>
+      </HoverGlide>
     </div>
-  );
-}
-
-function SubjectSelect({
-  options,
-  value,
-  disabled,
-  onChange,
-  error,
-}: {
-  options: { id: string; name: string; code: string | null }[];
-  value: string;
-  disabled: boolean;
-  onChange: (id: string) => void;
-  error?: string;
-}) {
-  const empty = !disabled && options.length === 0;
-  return (
-    <Field
-      label="Subject"
-      htmlFor="pick-subject"
-      error={error}
-      hint={empty ? "No subjects here yet. Add one from the catalog pages first." : undefined}
-    >
-      <Select
-        id="pick-subject"
-        value={value}
-        disabled={disabled || empty}
-        aria-invalid={Boolean(error) || undefined}
-        onChange={(event) => onChange(event.target.value)}
-      >
-        <option value="">Choose a subject</option>
-        {options.map((item) => (
-          <option key={item.id} value={item.id}>
-            {item.code ? `${item.name} (${item.code})` : item.name}
-          </option>
-        ))}
-      </Select>
-    </Field>
   );
 }

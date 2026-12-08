@@ -52,7 +52,16 @@ export function AppShell({
   );
 }
 
-function SidebarDrawer({ children }: { children: ReactNode }) {
+/** The sidebar as a drawer below lg, opened by <SidebarToggle>; links inside close it. */
+export function SidebarDrawer({
+  title = "Library",
+  description = "Browse universities, programs and classes",
+  children,
+}: {
+  title?: string;
+  description?: string;
+  children: ReactNode;
+}) {
   const { drawerOpen, setDrawerOpen } = useShell();
 
   // Close after following a link inside the drawer.
@@ -68,8 +77,8 @@ function SidebarDrawer({ children }: { children: ReactNode }) {
           onClick={onClick}
           className="fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col border-r border-lp-line bg-lp-bg shadow-float outline-none data-[state=open]:animate-[slide-in_200ms_var(--ease-out)] lg:hidden"
         >
-          <Dialog.Title className="sr-only">Library</Dialog.Title>
-          <Dialog.Description className="sr-only">Browse universities, programs and classes</Dialog.Description>
+          <Dialog.Title className="sr-only">{title}</Dialog.Title>
+          <Dialog.Description className="sr-only">{description}</Dialog.Description>
           <Dialog.Close
             aria-label="Close navigation"
             className="absolute top-2 right-2 z-10 inline-flex size-8 items-center justify-center text-ink-muted hover:bg-sunken hover:text-ink"

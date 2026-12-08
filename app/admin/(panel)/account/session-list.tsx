@@ -4,6 +4,7 @@ import { Desktop } from "@phosphor-icons/react";
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
 
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { revokeOtherSessions, revokeSession } from "./actions";
 
@@ -45,17 +46,15 @@ export function SessionList({ sessions }: { sessions: Device[] }) {
 
   return (
     <div className="grid gap-4">
-      <ul className="divide-y divide-line rounded-lg border border-line">
+      <ul className="divide-y divide-line border-y border-line">
         {sessions.map((session) => (
-          <li key={session.id} className="flex items-center gap-3 px-4 py-3">
+          <li key={session.id} className="flex items-center gap-3 py-3">
             <Desktop size={18} className="shrink-0 text-ink-muted" aria-hidden />
             <div className="min-w-0 flex-1">
               <p className="flex items-center gap-2 text-sm font-medium text-ink">
                 {session.device}
                 {session.current ? (
-                  <span className="rounded-xs bg-accent-soft px-1.5 py-0.5 text-[11px] font-medium text-ink">
-                    This device
-                  </span>
+                  <Badge tone="success">This device</Badge>
                 ) : null}
               </p>
               <p className="mt-0.5 truncate font-mono text-xs text-ink-muted" suppressHydrationWarning>

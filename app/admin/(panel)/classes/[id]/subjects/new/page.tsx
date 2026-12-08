@@ -2,54 +2,41 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { SetAdminCrumbs } from "@/components/admin/admin-top-bar";
-import { AdminPage, PageHeader, PageHeaderSkeleton } from "@/components/admin/page-header";
+import { AdminPage, AdminPageSkeleton, FormSection, FormSkeleton, PageTitle } from "@/components/admin/page";
 import { getSchoolClassForAdmin } from "@/lib/admin/queries";
 import { requireAdmin } from "@/lib/auth/session";
+import { isUuid } from "@/lib/list-params";
 import { SubjectForm } from "../../../../subjects/subject-form";
 
 export const metadata: Metadata = { title: "Add subject" };
 
 export default function NewClassSubjectPage({ params }: PageProps<"/admin/classes/[id]/subjects/new">) {
   return (
-    <AdminPage>
-      <Suspense fallback={<NewSubjectSkeleton />}>
-        <NewClassSubject params={params} />
-      </Suspense>
-    </AdminPage>
+    <Suspense fallback={<AdminPageSkeleton><FormSkeleton /></AdminPageSkeleton>}>
+      <NewClassSubject params={params} />
+    </Suspense>
   );
 }
 
 async function NewClassSubject({ params }: { params: Promise<{ id: string }> }) {
   await requireAdmin();
   const { id } = await params;
-  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+  if (!isUuid(id)) notFound();
   const schoolClass = await getSchoolClassForAdmin(id);
   if (!schoolClass) notFound();
 
   return (
-    <>
-      <SetAdminCrumbs
-        items={[
-          { label: "School classes", href: "/admin/classes" },
-          { label: schoolClass.name, href: `/admin/classes/${schoolClass.id}` },
-          { label: "New subject" },
-        ]}
-      />
-      <PageHeader title="Add subject" description={`A subject in ${schoolClass.name}.`} />
-      <SubjectForm
-        parent={{ kind: "class", classId: schoolClass.id, urlPrefix: `/class/${schoolClass.slug}/` }}
-      />
-    </>
-  );
-}
-
-function NewSubjectSkeleton() {
-  return (
-    <div aria-hidden>
-      <span className="skeleton mb-4 block h-3.5 w-40" />
-      <PageHeaderSkeleton />
-      <span className="skeleton block h-40 rounded-lg" />
-    </div>
+    <AdminPage
+      crumbs={[
+        { label: "School classes", href: "/admin/classes" },
+        { label: schoolClass.name, href: `/admin/classes/${schoolClass.id}` },
+        { label: "New subject" },
+      ]}
+    >
+      <PageTitle title="Add a subject" description={`A subject in ${schoolClass.name}. Papers and notes come next.`} />
+      <FormSection title="Details" description="The name and an optional course code, as printed on the exam papers.">
+        <SubjectForm parent={{ kind: "class", classId: schoolClass.id, urlPrefix: `/class/${schoolClass.slug}/` }} />
+      </FormSection>
+    </AdminPage>
   );
 }

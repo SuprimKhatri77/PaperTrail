@@ -63,8 +63,8 @@ export function FileDropzone({
           if (!disabled) add(event.dataTransfer.files);
         }}
         className={cn(
-          "flex flex-col items-center rounded-lg border border-dashed px-6 py-10 text-center transition-colors duration-150",
-          dragging ? "border-accent bg-accent-soft" : "border-line-strong bg-paper",
+          "flex flex-col items-center border border-dashed px-6 py-10 text-center transition-colors duration-150",
+          dragging ? "border-ink bg-sunken" : "lp-hatch border-line-strong",
           disabled && "opacity-60",
         )}
       >
@@ -101,14 +101,14 @@ export function FileDropzone({
       ) : null}
 
       {files.length ? (
-        <ol className="divide-y divide-line rounded-lg border border-line bg-surface-raised">
+        <ol className="divide-y divide-line border-y border-line">
           {files.map((file, index) => (
-            <li key={`${file.name}-${file.size}-${index}`} className="flex items-center gap-3 px-3 py-2.5">
+            <li key={`${file.name}-${file.size}-${index}`} className="flex items-center gap-3 py-2.5">
               {previews[index] ? (
                 // eslint-disable-next-line @next/next/no-img-element -- local object URL preview
-                <img src={previews[index]!} alt="" className="size-10 shrink-0 rounded-sm border border-line object-cover" />
+                <img src={previews[index]!} alt="" className="size-10 shrink-0 border border-line object-cover" />
               ) : (
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-sm border border-line bg-paper">
+                <span className="flex size-10 shrink-0 items-center justify-center border border-line bg-paper">
                   <FilePdf size={18} className="text-ink-muted" aria-hidden />
                 </span>
               )}
@@ -139,8 +139,8 @@ export function FileDropzone({
 
       {typeof progress === "number" ? (
         <div className="grid gap-1.5" role="status" aria-live="polite">
-          <div className="h-1.5 overflow-hidden rounded-full bg-sunken">
-            <div className="h-full rounded-full bg-ink transition-[width] duration-200 ease-out" style={{ width: `${progress}%` }} />
+          <div className="h-px overflow-hidden bg-line-strong">
+            <div className="h-full bg-ink transition-[width] duration-200 ease-out" style={{ width: `${progress}%` }} />
           </div>
           <p className="font-mono text-xs text-ink-muted">Uploading {progress}%</p>
         </div>
@@ -167,7 +167,7 @@ function IconButton({
       title={label}
       disabled={disabled}
       onClick={onClick}
-      className="inline-flex size-8 items-center justify-center rounded-sm text-ink-muted transition-colors hover:bg-sunken hover:text-ink disabled:pointer-events-none disabled:opacity-40"
+      className="inline-flex size-8 items-center justify-center text-ink-muted transition-colors hover:bg-sunken hover:text-ink disabled:pointer-events-none disabled:opacity-40"
     >
       {children}
     </button>

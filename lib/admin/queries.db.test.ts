@@ -80,8 +80,9 @@ describe.skipIf(!hasDb)("admin queries (database)", () => {
   test("counts programs per university and subjects per program", async () => {
     const { getUniversityForAdmin, listUniversitiesForAdmin } = await import("./queries");
 
-    const list = await listUniversitiesForAdmin();
-    expect(list.find((row) => row.id === universityId)?.programCount).toBe(1);
+    const list = await listUniversitiesForAdmin({ q: suffix });
+    expect(list.total).toBe(1);
+    expect(list.rows[0]).toMatchObject({ id: universityId, programCount: 1 });
 
     const detail = await getUniversityForAdmin(universityId);
     expect(detail?.programs).toHaveLength(1);
@@ -102,8 +103,8 @@ describe.skipIf(!hasDb)("admin queries (database)", () => {
   test("counts subjects per school class", async () => {
     const { getSchoolClassForAdmin, listSchoolClassesForAdmin } = await import("./queries");
 
-    const list = await listSchoolClassesForAdmin();
-    expect(list.find((row) => row.id === classId)?.subjectCount).toBe(1);
+    const list = await listSchoolClassesForAdmin({ q: suffix });
+    expect(list.rows.find((row) => row.id === classId)?.subjectCount).toBe(1);
 
     const detail = await getSchoolClassForAdmin(classId);
     expect(detail?.subjects.map((subject) => subject.id)).toEqual([subjectIds.classSubject]);
@@ -121,5 +122,29 @@ describe.skipIf(!hasDb)("admin queries (database)", () => {
 
     const inClass = await getSubjectForAdmin(subjectIds.classSubject);
     expect(inClass?.parent).toMatchObject({ kind: "class", schoolClass: { id: classId } });
+  });
+
+  test("pages programs and subjects with search and filters", async () => {
+    const { listProgramsForAdmin, listSubjectsForAdmin, findSubjectsForPicker } = await import("./queries");
+
+    const programList = await listProgramsForAdmin({ universityId });
+    expect(programList.rows.map((row) => [row.name, row.subjectCount])).toEqual([["Test Program", 2]]);
+
+    // Words match the subject and its place: the university's suffix plus the subject name.
+    const bySearch = await listSubjectsForAdmin({ q: `${suffix} a` });
+    expect(bySearch.rows.map((row) => row.id)).toContain(subjectIds.a);
+
+    const inProgram = await listSubjectsForAdmin({ programId });
+    expect(inProgram.total).toBe(2);
+    expect(inProgram.rows.map((row) => row.name)).toEqual(["A", "B"]);
+
+    const empty = await listSubjectsForAdmin({ programId, empty: true });
+    expect(empty.rows.map((row) => row.id)).toEqual([subjectIds.b]);
+
+    const school = await listSubjectsForAdmin({ classId });
+    expect(school.rows.map((row) => row.id)).toEqual([subjectIds.classSubject]);
+
+    const picked = await findSubjectsForPicker({ id: subjectIds.a });
+    expect(picked[0]).toMatchObject({ name: "A", program: { id: programId } });
   });
 });

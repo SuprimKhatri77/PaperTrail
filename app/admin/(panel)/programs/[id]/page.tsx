@@ -1,16 +1,27 @@
-import type { Route } from "next";
 import { Plus } from "@phosphor-icons/react/ssr";
-import type { Metadata } from "next";
+import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { SetAdminCrumbs } from "@/components/admin/admin-top-bar";
-import { AdminPage, PageHeaderSkeleton } from "@/components/admin/page-header";
-import { ButtonLink } from "@/components/ui/button";
+import {
+  AdminPage,
+  AdminPageSkeleton,
+  AdminSection,
+  DangerZone,
+  FormSection,
+  FormSkeleton,
+  PageTitle,
+  StatStrip,
+} from "@/components/admin/page";
+import { ArrowLink } from "@/components/ui/arrow-link";
+import { Badge } from "@/components/ui/badge";
+import { DataTable, NumTd, NumTh, rowLinkClasses, Td, Th, Tr } from "@/components/ui/table";
 import { getProgramForAdmin } from "@/lib/admin/queries";
 import { requireAdmin } from "@/lib/auth/session";
-import { termLabel, termNumbers } from "@/lib/catalog/terms";
+import { programHref } from "@/lib/catalog/paths";
+import { programLevelLabel, termLabel, termNumbers, termSystemLabel } from "@/lib/catalog/terms";
+import { isUuid } from "@/lib/list-params";
 import { ProgramForm } from "../program-form";
 import { DeleteProgram } from "./delete-program";
 
@@ -18,96 +29,133 @@ export const metadata: Metadata = { title: "Program" };
 
 export default function ProgramPage({ params }: PageProps<"/admin/programs/[id]">) {
   return (
-    <AdminPage>
-      <Suspense fallback={<ProgramSkeleton />}>
-        <ProgramDetail params={params} />
-      </Suspense>
-    </AdminPage>
+    <Suspense fallback={<AdminPageSkeleton stats><FormSkeleton /></AdminPageSkeleton>}>
+      <ProgramDetail params={params} />
+    </Suspense>
   );
 }
 
 async function ProgramDetail({ params }: { params: Promise<{ id: string }> }) {
   await requireAdmin();
   const { id } = await params;
-  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+  if (!isUuid(id)) notFound();
   const program = await getProgramForAdmin(id);
   if (!program) notFound();
 
   const { university } = program;
+  const uploads = program.subjects.reduce((sum, subject) => sum + subject.resourceCount, 0);
+  const addHref = (term: number) => `/admin/programs/${program.id}/subjects/new?term=${term}` as Route;
 
   return (
-    <>
-      <SetAdminCrumbs
+    <AdminPage
+      crumbs={[
+        { label: "Programs", href: "/admin/programs" },
+        { label: university.name, href: `/admin/universities/${university.id}` },
+        { label: program.shortName ?? program.name },
+      ]}
+    >
+      <PageTitle
+        title={program.name}
+        meta={
+          <>
+            <Badge>{programLevelLabel[program.level]}</Badge>
+            <Badge>{termSystemLabel(program.termSystem)}</Badge>
+            <Link
+              href={`/admin/universities/${university.id}`}
+              className="text-[13px] text-ink-muted underline decoration-ink/25 underline-offset-4 hover:text-ink"
+            >
+              {university.name}
+            </Link>
+          </>
+        }
+        description={program.description ?? undefined}
+        actions={
+          <ArrowLink href={programHref(university.slug, program.slug)} direction="out">
+            View on the site
+          </ArrowLink>
+        }
+      />
+      <StatStrip
         items={[
-          { label: "Universities", href: "/admin/universities" },
-          { label: university.name, href: `/admin/universities/${university.id}` },
-          { label: program.shortName ?? program.name },
+          { label: program.termSystem === "annual" ? "Years" : "Semesters", value: program.termCount },
+          { label: "Subjects", value: program.subjects.length },
+          { label: "Papers and notes", value: uploads },
         ]}
       />
-      <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
-        <h1 className="text-base font-semibold text-ink">{program.name}</h1>
-        <DeleteProgram id={program.id} name={program.name} universityId={university.id} />
-      </div>
 
-      <section aria-labelledby="subjects-heading" className="mb-12">
-        <h2 id="subjects-heading" className="mb-3 text-sm font-semibold">
-          Subjects
-        </h2>
-        <div className="grid gap-4">
+      <AdminSection
+        id="subjects"
+        title="Subjects"
+        count={program.subjects.length}
+        description={`Grouped by ${program.termSystem === "annual" ? "year" : "semester"}. Add a subject under the one it's taught in.`}
+      >
+        <DataTable>
+          <thead>
+            <tr>
+              <Th>Subject</Th>
+              <Th>Code</Th>
+              <NumTh>Papers and notes</NumTh>
+            </tr>
+          </thead>
           {termNumbers(program.termCount).map((term) => {
             const termSubjects = program.subjects.filter((subject) => subject.term === term);
             return (
-              <div key={term} className="rounded-lg border border-line bg-surface-raised shadow-sm">
-                <div className="flex items-center justify-between gap-4 border-b border-line bg-paper px-4 py-2 rounded-t-lg">
-                  <h3 className="text-[13px] font-medium text-ink-soft">{termLabel(program.termSystem, term)}</h3>
-                  <ButtonLink href={`/admin/programs/${program.id}/subjects/new?term=${term}` as Route} variant="ghost" size="sm">
-                    <Plus size={14} aria-hidden />
-                    Add subject
-                  </ButtonLink>
-                </div>
-                {termSubjects.length === 0 ? (
-                  <p className="px-4 py-3 text-sm text-ink-muted">No subjects yet</p>
-                ) : (
-                  <ul>
-                    {termSubjects.map((subject) => (
-                      <li
-                        key={subject.id}
-                        className="relative flex items-center gap-4 border-b border-line px-4 py-3 text-sm transition-colors last:border-b-0 hover:bg-paper"
+              <tbody key={term}>
+                <tr>
+                  <td colSpan={3} className="h-10 border-b border-line bg-sunken/50 px-4 text-xs">
+                    <div className="flex items-center justify-between gap-4">
+                      <span className="font-mono text-[11px] text-ink-muted">
+                        {termLabel(program.termSystem, term)}
+                        <span className="ml-2 text-ink-faint">{termSubjects.length}</span>
+                      </span>
+                      <Link
+                        href={addHref(term)}
+                        className="group inline-flex items-center gap-1 text-[12px] text-ink-soft hover:text-ink"
                       >
-                        <Link
-                          href={`/admin/subjects/${subject.id}`}
-                          className="font-medium after:absolute after:inset-0 after:content-['']"
-                        >
-                          {subject.name}
-                        </Link>
-                        {subject.code ? <span className="font-mono text-xs text-ink-muted">{subject.code}</span> : null}
-                        <span className="ml-auto font-mono tabular text-ink-soft">{subject.resourceCount}</span>
-                      </li>
-                    ))}
-                  </ul>
+                        <Plus size={11} aria-hidden className="transition-transform group-hover:rotate-90" />
+                        <span className="underline decoration-ink/25 underline-offset-4 group-hover:decoration-ink">
+                          Add subject
+                        </span>
+                      </Link>
+                    </div>
+                  </td>
+                </tr>
+                {termSubjects.length === 0 ? (
+                  <tr>
+                    <td colSpan={3} className="h-10 border-b border-line px-4 text-[13px] text-ink-faint">
+                      No subjects yet
+                    </td>
+                  </tr>
+                ) : (
+                  termSubjects.map((subject) => (
+                      <Tr key={subject.id}>
+                        <Td>
+                          <Link href={`/admin/subjects/${subject.id}`} className={rowLinkClasses}>
+                            {subject.name}
+                          </Link>
+                        </Td>
+                        <Td className="font-mono text-[11px] text-ink-muted">{subject.code ?? "—"}</Td>
+                        <NumTd>{subject.resourceCount}</NumTd>
+                      </Tr>
+                  ))
                 )}
-              </div>
+              </tbody>
             );
           })}
-        </div>
-      </section>
+        </DataTable>
+      </AdminSection>
 
-      <section aria-labelledby="details-heading">
-        <h2 id="details-heading" className="mb-4 text-sm font-semibold">
-          Details
-        </h2>
+      <FormSection
+        id="details"
+        title="Details"
+        description="Name, level and how exams are held. Lowering the number of terms is refused while later terms have subjects."
+      >
         <ProgramForm university={{ id: university.id, slug: university.slug }} program={program} />
-      </section>
-    </>
-  );
-}
+      </FormSection>
 
-function ProgramSkeleton() {
-  return (
-    <div aria-hidden>
-      <span className="skeleton mb-4 block h-3.5 w-40" />
-      <PageHeaderSkeleton />
-      <span className="skeleton block h-40 rounded-lg" />
-    </div>
+      <DangerZone title="Delete program" description="Only possible once its subjects are deleted, so no papers are lost by accident.">
+        <DeleteProgram id={program.id} name={program.name} universityId={university.id} />
+      </DangerZone>
+    </AdminPage>
   );
 }

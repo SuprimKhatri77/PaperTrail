@@ -74,7 +74,7 @@ export function UploadForm({ initialSubjectId }: { initialSubjectId?: string }) 
 
   return (
     <form
-      className="grid gap-10"
+      className="grid"
       onSubmit={async (event) => {
         event.preventDefault();
         setProblem(null);
@@ -93,11 +93,11 @@ export function UploadForm({ initialSubjectId }: { initialSubjectId?: string }) 
         } as Parameters<typeof createResource>[0]);
       }}
     >
-      <Step number={1} title="Where it belongs">
+      <Step number={1} title="Where it belongs" description="Search for the subject by name, code, program or semester.">
         <SubjectPicker initialSubjectId={initialSubjectId} onChange={setSubjectId} error={fieldError(create.error, "subjectId")} />
       </Step>
 
-      <Step number={2} title="What it is">
+      <Step number={2} title="What it is" description="A question paper is filed by exam year; a note covers the whole subject or one unit.">
         <ResourceFields
           errors={{
             year: fieldError(create.error, "year"),
@@ -109,11 +109,13 @@ export function UploadForm({ initialSubjectId }: { initialSubjectId?: string }) 
         />
       </Step>
 
-      <Step number={3} title="Files">
+      <Step number={3} title="Files" description="One PDF, or page images in reading order (move them up or down).">
         <FileDropzone files={files} onChange={setFiles} disabled={busy} progress={progress} />
       </Step>
 
-      <div className="grid gap-4 border-t border-line pt-6">
+      <div className="grid gap-4 px-4 py-8 md:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] md:gap-12">
+        <div aria-hidden />
+        <div className="grid max-w-2xl gap-4">
         {problem ? <Alert>{problem}</Alert> : null}
         {create.error && !problem ? <Alert>{create.error.message}</Alert> : null}
         <label className="inline-flex w-fit cursor-pointer items-center gap-2.5 text-sm">
@@ -131,20 +133,31 @@ export function UploadForm({ initialSubjectId }: { initialSubjectId?: string }) 
             {isUploading ? "Uploading" : publish ? "Upload and publish" : "Upload as draft"}
           </Button>
         </div>
+        </div>
       </div>
     </form>
   );
 }
 
-function Step({ number, title, children }: { number: number; title: string; children: React.ReactNode }) {
+/** One numbered step of the upload, in the admin's form-section layout. */
+function Step({
+  number,
+  title,
+  description,
+  children,
+}: {
+  number: number;
+  title: string;
+  description: string;
+  children: React.ReactNode;
+}) {
   return (
-    <section className="grid gap-4 md:grid-cols-[200px_1fr] md:gap-10">
-      <h2 className="flex items-center gap-2.5 self-start text-sm font-semibold">
-        <span className="flex size-6 items-center justify-center rounded-full border border-line-strong font-mono text-xs text-ink-soft">
-          {number}
-        </span>
-        {title}
-      </h2>
+    <section className="grid gap-5 border-b border-line px-4 py-8 md:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] md:gap-12">
+      <div>
+        <p className="font-mono text-[11px] text-ink-muted">step {String(number).padStart(2, "0")}</p>
+        <h2 className="mt-1 text-sm font-medium text-ink">{title}</h2>
+        <p className="mt-1.5 text-[13px] leading-relaxed text-ink-muted">{description}</p>
+      </div>
       <div className="min-w-0 max-w-2xl">{children}</div>
     </section>
   );

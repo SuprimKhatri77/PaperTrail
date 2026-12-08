@@ -5,6 +5,8 @@ import { AlertDialog } from "radix-ui";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { Corners } from "@/components/landing/frame";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import type { ActionResult } from "@/lib/admin/action";
 import { useActionMutation } from "@/lib/admin/use-action";
@@ -44,22 +46,21 @@ export function ConfirmDelete({
       }}
     >
       <AlertDialog.Trigger asChild>
-        <Button variant="ghost" className="text-danger hover:bg-danger-soft hover:text-danger">
+        <Button variant="secondary" className="border-danger/40 text-danger hover:border-danger hover:bg-danger-soft">
           <Trash size={16} aria-hidden />
           {label}
         </Button>
       </AlertDialog.Trigger>
       <AlertDialog.Portal>
         <AlertDialog.Overlay className="fixed inset-0 z-50 bg-ink/25 backdrop-blur-[2px] animate-fade" />
-        <AlertDialog.Content className="fixed top-1/2 left-1/2 z-50 w-[min(92vw,420px)] -translate-x-1/2 -translate-y-1/2 rounded-lg border border-line-strong bg-surface-raised p-6 shadow-float animate-fade">
-          <AlertDialog.Title className="text-lg font-medium">{title}</AlertDialog.Title>
+        <AlertDialog.Content className="fixed top-1/2 left-1/2 z-50 w-[min(92vw,420px)] -translate-x-1/2 -translate-y-1/2 border border-line-strong bg-surface p-6 shadow-float animate-fade">
+          <Corners />
+          <AlertDialog.Title className="text-lg font-medium tracking-[-0.01em]">{title}</AlertDialog.Title>
           <AlertDialog.Description className="mt-2 text-sm leading-relaxed text-ink-soft">
             {description}
           </AlertDialog.Description>
           {remove.error ? (
-            <p role="alert" className="mt-4 rounded-md bg-danger-soft px-3 py-2 text-sm text-danger">
-              {remove.error.message}
-            </p>
+            <Alert className="mt-4">{remove.error.message}</Alert>
           ) : null}
           <div className="mt-6 flex justify-end gap-2">
             <AlertDialog.Cancel asChild>

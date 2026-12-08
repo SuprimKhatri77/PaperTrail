@@ -4,55 +4,73 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { SetAdminCrumbs } from "@/components/admin/admin-top-bar";
+import {
+  AdminPage,
+  AdminPageSkeleton,
+  AdminSection,
+  DangerZone,
+  FormSection,
+  FormSkeleton,
+  PageTitle,
+} from "@/components/admin/page";
+import { readResourceListParams, ResourceList, resourceFilters } from "@/components/admin/resources/resource-list";
+import { ArrowLink } from "@/components/ui/arrow-link";
+import { Badge } from "@/components/ui/badge";
 import type { Crumb } from "@/components/ui/breadcrumbs";
-import { DataTable, EmptyState, Td, Th, Tr } from "@/components/ui/table";
-import { AdminPage, PageHeaderSkeleton } from "@/components/admin/page-header";
-import { StatusBadge } from "@/components/admin/resources/status-badge";
 import { ButtonLink } from "@/components/ui/button";
+import { ListToolbar } from "@/components/ui/list-toolbar";
+import { Pagination } from "@/components/ui/pagination";
 import { getSubjectForAdmin } from "@/lib/admin/queries";
 import { listResourcesForAdmin } from "@/lib/admin/resource-queries";
-import { resourceKindLabel } from "@/lib/catalog/resources";
 import { requireAdmin } from "@/lib/auth/session";
-import { termLabel } from "@/lib/catalog/terms";
+import { subjectHref } from "@/lib/catalog/paths";
+import { termLabel, termSlug } from "@/lib/catalog/terms";
+import { isUuid, type SearchParams } from "@/lib/list-params";
 import { SubjectForm, type SubjectParent } from "../subject-form";
 import { DeleteSubject } from "./delete-subject";
 
 export const metadata: Metadata = { title: "Subject" };
 
-export default function SubjectPage({ params }: PageProps<"/admin/subjects/[id]">) {
+export default function SubjectPage({ params, searchParams }: PageProps<"/admin/subjects/[id]">) {
   return (
-    <AdminPage>
-      <Suspense fallback={<SubjectSkeleton />}>
-        <SubjectDetail params={params} />
-      </Suspense>
-    </AdminPage>
+    <Suspense fallback={<AdminPageSkeleton><FormSkeleton /></AdminPageSkeleton>}>
+      <SubjectDetail params={params} searchParams={searchParams} />
+    </Suspense>
   );
 }
 
-async function SubjectDetail({ params }: { params: Promise<{ id: string }> }) {
+async function SubjectDetail({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<SearchParams>;
+}) {
   await requireAdmin();
-  const { id } = await params;
-  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const [subject, items] = await Promise.all([
+  const [{ id }, query] = await Promise.all([params, searchParams]);
+  if (!isUuid(id)) notFound();
+  const filters = readResourceListParams(query);
+  const [subject, uploads] = await Promise.all([
     getSubjectForAdmin(id),
-    listResourcesForAdmin({ subjectId: id }),
+    listResourcesForAdmin({ ...filters, subjectId: id }),
   ]);
   if (!subject) notFound();
 
   const { parent } = subject;
+  const pathname = `/admin/subjects/${subject.id}`;
   let crumbs: Crumb[];
   let backHref: string;
   let formParent: SubjectParent;
+  let place: React.ReactNode;
+  let publicHref: Route;
 
   if (parent.kind === "program") {
     const { program, university } = parent;
     backHref = `/admin/programs/${program.id}`;
+    const term = termLabel(program.termSystem, subject.term ?? 1);
     crumbs = [
-      { label: "Universities", href: "/admin/universities" },
-      { label: university.name, href: `/admin/universities/${university.id}` },
+      { label: "Subjects", href: "/admin/subjects" },
       { label: program.shortName ?? program.name, href: backHref },
-      { label: termLabel(program.termSystem, subject.term ?? 1) },
       { label: subject.name },
     ];
     formParent = {
@@ -62,91 +80,100 @@ async function SubjectDetail({ params }: { params: Promise<{ id: string }> }) {
       termSystem: program.termSystem,
       termCount: program.termCount,
     };
+    place = (
+      <>
+        <PlaceLink href={`/admin/universities/${university.id}`}>{university.name}</PlaceLink>
+        <PlaceLink href={backHref}>{program.shortName ?? program.name}</PlaceLink>
+        <Badge>{term}</Badge>
+      </>
+    );
+    publicHref = subjectHref({
+      kind: "program",
+      university: university.slug,
+      program: program.slug,
+      term: termSlug(program.termSystem, subject.term ?? 1),
+      subject: subject.slug,
+    });
   } else {
     const { schoolClass } = parent;
     backHref = `/admin/classes/${schoolClass.id}`;
     crumbs = [
-      { label: "School classes", href: "/admin/classes" },
+      { label: "Subjects", href: "/admin/subjects" },
       { label: schoolClass.name, href: backHref },
       { label: subject.name },
     ];
     formParent = { kind: "class", classId: schoolClass.id, urlPrefix: `/class/${schoolClass.slug}/` };
+    place = <PlaceLink href={backHref}>{schoolClass.name}</PlaceLink>;
+    publicHref = subjectHref({ kind: "class", schoolClass: schoolClass.slug, subject: subject.slug });
   }
 
+  const upload = (
+    <ButtonLink href={`/admin/resources/new?subject=${subject.id}` as Route} size="sm" shortcut="U">
+      <Plus size={14} aria-hidden />
+      Upload
+    </ButtonLink>
+  );
+
   return (
-    <>
-      <SetAdminCrumbs items={crumbs} />
-      <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
-        <h1 className="text-base font-semibold text-ink">{subject.name}</h1>
+    <AdminPage crumbs={crumbs}>
+      <PageTitle
+        title={subject.name}
+        meta={
+          <>
+            {subject.code ? <Badge mono>{subject.code}</Badge> : null}
+            {place}
+          </>
+        }
+        description={subject.description ?? undefined}
+        actions={
+          <ArrowLink href={publicHref} direction="out">
+            View on the site
+          </ArrowLink>
+        }
+      />
+
+      <AdminSection
+        id="uploads"
+        title="Papers and notes"
+        count={uploads.total}
+        description="Drafts included. Open one to publish it, change its details or delete it."
+        actions={upload}
+      >
+        <ListToolbar
+          params={query}
+          total={uploads.total}
+          noun={["paper or note", "papers and notes"]}
+          placeholder="Search this subject"
+          filters={resourceFilters}
+        />
+        <ResourceList
+          rows={uploads.rows}
+          pathname={pathname}
+          filtered={Boolean(filters.q || filters.status || filters.kind)}
+          showPlace={false}
+          uploadHref={`/admin/resources/new?subject=${subject.id}` as Route}
+        />
+        <Pagination pathname={pathname} params={query} page={filters.page} total={uploads.total} className="border-b-0" />
+      </AdminSection>
+
+      <FormSection id="details" title="Details" description="Name, code and where it's taught. The URL name is part of every paper's link.">
+        <SubjectForm parent={formParent} subject={subject} />
+      </FormSection>
+
+      <DangerZone title="Delete subject" description="Only possible once its papers and notes are deleted, so nothing is lost by accident.">
         <DeleteSubject id={subject.id} name={subject.name} backHref={backHref} />
-      </div>
-
-      <div className="grid gap-12">
-        <section aria-labelledby="resources-heading">
-          <div className="mb-3 flex items-center justify-between gap-4">
-            <h2 id="resources-heading" className="text-sm font-semibold">
-              Papers and notes
-            </h2>
-            <ButtonLink href={`/admin/resources/new?subject=${subject.id}` as Route} size="sm">
-              <Plus size={14} aria-hidden />
-              Upload
-            </ButtonLink>
-          </div>
-          {items.length === 0 ? (
-            <EmptyState
-              title="Nothing uploaded yet"
-              description="Upload past question papers by year, or notes for the whole subject or one unit."
-            />
-          ) : (
-            <DataTable boxed>
-              <thead>
-                <tr>
-                  <Th>Title</Th>
-                  <Th>Type</Th>
-                  <Th>Status</Th>
-                  <Th className="text-right">Files</Th>
-                </tr>
-              </thead>
-              <tbody>
-                {items.map((item) => (
-                  <Tr key={item.id}>
-                    <Td>
-                      <Link
-                        href={`/admin/resources/${item.id}`}
-                        className="font-medium after:absolute after:inset-0 after:content-['']"
-                      >
-                        {item.title}
-                      </Link>
-                    </Td>
-                    <Td className="text-ink-soft">{resourceKindLabel[item.kind]}</Td>
-                    <Td>
-                      <StatusBadge status={item.status} />
-                    </Td>
-                    <Td className="text-right font-mono tabular text-ink-soft">{item.fileCount}</Td>
-                  </Tr>
-                ))}
-              </tbody>
-            </DataTable>
-          )}
-        </section>
-
-        <section aria-labelledby="details-heading">
-          <h2 id="details-heading" className="mb-4 text-sm font-semibold">
-            Details
-          </h2>
-          <SubjectForm parent={formParent} subject={subject} />
-        </section>
-      </div>
-    </>
+      </DangerZone>
+    </AdminPage>
   );
 }
 
-function SubjectSkeleton() {
+function PlaceLink({ href, children }: { href: string; children: React.ReactNode }) {
   return (
-    <div aria-hidden>
-      <span className="skeleton mb-4 block h-3.5 w-40" />
-      <PageHeaderSkeleton />
-      <span className="skeleton block h-40 rounded-lg" />
-    </div>
+    <Link
+      href={href as Route}
+      className="text-[13px] text-ink-muted underline decoration-ink/25 underline-offset-4 hover:text-ink hover:decoration-ink"
+    >
+      {children}
+    </Link>
   );
 }

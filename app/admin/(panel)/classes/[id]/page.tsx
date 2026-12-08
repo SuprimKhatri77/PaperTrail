@@ -1,16 +1,27 @@
-import type { Route } from "next";
 import { Plus } from "@phosphor-icons/react/ssr";
-import type { Metadata } from "next";
+import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { SetAdminCrumbs } from "@/components/admin/admin-top-bar";
-import { DataTable, EmptyState, Td, Th, Tr } from "@/components/ui/table";
-import { AdminPage, PageHeaderSkeleton } from "@/components/admin/page-header";
+import {
+  AdminPage,
+  AdminPageSkeleton,
+  AdminSection,
+  DangerZone,
+  FormSection,
+  FormSkeleton,
+  PageTitle,
+  StatStrip,
+} from "@/components/admin/page";
+import { ArrowLink } from "@/components/ui/arrow-link";
+import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
+import { DataTable, EmptyState, NumTd, NumTh, rowLinkClasses, Td, Th, Tr } from "@/components/ui/table";
 import { getSchoolClassForAdmin } from "@/lib/admin/queries";
 import { requireAdmin } from "@/lib/auth/session";
+import { classHref } from "@/lib/catalog/paths";
+import { isUuid } from "@/lib/list-params";
 import { ClassForm } from "../class-form";
 import { DeleteClass } from "./delete-class";
 
@@ -18,86 +29,91 @@ export const metadata: Metadata = { title: "School class" };
 
 export default function ClassPage({ params }: PageProps<"/admin/classes/[id]">) {
   return (
-    <AdminPage>
-      <Suspense fallback={<ClassSkeleton />}>
-        <ClassDetail params={params} />
-      </Suspense>
-    </AdminPage>
+    <Suspense fallback={<AdminPageSkeleton stats><FormSkeleton /></AdminPageSkeleton>}>
+      <ClassDetail params={params} />
+    </Suspense>
   );
 }
 
 async function ClassDetail({ params }: { params: Promise<{ id: string }> }) {
   await requireAdmin();
   const { id } = await params;
-  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+  if (!isUuid(id)) notFound();
   const schoolClass = await getSchoolClassForAdmin(id);
   if (!schoolClass) notFound();
 
-  return (
-    <>
-      <SetAdminCrumbs items={[{ label: "School classes", href: "/admin/classes" }, { label: schoolClass.name }]} />
-      <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
-        <h1 className="text-base font-semibold text-ink">{schoolClass.name}</h1>
-        <DeleteClass id={schoolClass.id} name={schoolClass.name} />
-      </div>
+  const uploads = schoolClass.subjects.reduce((sum, subject) => sum + subject.resourceCount, 0);
+  const addSubject = (
+    <ButtonLink href={`/admin/classes/${schoolClass.id}/subjects/new` as Route} size="sm">
+      <Plus size={14} aria-hidden />
+      Add subject
+    </ButtonLink>
+  );
 
-      <section aria-labelledby="subjects-heading" className="mb-12">
-        <div className="mb-3 flex items-center justify-between gap-4">
-          <h2 id="subjects-heading" className="text-sm font-semibold">
-            Subjects
-          </h2>
-          <ButtonLink href={`/admin/classes/${schoolClass.id}/subjects/new` as Route} variant="secondary" size="sm">
-            <Plus size={14} aria-hidden />
-            Add subject
-          </ButtonLink>
-        </div>
+  return (
+    <AdminPage crumbs={[{ label: "School classes", href: "/admin/classes" }, { label: schoolClass.name }]}>
+      <PageTitle
+        title={schoolClass.name}
+        meta={
+          <>
+            <Badge>School class</Badge>
+            <Badge>Grade {schoolClass.grade}</Badge>
+          </>
+        }
+        description={schoolClass.description ?? undefined}
+        actions={
+          <ArrowLink href={classHref(schoolClass.slug)} direction="out">
+            View on the site
+          </ArrowLink>
+        }
+      />
+      <StatStrip
+        items={[
+          { label: "Subjects", value: schoolClass.subjects.length },
+          { label: "Papers and notes", value: uploads },
+        ]}
+      />
+
+      <AdminSection id="subjects" title="Subjects" count={schoolClass.subjects.length} actions={addSubject}>
         {schoolClass.subjects.length === 0 ? (
-          <EmptyState title="No subjects yet" description="Add a subject such as Science, then upload its papers." />
+          <EmptyState
+            title="No subjects yet"
+            description="Add a subject such as Science, then upload its papers."
+            action={addSubject}
+          />
         ) : (
-          <DataTable boxed>
+          <DataTable>
             <thead>
               <tr>
                 <Th>Subject</Th>
                 <Th>Code</Th>
-                <Th className="text-right">Resources</Th>
+                <NumTh>Papers and notes</NumTh>
               </tr>
             </thead>
             <tbody>
               {schoolClass.subjects.map((subject) => (
                 <Tr key={subject.id}>
                   <Td>
-                    <Link
-                      href={`/admin/subjects/${subject.id}`}
-                      className="font-medium after:absolute after:inset-0 after:content-['']"
-                    >
+                    <Link href={`/admin/subjects/${subject.id}`} className={rowLinkClasses}>
                       {subject.name}
                     </Link>
                   </Td>
-                  <Td className="font-mono text-xs text-ink-muted">{subject.code ?? "—"}</Td>
-                  <Td className="text-right font-mono tabular text-ink-soft">{subject.resourceCount}</Td>
+                  <Td className="font-mono text-[11px] text-ink-muted">{subject.code ?? "—"}</Td>
+                  <NumTd>{subject.resourceCount}</NumTd>
                 </Tr>
               ))}
             </tbody>
           </DataTable>
         )}
-      </section>
+      </AdminSection>
 
-      <section aria-labelledby="details-heading">
-        <h2 id="details-heading" className="mb-4 text-sm font-semibold">
-          Details
-        </h2>
+      <FormSection id="details" title="Details" description="The name, grade and URL students see.">
         <ClassForm schoolClass={schoolClass} />
-      </section>
-    </>
-  );
-}
+      </FormSection>
 
-function ClassSkeleton() {
-  return (
-    <div aria-hidden>
-      <span className="skeleton mb-4 block h-3.5 w-40" />
-      <PageHeaderSkeleton />
-      <span className="skeleton block h-40 rounded-lg" />
-    </div>
+      <DangerZone title="Delete class" description="Only possible once its subjects are deleted, so no papers are lost by accident.">
+        <DeleteClass id={schoolClass.id} name={schoolClass.name} />
+      </DangerZone>
+    </AdminPage>
   );
 }

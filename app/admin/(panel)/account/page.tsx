@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { Suspense } from "react";
 
-import { AdminPage, PageHeader } from "@/components/admin/page-header";
+import { AdminPage, AdminPageSkeleton, FormSection, FormSkeleton, PageTitle } from "@/components/admin/page";
 import { auth } from "@/lib/auth/server";
 import { requireAdmin } from "@/lib/auth/session";
 import { describeUserAgent } from "@/lib/user-agent";
@@ -14,12 +14,16 @@ export const metadata: Metadata = { title: "Account" };
 
 export default function AccountPage() {
   return (
-    <AdminPage>
-      <PageHeader title="Account" description="Your profile, password and signed-in devices." />
-      <Suspense fallback={<AccountSkeleton />}>
-        <AccountSections />
-      </Suspense>
-    </AdminPage>
+    <Suspense
+      fallback={
+        <AdminPageSkeleton>
+          <FormSkeleton fields={2} />
+          <FormSkeleton fields={3} />
+        </AdminPageSkeleton>
+      }
+    >
+      <AccountSections />
+    </Suspense>
   );
 }
 
@@ -39,57 +43,18 @@ async function AccountSections() {
     .sort((a, b) => Number(b.current) - Number(a.current) || b.lastActive.localeCompare(a.lastActive));
 
   return (
-    <div className="divide-y divide-line rounded-lg border border-line bg-surface-raised shadow-sm animate-fade">
-      <Section title="Profile" description="Your name appears in the admin panel.">
+    <AdminPage crumbs={[{ label: "Account" }]}>
+      <PageTitle title="Account" description="Your profile, password and the devices you're signed in on." />
+      <FormSection title="Profile" description="Your name appears in the admin panel. The email is your sign-in and can't be changed here.">
         <ProfileForm name={user.name} email={user.email} />
-      </Section>
-      <Section title="Password" description="Changing it signs out your other devices.">
+      </FormSection>
+      <FormSection title="Password" description="At least 10 characters. Changing it signs out your other devices.">
         <PasswordForm />
-      </Section>
-      <Section title="Signed-in devices" description="End sessions you do not recognise.">
+      </FormSection>
+      <FormSection title="Signed-in devices" description="End any session you don't recognise.">
         <SessionList sessions={devices} />
-      </Section>
-    </div>
-  );
-}
-
-function AccountSkeleton() {
-  return (
-    <div className="divide-y divide-line rounded-lg border border-line bg-surface-raised" aria-hidden>
-      {[3, 3, 2].map((rows, index) => (
-        <div key={index} className="grid gap-4 px-5 py-6 sm:px-6 md:grid-cols-[220px_1fr] md:gap-10">
-          <div className="grid content-start gap-2">
-            <span className="skeleton h-4 w-24" />
-            <span className="skeleton h-3.5 w-40" />
-          </div>
-          <div className="grid max-w-md gap-4">
-            {Array.from({ length: rows }, (_, row) => (
-              <span key={row} className="skeleton h-10" />
-            ))}
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function Section({
-  title,
-  description,
-  children,
-}: {
-  title: string;
-  description: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <section className="grid gap-4 px-5 py-6 sm:px-6 md:grid-cols-[220px_1fr] md:gap-10">
-      <div>
-        <h2 className="text-sm font-semibold">{title}</h2>
-        <p className="mt-1 text-sm text-ink-soft">{description}</p>
-      </div>
-      <div className="min-w-0">{children}</div>
-    </section>
+      </FormSection>
+    </AdminPage>
   );
 }
 
