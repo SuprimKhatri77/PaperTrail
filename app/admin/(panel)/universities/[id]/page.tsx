@@ -46,7 +46,7 @@ async function UniversityDetail({ params }: { params: Promise<{ id: string }> })
           <h2 id="programs-heading" className="text-[15px] font-medium">
             Programs
           </h2>
-          <ButtonLink href={`/admin/universities/${university.id}/programs/new`} variant="secondary" size="sm">
+          <ButtonLink href={`/admin/universities/${university.id}/programs/new` as "/admin"} variant="secondary" size="sm">
             <Plus size={14} aria-hidden />
             Add program
           </ButtonLink>
