@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { Mono } from "@/components/landing/frame";
+import { HoverGlide } from "@/components/ui/hover-glide";
 import { formatCompact } from "@/components/site/dashboard";
 import { type ExploreFilters, type ExploreWhere, exploreHref } from "@/lib/catalog/explore";
 import { resourceHref, subjectHref, subjectPathOf, termHref } from "@/lib/catalog/paths";
@@ -32,7 +33,10 @@ export function RailSection({
       <div className="mb-3 flex items-baseline justify-between gap-3">
         <h2 className="text-[13px] font-medium text-ink">{title}</h2>
         {link ? (
-          <Link href={link.href} className="shrink-0 font-mono text-[11px] text-ink-muted underline underline-offset-2 hover:text-ink">
+          <Link
+            href={link.href}
+            className="shrink-0 font-mono text-[11px] text-ink-muted underline underline-offset-2 hover:text-ink"
+          >
             {link.label}
           </Link>
         ) : null}
@@ -47,23 +51,29 @@ export type RailLink = { href: Route; label: string; meta?: ReactNode; current?:
 /** A list of sibling pages (semesters, subjects) with the current one marked, like "On this page". */
 export function RailLinks({ links }: { links: RailLink[] }) {
   return (
-    <ul className="border-l border-lp-line">
-      {links.map((link) => (
-        <li key={link.href}>
-          <Link
-            href={link.href}
-            aria-current={link.current ? "page" : undefined}
-            className={cn(
-              "-ml-px flex items-baseline justify-between gap-3 border-l py-1.5 pl-3 text-[13px] transition-[color,border-color] duration-200",
-              link.current ? "border-ink text-ink" : "border-transparent text-ink-muted hover:border-ink/30 hover:text-ink",
-            )}
-          >
-            <span className="min-w-0 truncate">{link.label}</span>
-            {link.meta !== undefined ? <span className="tabular shrink-0 font-mono text-[11px] text-ink-muted">{link.meta}</span> : null}
-          </Link>
-        </li>
-      ))}
-    </ul>
+    <HoverGlide items="a[href]">
+      <ul className="border-l border-lp-line">
+        {links.map((link) => (
+          <li key={link.href}>
+            <Link
+              href={link.href}
+              aria-current={link.current ? "page" : undefined}
+              className={cn(
+                "-ml-px flex items-baseline justify-between gap-3 border-l py-1.5 pl-3 text-[13px] transition-[color,border-color] duration-200",
+                link.current
+                  ? "border-ink text-ink"
+                  : "border-transparent text-ink-muted hover:border-ink/30 hover:text-ink",
+              )}
+            >
+              <span className="min-w-0 truncate">{link.label}</span>
+              {link.meta !== undefined ? (
+                <span className="tabular shrink-0 font-mono text-[11px] text-ink-muted">{link.meta}</span>
+              ) : null}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </HoverGlide>
   );
 }
 
@@ -101,37 +111,50 @@ export async function PlaceActivity({
   return (
     <>
       {topRows.length ? (
-        <RailSection title={`Most viewed${suffix}`} link={{ href: exploreHref(filtersFor(where, "views")), label: "All" }}>
-          <ul className="grid gap-3">
-            {topRows.map((row) => {
-              const path = subjectPathOf(row);
-              return path ? (
-                <li key={row.id}>
-                  <Link href={resourceHref(path, row.slug)} className="block text-[13px] leading-snug text-ink-soft hover:text-ink">
-                    {row.subject.name} · {row.title}
-                  </Link>
-                  <Mono>{formatCompact(row.viewCount)} views</Mono>
-                </li>
-              ) : null;
-            })}
-          </ul>
+        <RailSection
+          title={`Most viewed${suffix}`}
+          link={{ href: exploreHref(filtersFor(where, "views")), label: "All" }}
+        >
+          <HoverGlide items="li" pad={6}>
+            <ul className="grid gap-3">
+              {topRows.map((row) => {
+                const path = subjectPathOf(row);
+                return path ? (
+                  <li key={row.id}>
+                    <Link
+                      href={resourceHref(path, row.slug)}
+                      className="block text-[13px] leading-snug text-ink-soft hover:text-ink"
+                    >
+                      {row.subject.name} · {row.title}
+                    </Link>
+                    <Mono>{formatCompact(row.viewCount)} views</Mono>
+                  </li>
+                ) : null;
+              })}
+            </ul>
+          </HoverGlide>
         </RailSection>
       ) : null}
       {newRows.length ? (
         <RailSection title="Recently added" link={{ href: exploreHref(filtersFor(where, "added")), label: "All" }}>
-          <ul className="grid gap-3">
-            {newRows.map((row) => {
-              const path = subjectPathOf(row);
-              return path ? (
-                <li key={row.id}>
-                  <Link href={resourceHref(path, row.slug)} className="block text-[13px] leading-snug text-ink-soft hover:text-ink">
-                    {row.subject.name} · {row.title}
-                  </Link>
-                  <Mono>{row.publishedAt ? shortDate.format(row.publishedAt) : "—"}</Mono>
-                </li>
-              ) : null;
-            })}
-          </ul>
+          <HoverGlide items="li" pad={6}>
+            <ul className="grid gap-3">
+              {newRows.map((row) => {
+                const path = subjectPathOf(row);
+                return path ? (
+                  <li key={row.id}>
+                    <Link
+                      href={resourceHref(path, row.slug)}
+                      className="block text-[13px] leading-snug text-ink-soft hover:text-ink"
+                    >
+                      {row.subject.name} · {row.title}
+                    </Link>
+                    <Mono>{row.publishedAt ? shortDate.format(row.publishedAt) : "—"}</Mono>
+                  </li>
+                ) : null;
+              })}
+            </ul>
+          </HoverGlide>
         </RailSection>
       ) : null}
       <div className="px-5 py-4">
@@ -186,7 +209,11 @@ export async function SubjectRail({ path, exclude }: { path: SubjectPath; exclud
             }))}
           />
         </RailSection>
-        <PlaceActivity where={{ kind: "class", schoolClass: schoolClass.slug }} place={schoolClass.name} exclude={exclude} />
+        <PlaceActivity
+          where={{ kind: "class", schoolClass: schoolClass.slug }}
+          place={schoolClass.name}
+          exclude={exclude}
+        />
       </>
     );
   }

@@ -367,6 +367,27 @@ td.lp-tree-cell-last {
     0.625rem 1px;
 }
 
+/* HoverGlide (components/ui/hover-glide.tsx): the highlight slides between
+   items; brackets mark its corners. */
+.hover-glide {
+  transition: opacity 160ms var(--ease-out);
+}
+.hover-glide-corner {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-color: color-mix(in srgb, var(--ink) 55%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hover-glide:not(.hover-glide-instant) {
+    transition:
+      transform 220ms var(--ease-out),
+      width 220ms var(--ease-out),
+      height 220ms var(--ease-out),
+      opacity 160ms var(--ease-out);
+  }
+}
+
 /* Highlighter: a marker stroke behind words. */
 /* The stroke is a fixed em-height band, so wrapped lines never overlap
    (overlap would show as a darker stripe with the translucent dark-mode ink). */

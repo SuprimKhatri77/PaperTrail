@@ -26,12 +26,15 @@ export function ResourceViewer({
   resourceId,
   subjectName,
   fill = false,
+  lazy = false,
 }: {
   files: ViewerFile[];
   title: string;
   resourceId: string;
   subjectName: string;
   fill?: boolean;
+  /** Load only when scrolled near (several viewers on one page). */
+  lazy?: boolean;
 }) {
   const first = files[0];
   if (!first) {
@@ -41,7 +44,7 @@ export function ResourceViewer({
       </p>
     );
   }
-  if (first.kind === "pdf") return <PdfViewer file={first} title={title} fill={fill} />;
+  if (first.kind === "pdf") return <PdfViewer file={first} title={title} fill={fill} lazy={lazy} />;
   return (
     <ImagePages
       files={files}
@@ -49,11 +52,12 @@ export function ResourceViewer({
       resourceId={resourceId}
       subjectName={subjectName}
       fill={fill}
+      lazy={lazy}
     />
   );
 }
 
-function PdfViewer({ file, title, fill }: { file: ViewerFile; title: string; fill: boolean }) {
+function PdfViewer({ file, title, fill, lazy }: { file: ViewerFile; title: string; fill: boolean; lazy: boolean }) {
   return (
     <div className={fill ? "flex h-full flex-col" : undefined}>
       {/* Small screens: most mobile browsers cannot render a PDF inline. */}
@@ -83,6 +87,7 @@ function PdfViewer({ file, title, fill }: { file: ViewerFile; title: string; fil
       <iframe
         src={file.url}
         title={`${title} (PDF)`}
+        loading={lazy ? "lazy" : undefined}
         className={
           fill
             ? "hidden min-h-0 w-full flex-1 bg-surface-raised sm:block"
@@ -116,12 +121,14 @@ function ImagePages({
   resourceId,
   subjectName,
   fill,
+  lazy,
 }: {
   files: ViewerFile[];
   title: string;
   resourceId: string;
   subjectName: string;
   fill: boolean;
+  lazy: boolean;
 }) {
   return (
     <ol className={fill ? "space-y-4 p-4" : "space-y-4"}>
@@ -148,7 +155,7 @@ function ImagePages({
             alt={`Page ${index + 1} of ${title}`}
             width={file.width ?? undefined}
             height={file.height ?? undefined}
-            loading={index === 0 ? "eager" : "lazy"}
+            loading={index === 0 && !lazy ? "eager" : "lazy"}
             decoding="async"
             className="block h-auto w-full"
           />
