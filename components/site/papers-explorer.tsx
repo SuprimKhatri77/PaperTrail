@@ -1,11 +1,15 @@
 "use client";
 
 import { CaretDown } from "@phosphor-icons/react";
+import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type ComponentProps, type ReactNode, useEffect, useRef, useState, useTransition } from "react";
 
+import { isPlainClick, neighbours, PeekSheet, type PeekRow, usePeek } from "@/components/site/resource-peek";
+import { Badge } from "@/components/ui/badge";
 import { Spinner } from "@/components/ui/spinner";
+import { DataTable, NumTd, rowLinkClasses, Td, Tr } from "@/components/ui/table";
 import { SearchField } from "@/components/ui/table-filter";
 import {
   type ExploreFilters,
@@ -195,5 +199,74 @@ function FilterSelect({
         className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-ink-muted"
       />
     </div>
+  );
+}
+
+export type PapersRow = PeekRow & {
+  kind: "paper" | "note";
+  subjectCode: string | null;
+  where: string;
+  year: number | null;
+  viewCount: number;
+  downloadCount: number;
+  /** ISO date and its display text. */
+  added: { iso: string; text: string } | null;
+};
+
+/**
+ * The explorer's rows. A plain click opens the row in the peek panel
+ * (?peek=<id>: slugs repeat across subjects); modifier clicks and
+ * no-JavaScript visits follow the link to the resource page.
+ */
+export function PapersTable({ rows, head, footer }: { rows: PapersRow[]; head: ReactNode; footer: ReactNode }) {
+  const { peek, open, step, close } = usePeek((key) => rows.some((row) => row.key === key));
+  const row = peek ? (rows.find((item) => item.key === peek) ?? null) : null;
+  const { prev, next } = neighbours(rows, row);
+
+  return (
+    <>
+      <DataTable minWidth={880} footer={footer}>
+        {head}
+        <tbody>
+          {rows.map((item) => (
+            <Tr key={item.id} className={item.id === row?.id ? "bg-sunken" : undefined}>
+              <Td className="max-w-72">
+                <Link
+                  href={item.href as Route}
+                  prefetch={false}
+                  className={rowLinkClasses}
+                  onClick={(event) => {
+                    if (!isPlainClick(event)) return;
+                    event.preventDefault();
+                    open(item.key);
+                  }}
+                >
+                  <span className="block truncate">{item.title}</span>
+                </Link>
+              </Td>
+              <Td>
+                <Badge>{item.kind === "note" ? "Note" : "Paper"}</Badge>
+              </Td>
+              <Td className="max-w-64">
+                <span className="block truncate">
+                  {item.subjectName}
+                  {item.subjectCode ? <span className="ml-1.5 font-mono text-ink-muted">{item.subjectCode}</span> : null}
+                </span>
+              </Td>
+              <Td className="hidden max-w-64 text-ink-muted lg:table-cell">
+                <span className="block truncate">{item.where}</span>
+              </Td>
+              <NumTd>{item.year ?? "—"}</NumTd>
+              <NumTd>{item.viewCount}</NumTd>
+              <NumTd>{item.downloadCount}</NumTd>
+              <NumTd className="whitespace-nowrap">
+                {item.added ? <time dateTime={item.added.iso}>{item.added.text}</time> : "—"}
+              </NumTd>
+            </Tr>
+          ))}
+        </tbody>
+      </DataTable>
+      {row ? <PeekSheet row={row} prev={prev} next={next} onStep={step} onClose={close} /> : null}
+    </>
   );
 }

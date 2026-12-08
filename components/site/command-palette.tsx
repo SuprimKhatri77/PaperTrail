@@ -1,6 +1,6 @@
 "use client";
 
-import { Books, FilePdf, MagnifyingGlass, Notebook } from "@phosphor-icons/react";
+import { Books, Buildings, Files, FilePdf, GraduationCap, House, MagnifyingGlass, Notebook } from "@phosphor-icons/react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Command } from "cmdk";
 import type { Route } from "next";
@@ -14,6 +14,14 @@ import type { SearchHits } from "@/lib/catalog/search-results";
 import { cn } from "@/lib/utils";
 
 const examples = ["bca semester 1", "microprocessor", "2024 fall"];
+
+// "Go to" items shown before anything is typed, like Langfuse's palette.
+const pages = [
+  { href: "/papers", label: "Papers and notes", Icon: Files },
+  { href: "/universities", label: "Universities", Icon: Buildings },
+  { href: "/classes", label: "School classes", Icon: GraduationCap },
+  { href: "/", label: "Overview", Icon: House },
+];
 
 async function fetchHits(q: string, signal: AbortSignal): Promise<SearchHits> {
   const response = await fetch(`/api/search?q=${encodeURIComponent(q)}`, { signal });
@@ -147,11 +155,13 @@ function Palette({ open, onOpenChange }: { open: boolean; onOpenChange: (open: b
 
   // Highlight the top result when results change, not the "Search for" row
   // that was the only item while the request was in flight.
-  const firstValue = subjects[0]
-    ? `subject-${subjects[0].id}`
-    : resources[0]
-      ? `resource-${resources[0].id}`
-      : "search-all";
+  const firstValue = !hasQuery
+    ? `page-${pages[0].href}`
+    : subjects[0]
+      ? `subject-${subjects[0].id}`
+      : resources[0]
+        ? `resource-${resources[0].id}`
+        : "search-all";
   const [selected, setSelected] = useState(firstValue);
   const [selectedFor, setSelectedFor] = useState(firstValue);
   if (selectedFor !== firstValue) {
@@ -194,21 +204,29 @@ function Palette({ open, onOpenChange }: { open: boolean; onOpenChange: (open: b
 
       <Command.List className="max-h-[min(24rem,60vh)] overflow-y-auto overscroll-contain p-1.5">
         {!hasQuery ? (
-          <div className="px-3 py-6 text-center">
-            <p className="text-[13px] text-ink-muted">Try a subject, course code or year</p>
-            <div className="mt-3 flex flex-wrap justify-center gap-2">
+          <>
+            <Command.Group heading="Go to" className={groupClasses}>
+              {pages.map(({ href, label, Icon }) => (
+                <Command.Item key={href} value={`page-${href}`} onSelect={() => go(href)} className={itemClasses}>
+                  <Icon size={15} className="shrink-0 text-ink-muted" aria-hidden />
+                  <span className="min-w-0 truncate">{label}</span>
+                </Command.Item>
+              ))}
+            </Command.Group>
+            <div className="mt-1 flex flex-wrap items-center gap-2 border-t border-line px-2 pt-3 pb-2">
+              <span className="text-xs text-ink-muted">Try</span>
               {examples.map((example) => (
                 <button
                   key={example}
                   type="button"
                   onClick={() => setInput(example)}
-                  className="rounded-md border border-line bg-surface px-2.5 py-1 font-mono text-xs text-ink-soft transition-colors hover:border-line-strong hover:text-ink"
+                  className="rounded-md border border-line bg-surface px-2 py-0.5 font-mono text-xs text-ink-soft transition-colors hover:border-line-strong hover:text-ink"
                 >
                   {example}
                 </button>
               ))}
             </div>
-          </div>
+          </>
         ) : null}
 
         {error ? (
