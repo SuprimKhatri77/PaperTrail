@@ -1,0 +1,59 @@
+import type { ResourceKind } from "@/lib/db/schema";
+import { slugify } from "./slug";
+
+export const resourceKindLabel: Record<ResourceKind, string> = {
+  question_paper: "Question paper",
+  note: "Note",
+};
+
+/** Default title for a resource when the admin leaves it empty. */
+export function defaultResourceTitle(input: {
+  kind: ResourceKind;
+  year?: number | null;
+  examLabel?: string | null;
+  unitNumber?: number | null;
+  unitTitle?: string | null;
+}) {
+  if (input.kind === "question_paper") {
+    return [input.year, input.examLabel?.trim()].filter(Boolean).join(" ");
+  }
+  if (input.unitNumber) {
+    const title = input.unitTitle?.trim();
+    return title ? `Unit ${input.unitNumber}: ${title}` : `Unit ${input.unitNumber}`;
+  }
+  return input.unitTitle?.trim() || "Complete notes";
+}
+
+/** Slug for a resource, unique within its subject once deduplicated. */
+export function resourceSlug(input: {
+  kind: ResourceKind;
+  title: string;
+  year?: number | null;
+  examLabel?: string | null;
+  unitNumber?: number | null;
+}) {
+  if (input.kind === "question_paper") {
+    return slugify([input.year, input.examLabel].filter(Boolean).join(" ")) || slugify(input.title);
+  }
+  if (input.unitNumber) return slugify(`unit ${input.unitNumber} ${input.title.replace(/^unit\s*\d+\s*:?\s*/i, "")}`);
+  return slugify(input.title) || "notes";
+}
+
+/** Appends -2, -3, … until the slug is not taken. */
+export function dedupeSlug(slug: string, taken: Iterable<string>) {
+  const used = new Set(taken);
+  if (!used.has(slug)) return slug;
+  for (let suffix = 2; ; suffix++) {
+    const candidate = `${slug}-${suffix}`;
+    if (!used.has(candidate)) return candidate;
+  }
+}
+
+const KB = 1024;
+const MB = KB * 1024;
+
+export function formatFileSize(bytes: number) {
+  if (bytes >= MB) return `${(bytes / MB).toFixed(bytes >= 10 * MB ? 0 : 1)} MB`;
+  if (bytes >= KB) return `${Math.round(bytes / KB)} KB`;
+  return `${bytes} B`;
+}
