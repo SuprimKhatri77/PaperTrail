@@ -1,6 +1,6 @@
 "use client";
 
-import { FilePdf, MagnifyingGlass, Notebook } from "@phosphor-icons/react";
+import { Books, FilePdf, MagnifyingGlass, Notebook } from "@phosphor-icons/react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Command } from "cmdk";
 import type { Route } from "next";
@@ -30,12 +30,12 @@ function isTypingTarget(target: EventTarget | null) {
 }
 
 const itemClasses =
-  "flex cursor-default items-center gap-3 rounded-md px-3 py-2.5 text-sm text-ink " +
+  "flex h-9 cursor-default items-center gap-2.5 rounded-md px-2 text-[13px] text-ink " +
   "data-[selected=true]:bg-sunken";
 
 const groupClasses =
-  "[&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:pt-3 [&_[cmdk-group-heading]]:pb-1.5 " +
-  "[&_[cmdk-group-heading]]:font-mono [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:text-ink-muted";
+  "[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:pt-2 [&_[cmdk-group-heading]]:pb-1 " +
+  "[&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-ink-muted";
 
 function plural(value: number, one: string, many: string) {
   return `${value} ${value === 1 ? one : many}`;
@@ -168,21 +168,21 @@ function Palette({ open, onOpenChange }: { open: boolean; onOpenChange: (open: b
       value={selected}
       onValueChange={setSelected}
       loop
-      overlayClassName="fixed inset-0 z-50 animate-fade bg-black/25 backdrop-blur-[2px] dark:bg-black/50"
-      contentClassName="fixed inset-x-4 top-[15vh] z-50 mx-auto w-auto max-w-xl animate-rise overflow-hidden rounded-xl border border-line bg-surface-raised shadow-float focus:outline-none"
+      overlayClassName="fixed inset-0 z-50 animate-fade bg-black/25 dark:bg-black/50"
+      contentClassName="fixed top-[15vh] left-1/2 z-50 w-[min(640px,calc(100vw-2rem))] -translate-x-1/2 overflow-hidden rounded-lg border border-line bg-paper shadow-float focus:outline-none"
     >
       <Dialog.Title className="sr-only">Search papers and notes</Dialog.Title>
       <Dialog.Description className="sr-only">
         Type a subject, course code or year. Use the arrow keys to move through results.
       </Dialog.Description>
 
-      <div className="flex items-center gap-3 border-b border-line px-4">
-        <MagnifyingGlass size={16} className="shrink-0 text-ink-muted" aria-hidden />
+      <div className="flex h-11 items-center gap-2.5 border-b border-line px-3">
+        <MagnifyingGlass size={15} className="shrink-0 text-ink-muted" aria-hidden />
         <Command.Input
           value={input}
           onValueChange={setInput}
           placeholder="Search subjects, papers and notes"
-          className="h-12 min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-ink-muted"
+          className="h-full min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-ink-muted"
         />
         {pending ? (
           <span role="status" className="shrink-0 text-ink-muted">
@@ -192,10 +192,10 @@ function Palette({ open, onOpenChange }: { open: boolean; onOpenChange: (open: b
         ) : null}
       </div>
 
-      <Command.List className="max-h-[min(24rem,60vh)] overflow-y-auto overscroll-contain p-2">
+      <Command.List className="max-h-[min(24rem,60vh)] overflow-y-auto overscroll-contain p-1.5">
         {!hasQuery ? (
           <div className="px-3 py-6 text-center">
-            <p className="text-sm text-ink-soft">Try a subject, course code or year</p>
+            <p className="text-[13px] text-ink-muted">Try a subject, course code or year</p>
             <div className="mt-3 flex flex-wrap justify-center gap-2">
               {examples.map((example) => (
                 <button
@@ -218,7 +218,7 @@ function Palette({ open, onOpenChange }: { open: boolean; onOpenChange: (open: b
         ) : null}
 
         {noResults ? (
-          <p className="px-3 py-4 text-sm text-ink-muted">No matches for “{typed}”</p>
+          <p className="px-3 py-4 text-[13px] text-ink-muted">No matches for “{typed}”</p>
         ) : null}
 
         {subjects.length ? (
@@ -230,18 +230,18 @@ function Palette({ open, onOpenChange }: { open: boolean; onOpenChange: (open: b
                 onSelect={() => go(subject.href)}
                 className={itemClasses}
               >
-                <span className="min-w-0 flex-1">
-                  <span className="flex flex-wrap items-baseline gap-x-2">
-                    <span className="font-medium">{subject.name}</span>
-                    {subject.code ? (
-                      <span className="font-mono text-xs text-ink-muted">{subject.code}</span>
-                    ) : null}
-                  </span>
-                  <Line>{subject.context}</Line>
+                <Books size={15} className="shrink-0 text-ink-muted" aria-hidden />
+                <span className="flex min-w-0 shrink items-baseline gap-2">
+                  <span className="truncate font-medium">{subject.name}</span>
+                  {subject.code ? (
+                    <span className="shrink-0 font-mono text-xs text-ink-muted">{subject.code}</span>
+                  ) : null}
                 </span>
-                <span className="tabular hidden shrink-0 font-mono text-xs text-ink-muted sm:block">
-                  {plural(subject.paperCount, "paper", "papers")} · {plural(subject.noteCount, "note", "notes")}
-                </span>
+                <Line>
+                  {[subject.context, `${plural(subject.paperCount, "paper", "papers")} · ${plural(subject.noteCount, "note", "notes")}`]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </Line>
               </Command.Item>
             ))}
           </Command.Group>
@@ -258,11 +258,9 @@ function Palette({ open, onOpenChange }: { open: boolean; onOpenChange: (open: b
                   onSelect={() => go(resource.href)}
                   className={itemClasses}
                 >
-                  <Icon size={18} className="shrink-0 text-ink-muted" aria-hidden />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium">{resource.title}</span>
-                    <Line>{[resource.subject, resource.context].filter(Boolean).join(" · ")}</Line>
-                  </span>
+                  <Icon size={15} className="shrink-0 text-ink-muted" aria-hidden />
+                  <span className="min-w-0 shrink truncate font-medium">{resource.title}</span>
+                  <Line>{[resource.subject, resource.context].filter(Boolean).join(" · ")}</Line>
                 </Command.Item>
               );
             })}
@@ -272,15 +270,15 @@ function Palette({ open, onOpenChange }: { open: boolean; onOpenChange: (open: b
         {hasQuery ? (
           <Command.Group className="mt-1 border-t border-line pt-1">
             <Command.Item value="search-all" onSelect={() => go(searchHref)} className={itemClasses}>
-              <MagnifyingGlass size={18} className="shrink-0 text-ink-muted" aria-hidden />
+              <MagnifyingGlass size={15} className="shrink-0 text-ink-muted" aria-hidden />
               <span className="min-w-0 flex-1 truncate">Search for “{typed}”</span>
             </Command.Item>
           </Command.Group>
         ) : null}
       </Command.List>
 
-      <div className="hidden items-center gap-4 border-t border-line px-4 py-2 text-xs text-ink-muted sm:flex">
-        <Hint keys={["↑", "↓"]}>to move</Hint>
+      <div className="hidden h-9 items-center gap-4 border-t border-line px-3 text-xs text-ink-muted sm:flex">
+        <Hint keys={["↑", "↓"]}>to navigate</Hint>
         <Hint keys={["↵"]}>to open</Hint>
         <Hint keys={["esc"]}>to close</Hint>
       </div>
@@ -289,7 +287,7 @@ function Palette({ open, onOpenChange }: { open: boolean; onOpenChange: (open: b
 }
 
 function Line({ children }: { children: ReactNode }) {
-  return <span className="mt-0.5 block truncate text-xs text-ink-muted">{children}</span>;
+  return <span className="ml-auto min-w-0 truncate pl-3 text-xs text-ink-muted">{children}</span>;
 }
 
 function Hint({ keys, children }: { keys: string[]; children: ReactNode }) {
