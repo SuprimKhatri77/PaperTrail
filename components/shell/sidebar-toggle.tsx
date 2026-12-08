@@ -4,16 +4,15 @@ import { SidebarSimple } from "@phosphor-icons/react";
 
 import { useShell } from "./shell-context";
 
+/** Opens the library drawer on small screens; hidden on desktop, where the sidebar is always there. */
 export function SidebarToggle() {
-  const { toggleSidebar } = useShell();
+  const { setDrawerOpen } = useShell();
   return (
     <button
       type="button"
-      onClick={toggleSidebar}
-      aria-label="Toggle sidebar"
-      aria-keyshortcuts="Control+B Meta+B"
-      title="Toggle sidebar (⌘B)"
-      className="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-sunken hover:text-ink"
+      onClick={() => setDrawerOpen(true)}
+      aria-label="Open library"
+      className="inline-flex size-7 shrink-0 items-center justify-center text-ink-muted transition-colors hover:bg-sunken hover:text-ink lg:hidden"
     >
       <SidebarSimple size={16} />
     </button>
