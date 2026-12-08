@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 
 import { SearchButton } from "@/components/site/command-palette";
+import { ActiveMarker } from "@/components/ui/active-marker";
 import { HoverGlide } from "@/components/ui/hover-glide";
 import { listSchoolClasses, listSubjectIndex, listUniversities } from "@/lib/catalog/queries";
 import { CatalogTree, CatalogTreeView, SidebarLinks, SidebarLinksView } from "./catalog-tree";
@@ -22,6 +23,7 @@ export function SiteSidebar() {
       <nav aria-label="Library" className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-3 pt-4 pb-6">
         {/* One highlight glides over every link in the rail. */}
         <HoverGlide items="a[href]">
+          <ActiveMarker selector='a[aria-current="page"]' />
           <Suspense fallback={<SidebarLinksView pathname={null} />}>
             <SidebarLinks />
           </Suspense>

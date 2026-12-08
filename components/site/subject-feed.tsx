@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 
 import { DownloadButton } from "@/components/site/download-button";
 import { downloadName } from "@/components/site/download-name";
-import { type FeedIndexGroup, FeedKeys, SeenBeacon } from "@/components/site/feed-client";
+import { type FeedIndexGroup, FeedKeys, FeedTabs, SeenBeacon } from "@/components/site/feed-client";
 import { filesSummary, formatDate, plural, type SubjectData } from "@/components/site/resource-meta";
 import { ResourceViewer } from "@/components/site/resource-viewer";
 import { ArrowLink } from "@/components/ui/arrow-link";
@@ -74,92 +74,67 @@ export function feedIndex(subject: SubjectData): FeedIndexGroup[] {
 export function SubjectFeed({ subject, path }: { subject: SubjectData; path: SubjectPath }) {
   const papers = paperGroups(subject.papers);
   const notes = noteGroups(subject.notes);
+  const groups = (list: Group[]) => list.map((group) => <FeedGroup key={group.id} group={group} subject={subject} path={path} />);
 
   return (
     <>
       <FeedKeys />
-      <JumpBar papers={papers} notes={notes} paperCount={subject.papers.length} noteCount={subject.notes.length} />
-      <div className="grid gap-12 px-4 py-6 sm:px-6">
-        <FeedSection id="papers" title="Question papers" count={subject.papers.length}>
-          {papers.length === 0 ? (
-            <EmptyState title="No question papers yet" description="Papers for this subject will show up here." />
-          ) : (
-            papers.map((group) => <FeedGroup key={group.id} group={group} subject={subject} path={path} />)
-          )}
-        </FeedSection>
-        <FeedSection id="notes" title="Notes" count={subject.notes.length}>
-          {notes.length === 0 ? (
-            <EmptyState title="No notes yet" description="Notes for this subject will show up here." />
-          ) : (
-            notes.map((group) => <FeedGroup key={group.id} group={group} subject={subject} path={path} />)
-          )}
-        </FeedSection>
-      </div>
+      <FeedTabs
+        // Papers first, unless the subject only has notes.
+        defaultIndex={papers.length === 0 && notes.length > 0 ? 1 : 0}
+        aside={
+          <span className="hidden sm:inline">
+            <kbd className="font-mono">j</kbd> / <kbd className="font-mono">k</kbd> next and previous
+          </span>
+        }
+        tabs={[
+          {
+            id: "papers",
+            label: "Question papers",
+            count: subject.papers.length,
+            panel: (
+              <FeedPanel title="Question papers" jump={papers}>
+                {papers.length === 0 ? (
+                  <EmptyState title="No question papers yet" description="Papers for this subject will show up here." />
+                ) : (
+                  groups(papers)
+                )}
+              </FeedPanel>
+            ),
+          },
+          {
+            id: "notes",
+            label: "Notes",
+            count: subject.notes.length,
+            panel: (
+              <FeedPanel title="Notes" jump={notes}>
+                {notes.length === 0 ? (
+                  <EmptyState title="No notes yet" description="Notes for this subject will show up here." />
+                ) : (
+                  groups(notes)
+                )}
+              </FeedPanel>
+            ),
+          },
+        ]}
+      />
     </>
   );
 }
 
-/** Links to each section and year, for screens without the right rail. */
-function JumpBar({
-  papers,
-  notes,
-  paperCount,
-  noteCount,
-}: {
-  papers: Group[];
-  notes: Group[];
-  paperCount: number;
-  noteCount: number;
-}) {
-  const link = "text-ink-soft underline-offset-4 hover:text-ink hover:underline";
+/** One tab's content: year (or unit) links for screens without the rail, then the groups. */
+function FeedPanel({ title, jump, children }: { title: string; jump: Group[]; children: ReactNode }) {
   return (
-    <nav
-      aria-label="Jump to"
-      className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-b border-line px-4 py-2.5 text-[13px] sm:px-6"
-    >
-      <a href="#papers" className={link}>
-        Question papers <span className="tabular font-mono text-[11px] text-ink-muted">{paperCount}</span>
-      </a>
-      {papers.map((group) => (
-        <a key={group.id} href={`#${group.id}`} className="font-mono text-[12px] text-ink-muted hover:text-ink xl:hidden">
-          {group.label}
-        </a>
-      ))}
-      <span aria-hidden className="h-3.5 w-px bg-line" />
-      <a href="#notes" className={link}>
-        Notes <span className="tabular font-mono text-[11px] text-ink-muted">{noteCount}</span>
-      </a>
-      {notes.length > 1
-        ? notes.map((group) => (
-            <a key={group.id} href={`#${group.id}`} className="font-mono text-[12px] text-ink-muted hover:text-ink xl:hidden">
+    <section aria-label={title} className="grid gap-8 px-4 py-6 sm:px-6">
+      {jump.length > 1 ? (
+        <nav aria-label={`${title} by group`} className="-mb-2 flex flex-wrap gap-x-4 gap-y-1 xl:hidden">
+          {jump.map((group) => (
+            <a key={group.id} href={`#${group.id}`} className="font-mono text-[12px] text-ink-muted hover:text-ink">
               {group.label}
             </a>
-          ))
-        : null}
-      <span className="ml-auto hidden text-xs text-ink-muted sm:inline">
-        <kbd className="font-mono">j</kbd> / <kbd className="font-mono">k</kbd> next and previous
-      </span>
-    </nav>
-  );
-}
-
-function FeedSection({
-  id,
-  title,
-  count,
-  children,
-}: {
-  id: string;
-  title: string;
-  count: number;
-  children: ReactNode;
-}) {
-  return (
-    <section id={id} aria-labelledby={`${id}-title`} className="grid scroll-mt-28 gap-8">
-      <h2 id={`${id}-title`} className="flex items-baseline gap-2 text-[1.375rem] font-medium tracking-[-0.02em] text-ink">
-        {title}
-        <span className="tabular font-mono text-[12px] font-normal text-ink-muted">{count}</span>
-      </h2>
+          ))}
+        </nav>
+      ) : null}
       {children}
     </section>
   );

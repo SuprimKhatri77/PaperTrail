@@ -39,8 +39,8 @@ const itemClasses =
   "flex h-8 min-w-0 flex-1 items-center gap-2 px-2 text-[13px] transition-colors duration-100";
 // Hover is the sidebar's gliding highlight (HoverGlide), so links only darken.
 const idle = "text-ink-soft hover:text-ink";
-// The current page gets a panel fill and an ink bar on its left edge, like a docs sidebar.
-const current = "bg-lp-panel font-medium text-ink shadow-[inset_2px_0_0_var(--color-ink)]";
+// The current page's fill and ink bar is one ActiveMarker in the sidebar that slides between links.
+const current = "font-medium text-ink";
 
 /** Primary links at the top of the sidebar. */
 export function SidebarLinks() {
