@@ -35,12 +35,12 @@ export function SignUpForm() {
           </>
         }
         footer={
-          <Link href="/admin/sign-in" className="font-medium text-ink underline-offset-4 hover:underline">
+          <Link href="/admin/sign-in" className="font-medium text-ink underline decoration-ink/35 underline-offset-4 transition-colors hover:decoration-ink">
             Back to sign in
           </Link>
         }
       >
-        <div className="flex items-center gap-3 rounded-md border border-line bg-paper px-3 py-3 text-sm text-ink-soft">
+        <div className="flex items-start gap-3 border-l-2 border-line-strong py-1 pl-3 text-[13px] leading-relaxed text-ink-soft">
           <EnvelopeSimple size={18} className="shrink-0 text-ink-muted" aria-hidden />
           The link works for 24 hours. Check spam if it does not arrive in a minute.
         </div>
@@ -55,7 +55,7 @@ export function SignUpForm() {
       footer={
         <>
           Already have an account?{" "}
-          <Link href="/admin/sign-in" className="font-medium text-ink underline-offset-4 hover:underline">
+          <Link href="/admin/sign-in" className="font-medium text-ink underline decoration-ink/35 underline-offset-4 transition-colors hover:decoration-ink">
             Sign in
           </Link>
         </>

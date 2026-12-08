@@ -46,7 +46,7 @@ export function ResetPasswordForm() {
       title="Choose a new password"
       description="You will be signed out everywhere else after the change."
       footer={
-        <Link href="/admin/sign-in" className="font-medium text-ink underline-offset-4 hover:underline">
+        <Link href="/admin/sign-in" className="font-medium text-ink underline decoration-ink/35 underline-offset-4 transition-colors hover:decoration-ink">
           Back to sign in
         </Link>
       }

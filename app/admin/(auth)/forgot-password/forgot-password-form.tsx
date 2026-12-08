@@ -27,7 +27,7 @@ export function ForgotPasswordForm() {
       title="Reset your password"
       description="Enter your admin email and we will send you a link to choose a new password."
       footer={
-        <Link href="/admin/sign-in" className="font-medium text-ink underline-offset-4 hover:underline">
+        <Link href="/admin/sign-in" className="font-medium text-ink underline decoration-ink/35 underline-offset-4 transition-colors hover:decoration-ink">
           Back to sign in
         </Link>
       }
