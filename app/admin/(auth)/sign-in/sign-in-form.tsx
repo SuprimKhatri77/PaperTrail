@@ -1,5 +1,6 @@
 "use client";
 
+import type { Route } from "next";
 import { useMutation } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -34,7 +35,7 @@ export function SignInForm() {
       if (error) throw error;
     },
     onSuccess: () => {
-      router.replace(next as "/admin");
+      router.replace(next as Route);
       router.refresh();
     },
   });

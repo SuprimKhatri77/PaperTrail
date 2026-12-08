@@ -21,6 +21,7 @@
     "@phosphor-icons/react": "^2.1.10",
     "@react-email/components": "^1.0.12",
     "@tanstack/react-query": "^5.108.7",
+    "@uploadthing/react": "^7.3.3",
     "@upstash/redis": "^1.41.1",
     "better-auth": "^1.7.30",
     "drizzle-orm": "^0.45.4",
@@ -33,6 +34,7 @@
     "react-dom": "19.3.1",
     "resend": "^6.42.0",
     "sonner": "^2.0.8",
+    "uploadthing": "^7.7.4",
     "zod": "^4.6.7"
   },
   "devDependencies": {

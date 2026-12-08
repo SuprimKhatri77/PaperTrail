@@ -16,4 +16,5 @@ export const env: ServerEnv = parseServerEnv({
   EMAIL_FROM: process.env.EMAIL_FROM,
   RESEND_API_KEY: process.env.RESEND_API_KEY || undefined,
   SMTP_URL: process.env.SMTP_URL || undefined,
+  UPLOADTHING_TOKEN: process.env.UPLOADTHING_TOKEN || undefined,
 });
