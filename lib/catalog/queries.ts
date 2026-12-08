@@ -79,6 +79,24 @@ export async function listUniversities() {
   });
 }
 
+/** Every subject's name and place (program and term, or class), for the sidebar tree. */
+export async function listSubjectIndex() {
+  "use cache: remote";
+  cacheLife("catalog");
+  cacheTag(CATALOG_TAG);
+
+  return db
+    .select({
+      slug: subjects.slug,
+      name: subjects.name,
+      term: subjects.term,
+      programId: subjects.programId,
+      classId: subjects.classId,
+    })
+    .from(subjects)
+    .orderBy(asc(subjects.name));
+}
+
 export type PlaceCounts = { subjects: number; papers: number; notes: number; views: number };
 
 /**

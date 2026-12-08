@@ -100,7 +100,31 @@ async function UniversityDetail({ params }: { params: PageProps<"/u/[university]
       {programCount === 0 ? (
         <EmptyState title="No programs yet" description="No programs have been added for this university yet." />
       ) : (
-        <FilterTable total={programCount} noun={["program", "programs"]} placeholder="Filter by program name">
+        <FilterTable
+          total={programCount}
+          noun={["program", "programs"]}
+          placeholder="Filter by program name"
+          filters={[
+            {
+              key: "level",
+              label: "Level",
+              allLabel: "Any level",
+              options: distinct(university.programs.map((program) => program.level)).map((level) => ({
+                value: level,
+                label: programLevelLabel[level],
+              })),
+            },
+            {
+              key: "system",
+              label: "System",
+              allLabel: "Any system",
+              options: distinct(university.programs.map((program) => program.termSystem)).map((system) => ({
+                value: system,
+                label: termSystemLabel(system),
+              })),
+            },
+          ]}
+        >
         <DataTable minWidth={760}>
           <thead>
             <tr>
@@ -115,7 +139,12 @@ async function UniversityDetail({ params }: { params: PageProps<"/u/[university]
           </thead>
           <tbody>
             {university.programs.map((program) => (
-              <Tr key={program.id} data-search={[program.name, program.shortName].filter(Boolean).join(" ").toLowerCase()}>
+              <Tr
+                key={program.id}
+                data-search={[program.name, program.shortName].filter(Boolean).join(" ").toLowerCase()}
+                data-f-level={program.level}
+                data-f-system={program.termSystem}
+              >
                 <Td>
                   <Link href={programHref(university.slug, program.slug)} className={rowLinkClasses}>
                     {program.shortName ?? program.name}
@@ -136,4 +165,8 @@ async function UniversityDetail({ params }: { params: PageProps<"/u/[university]
       )}
     </SitePage>
   );
+}
+
+function distinct<T>(values: T[]) {
+  return [...new Set(values)];
 }

@@ -1,10 +1,9 @@
 "use client";
 
-import { ArrowRight } from "@phosphor-icons/react";
 import type { Route } from "next";
-import Link from "next/link";
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
+import { ArrowLink } from "@/components/ui/arrow-link";
 import { cn } from "@/lib/utils";
 
 export type ToolTab = {
@@ -80,13 +79,9 @@ export function ToolTabs({ tabs }: { tabs: ToolTab[] }) {
             style={{ left: bar.left, width: bar.width }}
           />
         </div>
-        <Link
-          href={tab.href}
-          className="group mb-2.5 inline-flex items-center gap-1.5 border border-lp-line bg-paper px-2.5 py-1 text-[13px] text-ink transition-colors hover:border-ink/30"
-        >
+        <ArrowLink href={tab.href} className="mb-3">
           {tab.cta}
-          <ArrowRight size={13} aria-hidden className="transition-transform duration-200 group-hover:translate-x-0.5" />
-        </Link>
+        </ArrowLink>
       </div>
 
       <div

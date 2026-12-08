@@ -1,4 +1,3 @@
-import { ArrowLeft } from "@phosphor-icons/react/ssr";
 import type { Metadata } from "next";
 
 import { SiteFooter } from "@/components/landing/site-footer";
@@ -6,7 +5,7 @@ import { SiteNav } from "@/components/landing/site-nav";
 import { AppShell } from "@/components/shell/app-shell";
 import { SiteSidebar } from "@/components/shell/sidebar";
 import { SitePage } from "@/components/site/page";
-import { ButtonLink } from "@/components/ui/button";
+import { ArrowLink } from "@/components/ui/arrow-link";
 
 export const metadata: Metadata = {
   title: "Page not found",
@@ -23,10 +22,9 @@ export default function NotFound() {
           <p className="mt-1.5 text-sm text-ink-muted">
             The link may be old, or the paper was moved to another subject. Browse from the sidebar or search.
           </p>
-          <ButtonLink href="/" variant="secondary" size="sm" className="mt-5">
-            <ArrowLeft size={14} aria-hidden />
+          <ArrowLink href="/" direction="left" className="mt-5">
             Back to the front page
-          </ButtonLink>
+          </ArrowLink>
         </div>
       </SitePage>
     </AppShell>

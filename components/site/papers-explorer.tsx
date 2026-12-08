@@ -1,10 +1,9 @@
 "use client";
 
-import { CaretDown } from "@phosphor-icons/react";
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type ComponentProps, type ReactNode, useEffect, useRef, useState, useTransition } from "react";
+import { type ReactNode, useEffect, useRef, useState, useTransition } from "react";
 
 import { isPlainClick, neighbours, PeekSheet, type PeekRow, usePeek } from "@/components/site/resource-peek";
 import { Badge } from "@/components/ui/badge";
@@ -19,6 +18,7 @@ import {
   parseExploreParams,
   papersHref,
 } from "@/lib/catalog/explore";
+import { DropdownSelect } from "@/components/ui/dropdown-select";
 import { cn } from "@/lib/utils";
 
 export type PlaceGroup = { label: string; options: { value: string; label: string }[] };
@@ -100,53 +100,40 @@ export function PapersExplorer({
           label="Search papers and notes"
           className="sm:w-72 sm:flex-none"
         />
-        <FilterSelect
+        <DropdownSelect
           name="kind"
           label="Kind"
+          allLabel="All kinds"
           value={filters.kind ?? ""}
-          onChange={(value) => go({ kind: value === "paper" || value === "note" ? value : null })}
-        >
-          <option value="">All kinds</option>
-          <option value="paper">Papers</option>
-          <option value="note">Notes</option>
-        </FilterSelect>
-        <FilterSelect
+          onValueChange={(value) => go({ kind: value === "paper" || value === "note" ? value : null })}
+          options={[
+            { value: "paper", label: "Papers" },
+            { value: "note", label: "Notes" },
+          ]}
+        />
+        <DropdownSelect
           name="where"
-          label="University, program or class"
+          label="Where"
+          allLabel="Anywhere"
           value={filters.where ? formatWhere(filters.where) : ""}
-          onChange={(value) => go({ where: parseExploreParams({ where: value }).where })}
-          className="max-w-56"
-        >
-          <option value="">Anywhere</option>
-          {places.map((group) => (
-            <optgroup key={group.label} label={group.label}>
-              {group.options.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </optgroup>
-          ))}
-        </FilterSelect>
-        <FilterSelect
+          onValueChange={(value) => go({ where: parseExploreParams({ where: value }).where })}
+          groups={places}
+          className="max-w-64"
+        />
+        <DropdownSelect
           name="year"
           label="Year"
+          allLabel="Any year"
           value={filters.year ? String(filters.year) : ""}
-          onChange={(value) => go({ year: parseExploreParams({ year: value }).year })}
-        >
-          <option value="">Any year</option>
-          {years.map((year) => (
-            <option key={year} value={year}>
-              {year}
-            </option>
-          ))}
-        </FilterSelect>
+          onValueChange={(value) => go({ year: parseExploreParams({ year: value }).year })}
+          options={years.map((year) => ({ value: String(year), label: String(year) }))}
+        />
         {filters.sort !== "added" ? <input type="hidden" name="sort" value={filters.sort} /> : null}
         {hasActiveFilters(filters) ? (
           <Link
             href={exploreHref(filters, { q: "", kind: null, where: null, year: null, page: 1 })}
             scroll={false}
-            className="inline-flex h-8 items-center rounded-md px-2 text-xs text-ink-muted transition-colors hover:bg-sunken hover:text-ink"
+            className="px-1 text-xs text-ink-muted underline underline-offset-4 hover:text-ink"
           >
             Clear filters
           </Link>
@@ -161,43 +148,6 @@ export function PapersExplorer({
       <div aria-busy={pending} className={cn("transition-opacity duration-150", pending && "opacity-60")}>
         {children}
       </div>
-    </div>
-  );
-}
-
-/** Compact native select for the toolbar; outlined darker when it filters something. */
-function FilterSelect({
-  label,
-  value,
-  onChange,
-  className,
-  children,
-  ...props
-}: Omit<ComponentProps<"select">, "onChange"> & {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  return (
-    <div className={cn("relative min-w-0", className)}>
-      <select
-        aria-label={label}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        className={cn(
-          "h-8 w-full appearance-none truncate rounded-md border bg-paper pr-7 pl-2.5 text-xs transition-colors",
-          "hover:bg-sunken focus-visible:border-ink/40 focus-visible:ring-3 focus-visible:ring-ink/10 focus-visible:outline-none",
-          value ? "border-ink/30 font-medium text-ink" : "border-line-strong text-ink-soft",
-        )}
-        {...props}
-      >
-        {children}
-      </select>
-      <CaretDown
-        size={12}
-        aria-hidden
-        className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-ink-muted"
-      />
     </div>
   );
 }

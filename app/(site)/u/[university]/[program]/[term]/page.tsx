@@ -1,4 +1,3 @@
-import { CaretLeft, CaretRight } from "@phosphor-icons/react/ssr";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -7,7 +6,7 @@ import { PageTitle, SitePage, SitePageSkeleton } from "@/components/site/page";
 import { PlaceActivity, RailLinks, RailSection, termLinks } from "@/components/site/rail";
 import { SubjectTable, SubjectTableSkeleton } from "@/components/site/subject-list";
 import { Badge } from "@/components/ui/badge";
-import { ButtonLink } from "@/components/ui/button";
+import { ArrowLink } from "@/components/ui/arrow-link";
 import { EmptyState } from "@/components/ui/table";
 import {
   programHref,
@@ -87,28 +86,18 @@ async function TermDetail({
         </>
       }
       actions={
-        <>
+        <span className="flex items-center gap-5 pr-1">
           {prev ? (
-            <ButtonLink
-              href={termHref(university.slug, program.slug, termSystem, prev)}
-              variant="secondary"
-              size="sm"
-            >
-              <CaretLeft size={14} aria-hidden />
+            <ArrowLink href={termHref(university.slug, program.slug, termSystem, prev)} direction="left">
               {termLabel(termSystem, prev)}
-            </ButtonLink>
+            </ArrowLink>
           ) : null}
           {next ? (
-            <ButtonLink
-              href={termHref(university.slug, program.slug, termSystem, next)}
-              variant="secondary"
-              size="sm"
-            >
+            <ArrowLink href={termHref(university.slug, program.slug, termSystem, next)}>
               {termLabel(termSystem, next)}
-              <CaretRight size={14} aria-hidden />
-            </ButtonLink>
+            </ArrowLink>
           ) : null}
-        </>
+        </span>
       }
     >
       <PageTitle

@@ -2,7 +2,7 @@ import { Suspense } from "react";
 
 import { SearchButton } from "@/components/site/command-palette";
 import { HoverGlide } from "@/components/ui/hover-glide";
-import { listSchoolClasses, listUniversities } from "@/lib/catalog/queries";
+import { listSchoolClasses, listSubjectIndex, listUniversities } from "@/lib/catalog/queries";
 import { CatalogTree, CatalogTreeView, SidebarLinks, SidebarLinksView } from "./catalog-tree";
 
 /**
@@ -19,7 +19,7 @@ export function SiteSidebar() {
       <div className="px-3 pt-3 lg:hidden">
         <SearchButton className="w-full" />
       </div>
-      <nav aria-label="Library" className="min-h-0 flex-1 overflow-y-auto px-3 pt-4 pb-6">
+      <nav aria-label="Library" className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-3 pt-4 pb-6">
         {/* One highlight glides over every link in the rail. */}
         <HoverGlide items="a[href]">
           <Suspense fallback={<SidebarLinksView pathname={null} />}>
@@ -37,21 +37,32 @@ export function SiteSidebar() {
 }
 
 async function Catalog() {
-  const [universities, classes] = await Promise.all([listUniversities(), listSchoolClasses()]);
+  const [universities, classes, subjects] = await Promise.all([
+    listUniversities(),
+    listSchoolClasses(),
+    listSubjectIndex(),
+  ]);
+  const subjectsOf = (match: (subject: (typeof subjects)[number]) => boolean) =>
+    subjects.filter(match).map(({ slug, name, term }) => ({ slug, name, term }));
   const tree = {
     universities: universities.map(({ slug, name, shortName, programs }) => ({
       slug,
       name,
       shortName,
-      programs: programs.map(({ slug, name, shortName, termSystem, termCount }) => ({
+      programs: programs.map(({ id, slug, name, shortName, termSystem, termCount }) => ({
         slug,
         name,
         shortName,
         termSystem,
         termCount,
+        subjects: subjectsOf((subject) => subject.programId === id),
       })),
     })),
-    classes: classes.map(({ slug, name }) => ({ slug, name })),
+    classes: classes.map(({ id, slug, name }) => ({
+      slug,
+      name,
+      subjects: subjectsOf((subject) => subject.classId === id),
+    })),
   };
   return (
     <Suspense fallback={<CatalogTreeView {...tree} pathname={null} />}>

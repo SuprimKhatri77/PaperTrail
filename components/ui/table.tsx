@@ -52,7 +52,7 @@ export function Th({ className, ...props }: ComponentProps<"th">) {
       className={cn(
         "h-9 border-b border-line bg-surface px-2 text-sm font-medium whitespace-nowrap text-ink-muted",
         // Public pages: monospace column labels, as on the landing.
-        "site:font-mono site:text-[11px] site:font-normal",
+        "site:h-10 site:font-mono site:text-[11px] site:font-normal",
         edge,
         className,
       )}
@@ -62,7 +62,8 @@ export function Th({ className, ...props }: ComponentProps<"th">) {
 }
 
 export function Td({ className, ...props }: ComponentProps<"td">) {
-  return <td className={cn("h-9 border-b border-line px-2 text-ink", edge, className)} {...props} />;
+  // Public pages give rows more room (site:), admin keeps the dense 36px.
+  return <td className={cn("h-9 border-b border-line px-2 text-ink site:h-12 site:py-2.5 site:text-[13px]", edge, className)} {...props} />;
 }
 
 export function Tr({ className, ...props }: ComponentProps<"tr">) {
@@ -78,7 +79,7 @@ export function Tr({ className, ...props }: ComponentProps<"tr">) {
 export function GroupRow({ colSpan, children }: { colSpan: number; children: ReactNode }) {
   return (
     <tr>
-      <td colSpan={colSpan} className="h-8 border-b border-line bg-sunken/50 px-4 text-xs font-medium text-ink-muted">
+      <td colSpan={colSpan} className="h-8 border-b border-line bg-sunken/50 px-4 text-xs font-medium text-ink-muted site:h-10">
         {children}
       </td>
     </tr>

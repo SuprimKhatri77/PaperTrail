@@ -1,4 +1,3 @@
-import { ArrowRight } from "@phosphor-icons/react/ssr";
 import type { Route } from "next";
 import Link from "next/link";
 import type { Metadata } from "next";
@@ -17,7 +16,7 @@ import {
 } from "@/components/site/dashboard";
 import { PageBody, PageTitle, Panel, SitePage } from "@/components/site/page";
 import { Badge } from "@/components/ui/badge";
-import { ButtonLink } from "@/components/ui/button";
+import { ArrowLink } from "@/components/ui/arrow-link";
 import { DataTable, EmptyState, NumTd, NumTh, rowLinkClasses, TableSkeleton, Td, Th, Tr } from "@/components/ui/table";
 import { papersHref } from "@/lib/catalog/explore";
 import { classesHref, classHref, resourceHref, subjectPathOf, universitiesHref, universityHref } from "@/lib/catalog/paths";
@@ -36,10 +35,7 @@ export default function OverviewPage() {
         title="Overview"
         description="Past question papers and notes for university courses and school classes, free to view and download."
         actions={
-          <ButtonLink href={papersHref} variant="secondary" size="sm">
-            Browse all papers
-            <ArrowRight size={14} aria-hidden />
-          </ButtonLink>
+          <ArrowLink href={papersHref}>Browse all papers</ArrowLink>
         }
       />
       <PageBody className="gap-3">

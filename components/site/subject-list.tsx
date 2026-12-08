@@ -23,9 +23,20 @@ function plural(count: number, one: string, many: string) {
 const placeholder = "Filter by subject name or code";
 
 /** `branch` draws a tree(1)-style connector from the group band above ("last" ends it). */
-function SubjectRow({ subject, href, branch }: { subject: SubjectListItem; href: Route; branch?: "mid" | "last" }) {
+function SubjectRow({
+  subject,
+  href,
+  branch,
+  group,
+}: {
+  subject: SubjectListItem;
+  href: Route;
+  branch?: "mid" | "last";
+  /** The group's key, for the group filter. */
+  group?: string;
+}) {
   return (
-    <Tr data-search={[subject.name, subject.code].filter(Boolean).join(" ").toLowerCase()}>
+    <Tr data-search={[subject.name, subject.code].filter(Boolean).join(" ").toLowerCase()} data-f-group={group}>
       <Td className={branch ? `lp-tree-cell lp-tree-cell-${branch}` : undefined}>
         <Link href={href} className={rowLinkClasses}>
           {subject.name}
@@ -81,6 +92,8 @@ export type SubjectGroup = {
   key: string | number;
   /** Group header content (usually a link). */
   label: ReactNode;
+  /** Plain name of the group ("Semester 2"), for the group filter. */
+  name: string;
   subjects: SubjectListItem[];
 };
 
@@ -88,13 +101,27 @@ export type SubjectGroup = {
 export function GroupedSubjectTable({
   groups,
   hrefFor,
+  groupFilter,
 }: {
   groups: SubjectGroup[];
   hrefFor: (subject: SubjectListItem) => Route;
+  /** A dropdown that narrows the table to one group ("Semester"). */
+  groupFilter?: { label: string; allLabel: string };
 }) {
   const total = groups.reduce((sum, group) => sum + group.subjects.length, 0);
+  const filters = groupFilter
+    ? [
+        {
+          key: "group",
+          ...groupFilter,
+          options: groups
+            .filter((group) => group.subjects.length > 0)
+            .map((group) => ({ value: String(group.key), label: group.name })),
+        },
+      ]
+    : [];
   return (
-    <FilterTable total={total} noun={noun} placeholder={placeholder}>
+    <FilterTable total={total} noun={noun} placeholder={placeholder} filters={filters}>
       <DataTable minWidth={480}>
         <Head />
         {groups.map((group) => {
@@ -118,6 +145,7 @@ export function GroupedSubjectTable({
                   subject={subject}
                   href={hrefFor(subject)}
                   branch={index === group.subjects.length - 1 ? "last" : "mid"}
+                  group={String(group.key)}
                 />
               ))}
             </tbody>

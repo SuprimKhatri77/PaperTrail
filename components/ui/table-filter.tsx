@@ -3,6 +3,7 @@
 import { MagnifyingGlass, X } from "@phosphor-icons/react";
 import { type ReactNode, useRef, useState } from "react";
 
+import { type DropdownOption, DropdownSelect } from "@/components/ui/dropdown-select";
 import { cn } from "@/lib/utils";
 
 /** Langfuse-style search field for table toolbars: 32px high, mono text. */
@@ -65,16 +66,26 @@ export function SearchField({
   );
 }
 
+export type TableFilter = {
+  /** Rows carry their value in `data-f-<key>` ("a|b" when a row has several). */
+  key: string;
+  label: string;
+  allLabel: string;
+  options: DropdownOption[];
+};
+
 /**
- * A toolbar with a search box above a server-rendered table, and a footer with
- * the row count. Typing hides rows whose `data-search` text doesn't contain
- * every word; group bands hide with their rows. Without JavaScript the full
- * table shows and the box does nothing.
+ * A toolbar with a search box (and optional dropdown filters) above a
+ * server-rendered table. Typing hides rows whose `data-search` text doesn't
+ * contain every word, and a dropdown hides rows whose `data-f-<key>` differs;
+ * group bands hide with their rows. While anything filters, the toolbar shows
+ * "3 of 8 programs". Without JavaScript the full table shows.
  */
 export function FilterTable({
   total,
   noun,
   placeholder,
+  filters = [],
   actions,
   children,
 }: {
@@ -82,54 +93,83 @@ export function FilterTable({
   /** ["subject", "subjects"] */
   noun: [string, string];
   placeholder: string;
+  filters?: TableFilter[];
   /** Extra controls on the right of the toolbar. */
   actions?: ReactNode;
   children: ReactNode;
 }) {
   const root = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
+  const [picked, setPicked] = useState<Record<string, string>>({});
   const [shown, setShown] = useState(total);
 
-  function filter(value: string) {
-    setQuery(value);
-    const words = value.toLowerCase().split(/\s+/).filter(Boolean);
+  function apply(nextQuery: string, nextPicked: Record<string, string>) {
+    setQuery(nextQuery);
+    setPicked(nextPicked);
+    const words = nextQuery.toLowerCase().split(/\s+/).filter(Boolean);
+    const chosen = Object.entries(nextPicked).filter(([, value]) => value);
+    const active = words.length > 0 || chosen.length > 0;
     let count = 0;
     root.current?.querySelectorAll("tbody").forEach((body) => {
       const rows = body.querySelectorAll<HTMLTableRowElement>("tr[data-search]");
       let visible = 0;
       rows.forEach((row) => {
         const text = row.dataset.search ?? "";
-        const hit = words.every((word) => text.includes(word));
+        const hit =
+          words.every((word) => text.includes(word)) &&
+          chosen.every(([key, value]) => (row.getAttribute(`data-f-${key}`) ?? "").split("|").includes(value));
         row.hidden = !hit;
         if (hit) visible += 1;
       });
       count += visible;
       // Bands and "nothing here" rows go when a filter empties their group.
       body.querySelectorAll<HTMLTableRowElement>("tr:not([data-search])").forEach((row) => {
-        row.hidden = words.length > 0 && visible === 0;
+        row.hidden = active && visible === 0;
       });
     });
     setShown(count);
   }
 
-  const [one, many] = noun;
+  const [, many] = noun;
+  const filtering = query.trim() !== "" || Object.values(picked).some(Boolean);
   return (
     <div ref={root}>
-      <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2">
-        <SearchField value={query} onChange={filter} placeholder={placeholder} label={`Filter ${many}`} />
-        {actions ? <div className="ml-auto flex items-center gap-2">{actions}</div> : null}
+      <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2.5">
+        <SearchField
+          value={query}
+          onChange={(value) => apply(value, picked)}
+          placeholder={placeholder}
+          label={`Filter ${many}`}
+          className="sm:w-72 sm:flex-none"
+        />
+        {filters.map((filter) => (
+          <DropdownSelect
+            key={filter.key}
+            label={filter.label}
+            allLabel={filter.allLabel}
+            options={filter.options}
+            value={picked[filter.key] ?? ""}
+            onValueChange={(value) => apply(query, { ...picked, [filter.key]: value })}
+          />
+        ))}
+        {filtering ? (
+          <button
+            type="button"
+            onClick={() => apply("", {})}
+            className="px-1 text-xs text-ink-muted underline underline-offset-4 hover:text-ink"
+          >
+            Clear
+          </button>
+        ) : null}
+        <span className="tabular ml-auto font-mono text-[11px] text-ink-muted" role="status">
+          {filtering ? `${shown} of ${total} ${many}` : ""}
+        </span>
+        {actions ? <div className="flex items-center gap-2">{actions}</div> : null}
       </div>
       {children}
-      {query && shown === 0 ? (
-        <p className="border-b border-line px-4 py-10 text-center text-sm text-ink-muted">
-          No {many} match “{query.trim()}”
-        </p>
+      {filtering && shown === 0 ? (
+        <p className="border-b border-line px-4 py-10 text-center text-sm text-ink-muted">No {many} match these filters</p>
       ) : null}
-      <div className="flex h-10 items-center justify-between gap-4 border-t border-line px-4 text-xs text-ink-muted">
-        <span className="tabular" role="status">
-          {query ? `${shown} of ${total} ${total === 1 ? one : many}` : `${total} ${total === 1 ? one : many}`}
-        </span>
-      </div>
     </div>
   );
 }

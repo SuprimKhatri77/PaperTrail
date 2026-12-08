@@ -27,6 +27,9 @@ export function HoverGlide({
   children: ReactNode;
 }) {
   const root = useRef<HTMLDivElement>(null);
+  // Menus (Radix Select) move focus to their panel as the pointer goes from
+  // option to option; that blur must not hide the highlight mid-glide.
+  const pointerInside = useRef(false);
   const [box, setBox] = useState<Box | null>(null);
   const [shown, setShown] = useState(false);
   // Appearing after being hidden: place it without gliding from the last spot.
@@ -57,10 +60,19 @@ export function HoverGlide({
     <div
       ref={root}
       className="relative"
-      onPointerOver={(event: PointerEvent) => event.pointerType === "mouse" && moveTo(event.target)}
-      onPointerLeave={hide}
+      onPointerOver={(event: PointerEvent) => {
+        if (event.pointerType !== "mouse") return;
+        pointerInside.current = true;
+        moveTo(event.target);
+      }}
+      onPointerLeave={() => {
+        pointerInside.current = false;
+        hide();
+      }}
       onFocus={(event: FocusEvent) => event.target.matches(":focus-visible") && moveTo(event.target)}
-      onBlur={(event: FocusEvent) => !root.current?.contains(event.relatedTarget as Node | null) && hide()}
+      onBlur={(event: FocusEvent) =>
+        !pointerInside.current && !root.current?.contains(event.relatedTarget as Node | null) && hide()
+      }
     >
       <span
         aria-hidden

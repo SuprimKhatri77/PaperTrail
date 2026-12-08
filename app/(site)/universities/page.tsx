@@ -37,7 +37,22 @@ async function Universities() {
   }
 
   return (
-    <FilterTable total={universities.length} noun={["university", "universities"]} placeholder="Filter by name, location or program">
+    <FilterTable
+      total={universities.length}
+      noun={["university", "universities"]}
+      placeholder="Filter by name, location or program"
+      filters={[
+        {
+          key: "program",
+          label: "Program",
+          allLabel: "Any program",
+          // Programs by short name: "BCA" is offered by several universities.
+          options: [...new Set(universities.flatMap((university) => university.programs.map(programLabel)))]
+            .sort()
+            .map((label) => ({ value: label, label })),
+        },
+      ]}
+    >
     <DataTable minWidth={720}>
       <thead>
         <tr>
@@ -55,6 +70,7 @@ async function Universities() {
           return (
           <Tr
             key={university.id}
+            data-f-program={university.programs.map(programLabel).join("|")}
             data-search={[university.name, university.shortName, university.location, ...university.programs.flatMap((program) => [program.name, program.shortName])]
               .filter(Boolean)
               .join(" ")
@@ -91,4 +107,8 @@ async function Universities() {
     </DataTable>
     </FilterTable>
   );
+}
+
+function programLabel(program: { shortName: string | null; name: string }) {
+  return program.shortName ?? program.name;
 }
