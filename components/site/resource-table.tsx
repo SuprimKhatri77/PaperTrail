@@ -134,10 +134,11 @@ export function ResourceTable({
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       const target = event.target as HTMLElement | null;
       if (target?.closest("input, textarea, select, [contenteditable]")) return;
-      if (event.key === "j" || event.key === "ArrowDown") {
+      // Only j/k: the arrow keys keep scrolling the panel (image notes are long).
+      if (event.key === "j") {
         event.preventDefault();
         go(next);
-      } else if (event.key === "k" || event.key === "ArrowUp") {
+      } else if (event.key === "k") {
         event.preventDefault();
         go(prev);
       }

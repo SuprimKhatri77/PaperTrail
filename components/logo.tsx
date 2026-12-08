@@ -24,7 +24,7 @@ export function LogoMark({ className }: { className?: string }) {
         strokeWidth="1.5"
         strokeLinejoin="round"
       />
-      <path d="M6 12h8" className="stroke-highlight" strokeWidth="3.5" />
+      <path d="M6 12h8" className="stroke-accent/40" strokeWidth="3.5" />
       <path
         d="M6 12h8M6 15.5h8M6 19h5"
         className="stroke-ink"

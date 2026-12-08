@@ -26,9 +26,6 @@
   --line: #e4e4e7;
   --line-strong: #d4d4d8;
 
-  --highlight: #f3ea78;
-  --highlight-ink: #09090b;
-  --highlight-soft: rgb(243 234 120 / 0.45);
 
   --accent: #2563eb;
   --accent-soft: rgb(37 99 235 / 0.08);
@@ -38,7 +35,6 @@
   --success: #16a34a;
   --success-soft: rgb(22 163 74 / 0.1);
 
-  --hatch: rgb(9 9 11 / 0.05);
 
   --shadow-sm: 0 1px 2px rgb(9 9 11 / 0.05);
   --shadow-float: 0 10px 30px -8px rgb(9 9 11 / 0.16),
@@ -62,9 +58,6 @@
   --line: #27272a;
   --line-strong: #3f3f46;
 
-  --highlight: #e0d55c;
-  --highlight-ink: #09090b;
-  --highlight-soft: rgb(224 213 92 / 0.18);
 
   --accent: #60a5fa;
   --accent-soft: rgb(96 165 250 / 0.12);
@@ -74,7 +67,6 @@
   --success: #4ade80;
   --success-soft: rgb(74 222 128 / 0.1);
 
-  --hatch: rgb(250 250 250 / 0.04);
 
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
   --shadow-float: 0 16px 40px -8px rgb(0 0 0 / 0.6),
@@ -95,9 +87,6 @@
   --color-ink-inverse: var(--ink-inverse);
   --color-line: var(--line);
   --color-line-strong: var(--line-strong);
-  --color-highlight: var(--highlight);
-  --color-highlight-ink: var(--highlight-ink);
-  --color-highlight-soft: var(--highlight-soft);
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
   --color-success: var(--success);
@@ -119,20 +108,8 @@
 
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 
-  --animate-rise: rise 420ms var(--ease-out) both;
   --animate-fade: fade 200ms var(--ease-out) both;
   --animate-shimmer: shimmer 1.6s linear infinite;
-
-  @keyframes rise {
-    from {
-      opacity: 0;
-      transform: translateY(8px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
 
   @keyframes fade {
     from {
@@ -219,34 +196,6 @@
 /* ---------------------------------------------------------------------------
    Utilities
 --------------------------------------------------------------------------- */
-
-/* Highlighter stroke: soft ends, sits behind the lower part of the text. */
-@utility mark {
-  background-image: linear-gradient(
-    100deg,
-    transparent 0.15em,
-    var(--highlight) 0.3em,
-    var(--highlight) calc(100% - 0.3em),
-    transparent calc(100% - 0.15em)
-  );
-  background-repeat: no-repeat;
-  background-size: 100% 74%;
-  background-position: 0 70%;
-  color: var(--highlight-ink);
-  padding-inline: 0.16em;
-  margin-inline: -0.04em;
-  box-decoration-break: clone;
-  -webkit-box-decoration-break: clone;
-}
-
-/* Diagonal hatching for empty areas and decorative bands. */
-@utility hatch {
-  background-image: repeating-linear-gradient(
-    -45deg,
-    var(--hatch) 0 1px,
-    transparent 1px 7px
-  );
-}
 
 @utility tabular {
   font-variant-numeric: tabular-nums;

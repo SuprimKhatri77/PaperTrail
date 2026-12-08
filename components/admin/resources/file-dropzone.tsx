@@ -64,7 +64,7 @@ export function FileDropzone({
         }}
         className={cn(
           "flex flex-col items-center rounded-lg border border-dashed px-6 py-10 text-center transition-colors duration-150",
-          dragging ? "border-ink bg-highlight-soft" : "border-line-strong bg-paper",
+          dragging ? "border-accent bg-accent-soft" : "border-line-strong bg-paper",
           disabled && "opacity-60",
         )}
       >

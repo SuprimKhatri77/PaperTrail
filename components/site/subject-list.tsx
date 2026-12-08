@@ -122,6 +122,3 @@ export function GroupedSubjectTable({
 export function SubjectTableSkeleton({ rows = 5, columns = 4 }: { rows?: number; columns?: number }) {
   return <TableSkeleton rows={rows} columns={columns} />;
 }
-
-/** Kept for the search page, which still imports the old name. */
-export const SubjectListSkeleton = SubjectTableSkeleton;

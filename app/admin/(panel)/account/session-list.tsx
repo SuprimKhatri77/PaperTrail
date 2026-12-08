@@ -53,7 +53,7 @@ export function SessionList({ sessions }: { sessions: Device[] }) {
               <p className="flex items-center gap-2 text-sm font-medium text-ink">
                 {session.device}
                 {session.current ? (
-                  <span className="rounded-xs bg-highlight-soft px-1.5 py-0.5 text-[11px] font-medium text-ink">
+                  <span className="rounded-xs bg-accent-soft px-1.5 py-0.5 text-[11px] font-medium text-ink">
                     This device
                   </span>
                 ) : null}
