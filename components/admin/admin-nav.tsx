@@ -6,8 +6,19 @@ import { usePathname } from "next/navigation";
 import { adminNav, isActive } from "@/lib/admin/nav";
 import { cn } from "@/lib/utils";
 
+/** Highlights the current page. Reads the URL, so render it inside Suspense. */
 export function AdminNav({ onNavigate }: { onNavigate?: () => void }) {
-  const pathname = usePathname();
+  return <AdminNavLinks pathname={usePathname()} onNavigate={onNavigate} />;
+}
+
+/** The nav links; with no pathname (prerendered shell) nothing is highlighted. */
+export function AdminNavLinks({
+  pathname,
+  onNavigate,
+}: {
+  pathname: string | null;
+  onNavigate?: () => void;
+}) {
   return (
     <nav aria-label="Admin" className="grid gap-6">
       {adminNav.map((group, index) => (
@@ -16,7 +27,7 @@ export function AdminNav({ onNavigate }: { onNavigate?: () => void }) {
             <p className="px-2.5 pb-2 text-xs font-medium text-ink-muted">{group.label}</p>
           ) : null}
           {group.items.map((item) => {
-            const active = isActive(pathname, item);
+            const active = pathname ? isActive(pathname, item) : false;
             const Icon = item.icon;
             return (
               <Link

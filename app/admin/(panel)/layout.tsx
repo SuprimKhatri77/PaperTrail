@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { AdminAccount, AdminAccountSkeleton } from "@/components/admin/admin-account";
-import { AdminNav } from "@/components/admin/admin-nav";
+import { AdminNav, AdminNavLinks } from "@/components/admin/admin-nav";
 import { MobileNav } from "@/components/admin/mobile-nav";
 import { Logo } from "@/components/logo";
 
@@ -22,7 +22,9 @@ export default function AdminPanelLayout({ children }: { children: React.ReactNo
           </span>
         </div>
         <div className="mt-6 flex-1 overflow-y-auto">
-          <AdminNav />
+          <Suspense fallback={<AdminNavLinks pathname={null} />}>
+            <AdminNav />
+          </Suspense>
         </div>
         <div className="border-t border-line pt-2">
           <Suspense fallback={<AdminAccountSkeleton />}>
