@@ -1,71 +1,111 @@
 import { ArrowSquareOut, FilePdf, ImageSquare } from "@phosphor-icons/react/ssr";
-import type { Metadata } from "next";
+import type { Metadata, Route } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { SetAdminCrumbs } from "@/components/admin/admin-top-bar";
-import { AdminPage, PageHeaderSkeleton } from "@/components/admin/page-header";
+import {
+  AdminPage,
+  AdminPageSkeleton,
+  AdminSection,
+  DangerZone,
+  FormSection,
+  FormSkeleton,
+  PageTitle,
+  StatStrip,
+} from "@/components/admin/page";
+import { shortDate } from "@/components/admin/list";
 import { StatusBadge } from "@/components/admin/resources/status-badge";
+import { ArrowLink } from "@/components/ui/arrow-link";
+import { Badge } from "@/components/ui/badge";
 import { resourceContextLabel } from "@/lib/admin/format";
 import { getResourceForAdmin } from "@/lib/admin/resource-queries";
 import { requireAdmin } from "@/lib/auth/session";
-import { formatFileSize } from "@/lib/catalog/resources";
-import { ResourceActions } from "./resource-actions";
+import { resourceHref, subjectPathOf } from "@/lib/catalog/paths";
+import { formatFileSize, resourceKindLabel } from "@/lib/catalog/resources";
+import { isUuid } from "@/lib/list-params";
+import { DeleteResource, PublishToggle } from "./resource-actions";
 import { ResourceEditForm } from "./resource-edit-form";
 
 export const metadata: Metadata = { title: "Paper or note" };
 
 export default function ResourcePage({ params }: PageProps<"/admin/resources/[id]">) {
   return (
-    <AdminPage>
-      <Suspense fallback={<PageHeaderSkeleton />}>
-        <ResourceDetail params={params} />
-      </Suspense>
-    </AdminPage>
+    <Suspense fallback={<AdminPageSkeleton stats><FormSkeleton fields={5} /></AdminPageSkeleton>}>
+      <ResourceDetail params={params} />
+    </Suspense>
   );
 }
 
 async function ResourceDetail({ params }: { params: Promise<{ id: string }> }) {
   await requireAdmin();
   const { id } = await params;
-  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+  if (!isUuid(id)) notFound();
   const resource = await getResourceForAdmin(id);
   if (!resource) notFound();
 
+  const path = subjectPathOf(resource.context);
+  const publicHref = path && resource.status === "published" ? resourceHref(path, resource.slug) : null;
+  const subjectAdminHref = `/admin/subjects/${resource.subjectId}` as Route;
+
   return (
-    <>
-      <SetAdminCrumbs
+    <AdminPage
+      crumbs={[
+        { label: "Papers and notes", href: "/admin/resources" },
+        { label: resource.context.subject.name, href: subjectAdminHref },
+        { label: resource.title },
+      ]}
+    >
+      <PageTitle
+        title={resource.title}
+        meta={
+          <>
+            <StatusBadge status={resource.status} />
+            <Badge>{resourceKindLabel[resource.kind]}</Badge>
+            <Link
+              href={subjectAdminHref}
+              className="text-[13px] text-ink-muted underline decoration-ink/25 underline-offset-4 hover:text-ink hover:decoration-ink"
+            >
+              {resourceContextLabel(resource.context)}
+            </Link>
+          </>
+        }
+        actions={
+          <>
+            {publicHref ? (
+              <ArrowLink href={publicHref} direction="out" className="mr-3">
+                View on the site
+              </ArrowLink>
+            ) : null}
+            <PublishToggle id={resource.id} status={resource.status} />
+          </>
+        }
+      />
+      <StatStrip
         items={[
-          { label: "Papers and notes", href: "/admin/resources" },
-          { label: resource.context.subject.name, href: `/admin/subjects/${resource.subjectId}` },
-          { label: resource.title },
+          { label: "Views", value: resource.viewCount.toLocaleString("en") },
+          { label: "Downloads", value: resource.downloadCount.toLocaleString("en") },
+          { label: "Files", value: resource.files.length },
+          { label: resource.status === "published" ? "Published" : "Created", value: shortDate(resource.publishedAt ?? resource.createdAt) },
         ]}
       />
-      <div className="mb-8 flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-3">
-            <h1 className="text-base font-semibold text-ink">{resource.title}</h1>
-            <StatusBadge status={resource.status} />
-          </div>
-          <p className="mt-1 text-[13px] text-ink-muted">{resourceContextLabel(resource.context)}</p>
-        </div>
-        <ResourceActions id={resource.id} status={resource.status} subjectId={resource.subjectId} />
-      </div>
 
-      <section aria-labelledby="files-heading" className="mb-12">
-        <h2 id="files-heading" className="mb-3 text-sm font-semibold">
-          Files
-        </h2>
-        <ol className="divide-y divide-line rounded-lg border border-line bg-surface-raised">
+      <AdminSection
+        id="files"
+        title="Files"
+        count={resource.files.length}
+        description="To replace files, delete this and upload again."
+      >
+        <ol>
           {resource.files.map((file) => (
-            <li key={file.id} className="flex items-center gap-3 px-4 py-3">
+            <li key={file.id} className="flex items-center gap-3 border-b border-line px-4 py-3 last:border-b-0">
               {file.kind === "pdf" ? (
-                <FilePdf size={18} className="text-ink-muted" aria-hidden />
+                <FilePdf size={18} className="shrink-0 text-ink-muted" aria-hidden />
               ) : (
-                <ImageSquare size={18} className="text-ink-muted" aria-hidden />
+                <ImageSquare size={18} className="shrink-0 text-ink-muted" aria-hidden />
               )}
-              <span className="min-w-0 flex-1 truncate text-sm">{file.name}</span>
-              <span className="font-mono text-xs text-ink-muted">
+              <span className="min-w-0 flex-1 truncate text-[13px] text-ink">{file.name}</span>
+              <span className="tabular shrink-0 font-mono text-[11px] text-ink-muted">
                 {resource.files.length > 1 ? `page ${file.position + 1} · ` : ""}
                 {formatFileSize(file.sizeBytes)}
               </span>
@@ -73,21 +113,17 @@ async function ResourceDetail({ params }: { params: Promise<{ id: string }> }) {
                 href={file.url}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1 text-[13px] text-ink-soft hover:text-ink"
+                className="group inline-flex shrink-0 items-center gap-1 text-[13px] text-ink-soft hover:text-ink"
               >
-                Open
-                <ArrowSquareOut size={13} aria-hidden />
+                <span className="underline decoration-ink/25 underline-offset-4 group-hover:decoration-transparent">Open</span>
+                <ArrowSquareOut size={12} aria-hidden className="transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
               </a>
             </li>
           ))}
         </ol>
-        <p className="mt-2 text-[13px] text-ink-muted">To replace files, delete this and upload again.</p>
-      </section>
+      </AdminSection>
 
-      <section aria-labelledby="details-heading">
-        <h2 id="details-heading" className="mb-4 text-sm font-semibold">
-          Details
-        </h2>
+      <FormSection id="details" title="Details" description="What students see: the title, the exam or unit, and an optional description.">
         <ResourceEditForm
           resource={{
             id: resource.id,
@@ -102,7 +138,11 @@ async function ResourceDetail({ params }: { params: Promise<{ id: string }> }) {
             description: resource.description,
           }}
         />
-      </section>
-    </>
+      </FormSection>
+
+      <DangerZone title="Delete" description="Removes this paper or note and its files from storage. This cannot be undone.">
+        <DeleteResource id={resource.id} subjectId={resource.subjectId} />
+      </DangerZone>
+    </AdminPage>
   );
 }

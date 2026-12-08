@@ -1,112 +1,139 @@
-import type { Route } from "next";
 import { Plus } from "@phosphor-icons/react/ssr";
-import type { Metadata } from "next";
+import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { SetAdminCrumbs } from "@/components/admin/admin-top-bar";
-import { DataTable, EmptyState, Td, Th, Tr } from "@/components/ui/table";
-import { AdminPage, PageHeaderSkeleton } from "@/components/admin/page-header";
+import {
+  AdminPage,
+  AdminPageSkeleton,
+  AdminSection,
+  DangerZone,
+  FormSection,
+  FormSkeleton,
+  PageTitle,
+  StatStrip,
+} from "@/components/admin/page";
+import { ArrowLink } from "@/components/ui/arrow-link";
+import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
+import { DataTable, EmptyState, NumTd, NumTh, rowLinkClasses, Td, Th, Tr } from "@/components/ui/table";
 import { getUniversityForAdmin } from "@/lib/admin/queries";
 import { requireAdmin } from "@/lib/auth/session";
+import { universityHref } from "@/lib/catalog/paths";
 import { programLevelLabel, termSystemLabel } from "@/lib/catalog/terms";
-import { DeleteUniversity } from "./delete-university";
+import { isUuid } from "@/lib/list-params";
 import { UniversityForm } from "../university-form";
+import { DeleteUniversity } from "./delete-university";
 
 export const metadata: Metadata = { title: "University" };
 
 export default function UniversityPage({ params }: PageProps<"/admin/universities/[id]">) {
   return (
-    <AdminPage>
-      <Suspense fallback={<UniversitySkeleton />}>
-        <UniversityDetail params={params} />
-      </Suspense>
-    </AdminPage>
+    <Suspense fallback={<AdminPageSkeleton stats><FormSkeleton /></AdminPageSkeleton>}>
+      <UniversityDetail params={params} />
+    </Suspense>
   );
 }
 
 async function UniversityDetail({ params }: { params: Promise<{ id: string }> }) {
   await requireAdmin();
   const { id } = await params;
-  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+  if (!isUuid(id)) notFound();
   const university = await getUniversityForAdmin(id);
   if (!university) notFound();
 
-  return (
-    <>
-      <SetAdminCrumbs items={[{ label: "Universities", href: "/admin/universities" }, { label: university.name }]} />
-      <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
-        <h1 className="text-base font-semibold text-ink">{university.name}</h1>
-        <DeleteUniversity id={university.id} name={university.name} />
-      </div>
+  const subjectCount = university.programs.reduce((sum, program) => sum + program.subjectCount, 0);
+  const addProgram = (
+    <ButtonLink href={`/admin/universities/${university.id}/programs/new` as Route} size="sm">
+      <Plus size={14} aria-hidden />
+      Add program
+    </ButtonLink>
+  );
 
-      <section aria-labelledby="programs-heading" className="mb-12">
-        <div className="mb-3 flex items-center justify-between gap-4">
-          <h2 id="programs-heading" className="text-sm font-semibold">
-            Programs
-          </h2>
-          <ButtonLink href={`/admin/universities/${university.id}/programs/new` as Route} variant="secondary" size="sm">
-            <Plus size={14} aria-hidden />
-            Add program
-          </ButtonLink>
-        </div>
+  return (
+    <AdminPage crumbs={[{ label: "Universities", href: "/admin/universities" }, { label: university.name }]}>
+      <PageTitle
+        title={university.name}
+        meta={
+          <>
+            <Badge>University</Badge>
+            {university.shortName ? <Badge>{university.shortName}</Badge> : null}
+            {university.location ? <Badge>{university.location}</Badge> : null}
+          </>
+        }
+        description={university.description ?? undefined}
+        actions={
+          <ArrowLink href={universityHref(university.slug)} direction="out">
+            View on the site
+          </ArrowLink>
+        }
+      />
+      <StatStrip
+        items={[
+          { label: "Programs", value: university.programs.length },
+          { label: "Subjects", value: subjectCount },
+        ]}
+      />
+
+      <AdminSection
+        id="programs"
+        title="Programs"
+        count={university.programs.length}
+        description="Open a program to add its subjects, semester by semester."
+        actions={addProgram}
+      >
         {university.programs.length === 0 ? (
           <EmptyState
             title="No programs yet"
             description="Add a program such as BCA, and choose whether its exams are semester-wise or yearly."
+            action={addProgram}
           />
         ) : (
-          <DataTable boxed>
+          <DataTable>
             <thead>
               <tr>
                 <Th>Program</Th>
                 <Th>Level</Th>
                 <Th>Exams</Th>
-                <Th className="text-right">Subjects</Th>
+                <NumTh>Subjects</NumTh>
               </tr>
             </thead>
             <tbody>
               {university.programs.map((program) => (
                 <Tr key={program.id}>
                   <Td>
-                    <Link
-                      href={`/admin/programs/${program.id}`}
-                      className="font-medium after:absolute after:inset-0 after:content-['']"
-                    >
+                    <Link href={`/admin/programs/${program.id}`} className={rowLinkClasses}>
                       {program.shortName ?? program.name}
                     </Link>
-                    {program.shortName ? <span className="ml-2 text-ink-soft">{program.name}</span> : null}
+                    {program.shortName ? <span className="ml-2 text-ink-muted">{program.name}</span> : null}
                   </Td>
                   <Td className="text-ink-soft">{programLevelLabel[program.level]}</Td>
                   <Td className="text-ink-soft">
                     {termSystemLabel(program.termSystem)} · {program.termCount}
                   </Td>
-                  <Td className="text-right font-mono tabular text-ink-soft">{program.subjectCount}</Td>
+                  <NumTd>{program.subjectCount}</NumTd>
                 </Tr>
               ))}
             </tbody>
           </DataTable>
         )}
-      </section>
+      </AdminSection>
 
-      <section aria-labelledby="details-heading">
-        <h2 id="details-heading" className="mb-4 text-sm font-semibold">
-          Details
-        </h2>
+      <FormSection
+        id="details"
+        title="Details"
+        description="The name and URL students see. Changing the URL name breaks links people have saved."
+      >
         <UniversityForm university={university} />
-      </section>
-    </>
-  );
-}
+      </FormSection>
 
-function UniversitySkeleton() {
-  return (
-    <div aria-hidden>
-      <span className="skeleton mb-4 block h-3.5 w-40" />
-      <PageHeaderSkeleton />
-      <span className="skeleton block h-40 rounded-lg" />
-    </div>
+      <DangerZone
+        title="Delete university"
+        description="Only possible once its programs are deleted, so no papers are lost by accident."
+      >
+        <DeleteUniversity id={university.id} name={university.name} />
+      </DangerZone>
+    </AdminPage>
   );
 }

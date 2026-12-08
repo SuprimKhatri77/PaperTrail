@@ -67,10 +67,8 @@ export function ResourceFields({
             aria-checked={kind === option.value}
             onClick={() => setKind(option.value)}
             className={cn(
-              "rounded-lg border px-3.5 py-3 text-left transition-[border-color,background-color] duration-150",
-              kind === option.value
-                ? "border-ink bg-surface-raised shadow-sm"
-                : "border-line-strong bg-paper hover:border-ink/40",
+              "border px-3.5 py-3 text-left transition-[border-color,background-color] duration-150",
+              kind === option.value ? "border-ink bg-surface" : "border-line-strong hover:border-ink/40",
             )}
           >
             <span className="block text-sm font-medium text-ink">{option.label}</span>

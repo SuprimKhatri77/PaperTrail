@@ -1,28 +1,67 @@
 import "server-only";
 
-import { asc, desc, eq } from "drizzle-orm";
+import { and, asc, count, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 
 import { db } from "@/lib/db";
-import { programs, resources, schoolClasses, subjects, universities } from "@/lib/db/schema";
+import { programs, resources, schoolClasses, subjects, universities, type ProgramLevel } from "@/lib/db/schema";
+import { matchesSearch } from "@/lib/db/text-search";
+import { PAGE_SIZE, pageOffset } from "@/lib/list-params";
 
 /*
  * Admin reads: always fresh (no cache), may include drafts, and only
  * called after requireAdmin(). Same query rules as the public catalog:
  * a fixed number of queries per call and counts via db.$count (correlated
  * subqueries with table-qualified columns; see lib/catalog/queries.ts).
+ *
+ * Lists are paginated on the server: each returns one page of rows plus the
+ * total for its filters (two queries over the same joins), and searches use
+ * the tables' generated `search` vectors ("every word as a prefix").
  */
 
-export async function listUniversitiesForAdmin() {
+export type Paged<T> = { rows: T[]; total: number };
+
+const none = sql`''::tsvector`;
+
+/** A row without its generated search vector (internal; never sent to the browser). */
+function withoutSearch<T extends { search?: unknown }>(row: T): Omit<T, "search"> {
+  const copy = { ...row };
+  delete copy.search;
+  return copy;
+}
+
+async function paged<T>(rows: Promise<T[]>, total: Promise<{ count: number }[]>): Promise<Paged<T>> {
+  const [list, [counted]] = await Promise.all([rows, total]);
+  return { rows: list, total: counted?.count ?? 0 };
+}
+
+// ---------------------------------------------------------------- universities
+
+export async function listUniversitiesForAdmin({ q = "", page = 1 }: { q?: string; page?: number } = {}) {
+  const where = matchesSearch(universities.search, q);
+  return paged(
+    db
+      .select({
+        id: universities.id,
+        slug: universities.slug,
+        name: universities.name,
+        shortName: universities.shortName,
+        location: universities.location,
+        updatedAt: universities.updatedAt,
+        programCount: db.$count(programs, eq(programs.universityId, universities.id)),
+      })
+      .from(universities)
+      .where(where)
+      .orderBy(asc(universities.name), asc(universities.id))
+      .limit(PAGE_SIZE)
+      .offset(pageOffset(page)),
+    db.select({ count: count() }).from(universities).where(where),
+  );
+}
+
+/** Every university's id and name, for filter dropdowns. */
+export async function listUniversityOptions() {
   return db
-    .select({
-      id: universities.id,
-      slug: universities.slug,
-      name: universities.name,
-      shortName: universities.shortName,
-      location: universities.location,
-      updatedAt: universities.updatedAt,
-      programCount: db.$count(programs, eq(programs.universityId, universities.id)),
-    })
+    .select({ id: universities.id, name: universities.name, shortName: universities.shortName })
     .from(universities)
     .orderBy(asc(universities.name));
 }
@@ -50,6 +89,55 @@ export async function getUniversityForAdmin(id: string) {
 
 export type AdminUniversity = NonNullable<Awaited<ReturnType<typeof getUniversityForAdmin>>>;
 
+// -------------------------------------------------------------------- programs
+
+export type ProgramListFilters = { q?: string; universityId?: string | null; level?: ProgramLevel | null; page?: number };
+
+export async function listProgramsForAdmin({ q = "", universityId, level, page = 1 }: ProgramListFilters = {}) {
+  const where = and(
+    matchesSearch(sql`${programs.search} || ${universities.search}`, q),
+    universityId ? eq(programs.universityId, universityId) : undefined,
+    level ? eq(programs.level, level) : undefined,
+  );
+  return paged(
+    db
+      .select({
+        id: programs.id,
+        name: programs.name,
+        shortName: programs.shortName,
+        level: programs.level,
+        termSystem: programs.termSystem,
+        termCount: programs.termCount,
+        university: { id: universities.id, name: universities.name, shortName: universities.shortName },
+        subjectCount: db.$count(subjects, eq(subjects.programId, programs.id)),
+      })
+      .from(programs)
+      .innerJoin(universities, eq(universities.id, programs.universityId))
+      .where(where)
+      .orderBy(asc(universities.name), asc(programs.name), asc(programs.id))
+      .limit(PAGE_SIZE)
+      .offset(pageOffset(page)),
+    db
+      .select({ count: count() })
+      .from(programs)
+      .innerJoin(universities, eq(universities.id, programs.universityId))
+      .where(where),
+  );
+}
+
+/** Every program with its university, for filter dropdowns grouped by university. */
+export async function listProgramOptions() {
+  return db
+    .select({
+      id: programs.id,
+      name: programs.name,
+      shortName: programs.shortName,
+      university: { id: universities.id, name: universities.name },
+    })
+    .from(programs)
+    .innerJoin(universities, eq(universities.id, programs.universityId))
+    .orderBy(asc(universities.name), asc(programs.name));
+}
 
 export async function getProgramForAdmin(id: string) {
   const [[row], subjectRows] = await Promise.all([
@@ -77,7 +165,7 @@ export async function getProgramForAdmin(id: string) {
   ]);
   if (!row) return null;
   return {
-    ...row.program,
+    ...withoutSearch(row.program),
     university: row.university,
     subjects: subjectRows.map((subject) => ({ ...subject, term: subject.term ?? 0 })),
   };
@@ -85,15 +173,31 @@ export async function getProgramForAdmin(id: string) {
 
 export type AdminProgram = NonNullable<Awaited<ReturnType<typeof getProgramForAdmin>>>;
 
-export async function listSchoolClassesForAdmin() {
+// -------------------------------------------------------------- school classes
+
+export async function listSchoolClassesForAdmin({ q = "", page = 1 }: { q?: string; page?: number } = {}) {
+  const where = matchesSearch(schoolClasses.search, q);
+  return paged(
+    db
+      .select({
+        id: schoolClasses.id,
+        slug: schoolClasses.slug,
+        name: schoolClasses.name,
+        grade: schoolClasses.grade,
+        subjectCount: db.$count(subjects, eq(subjects.classId, schoolClasses.id)),
+      })
+      .from(schoolClasses)
+      .where(where)
+      .orderBy(desc(schoolClasses.grade))
+      .limit(PAGE_SIZE)
+      .offset(pageOffset(page)),
+    db.select({ count: count() }).from(schoolClasses).where(where),
+  );
+}
+
+export async function listClassOptions() {
   return db
-    .select({
-      id: schoolClasses.id,
-      slug: schoolClasses.slug,
-      name: schoolClasses.name,
-      grade: schoolClasses.grade,
-      subjectCount: db.$count(subjects, eq(subjects.classId, schoolClasses.id)),
-    })
+    .select({ id: schoolClasses.id, name: schoolClasses.name })
     .from(schoolClasses)
     .orderBy(desc(schoolClasses.grade));
 }
@@ -117,6 +221,128 @@ export async function getSchoolClassForAdmin(id: string) {
 }
 
 export type AdminSchoolClass = NonNullable<Awaited<ReturnType<typeof getSchoolClassForAdmin>>>;
+
+// -------------------------------------------------------------------- subjects
+
+/** A subject's place joined in: program and university, or school class (many-to-one, no row multiplication). */
+const subjectPlace = {
+  program: {
+    id: programs.id,
+    name: programs.name,
+    shortName: programs.shortName,
+    termSystem: programs.termSystem,
+  },
+  university: { id: universities.id, name: universities.name, shortName: universities.shortName },
+  schoolClass: { id: schoolClasses.id, name: schoolClasses.name },
+};
+
+const subjectVectors = sql`${subjects.search}
+  || coalesce(${programs.search}, ${none})
+  || coalesce(${universities.search}, ${none})
+  || coalesce(${schoolClasses.search}, ${none})`;
+
+export type SubjectListFilters = {
+  q?: string;
+  /** university: subjects in a program; school: subjects in a class. */
+  track?: "university" | "school" | null;
+  programId?: string | null;
+  classId?: string | null;
+  /** Only subjects with nothing uploaded yet. */
+  empty?: boolean;
+  page?: number;
+};
+
+export async function listSubjectsForAdmin({
+  q = "",
+  track,
+  programId,
+  classId,
+  empty = false,
+  page = 1,
+}: SubjectListFilters = {}) {
+  const where = and(
+    matchesSearch(subjectVectors, q),
+    track === "university" ? isNotNull(subjects.programId) : undefined,
+    track === "school" ? isNotNull(subjects.classId) : undefined,
+    programId ? eq(subjects.programId, programId) : undefined,
+    classId ? eq(subjects.classId, classId) : undefined,
+    empty ? sql`not exists (select 1 from ${resources} where ${resources.subjectId} = ${subjects.id})` : undefined,
+  );
+  return paged(
+    db
+      .select({
+        id: subjects.id,
+        name: subjects.name,
+        code: subjects.code,
+        term: subjects.term,
+        ...subjectPlace,
+        paperCount: db.$count(resources, and(eq(resources.subjectId, subjects.id), eq(resources.kind, "question_paper"))),
+        noteCount: db.$count(resources, and(eq(resources.subjectId, subjects.id), eq(resources.kind, "note"))),
+      })
+      .from(subjects)
+      .leftJoin(programs, eq(programs.id, subjects.programId))
+      .leftJoin(universities, eq(universities.id, programs.universityId))
+      .leftJoin(schoolClasses, eq(schoolClasses.id, subjects.classId))
+      .where(where)
+      .orderBy(
+        asc(sql`coalesce(${universities.name}, '~')`),
+        asc(programs.name),
+        asc(subjects.term),
+        desc(schoolClasses.grade),
+        asc(subjects.name),
+        asc(subjects.id),
+      )
+      .limit(PAGE_SIZE)
+      .offset(pageOffset(page)),
+    db
+      .select({ count: count() })
+      .from(subjects)
+      .leftJoin(programs, eq(programs.id, subjects.programId))
+      .leftJoin(universities, eq(universities.id, programs.universityId))
+      .leftJoin(schoolClasses, eq(schoolClasses.id, subjects.classId))
+      .where(where),
+  );
+}
+
+export type AdminSubjectRow = Awaited<ReturnType<typeof listSubjectsForAdmin>>["rows"][number];
+
+/**
+ * Subjects for the upload picker: a search over the subject and its place
+ * ("bca sem 1 micro"), or one subject by id. At most 12 rows.
+ */
+export async function findSubjectsForPicker({ q = "", id }: { q?: string; id?: string }) {
+  const filter = id ? eq(subjects.id, id) : matchesSearch(subjectVectors, q);
+  if (!filter) return [];
+  return db
+    .select({ id: subjects.id, name: subjects.name, code: subjects.code, term: subjects.term, ...subjectPlace })
+    .from(subjects)
+    .leftJoin(programs, eq(programs.id, subjects.programId))
+    .leftJoin(universities, eq(universities.id, programs.universityId))
+    .leftJoin(schoolClasses, eq(schoolClasses.id, subjects.classId))
+    .where(filter)
+    .orderBy(asc(subjects.name), asc(subjects.id))
+    .limit(12);
+}
+
+/** The subjects that got uploads most recently, for the picker's starting list. */
+export async function listRecentlyUsedSubjects(limit = 6) {
+  const latest = db
+    .select({ subjectId: resources.subjectId, at: sql<Date>`max(${resources.createdAt})`.as("at") })
+    .from(resources)
+    .groupBy(resources.subjectId)
+    .as("latest");
+  return db
+    .select({ id: subjects.id, name: subjects.name, code: subjects.code, term: subjects.term, ...subjectPlace })
+    .from(latest)
+    .innerJoin(subjects, eq(subjects.id, latest.subjectId))
+    .leftJoin(programs, eq(programs.id, subjects.programId))
+    .leftJoin(universities, eq(universities.id, programs.universityId))
+    .leftJoin(schoolClasses, eq(schoolClasses.id, subjects.classId))
+    .orderBy(desc(latest.at))
+    .limit(limit);
+}
+
+export type PickerSubject = Awaited<ReturnType<typeof findSubjectsForPicker>>[number];
 
 export async function getSubjectForAdmin(id: string) {
   const [row] = await db
@@ -148,7 +374,61 @@ export async function getSubjectForAdmin(id: string) {
         : null;
   // The single-parent check constraint makes this unreachable.
   if (!parent) return null;
-  return { ...row.subject, parent };
+  return { ...withoutSearch(row.subject), parent };
 }
 
 export type AdminSubject = NonNullable<Awaited<ReturnType<typeof getSubjectForAdmin>>>;
+
+// -------------------------------------------------------------------- overview
+
+/**
+ * The overview's numbers in one query: catalog size, published and draft
+ * uploads, views, and the gaps worth filling (subjects with nothing uploaded,
+ * programs with no subjects).
+ */
+export async function getAdminOverview() {
+  const [row] = await db.execute<{
+    universities: number;
+    programs: number;
+    classes: number;
+    subjects: number;
+    papers: number;
+    notes: number;
+    drafts: number;
+    views: number;
+    downloads: number;
+    emptySubjects: number;
+    emptyPrograms: number;
+  }>(sql`
+    select
+      (select count(*) from ${universities})::int as "universities",
+      (select count(*) from ${programs})::int as "programs",
+      (select count(*) from ${schoolClasses})::int as "classes",
+      (select count(*) from ${subjects})::int as "subjects",
+      (select count(*) from ${resources} where ${resources.status} = 'published' and ${resources.kind} = 'question_paper')::int as "papers",
+      (select count(*) from ${resources} where ${resources.status} = 'published' and ${resources.kind} = 'note')::int as "notes",
+      (select count(*) from ${resources} where ${resources.status} = 'draft')::int as "drafts",
+      (select coalesce(sum(${resources.viewCount}), 0) from ${resources})::int as "views",
+      (select coalesce(sum(${resources.downloadCount}), 0) from ${resources})::int as "downloads",
+      (select count(*) from ${subjects} s where not exists (select 1 from ${resources} r where r.subject_id = s.id))::int as "emptySubjects",
+      (select count(*) from ${programs} p where not exists (select 1 from ${subjects} s where s.program_id = p.id))::int as "emptyPrograms"
+  `);
+  return row;
+}
+
+/** Programs that have no subjects yet (the overview's to-do list). */
+export async function listEmptyPrograms(limit = 5) {
+  return db
+    .select({
+      id: programs.id,
+      name: programs.name,
+      shortName: programs.shortName,
+      university: { name: universities.name, shortName: universities.shortName },
+    })
+    .from(programs)
+    .innerJoin(universities, eq(universities.id, programs.universityId))
+    .where(isNull(sql`(select 1 from ${subjects} where ${subjects.programId} = ${programs.id} limit 1)`))
+    .orderBy(asc(universities.name), asc(programs.name))
+    .limit(limit);
+}
+

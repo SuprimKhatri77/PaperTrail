@@ -415,6 +415,10 @@ td.lp-tree-cell-last {
   transform: translateY(27px) scale(1.1667);
   max-width: 85%;
 }
+/* An input with a leading icon: the resting label starts after it. */
+.field.field-indent:has(:is(input, textarea):placeholder-shown:not(:focus):not(:autofill)) > .field-label {
+  transform: translate(24px, 27px) scale(1.1667);
+}
 .field:focus-within > .field-label {
   color: var(--ink);
 }
