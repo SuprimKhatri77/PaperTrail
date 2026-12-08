@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { Breadcrumbs, type Crumb } from "@/components/admin/breadcrumbs";
+import { Breadcrumbs, type Crumb } from "@/components/ui/breadcrumbs";
 import { DataTable, EmptyState, Td, Th, Tr } from "@/components/admin/data-table";
 import { AdminPage, PageHeaderSkeleton } from "@/components/admin/page-header";
 import { StatusBadge } from "@/components/admin/resources/status-badge";
