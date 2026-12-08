@@ -65,6 +65,9 @@ jobs:
       - name: Typecheck
         run: bun run typecheck
 
+      - name: Migrate database
+        run: bun run db:migrate
+
       - name: Unit tests
         run: bun run test
 

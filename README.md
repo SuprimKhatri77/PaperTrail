@@ -17,6 +17,7 @@ bun install
 cp .env.example .env.local      # local defaults match docker-compose.yml
 bun run services:up             # Postgres, Redis (+ REST proxy), Mailpit
 bun run db:migrate
+bun run db:seed                 # Pokhara University → BCA, Classes 8–12
 bun run dev                     # http://localhost:3010
 ```
 
@@ -40,8 +41,22 @@ Local services use offset ports so they can run next to other projects:
 | `bun run test` | Unit tests (Bun test runner) |
 | `bun run db:generate` | Create a migration from schema changes |
 | `bun run db:migrate` | Apply migrations |
+| `bun run db:migrate:deploy` | Vercel build step: migrates on production deploys only |
+| `bun run db:seed` | Seed catalog structure for local development |
 | `bun run db:studio` | Drizzle Studio |
 | `bun run services:up` / `services:down` | Start or stop Docker services |
+
+## Caching
+
+Public catalog reads (`lib/catalog/queries.ts`) use `'use cache: remote'`. Entries are stored in
+Redis by `cache-handlers/redis.mjs` and tagged `catalog`; admin writes call `updateTag("catalog")`.
+Set `PT_DEBUG_CACHE=1` to log hits, misses and invalidations.
+
+## Deploying (Vercel)
+
+`vercel.json` runs `bun run db:migrate:deploy && bun run build`. Migrations run on production
+deploys only (under an advisory lock). Preview deploys skip them unless `MIGRATE_ON_PREVIEW=1`
+is set, which should only be done when previews use their own database.
 
 ## Project layout
 
@@ -50,5 +65,8 @@ app/              routes ((site) = public pages)
 components/       shared UI (components/ui = primitives)
 lib/              env, database, redis, helpers
 lib/db/schema/    Drizzle tables
+lib/catalog/      catalog queries, validation and helpers
+cache-handlers/   Redis cache handler for 'use cache: remote'
+scripts/          migrate and seed
 drizzle/          generated migrations
 ```
