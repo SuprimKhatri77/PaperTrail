@@ -1,17 +1,14 @@
-import { CaretRight, FilePdf, MagnifyingGlass, Notebook } from "@phosphor-icons/react/ssr";
+import { MagnifyingGlass } from "@phosphor-icons/react/ssr";
 import type { Metadata, Route } from "next";
 import Link from "next/link";
-import { Suspense, type ReactNode } from "react";
+import { Suspense } from "react";
 
-import { PageHeading, SitePage } from "@/components/site/page";
-import { SubjectListSkeleton } from "@/components/site/subject-list";
-import { buttonClasses } from "@/components/ui/button";
-import { inputClasses } from "@/components/ui/input";
-import { Mark } from "@/components/ui/mark";
+import { PageBody, PageTitle, Panel, SitePage } from "@/components/site/page";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { DataTable, EmptyState, NumTd, NumTh, rowLinkClasses, TableSkeleton, Td, Th, Tr } from "@/components/ui/table";
 import { searchCatalog } from "@/lib/catalog/search";
-import { normalizeSearch } from "@/lib/catalog/search-query";
 import { toSearchHits } from "@/lib/catalog/search-results";
-import { cn } from "@/lib/utils";
 
 const examples = ["bca semester 1", "microprocessor", "2024 fall", "cmp 214"];
 
@@ -30,12 +27,12 @@ export async function generateMetadata({ searchParams }: PageProps<"/search">): 
 
 export default function SearchPage({ searchParams }: PageProps<"/search">) {
   return (
-    <SitePage>
+    <SitePage crumbs={[{ label: "Search" }]}>
       <Suspense
         fallback={
           <>
-            <PageHeading title="Search" />
-            <SubjectListSkeleton rows={4} />
+            <PageTitle title="Search" />
+            <TableSkeleton rows={4} columns={3} />
           </>
         }
       >
@@ -48,169 +45,147 @@ export default function SearchPage({ searchParams }: PageProps<"/search">) {
 async function SearchContent({ searchParams }: { searchParams: PageProps<"/search">["searchParams"] }) {
   const q = await readQuery(searchParams);
   const hits = q ? toSearchHits(await searchCatalog(q)) : null;
-  const words = normalizeSearch(q).split(" ").filter(Boolean);
   const total = hits ? hits.subjects.length + hits.resources.length : 0;
 
   return (
     <>
-      <PageHeading
+      <PageTitle
         title="Search"
-        description={
-          hits && total > 0
-            ? `${total} ${total === 1 ? "result" : "results"} for “${q}”`
-            : "Find a subject, past paper or note by name, course code or year."
-        }
+        description="Find a subject, past paper or note by name, course code or year."
       />
 
-      <form action="/search" role="search" className="mb-10 flex gap-2">
+      <form action="/search" role="search" className="flex items-center gap-2 border-b border-line px-4 py-2">
         <label htmlFor="search-q" className="sr-only">
           Search papers and notes
         </label>
-        <input
-          id="search-q"
-          type="search"
-          name="q"
-          defaultValue={q}
-          autoFocus={!q}
-          autoComplete="off"
-          placeholder="Subject, course code or year"
-          className={cn(inputClasses, "flex-1")}
-        />
-        <button type="submit" className={buttonClasses({ className: "h-10" })}>
-          <MagnifyingGlass size={16} aria-hidden />
+        <div className="relative w-full max-w-md min-w-0">
+          <MagnifyingGlass
+            size={14}
+            aria-hidden
+            className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-ink-faint"
+          />
+          <input
+            id="search-q"
+            type="search"
+            name="q"
+            defaultValue={q}
+            autoFocus={!q}
+            autoComplete="off"
+            placeholder="Subject, course code or year"
+            className="h-8 w-full rounded-md border border-line-strong bg-paper pr-3 pl-8 font-mono text-xs text-ink transition-[border-color,box-shadow] duration-150 placeholder:text-ink-faint hover:border-ink/30 focus-visible:border-ink/40 focus-visible:ring-3 focus-visible:ring-ink/10 focus-visible:outline-none"
+          />
+        </div>
+        <Button type="submit" variant="secondary">
           Search
-        </button>
+        </Button>
       </form>
 
-      {!hits ? (
-        <Examples intro="Try a search like" />
-      ) : total === 0 ? (
-        <div className="rounded-lg border border-dashed border-line-strong px-5 py-8">
-          <p className="text-[15px] font-medium text-ink">No matches for “{q}”</p>
-          <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-ink-soft">
-            <li>Check the spelling.</li>
-            <li>Try the course code, like CMP 214.</li>
-            <li>Search fewer words.</li>
-          </ul>
-          <Examples intro="Or try" className="mt-6" />
-        </div>
-      ) : (
-        <div className="grid gap-10">
-          {hits.subjects.length ? (
-            <Section title="Subjects">
-              {hits.subjects.map((subject) => (
-                <Row key={subject.id} href={subject.href}>
-                  <span className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-                    <span className="text-[15px] font-medium text-ink">
-                      <Highlight text={subject.name} words={words} />
-                    </span>
-                    {subject.code ? (
-                      <span className="font-mono text-xs text-ink-muted">{subject.code}</span>
-                    ) : null}
-                  </span>
-                  {subject.context ? (
-                    <span className="mt-0.5 block text-sm text-ink-soft">{subject.context}</span>
-                  ) : null}
-                  <span className="tabular mt-0.5 block font-mono text-xs text-ink-muted">
-                    {subject.paperCount} {subject.paperCount === 1 ? "paper" : "papers"}
-                    {" · "}
-                    {subject.noteCount} {subject.noteCount === 1 ? "note" : "notes"}
-                  </span>
-                </Row>
-              ))}
-            </Section>
-          ) : null}
-          {hits.resources.length ? (
-            <Section title="Papers and notes">
-              {hits.resources.map((resource) => {
-                const Icon = resource.kind === "note" ? Notebook : FilePdf;
-                return (
-                  <Row
-                    key={resource.id}
-                    href={resource.href}
-                    icon={<Icon size={18} className="shrink-0 text-ink-muted" aria-hidden />}
-                  >
-                    <span className="block text-[15px] font-medium text-ink">
-                      <Highlight text={resource.title} words={words} />
-                    </span>
-                    <span className="mt-0.5 block text-sm text-ink-soft">
-                      {[resource.subject, resource.context].filter(Boolean).join(" · ")}
-                    </span>
-                  </Row>
-                );
-              })}
-            </Section>
-          ) : null}
-        </div>
-      )}
+      {hits && total > 0 ? (
+        <p className="sr-only" role="status">
+          {total} {total === 1 ? "result" : "results"} for “{q}”
+        </p>
+      ) : null}
+
+      <div>
+        {!hits ? (
+          <EmptyState
+            title="Search the catalog"
+            description="Type a subject, course code or year to find papers and notes."
+            action={<Examples />}
+          />
+        ) : total === 0 ? (
+          <EmptyState
+            title={`No matches for “${q}”`}
+            description="Check the spelling, try the course code (like CMP 214), or search fewer words."
+            action={<Examples />}
+          />
+        ) : (
+          <PageBody>
+            {hits.subjects.length ? (
+              <Panel title="Subjects" description={`${hits.subjects.length} ${hits.subjects.length === 1 ? "match" : "matches"}`}>
+                <DataTable minWidth={560}>
+                  <thead>
+                    <tr>
+                      <Th>Subject</Th>
+                      <Th className="hidden md:table-cell">Context</Th>
+                      <NumTh className="w-20">Papers</NumTh>
+                      <NumTh className="w-20">Notes</NumTh>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {hits.subjects.map((subject) => (
+                      <Tr key={subject.id}>
+                        <Td>
+                          <Link href={subject.href as Route} className={rowLinkClasses}>
+                            {subject.name}
+                          </Link>
+                          {subject.code ? (
+                            <span className="ml-2 font-mono text-xs text-ink-muted">{subject.code}</span>
+                          ) : null}
+                        </Td>
+                        <Td className="hidden max-w-80 text-ink-muted md:table-cell">
+                          <span className="block truncate">{subject.context}</span>
+                        </Td>
+                        <NumTd>{subject.paperCount}</NumTd>
+                        <NumTd>{subject.noteCount}</NumTd>
+                      </Tr>
+                    ))}
+                  </tbody>
+                </DataTable>
+              </Panel>
+            ) : null}
+            {hits.resources.length ? (
+              <Panel title="Papers and notes" description={`${hits.resources.length} ${hits.resources.length === 1 ? "match" : "matches"}`}>
+                <DataTable minWidth={560}>
+                  <thead>
+                    <tr>
+                      <Th>Title</Th>
+                      <Th className="hidden md:table-cell">Context</Th>
+                      <Th>Kind</Th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {hits.resources.map((resource) => (
+                      <Tr key={resource.id}>
+                        <Td className="max-w-72">
+                          <Link href={resource.href as Route} className={rowLinkClasses}>
+                            <span className="block truncate">{resource.title}</span>
+                          </Link>
+                        </Td>
+                        <Td className="hidden max-w-80 text-ink-muted md:table-cell">
+                          <span className="block truncate">
+                            {[resource.subject, resource.context].filter(Boolean).join(" · ")}
+                          </span>
+                        </Td>
+                        <Td>
+                          <Badge>{resource.kind === "note" ? "Note" : "Paper"}</Badge>
+                        </Td>
+                      </Tr>
+                    ))}
+                  </tbody>
+                </DataTable>
+              </Panel>
+            ) : null}
+          </PageBody>
+        )}
+      </div>
     </>
   );
 }
 
-function Examples({ intro, className }: { intro: string; className?: string }) {
+function Examples() {
   return (
-    <div className={className}>
-      <p className="text-sm text-ink-soft">{intro}</p>
-      <ul className="mt-3 flex flex-wrap gap-2">
-        {examples.map((example) => (
-          <li key={example}>
-            <Link
-              href={`/search?q=${encodeURIComponent(example)}` as Route}
-              className="inline-block rounded-md border border-line bg-surface px-2.5 py-1 font-mono text-xs text-ink-soft transition-colors hover:border-line-strong hover:text-ink"
-            >
-              {example}
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </div>
+    <ul className="flex flex-wrap justify-center gap-2">
+      {examples.map((example) => (
+        <li key={example}>
+          <Link
+            href={`/search?q=${encodeURIComponent(example)}` as Route}
+            className="inline-block rounded-md border border-line bg-surface px-2.5 py-1 font-mono text-xs text-ink-soft transition-colors hover:border-line-strong hover:text-ink"
+          >
+            {example}
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
-}
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section>
-      <h2 className="mb-3 font-mono text-xs text-ink-muted">{title}</h2>
-      <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface-raised">
-        {children}
-      </ul>
-    </section>
-  );
-}
-
-function Row({ href, icon, children }: { href: string; icon?: ReactNode; children: ReactNode }) {
-  return (
-    <li>
-      <Link
-        href={href as Route}
-        className="group flex items-center gap-3 px-4 py-3.5 transition-colors hover:bg-sunken"
-      >
-        {icon}
-        <span className="min-w-0 flex-1">{children}</span>
-        <CaretRight
-          size={14}
-          className="shrink-0 text-ink-muted transition-transform group-hover:translate-x-0.5"
-          aria-hidden
-        />
-      </Link>
-    </li>
-  );
-}
-
-/** Marks words that start with one of the searched words (the search is prefix-based). */
-function Highlight({ text, words }: { text: string; words: string[] }) {
-  if (!words.length) return text;
-  const out: ReactNode[] = [];
-  let plain = "";
-  text.split(/([\p{L}\p{M}\p{N}]+)/u).forEach((part, index) => {
-    if (index % 2 === 1 && words.some((word) => part.toLowerCase().startsWith(word))) {
-      if (plain) out.push(plain);
-      plain = "";
-      out.push(<Mark key={index}>{part}</Mark>);
-    } else {
-      plain += part;
-    }
-  });
-  if (plain) out.push(plain);
-  return out;
 }

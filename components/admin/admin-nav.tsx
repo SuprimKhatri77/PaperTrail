@@ -21,11 +21,11 @@ export function AdminNavLinks({
   onNavigate?: () => void;
 }) {
   return (
-    <nav aria-label="Admin" className="grid gap-6">
+    <nav aria-label="Admin" className="grid gap-5">
       {adminNav.map((group, index) => (
-        <div key={group.label ?? index} className="grid gap-0.5">
+        <div key={group.label ?? index} className="grid gap-px">
           {group.label ? (
-            <p className="px-2.5 pb-2 text-xs font-medium text-ink-muted">{group.label}</p>
+            <p className="flex h-7 items-center px-2 text-xs font-medium text-ink-muted">{group.label}</p>
           ) : null}
           {group.items.map((item) => {
             const active = pathname ? isActive(pathname, item) : false;
@@ -37,13 +37,11 @@ export function AdminNavLinks({
                 onClick={onNavigate}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex h-9 items-center gap-2.5 rounded-md px-2.5 text-sm transition-colors duration-150",
-                  active
-                    ? "bg-surface-raised font-medium text-ink shadow-sm ring-1 ring-line"
-                    : "text-ink-soft hover:bg-sunken hover:text-ink",
+                  "flex h-8 items-center gap-2 rounded-md px-2 text-[13px] transition-colors duration-100",
+                  active ? "bg-sidebar-accent font-medium text-ink" : "text-ink-soft hover:bg-sidebar-accent hover:text-ink",
                 )}
               >
-                <Icon size={17} weight={active ? "fill" : "regular"} className={active ? "text-ink" : "text-ink-muted"} aria-hidden />
+                <Icon size={16} weight={active ? "fill" : "regular"} className="shrink-0 text-ink-muted" aria-hidden />
                 {item.label}
               </Link>
             );

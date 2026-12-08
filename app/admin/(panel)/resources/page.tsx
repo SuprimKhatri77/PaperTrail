@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { DataTable, EmptyState, TableSkeleton, Td, Th, Tr } from "@/components/admin/data-table";
+import { DataTable, EmptyState, TableSkeleton, Td, Th, Tr } from "@/components/ui/table";
 import { AdminPage, PageHeader } from "@/components/admin/page-header";
 import { StatusBadge } from "@/components/admin/resources/status-badge";
 import { ButtonLink } from "@/components/ui/button";
@@ -85,7 +85,7 @@ async function ResourceTable({
           action={<ButtonLink href="/admin/resources/new">Upload</ButtonLink>}
         />
       ) : (
-        <DataTable>
+        <DataTable boxed>
           <thead>
             <tr>
               <Th>Title</Th>

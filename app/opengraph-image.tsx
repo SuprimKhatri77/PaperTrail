@@ -6,15 +6,21 @@ export const alt = `${site.name}: past papers and notes, sorted`;
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
-const paper = "#f7f6f2";
-const ink = "#1b1a17";
-const inkSoft = "#57534b";
-const line = "rgba(27, 26, 23, 0.14)";
-const highlight = "#f3ea78";
+const background = "#09090b";
+const raised = "#111113";
+const ink = "#fafafa";
+const inkMuted = "#a1a1aa";
+const line = "#27272a";
+const accent = "#60a5fa";
 
-/** Site-wide share card: the paper-and-ink look with the highlighter stroke. */
+const rows = [
+  ["2024", "Fall · Regular", "PDF"],
+  ["2023", "Spring · Back", "PDF"],
+  ["2023", "Fall · Regular", "PDF"],
+];
+
+/** Site-wide share card: the dark app look with a sample papers table. */
 export default function Image() {
-  const corner = { position: "absolute" as const, width: 28, height: 28, borderColor: ink };
   return new ImageResponse(
     (
       <div
@@ -22,40 +28,54 @@ export default function Image() {
           width: "100%",
           height: "100%",
           display: "flex",
-          background: paper,
-          padding: 64,
+          flexDirection: "column",
+          justifyContent: "space-between",
+          background,
+          padding: "64px 72px",
           fontFamily: "sans-serif",
+          color: ink,
         }}
       >
+        <div style={{ display: "flex", alignItems: "center", gap: 14, fontSize: 30, fontWeight: 600 }}>
+          <div style={{ width: 14, height: 14, borderRadius: 4, background: accent }} />
+          {site.name}
+        </div>
+
+        <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+          <div style={{ display: "flex", fontSize: 68, fontWeight: 600, letterSpacing: -2, lineHeight: 1.05 }}>
+            Past papers and notes, sorted
+          </div>
+          <div style={{ display: "flex", fontSize: 28, color: inkMuted }}>
+            Every question paper by year and every note by unit, for your course or class.
+          </div>
+        </div>
+
         <div
           style={{
-            position: "relative",
             display: "flex",
             flexDirection: "column",
-            justifyContent: "space-between",
-            width: "100%",
-            border: `2px solid ${line}`,
-            padding: "56px 64px",
+            border: `1px solid ${line}`,
+            borderRadius: 10,
+            background: raised,
+            fontSize: 22,
           }}
         >
-          <div style={{ ...corner, top: -2, left: -2, borderTop: "3px solid", borderLeft: "3px solid" }} />
-          <div style={{ ...corner, top: -2, right: -2, borderTop: "3px solid", borderRight: "3px solid" }} />
-          <div style={{ ...corner, bottom: -2, left: -2, borderBottom: "3px solid", borderLeft: "3px solid" }} />
-          <div style={{ ...corner, bottom: -2, right: -2, borderBottom: "3px solid", borderRight: "3px solid" }} />
-
-          <div style={{ display: "flex", fontSize: 34, fontWeight: 600, color: ink }}>{site.name}</div>
-
-          <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
-            <div style={{ display: "flex", flexWrap: "wrap", fontSize: 76, lineHeight: 1.05, color: ink }}>
-              <span style={{ background: highlight, padding: "0 10px", margin: "0 18px 0 -10px" }}>
-                Past papers
-              </span>
-              <span>and notes, sorted</span>
+          {rows.map(([year, exam, kind], index) => (
+            <div
+              key={`${year}-${exam}`}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 32,
+                padding: "14px 24px",
+                borderTop: index === 0 ? "none" : `1px solid ${line}`,
+              }}
+            >
+              <div style={{ display: "flex", width: 80, color: inkMuted, fontFamily: "monospace" }}>{year}</div>
+              <div style={{ display: "flex", flex: 1 }}>{exam}</div>
+              <div style={{ display: "flex", color: inkMuted, fontSize: 18 }}>{kind}</div>
             </div>
-            <div style={{ display: "flex", fontSize: 30, color: inkSoft }}>
-              Every question paper by year and every note by unit, for your course or class.
-            </div>
-          </div>
+          ))}
         </div>
       </div>
     ),

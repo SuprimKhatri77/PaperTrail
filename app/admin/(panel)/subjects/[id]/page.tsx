@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { Breadcrumbs, type Crumb } from "@/components/ui/breadcrumbs";
-import { DataTable, EmptyState, Td, Th, Tr } from "@/components/admin/data-table";
+import { DataTable, EmptyState, Td, Th, Tr } from "@/components/ui/table";
 import { AdminPage, PageHeaderSkeleton } from "@/components/admin/page-header";
 import { StatusBadge } from "@/components/admin/resources/status-badge";
 import { ButtonLink } from "@/components/ui/button";
@@ -76,14 +76,14 @@ async function SubjectDetail({ params }: { params: Promise<{ id: string }> }) {
     <>
       <Breadcrumbs items={crumbs} />
       <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
-        <h1 className="text-2xl font-medium tracking-[-0.02em]">{subject.name}</h1>
+        <h1 className="text-base font-semibold text-ink">{subject.name}</h1>
         <DeleteSubject id={subject.id} name={subject.name} backHref={backHref} />
       </div>
 
       <div className="grid gap-12">
         <section aria-labelledby="resources-heading">
           <div className="mb-3 flex items-center justify-between gap-4">
-            <h2 id="resources-heading" className="text-[15px] font-medium">
+            <h2 id="resources-heading" className="text-sm font-semibold">
               Papers and notes
             </h2>
             <ButtonLink href={`/admin/resources/new?subject=${subject.id}` as Route} size="sm">
@@ -97,7 +97,7 @@ async function SubjectDetail({ params }: { params: Promise<{ id: string }> }) {
               description="Upload past question papers by year, or notes for the whole subject or one unit."
             />
           ) : (
-            <DataTable>
+            <DataTable boxed>
               <thead>
                 <tr>
                   <Th>Title</Th>
@@ -130,7 +130,7 @@ async function SubjectDetail({ params }: { params: Promise<{ id: string }> }) {
         </section>
 
         <section aria-labelledby="details-heading">
-          <h2 id="details-heading" className="mb-4 text-[15px] font-medium">
+          <h2 id="details-heading" className="mb-4 text-sm font-semibold">
             Details
           </h2>
           <SubjectForm parent={formParent} subject={subject} />

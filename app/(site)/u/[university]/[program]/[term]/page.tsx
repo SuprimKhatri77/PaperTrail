@@ -1,11 +1,13 @@
-import { ArrowLeft, ArrowRight } from "@phosphor-icons/react/ssr";
+import { CaretLeft, CaretRight } from "@phosphor-icons/react/ssr";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { PageHeading, PageHeadingSkeleton, SitePage } from "@/components/site/page";
-import { EmptyLine, SubjectList, SubjectListSkeleton } from "@/components/site/subject-list";
+import { PageTitle, SitePage, SitePageSkeleton } from "@/components/site/page";
+import { SubjectTable, SubjectTableSkeleton } from "@/components/site/subject-list";
+import { Badge } from "@/components/ui/badge";
+import { ButtonLink } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/table";
 import {
   programHref,
   subjectHref,
@@ -33,11 +35,15 @@ export async function generateMetadata({
 
 export default function TermPage({ params }: PageProps<"/u/[university]/[program]/[term]">) {
   return (
-    <SitePage>
-      <Suspense fallback={<TermSkeleton />}>
-        <TermDetail params={params} />
-      </Suspense>
-    </SitePage>
+    <Suspense
+      fallback={
+        <SitePageSkeleton>
+          <SubjectTableSkeleton />
+        </SitePageSkeleton>
+      }
+    >
+      <TermDetail params={params} />
+    </Suspense>
   );
 }
 
@@ -58,72 +64,64 @@ async function TermDetail({
   const next = term < program.termCount ? term + 1 : null;
 
   return (
-    <>
-      <PageHeading
-        crumbs={[
-          { label: "Universities", href: universitiesHref },
-          { label: university.name, href: universityHref(university.slug) },
-          {
-            label: program.shortName ?? program.name,
-            href: programHref(university.slug, program.slug),
-          },
-          { label: termLabel(termSystem, term) },
-        ]}
-        eyebrow={program.name}
+    <SitePage
+      crumbs={[
+        { label: "Universities", href: universitiesHref },
+        { label: university.name, href: universityHref(university.slug) },
+        {
+          label: program.shortName ?? program.name,
+          href: programHref(university.slug, program.slug),
+        },
+        { label: termLabel(termSystem, term) },
+      ]}
+      actions={
+        <>
+          {prev ? (
+            <ButtonLink
+              href={termHref(university.slug, program.slug, termSystem, prev)}
+              variant="secondary"
+              size="sm"
+            >
+              <CaretLeft size={14} aria-hidden />
+              {termLabel(termSystem, prev)}
+            </ButtonLink>
+          ) : null}
+          {next ? (
+            <ButtonLink
+              href={termHref(university.slug, program.slug, termSystem, next)}
+              variant="secondary"
+              size="sm"
+            >
+              {termLabel(termSystem, next)}
+              <CaretRight size={14} aria-hidden />
+            </ButtonLink>
+          ) : null}
+        </>
+      }
+    >
+      <PageTitle
         title={termLabel(termSystem, term)}
+        description={program.name}
+        meta={
+          <Badge>
+            {subjects.length} {subjects.length === 1 ? "subject" : "subjects"}
+          </Badge>
+        }
       />
 
-      {subjects.length > 0 ? (
-        <SubjectList
-          subjects={subjects}
-          hrefFor={(subject) =>
-            subjectHref({
-              kind: "program",
-              university: university.slug,
-              program: program.slug,
-              term: termSlug(termSystem, term),
-              subject: subject.slug,
-            })
-          }
-        />
-      ) : (
-        <EmptyLine>No subjects added yet.</EmptyLine>
-      )}
-
-      <nav
-        aria-label="Other terms"
-        className="mt-10 flex items-center justify-between gap-4 border-t border-line pt-6 text-sm"
-      >
-        {prev ? (
-          <Link
-            href={termHref(university.slug, program.slug, termSystem, prev)}
-            className="inline-flex items-center gap-2 text-ink-soft transition-colors hover:text-ink"
-          >
-            <ArrowLeft size={16} aria-hidden />
-            {termLabel(termSystem, prev)}
-          </Link>
-        ) : (
-          <span />
-        )}
-        {next ? (
-          <Link
-            href={termHref(university.slug, program.slug, termSystem, next)}
-            className="inline-flex items-center gap-2 text-ink-soft transition-colors hover:text-ink"
-          >
-            {termLabel(termSystem, next)}
-            <ArrowRight size={16} aria-hidden />
-          </Link>
-        ) : null}
-      </nav>
-    </>
-  );
-}
-
-function TermSkeleton() {
-  return (
-    <>
-      <PageHeadingSkeleton />
-      <SubjectListSkeleton />
-    </>
+      <SubjectTable
+        subjects={subjects}
+        hrefFor={(subject) =>
+          subjectHref({
+            kind: "program",
+            university: university.slug,
+            program: program.slug,
+            term: termSlug(termSystem, term),
+            subject: subject.slug,
+          })
+        }
+        empty={<EmptyState title="No subjects yet" description="No subjects have been added for this term yet." />}
+      />
+    </SitePage>
   );
 }

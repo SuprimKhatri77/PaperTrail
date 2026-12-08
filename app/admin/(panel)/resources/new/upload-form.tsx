@@ -139,7 +139,7 @@ export function UploadForm({ initialSubjectId }: { initialSubjectId?: string }) 
 function Step({ number, title, children }: { number: number; title: string; children: React.ReactNode }) {
   return (
     <section className="grid gap-4 md:grid-cols-[200px_1fr] md:gap-10">
-      <h2 className="flex items-center gap-2.5 self-start text-[15px] font-medium">
+      <h2 className="flex items-center gap-2.5 self-start text-sm font-semibold">
         <span className="flex size-6 items-center justify-center rounded-full border border-line-strong font-mono text-xs text-ink-soft">
           {number}
         </span>

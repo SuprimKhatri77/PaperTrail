@@ -3,8 +3,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { PageHeading, PageHeadingSkeleton, SitePage } from "@/components/site/page";
-import { EmptyLine, SubjectList, SubjectListSkeleton } from "@/components/site/subject-list";
+import { PageTitle, SitePage, SitePageSkeleton } from "@/components/site/page";
+import { GroupedSubjectTable, SubjectTableSkeleton } from "@/components/site/subject-list";
+import { Badge } from "@/components/ui/badge";
 import { subjectHref, termHref, universitiesHref, universityHref } from "@/lib/catalog/paths";
 import { getProgram } from "@/lib/catalog/queries";
 import {
@@ -30,11 +31,15 @@ export async function generateMetadata({
 
 export default function ProgramPage({ params }: PageProps<"/u/[university]/[program]">) {
   return (
-    <SitePage>
-      <Suspense fallback={<ProgramSkeleton />}>
-        <ProgramDetail params={params} />
-      </Suspense>
-    </SitePage>
+    <Suspense
+      fallback={
+        <SitePageSkeleton>
+          <SubjectTableSkeleton rows={6} columns={3} />
+        </SitePageSkeleton>
+      }
+    >
+      <ProgramDetail params={params} />
+    </Suspense>
   );
 }
 
@@ -48,96 +53,54 @@ async function ProgramDetail({
   if (!program) notFound();
 
   const { university, termSystem } = program;
-  const terms = termNumbers(program.termCount);
+
+  const groups = termNumbers(program.termCount).map((term) => ({
+    key: term,
+    label: (
+      <Link
+        href={termHref(university.slug, program.slug, termSystem, term)}
+        className="hover:text-ink hover:underline hover:underline-offset-4"
+      >
+        {termLabel(termSystem, term)}
+      </Link>
+    ),
+    subjects: program.subjects.filter((subject) => subject.term === term),
+  }));
 
   return (
-    <>
-      <PageHeading
-        crumbs={[
-          { label: "Universities", href: universitiesHref },
-          { label: university.name, href: universityHref(university.slug) },
-          { label: program.shortName ?? program.name },
-        ]}
-        eyebrow={`${programLevelLabel[program.level]} · ${termSystemLabel(termSystem)}`}
+    <SitePage
+      crumbs={[
+        { label: "Universities", href: universitiesHref },
+        { label: university.name, href: universityHref(university.slug) },
+        { label: program.shortName ?? program.name },
+      ]}
+    >
+      <PageTitle
         title={program.name}
         description={program.description}
+        meta={
+          <>
+            <Badge>{programLevelLabel[program.level]}</Badge>
+            <Badge>{termSystemLabel(termSystem)}</Badge>
+            <Badge>
+              {program.termCount} {termSystem === "semester" ? "semesters" : "years"}
+            </Badge>
+          </>
+        }
       />
 
-      <div className="lg:grid lg:grid-cols-[1fr_12rem] lg:gap-12">
-        <div className="space-y-10">
-          {terms.map((term) => {
-            const slug = termSlug(termSystem, term);
-            const termSubjects = program.subjects.filter((subject) => subject.term === term);
-            return (
-              <section
-                key={term}
-                id={slug}
-                aria-labelledby={`${slug}-heading`}
-                className="scroll-mt-24"
-              >
-                <h2 id={`${slug}-heading`} className="mb-3 text-lg font-medium tracking-[-0.01em]">
-                  <Link
-                    href={termHref(university.slug, program.slug, termSystem, term)}
-                    className="hover:underline hover:underline-offset-4"
-                  >
-                    {termLabel(termSystem, term)}
-                  </Link>
-                </h2>
-                {termSubjects.length > 0 ? (
-                  <SubjectList
-                    subjects={termSubjects}
-                    hrefFor={(subject) =>
-                      subjectHref({
-                        kind: "program",
-                        university: university.slug,
-                        program: program.slug,
-                        term: slug,
-                        subject: subject.slug,
-                      })
-                    }
-                  />
-                ) : (
-                  <EmptyLine>No subjects added yet.</EmptyLine>
-                )}
-              </section>
-            );
-          })}
-        </div>
-
-        <nav aria-label="Jump to" className="hidden lg:block">
-          <div className="sticky top-24">
-            <p className="mb-3 font-mono text-xs text-ink-muted">Jump to</p>
-            <ul className="space-y-0.5 border-l border-line">
-              {terms.map((term) => (
-                <li key={term}>
-                  <a
-                    href={`#${termSlug(termSystem, term)}`}
-                    className="-ml-px block border-l border-transparent py-1 pl-3 text-sm text-ink-soft transition-colors hover:border-ink hover:text-ink"
-                  >
-                    {termLabel(termSystem, term)}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </nav>
-      </div>
-    </>
-  );
-}
-
-function ProgramSkeleton() {
-  return (
-    <>
-      <PageHeadingSkeleton />
-      <div className="space-y-10" aria-hidden>
-        {[0, 1].map((key) => (
-          <div key={key}>
-            <span className="skeleton mb-3 block h-5 w-28" />
-            <SubjectListSkeleton rows={2} />
-          </div>
-        ))}
-      </div>
-    </>
+      <GroupedSubjectTable
+        groups={groups}
+        hrefFor={(subject) =>
+          subjectHref({
+            kind: "program",
+            university: university.slug,
+            program: program.slug,
+            term: termSlug(termSystem, subject.term ?? 0),
+            subject: subject.slug,
+          })
+        }
+      />
+    </SitePage>
   );
 }

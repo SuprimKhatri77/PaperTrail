@@ -9,24 +9,24 @@ type Variant = "primary" | "secondary" | "ghost" | "danger";
 type Size = "sm" | "md" | "lg" | "icon";
 
 const base =
-  "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium select-none " +
-  "transition-[background-color,border-color,color,transform,opacity] duration-150 ease-out " +
-  "active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50";
+  "inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md text-sm font-medium select-none " +
+  "transition-[background-color,border-color,color,opacity] duration-100 ease-out " +
+  "disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50";
 
 const variants: Record<Variant, string> = {
   primary:
-    "bg-ink text-ink-inverse hover:bg-ink/88 shadow-[inset_0_1px_0_rgb(255_255_255/0.1)]",
+    "bg-primary text-primary-ink hover:bg-primary/90",
   secondary:
-    "border border-line-strong bg-surface-raised text-ink shadow-sm hover:bg-sunken",
+    "border border-line-strong bg-paper text-ink hover:bg-sunken",
   ghost: "text-ink-soft hover:bg-sunken hover:text-ink",
   danger: "bg-danger text-white hover:bg-danger/90",
 };
 
 const sizes: Record<Size, string> = {
-  sm: "h-8 px-3",
-  md: "h-9 px-3.5",
-  lg: "h-11 px-5 text-[15px]",
-  icon: "size-9",
+  sm: "h-7 px-2.5 text-xs",
+  md: "h-8 px-3",
+  lg: "h-10 px-4 text-base",
+  icon: "size-8",
 };
 
 export function buttonClasses({
@@ -99,7 +99,7 @@ function ButtonKbd({
       className={cn(
         "-mr-1.5",
         variant === "primary" &&
-          "border-ink-inverse/20 bg-ink-inverse/10 text-ink-inverse/80",
+          "border-primary-ink/20 bg-primary-ink/10 text-primary-ink/80",
       )}
     >
       {children}

@@ -24,7 +24,7 @@ export function LogoMark({ className }: { className?: string }) {
         strokeWidth="1.5"
         strokeLinejoin="round"
       />
-      <path d="M6 12h8" className="stroke-highlight" strokeWidth="3.5" />
+      <path d="M6 12h8" className="stroke-accent/40" strokeWidth="3.5" />
       <path
         d="M6 12h8M6 15.5h8M6 19h5"
         className="stroke-ink"
@@ -40,7 +40,7 @@ export function Logo({ className }: { className?: string }) {
     <Link
       href="/"
       className={cn(
-        "inline-flex items-center gap-2 rounded-sm text-[17px] font-semibold tracking-[-0.01em] text-ink",
+        "inline-flex items-center gap-2 rounded-sm text-sm font-semibold text-ink",
         className,
       )}
     >

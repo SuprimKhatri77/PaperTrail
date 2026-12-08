@@ -44,16 +44,16 @@ async function ResourceDetail({ params }: { params: Promise<{ id: string }> }) {
       <div className="mb-8 flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-medium tracking-[-0.02em]">{resource.title}</h1>
+            <h1 className="text-base font-semibold text-ink">{resource.title}</h1>
             <StatusBadge status={resource.status} />
           </div>
-          <p className="mt-1.5 text-[15px] text-ink-soft">{resourceContextLabel(resource.context)}</p>
+          <p className="mt-1 text-[13px] text-ink-muted">{resourceContextLabel(resource.context)}</p>
         </div>
         <ResourceActions id={resource.id} status={resource.status} subjectId={resource.subjectId} />
       </div>
 
       <section aria-labelledby="files-heading" className="mb-12">
-        <h2 id="files-heading" className="mb-3 text-[15px] font-medium">
+        <h2 id="files-heading" className="mb-3 text-sm font-semibold">
           Files
         </h2>
         <ol className="divide-y divide-line rounded-lg border border-line bg-surface-raised">
@@ -85,7 +85,7 @@ async function ResourceDetail({ params }: { params: Promise<{ id: string }> }) {
       </section>
 
       <section aria-labelledby="details-heading">
-        <h2 id="details-heading" className="mb-4 text-[15px] font-medium">
+        <h2 id="details-heading" className="mb-4 text-sm font-semibold">
           Details
         </h2>
         <ResourceEditForm

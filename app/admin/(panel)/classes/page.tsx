@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { DataTable, EmptyState, TableSkeleton, Td, Th, Tr } from "@/components/admin/data-table";
+import { DataTable, EmptyState, TableSkeleton, Td, Th, Tr } from "@/components/ui/table";
 import { AdminPage, PageHeader } from "@/components/admin/page-header";
 import { ButtonLink } from "@/components/ui/button";
 import { listSchoolClassesForAdmin } from "@/lib/admin/queries";
@@ -46,7 +46,7 @@ async function ClassTable() {
   }
 
   return (
-    <DataTable>
+    <DataTable boxed>
       <thead>
         <tr>
           <Th>Name</Th>

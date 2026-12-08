@@ -12,11 +12,11 @@ export function AuthCard({
   footer?: ReactNode;
 }) {
   return (
-    <div className="w-full max-w-[400px] animate-rise">
-      <div className="rounded-xl border border-line bg-surface p-6 shadow-sm sm:p-8">
-        <h1 className="text-[22px] font-medium tracking-[-0.015em]">{title}</h1>
+    <div className="w-full max-w-[400px]">
+      <div className="rounded-lg border border-line bg-surface p-6 shadow-sm sm:p-8">
+        <h1 className="text-lg font-semibold">{title}</h1>
         {description ? (
-          <p className="mt-2 text-[15px] leading-relaxed text-ink-soft">{description}</p>
+          <p className="mt-1.5 text-[13px] leading-relaxed text-ink-muted">{description}</p>
         ) : null}
         <div className="mt-6">{children}</div>
       </div>

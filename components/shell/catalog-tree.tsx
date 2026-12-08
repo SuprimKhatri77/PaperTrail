@@ -1,0 +1,238 @@
+"use client";
+
+import { CaretRight, Files, House, MagnifyingGlass } from "@phosphor-icons/react";
+import type { Route } from "next";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useState, type ReactNode } from "react";
+
+import {
+  classesHref,
+  classHref,
+  programHref,
+  termHref,
+  universitiesHref,
+  universityHref,
+} from "@/lib/catalog/paths";
+import type { TermSystem } from "@/lib/db/schema";
+import { termLabel } from "@/lib/catalog/terms";
+import { cn } from "@/lib/utils";
+
+export type TreeUniversity = {
+  slug: string;
+  name: string;
+  shortName: string | null;
+  programs: { slug: string; name: string; shortName: string | null; termSystem: TermSystem; termCount: number }[];
+};
+export type TreeClass = { slug: string; name: string };
+
+const itemClasses =
+  "flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-[13px] transition-colors duration-100";
+const idle = "text-ink-soft hover:bg-sidebar-accent hover:text-ink";
+const current = "bg-sidebar-accent font-medium text-ink";
+
+/** Primary links at the top of the sidebar. */
+export function SidebarLinks() {
+  return <SidebarLinksView pathname={usePathname()} />;
+}
+
+export function SidebarLinksView({ pathname }: { pathname: string | null }) {
+  const links = [
+    { href: "/", label: "Overview", Icon: House, active: pathname === "/" },
+    { href: "/papers", label: "Papers and notes", Icon: Files, active: pathname === "/papers" },
+    { href: "/search", label: "Search", Icon: MagnifyingGlass, active: pathname === "/search" },
+  ];
+  return (
+    <ul className="grid gap-px">
+      {links.map(({ href, label, Icon, active }) => (
+        <li key={href} className="flex">
+          <Link
+            href={href as Route}
+            aria-current={active ? "page" : undefined}
+            className={cn(itemClasses, active ? current : idle)}
+          >
+            <Icon size={16} weight={active ? "fill" : "regular"} className="shrink-0 text-ink-muted" aria-hidden />
+            {label}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** University › program › term tree plus school classes. Reads the URL, so render it inside Suspense. */
+export function CatalogTree(props: { universities: TreeUniversity[]; classes: TreeClass[] }) {
+  return <CatalogTreeView {...props} pathname={usePathname()} />;
+}
+
+/** The tree; with no pathname (prerendered shell) nothing is highlighted or opened by the URL. */
+export function CatalogTreeView({
+  universities,
+  classes,
+  pathname,
+}: {
+  universities: TreeUniversity[];
+  classes: TreeClass[];
+  pathname: string | null;
+}) {
+  // Toggled state wins; otherwise a node is open when the URL is inside it,
+  // or (for universities) when there are only a few of them.
+  const [toggled, setToggled] = useState<Record<string, boolean>>({});
+  const within = (href: string) => pathname !== null && (pathname === href || pathname.startsWith(`${href}/`));
+  const isOpen = (key: string, auto: boolean) => toggled[key] ?? auto;
+  const toggle = (key: string, auto: boolean) => setToggled((state) => ({ ...state, [key]: !isOpen(key, auto) }));
+
+  return (
+    <div className="grid gap-5">
+      {universities.length > 0 ? (
+        <Group label="Universities" href={universitiesHref} active={pathname === universitiesHref}>
+          {universities.map((university) => {
+            const href = universityHref(university.slug);
+            const key = `u:${university.slug}`;
+            const auto = within(href) || universities.length <= 3;
+            return (
+              <Node
+                key={university.slug}
+                href={href}
+                label={university.name}
+                active={pathname === href}
+                open={isOpen(key, auto)}
+                onToggle={() => toggle(key, auto)}
+              >
+                {university.programs.map((program) => {
+                  const programPath = programHref(university.slug, program.slug);
+                  const programKey = `p:${university.slug}/${program.slug}`;
+                  const programAuto = within(programPath);
+                  return (
+                    <Node
+                      key={program.slug}
+                      href={programPath}
+                      label={program.shortName ?? program.name}
+                      active={pathname === programPath}
+                      open={isOpen(programKey, programAuto)}
+                      onToggle={() => toggle(programKey, programAuto)}
+                    >
+                      {Array.from({ length: program.termCount }, (_, index) => {
+                        const term = index + 1;
+                        const termPath = termHref(university.slug, program.slug, program.termSystem, term);
+                        return (
+                          <Leaf
+                            key={term}
+                            href={termPath}
+                            label={termLabel(program.termSystem, term)}
+                            active={within(termPath)}
+                          />
+                        );
+                      })}
+                    </Node>
+                  );
+                })}
+              </Node>
+            );
+          })}
+        </Group>
+      ) : null}
+      {classes.length > 0 ? (
+        <Group label="School" href={classesHref} active={pathname === classesHref}>
+          {classes.map((schoolClass) => {
+            const href = classHref(schoolClass.slug);
+            return <Leaf key={schoolClass.slug} href={href} label={schoolClass.name} active={within(href)} inset />;
+          })}
+        </Group>
+      ) : null}
+    </div>
+  );
+}
+
+function Group({
+  label,
+  href,
+  active,
+  children,
+}: {
+  label: string;
+  href: string;
+  active: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div>
+      <div className="flex h-7 items-center justify-between px-2">
+        <p className="text-xs font-medium text-ink-muted">{label}</p>
+        <Link
+          href={href as Route}
+          aria-current={active ? "page" : undefined}
+          aria-label={`All ${label.toLowerCase()}`}
+          className={cn(
+            "rounded px-1 text-xs transition-colors hover:text-ink",
+            active ? "font-medium text-ink" : "text-ink-muted",
+          )}
+        >
+          All
+        </Link>
+      </div>
+      <ul className="grid gap-px">{children}</ul>
+    </div>
+  );
+}
+
+function Node({
+  href,
+  label,
+  active,
+  open,
+  onToggle,
+  children,
+}: {
+  href: string;
+  label: string;
+  active: boolean;
+  open: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <li>
+      <div className="flex items-center">
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={open}
+          aria-label={`${open ? "Collapse" : "Expand"} ${label}`}
+          className="inline-flex size-6 shrink-0 items-center justify-center rounded text-ink-muted transition-colors hover:bg-sunken hover:text-ink"
+        >
+          <CaretRight
+            size={11}
+            weight="bold"
+            className={cn("transition-transform duration-150", open && "rotate-90")}
+            aria-hidden
+          />
+        </button>
+        <Link
+          href={href as Route}
+          aria-current={active ? "page" : undefined}
+          className={cn(itemClasses, active ? current : idle)}
+        >
+          <span className="truncate">{label}</span>
+        </Link>
+      </div>
+      {open ? <ul className="ml-3 grid gap-px border-l border-line pl-2">{children}</ul> : null}
+    </li>
+  );
+}
+
+/** `inset` lines a top-level leaf up with the labels of expandable rows. */
+function Leaf({ href, label, active, inset = false }: { href: string; label: string; active: boolean; inset?: boolean }) {
+  return (
+    <li className="flex">
+      {inset ? <span aria-hidden className="w-6 shrink-0" /> : null}
+      <Link
+        href={href as Route}
+        aria-current={active ? "page" : undefined}
+        className={cn(itemClasses, active ? current : idle)}
+      >
+        <span className="truncate">{label}</span>
+      </Link>
+    </li>
+  );
+}
