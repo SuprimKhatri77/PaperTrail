@@ -1,4 +1,3 @@
-import { ArrowUpRight } from "@phosphor-icons/react/ssr";
 import type { Route } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -8,7 +7,7 @@ import { downloadName } from "@/components/site/download-name";
 import { type FeedIndexGroup, FeedKeys, SeenBeacon } from "@/components/site/feed-client";
 import { filesSummary, formatDate, plural, type SubjectData } from "@/components/site/resource-meta";
 import { ResourceViewer } from "@/components/site/resource-viewer";
-import { buttonClasses } from "@/components/ui/button";
+import { ArrowLink } from "@/components/ui/arrow-link";
 import { EmptyState } from "@/components/ui/table";
 import { resourceHref } from "@/lib/catalog/paths";
 import type { SubjectPath } from "@/lib/catalog/queries";
@@ -215,10 +214,9 @@ function FeedItem({ item, label, subject, path }: { item: Item; label: string; s
                   Download
                 </DownloadButton>
               ) : null}
-              <Link href={href} className={buttonClasses({ variant: "ghost", size: "sm" })}>
+              <ArrowLink href={href} direction="out" className="px-2.5">
                 Open
-                <ArrowUpRight size={13} aria-hidden />
-              </Link>
+              </ArrowLink>
             </span>
           </header>
           <div className={first?.kind === "pdf" ? "sm:h-[78vh] sm:max-h-[1100px]" : "max-h-[85vh] overflow-y-auto"}>
