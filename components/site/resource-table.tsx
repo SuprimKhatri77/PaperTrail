@@ -1,54 +1,27 @@
 "use client";
 
-import { ArrowSquareOut, CaretDown, CaretUp } from "@phosphor-icons/react";
 import type { Route } from "next";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useState } from "react";
 
 import { DownloadButton } from "@/components/site/download-button";
 import { downloadName } from "@/components/site/download-name";
-import { ResourceViewer, type ViewerFile } from "@/components/site/resource-viewer";
-import { sendCounterBeacon } from "@/components/site/view-beacon";
-import { Button, ButtonLink } from "@/components/ui/button";
-import { Sheet } from "@/components/ui/sheet";
+import { isPlainClick, neighbours, PeekSheet, type PeekRow, usePeek } from "@/components/site/resource-peek";
 import { DataTable, EmptyState, rowLinkClasses, Td, Th, Tr } from "@/components/ui/table";
 import { SearchField } from "@/components/ui/table-filter";
 import { Tab, TabCount, TabPanel, Tabs, TabsList } from "@/components/ui/tabs";
 
-export type ResourceRow = {
-  id: string;
+/** A row of the subject's tables; its peek key is the resource slug. */
+export type ResourceRow = PeekRow & {
   slug: string;
-  href: string;
-  title: string;
   /** Short first-column value: the year of a paper, "Unit 3" of a note. */
   lead: string;
   /** Main label of the row. */
   label: string;
-  filesSummary: string;
   published: string | null;
-  files: ViewerFile[];
 };
 
 type TabKey = "papers" | "notes";
-
-function isPlainClick(event: React.MouseEvent) {
-  return (
-    event.button === 0 &&
-    !event.metaKey &&
-    !event.ctrlKey &&
-    !event.shiftKey &&
-    !event.altKey &&
-    !event.defaultPrevented
-  );
-}
-
-function writeUrl(slug: string | null, mode: "push" | "replace") {
-  const url = new URL(window.location.href);
-  if (slug) url.searchParams.set("peek", slug);
-  else url.searchParams.delete("peek");
-  if (mode === "push") window.history.pushState(null, "", url);
-  else window.history.replaceState(null, "", url);
-}
 
 /** Papers and notes of a subject as tabbed tables; a row opens in a peek panel. */
 export function ResourceTable({
@@ -61,57 +34,12 @@ export function ResourceTable({
   subjectName: string;
 }) {
   const [tab, setTab] = useState<TabKey>(papers.length > 0 || notes.length === 0 ? "papers" : "notes");
-  const [peek, setPeek] = useState<string | null>(null);
   const [query, setQuery] = useState("");
-  // True when the open panel added a history entry (so closing can go back).
-  const pushed = useRef(false);
-
-  const show = useCallback(
-    (slug: string | null) => {
-      const where = !slug
-        ? null
-        : papers.some((row) => row.slug === slug)
-          ? "papers"
-          : notes.some((row) => row.slug === slug)
-            ? "notes"
-            : null;
-      setPeek(where ? slug : null);
-      if (where) setTab(where);
-    },
-    [papers, notes],
-  );
-
-  // Open from the address on first load, and follow back/forward.
-  useEffect(() => {
-    const fromUrl = () => new URLSearchParams(window.location.search).get("peek");
-    queueMicrotask(() => show(fromUrl()));
-    const onPop = () => {
-      pushed.current = false;
-      show(fromUrl());
-    };
-    window.addEventListener("popstate", onPop);
-    return () => window.removeEventListener("popstate", onPop);
-  }, [show]);
-
-  function open(slug: string) {
-    if (peek) {
-      writeUrl(slug, "replace");
-    } else {
-      writeUrl(slug, "push");
-      pushed.current = true;
-    }
-    show(slug);
-  }
-
-  function close() {
-    if (pushed.current) {
-      pushed.current = false;
-      window.history.back();
-      return;
-    }
-    writeUrl(null, "replace");
-    setPeek(null);
-  }
+  const { peek, open, step, close } = usePeek((key) => {
+    const where = papers.some((row) => row.key === key) ? "papers" : notes.some((row) => row.key === key) ? "notes" : null;
+    if (where) setTab(where);
+    return where !== null;
+  });
 
   // The filter narrows the rows and what j/k steps through; a peeked row
   // stays open even when the filter hides it.
@@ -122,42 +50,8 @@ export function ResourceTable({
   const shownNotes = words.length ? notes.filter(matches) : notes;
   const all = tab === "papers" ? papers : notes;
   const list = tab === "papers" ? shownPapers : shownNotes;
-  const row = peek ? (all.find((item) => item.slug === peek) ?? null) : null;
-  const index = row ? list.indexOf(row) : -1;
-  const prev = index > 0 ? list[index - 1] : null;
-  const next = index >= 0 && index < list.length - 1 ? list[index + 1] : null;
-  const peekedId = row?.id;
-
-  useEffect(() => {
-    if (peekedId) sendCounterBeacon(peekedId, "view");
-  }, [peekedId]);
-
-  const hasRow = row !== null;
-  useEffect(() => {
-    if (!hasRow) return;
-    const go = (target: ResourceRow | null) => {
-      if (!target) return;
-      writeUrl(target.slug, "replace");
-      setPeek(target.slug);
-    };
-    function onKey(event: KeyboardEvent) {
-      if (event.metaKey || event.ctrlKey || event.altKey) return;
-      const target = event.target as HTMLElement | null;
-      if (target?.closest("input, textarea, select, [contenteditable]")) return;
-      // Only j/k: the arrow keys keep scrolling the panel (image notes are long).
-      if (event.key === "j") {
-        event.preventDefault();
-        go(next);
-      } else if (event.key === "k") {
-        event.preventDefault();
-        go(prev);
-      }
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [hasRow, prev, next]);
-
-  const first = row?.files[0];
+  const row = peek ? (all.find((item) => item.key === peek) ?? null) : null;
+  const { prev, next } = neighbours(list, row);
 
   return (
     <>
@@ -219,70 +113,7 @@ export function ResourceTable({
         </TabPanel>
       </Tabs>
 
-      {row ? (
-        <Sheet
-          open
-          onOpenChange={(isOpen) => {
-            if (!isOpen) close();
-          }}
-          title={row.title}
-          description={`${subjectName} · ${row.filesSummary}`}
-          actions={
-            <>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label="Previous (k)"
-                title="Previous (k)"
-                disabled={!prev}
-                onClick={() => {
-                  if (!prev) return;
-                  writeUrl(prev.slug, "replace");
-                  setPeek(prev.slug);
-                }}
-              >
-                <CaretUp size={16} aria-hidden />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label="Next (j)"
-                title="Next (j)"
-                disabled={!next}
-                onClick={() => {
-                  if (!next) return;
-                  writeUrl(next.slug, "replace");
-                  setPeek(next.slug);
-                }}
-              >
-                <CaretDown size={16} aria-hidden />
-              </Button>
-              {first?.kind === "pdf" ? (
-                <DownloadButton
-                  resourceId={row.id}
-                  url={first.url}
-                  filename={downloadName(subjectName, row.title, first.name)}
-                  variant="ghost"
-                  size="sm"
-                />
-              ) : null}
-              <ButtonLink href={row.href as Route} variant="secondary" size="sm">
-                <ArrowSquareOut size={16} aria-hidden />
-                Open page
-              </ButtonLink>
-            </>
-          }
-        >
-          <ResourceViewer
-            key={row.id}
-            files={row.files}
-            title={row.title}
-            resourceId={row.id}
-            subjectName={subjectName}
-            fill
-          />
-        </Sheet>
-      ) : null}
+      {row ? <PeekSheet row={row} prev={prev} next={next} onStep={step} onClose={close} /> : null}
     </>
   );
 }
@@ -349,7 +180,7 @@ function Table({
                   onClick={(event) => {
                     if (!isPlainClick(event)) return;
                     event.preventDefault();
-                    onOpen(row.slug);
+                    onOpen(row.key);
                   }}
                 >
                   {row.label}

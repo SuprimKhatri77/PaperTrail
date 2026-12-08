@@ -20,9 +20,11 @@ export function SubjectView({ subject, path }: { subject: SubjectData; path: Sub
 
   const toRow = (item: Item, lead: string, label: string): ResourceRow => ({
     id: item.id,
+    key: item.slug,
     slug: item.slug,
     href: resourceHref(path, item.slug),
     title: item.title,
+    subjectName: subject.name,
     lead,
     label,
     filesSummary: filesSummary(item.files),

@@ -5,9 +5,9 @@ import type { ReactNode } from "react";
 import { Suspense } from "react";
 
 import { PageTitle, SitePage } from "@/components/site/page";
-import { type PlaceGroup, PapersExplorer } from "@/components/site/papers-explorer";
-import { Badge } from "@/components/ui/badge";
-import { DataTable, EmptyState, NumTd, NumTh, rowLinkClasses, TableSkeleton, Td, Th, Tr } from "@/components/ui/table";
+import { type PapersRow, PapersExplorer, PapersTable, type PlaceGroup } from "@/components/site/papers-explorer";
+import { filesSummary } from "@/components/site/resource-meta";
+import { EmptyState, NumTh, TableSkeleton, Th } from "@/components/ui/table";
 import {
   EXPLORE_PAGE_SIZE,
   type ExploreFilters,
@@ -119,10 +119,62 @@ function Results({ filters, rows, total }: { filters: ExploreFilters; rows: Row[
 
   const from = (filters.page - 1) * EXPLORE_PAGE_SIZE + 1;
   const to = from + rows.length - 1;
+  const items: PapersRow[] = rows.flatMap((row) => {
+    const path = subjectPathOf(row);
+    if (!path) return [];
+    return [
+      {
+        id: row.id,
+        key: row.id,
+        href: resourceHref(path, row.slug),
+        title: row.title,
+        subjectName: row.subject.name,
+        filesSummary: filesSummary(row.files),
+        files: row.files.map(({ id, kind, url, name, sizeBytes, width, height }) => ({
+          id,
+          kind,
+          url,
+          name,
+          sizeBytes,
+          width,
+          height,
+        })),
+        kind: row.kind === "note" ? "note" : "paper",
+        subjectCode: row.subject.code,
+        where: whereLabel(row),
+        year: row.year,
+        viewCount: row.viewCount,
+        downloadCount: row.downloadCount,
+        added: row.publishedAt ? { iso: row.publishedAt.toISOString(), text: dateFormat.format(row.publishedAt) } : null,
+      },
+    ];
+  });
 
   return (
-    <DataTable
-      minWidth={880}
+    <PapersTable
+      rows={items}
+      head={
+        <thead>
+          <tr>
+            <Th>Title</Th>
+            <Th className="w-20">Kind</Th>
+            <Th>Subject</Th>
+            <Th className="hidden lg:table-cell">Where</Th>
+            <SortTh filters={filters} sort="year" className="w-20">
+              Year
+            </SortTh>
+            <SortTh filters={filters} sort="views" className="w-20">
+              Views
+            </SortTh>
+            <SortTh filters={filters} sort="downloads" className="w-24">
+              Downloads
+            </SortTh>
+            <SortTh filters={filters} sort="added" className="w-32">
+              Added
+            </SortTh>
+          </tr>
+        </thead>
+      }
       footer={
         <>
           <span className="tabular" role="status">
@@ -131,68 +183,7 @@ function Results({ filters, rows, total }: { filters: ExploreFilters; rows: Row[
           <Pager filters={filters} pageCount={pageCount} />
         </>
       }
-    >
-      <thead>
-        <tr>
-          <Th>Title</Th>
-          <Th className="w-20">Kind</Th>
-          <Th>Subject</Th>
-          <Th className="hidden lg:table-cell">Where</Th>
-          <SortTh filters={filters} sort="year" className="w-20">
-            Year
-          </SortTh>
-          <SortTh filters={filters} sort="views" className="w-20">
-            Views
-          </SortTh>
-          <SortTh filters={filters} sort="downloads" className="w-24">
-            Downloads
-          </SortTh>
-          <SortTh filters={filters} sort="added" className="w-32">
-            Added
-          </SortTh>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((row) => {
-          const path = subjectPathOf(row);
-          return (
-            <Tr key={row.id}>
-              <Td className="max-w-72">
-                {path ? (
-                  <Link href={resourceHref(path, row.slug)} className={rowLinkClasses}>
-                    <span className="block truncate">{row.title}</span>
-                  </Link>
-                ) : (
-                  <span className="block truncate font-medium">{row.title}</span>
-                )}
-              </Td>
-              <Td>
-                <Badge>{row.kind === "note" ? "Note" : "Paper"}</Badge>
-              </Td>
-              <Td className="max-w-64">
-                <span className="block truncate">
-                  {row.subject.name}
-                  {row.subject.code ? <span className="ml-1.5 font-mono text-ink-muted">{row.subject.code}</span> : null}
-                </span>
-              </Td>
-              <Td className="hidden max-w-64 text-ink-muted lg:table-cell">
-                <span className="block truncate">{whereLabel(row)}</span>
-              </Td>
-              <NumTd>{row.year ?? "—"}</NumTd>
-              <NumTd>{row.viewCount}</NumTd>
-              <NumTd>{row.downloadCount}</NumTd>
-              <NumTd className="whitespace-nowrap">
-                {row.publishedAt ? (
-                  <time dateTime={row.publishedAt.toISOString()}>{dateFormat.format(row.publishedAt)}</time>
-                ) : (
-                  "—"
-                )}
-              </NumTd>
-            </Tr>
-          );
-        })}
-      </tbody>
-    </DataTable>
+    />
   );
 }
 

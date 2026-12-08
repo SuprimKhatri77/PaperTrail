@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, count, desc, eq, ilike, or, type SQL, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, inArray, or, type SQL, sql } from "drizzle-orm";
 import { cacheLife, cacheTag } from "next/cache";
 
 import { db } from "@/lib/db";
@@ -312,6 +312,19 @@ const fileColumns = {
   pageCount: true,
 } as const;
 
+const fileSelection = {
+  id: resourceFiles.id,
+  position: resourceFiles.position,
+  kind: resourceFiles.kind,
+  url: resourceFiles.url,
+  name: resourceFiles.name,
+  mimeType: resourceFiles.mimeType,
+  sizeBytes: resourceFiles.sizeBytes,
+  width: resourceFiles.width,
+  height: resourceFiles.height,
+  pageCount: resourceFiles.pageCount,
+};
+
 /** A subject with all its published papers and notes (and their files). */
 export async function getSubject(path: SubjectPath) {
   "use cache: remote";
@@ -490,7 +503,21 @@ export async function listResourcePage(filters: ExploreFilters) {
       .where(matches),
   ]);
 
-  return { rows, total: total?.count ?? 0 };
+  // The page's files in one more query, for the peek panel.
+  const files = rows.length
+    ? await db
+        .select({ resourceId: resourceFiles.resourceId, ...fileSelection })
+        .from(resourceFiles)
+        .where(inArray(resourceFiles.resourceId, rows.map((row) => row.id)))
+        .orderBy(asc(resourceFiles.resourceId), asc(resourceFiles.position))
+    : [];
+  const filesOf = new Map<string, typeof files>();
+  for (const file of files) filesOf.set(file.resourceId, [...(filesOf.get(file.resourceId) ?? []), file]);
+
+  return {
+    rows: rows.map((row) => ({ ...row, files: filesOf.get(row.id) ?? [] })),
+    total: total?.count ?? 0,
+  };
 }
 
 /** Years that have published resources, newest first (the explorer's year filter). */
