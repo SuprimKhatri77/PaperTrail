@@ -84,6 +84,7 @@ export async function getUniversity(slug: string) {
   cacheTag(CATALOG_TAG);
 
   const university = await db.query.universities.findFirst({
+    columns: { search: false },
     where: eq(universities.slug, slug),
     with: {
       programs: {

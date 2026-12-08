@@ -24,6 +24,7 @@
     "@uploadthing/react": "^7.3.3",
     "@upstash/redis": "^1.41.1",
     "better-auth": "^1.7.30",
+    "cmdk": "^1.1.1",
     "drizzle-orm": "^0.45.4",
     "motion": "^15.0.2",
     "next": "16.5.1",

@@ -63,6 +63,7 @@ export type AdminResourceRow = Awaited<ReturnType<typeof listResourcesForAdmin>>
 export async function getResourceForAdmin(id: string) {
   const [resource, [context]] = await Promise.all([
     db.query.resources.findFirst({
+      columns: { search: false },
       where: eq(resources.id, id),
       with: { files: { orderBy: asc(resourceFiles.position) } },
     }),

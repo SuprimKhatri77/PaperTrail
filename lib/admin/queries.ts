@@ -29,7 +29,7 @@ export async function listUniversitiesForAdmin() {
 
 export async function getUniversityForAdmin(id: string) {
   const [university, programRows] = await Promise.all([
-    db.query.universities.findFirst({ where: eq(universities.id, id) }),
+    db.query.universities.findFirst({ columns: { search: false }, where: eq(universities.id, id) }),
     db
       .select({
         id: programs.id,
@@ -100,7 +100,7 @@ export async function listSchoolClassesForAdmin() {
 
 export async function getSchoolClassForAdmin(id: string) {
   const [schoolClass, subjectRows] = await Promise.all([
-    db.query.schoolClasses.findFirst({ where: eq(schoolClasses.id, id) }),
+    db.query.schoolClasses.findFirst({ columns: { search: false }, where: eq(schoolClasses.id, id) }),
     db
       .select({
         id: subjects.id,
