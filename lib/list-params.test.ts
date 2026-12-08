@@ -33,3 +33,18 @@ describe("list params", () => {
     expect(listHref("/admin/resources", { q: "micro" }, { q: null })).toBe("/admin/resources");
   });
 });
+
+describe("in-memory lists", () => {
+  test("matchesWords needs every word, in any of the texts", async () => {
+    const { matchesWords } = await import("./list-params");
+    expect(matchesWords("micro 101", "Microprocessor", "CMP 101")).toBe(true);
+    expect(matchesWords("micro 102", "Microprocessor", "CMP 101")).toBe(false);
+    expect(matchesWords("", "anything")).toBe(true);
+  });
+
+  test("slicePage takes one page", async () => {
+    const { slicePage } = await import("./list-params");
+    const rows = Array.from({ length: 30 }, (_, index) => index);
+    expect(slicePage(rows, 2)).toEqual([25, 26, 27, 28, 29]);
+  });
+});

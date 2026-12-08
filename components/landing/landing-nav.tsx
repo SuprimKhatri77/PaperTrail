@@ -26,9 +26,13 @@ export type NavUniversity = {
   name: string;
   shortName: string | null;
   items: number;
+  /** All its programs; only the first few are in `programs`. */
+  programCount: number;
   programs: { slug: string; label: string; items: number }[];
 };
 export type NavClass = { slug: string; name: string; items: number };
+/** How many universities and classes exist, for the "All …" links. */
+export type NavTotals = { universities: number; classes: number };
 
 const browse = [
   { href: "/overview", label: "Overview", text: "What is in the library, in charts", Icon: ChartBar },
@@ -80,7 +84,15 @@ function More({ children = "Learn more" }: { children?: ReactNode }) {
   );
 }
 
-export function LandingNav({ universities, classes }: { universities: NavUniversity[]; classes: NavClass[] }) {
+export function LandingNav({
+  universities,
+  classes,
+  totals,
+}: {
+  universities: NavUniversity[];
+  classes: NavClass[];
+  totals: NavTotals;
+}) {
   return (
     <header className="sticky top-0 z-40 border-b border-lp-line bg-lp-bg/85 backdrop-blur-md supports-[backdrop-filter]:bg-lp-bg/70">
       <div className="mx-auto flex h-14 max-w-[1440px] items-center gap-3 px-4 sm:px-6">
@@ -165,6 +177,16 @@ export function LandingNav({ universities, classes }: { universities: NavUnivers
                                 </MenuLink>
                               </li>
                             ))}
+                            {university.programCount > university.programs.length ? (
+                              <li>
+                                <MenuLink
+                                  href={`/u/${university.slug}`}
+                                  className="block py-1 pr-1 pl-1.5 font-mono text-[11px] text-ink-muted transition-colors hover:text-ink"
+                                >
+                                  +{university.programCount - university.programs.length} more
+                                </MenuLink>
+                              </li>
+                            ) : null}
                           </ul>
                         </li>
                       ))}
@@ -174,6 +196,7 @@ export function LandingNav({ universities, classes }: { universities: NavUnivers
                       className="group mt-1 flex items-center justify-between border-t border-lp-line px-3 pt-2.5 pb-1"
                     >
                       <More>All universities</More>
+                      <span className="mt-3 font-mono text-[11px] text-ink-muted">{totals.universities}</span>
                     </MenuLink>
                   </HoverGlide>
                 </NavigationMenu.Content>
@@ -196,6 +219,13 @@ export function LandingNav({ universities, classes }: { universities: NavUnivers
                         </li>
                       ))}
                     </ul>
+                    <MenuLink
+                      href="/classes"
+                      className="group mt-1 flex items-center justify-between border-t border-lp-line px-3 pt-2.5 pb-1"
+                    >
+                      <More>All school classes</More>
+                      <span className="mt-3 font-mono text-[11px] text-ink-muted">{totals.classes}</span>
+                    </MenuLink>
                   </HoverGlide>
                 </NavigationMenu.Content>
               </NavigationMenu.Item>
@@ -228,7 +258,7 @@ export function LandingNav({ universities, classes }: { universities: NavUnivers
           <KeyLink href="/overview" shortcut="l" tone="dark" className="h-8 max-sm:hidden">
             Open library
           </KeyLink>
-          <MobileMenu universities={universities} classes={classes} />
+          <MobileMenu universities={universities} classes={classes} totals={totals} />
         </div>
       </div>
     </header>
@@ -278,7 +308,15 @@ function PeekSketch() {
   );
 }
 
-function MobileMenu({ universities, classes }: { universities: NavUniversity[]; classes: NavClass[] }) {
+function MobileMenu({
+  universities,
+  classes,
+  totals,
+}: {
+  universities: NavUniversity[];
+  classes: NavClass[];
+  totals: NavTotals;
+}) {
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
   const link = "block py-2 text-[15px] text-ink-soft hover:text-ink";
@@ -327,15 +365,31 @@ function MobileMenu({ universities, classes }: { universities: NavUniversity[]; 
                       </Link>
                     </li>
                   ))}
+                  {university.programCount > university.programs.length ? (
+                    <li>
+                      <Link
+                        href={`/u/${university.slug}` as Route}
+                        className="block py-1 pl-1.5 font-mono text-[12px] text-ink-muted hover:text-ink"
+                      >
+                        +{university.programCount - university.programs.length} more
+                      </Link>
+                    </li>
+                  ) : null}
                 </ul>
               </div>
             ))}
+            <Link href="/universities" className="block py-1.5 font-mono text-[12px] text-ink-muted hover:text-ink">
+              All {totals.universities} universities →
+            </Link>
             <Mono className="mt-5 block">school</Mono>
             {classes.map((schoolClass) => (
               <Link key={schoolClass.slug} href={`/class/${schoolClass.slug}` as Route} className={link}>
                 {schoolClass.name}
               </Link>
             ))}
+            <Link href="/classes" className="block py-1.5 font-mono text-[12px] text-ink-muted hover:text-ink">
+              All {totals.classes} school classes →
+            </Link>
             <Mono className="mt-5 block">about</Mono>
             {[
               ["/#how", "How it works"],

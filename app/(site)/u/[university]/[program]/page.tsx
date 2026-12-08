@@ -10,6 +10,7 @@ import { GroupedSubjectTable, SubjectTableSkeleton } from "@/components/site/sub
 import { Badge } from "@/components/ui/badge";
 import { subjectHref, termHref, universitiesHref, universityHref } from "@/lib/catalog/paths";
 import { getCatalogCounts, getProgram, noCounts } from "@/lib/catalog/queries";
+import type { SearchParams } from "@/lib/list-params";
 import {
   programLevelLabel,
   termLabel,
@@ -31,7 +32,7 @@ export async function generateMetadata({
   };
 }
 
-export default function ProgramPage({ params }: PageProps<"/u/[university]/[program]">) {
+export default function ProgramPage({ params, searchParams }: PageProps<"/u/[university]/[program]">) {
   return (
     <Suspense
       fallback={
@@ -40,17 +41,20 @@ export default function ProgramPage({ params }: PageProps<"/u/[university]/[prog
         </SitePageSkeleton>
       }
     >
-      <ProgramDetail params={params} />
+      <ProgramDetail params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
 
 async function ProgramDetail({
   params,
+  searchParams,
 }: {
   params: PageProps<"/u/[university]/[program]">["params"];
+  searchParams: Promise<SearchParams>;
 }) {
   const { university: universitySlug, program: programSlug } = await params;
+  const query = await searchParams;
   const [program, counts] = await Promise.all([getProgram(universitySlug, programSlug), getCatalogCounts()]);
   if (!program) notFound();
 
@@ -119,6 +123,7 @@ async function ProgramDetail({
       />
 
       <GroupedSubjectTable
+        params={query}
         groups={groups}
         groupFilter={{
           label: termSystem === "semester" ? "Semester" : "Year",

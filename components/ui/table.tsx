@@ -8,9 +8,8 @@ import { cn } from "@/lib/utils";
  * with the row count. Put them straight into a page, or inside a <Panel>.
  *
  * Make a whole row clickable by giving its main link `rowLinkClasses`, which
- * stretches the link over the row (the row is `relative`). Give rows a
- * `data-search` text to make them filterable by <TableToolbar> (see
- * table-filter.tsx).
+ * stretches the link over the row (the row is `relative`). Search, filters
+ * and pages come from the server (<ListToolbar>, <Pagination>).
  */
 
 export function DataTable({

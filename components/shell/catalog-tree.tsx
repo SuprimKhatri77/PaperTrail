@@ -1,6 +1,7 @@
 "use client";
 
 import { CaretRight, Files, House, MagnifyingGlass } from "@phosphor-icons/react";
+import { useQuery } from "@tanstack/react-query";
 import type { Route } from "next";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -19,21 +20,68 @@ import type { TermSystem } from "@/lib/db/schema";
 import { termLabel, termSlug } from "@/lib/catalog/terms";
 import { cn } from "@/lib/utils";
 
-type TreeSubject = { slug: string; name: string; term: number | null };
+type TreeSubject = { slug: string; name: string };
 export type TreeUniversity = {
   slug: string;
   name: string;
   shortName: string | null;
   programs: {
+    id: string;
     slug: string;
     name: string;
     shortName: string | null;
     termSystem: TermSystem;
     termCount: number;
-    subjects: TreeSubject[];
+    /** Subjects per term (index 0 is term 1); the subjects load when a term opens. */
+    subjectCounts: number[];
   }[];
 };
-export type TreeClass = { slug: string; name: string; subjects: TreeSubject[] };
+export type TreeClass = { id: string; slug: string; name: string; subjectCount: number };
+
+async function fetchSubjects(query: string): Promise<TreeSubject[]> {
+  const response = await fetch(`/api/catalog/subjects?${query}`);
+  if (!response.ok) throw new Error("Could not load subjects");
+  return (await response.json()).subjects;
+}
+
+/**
+ * A branch's subjects, fetched when it opens (one request per branch,
+ * cached by React Query and by the server). Placeholder rows hold the space
+ * while they load, so the tree doesn't jump.
+ */
+function BranchSubjects({
+  query,
+  expected,
+  hrefOf,
+  within,
+}: {
+  query: string;
+  expected: number;
+  hrefOf: (subject: string) => string;
+  within: (href: string) => boolean;
+}) {
+  const subjects = useQuery({ queryKey: ["tree-subjects", query], queryFn: () => fetchSubjects(query), staleTime: 5 * 60_000 });
+  if (subjects.isError) {
+    return (
+      <li className="flex h-8 items-center px-2 text-[12px] text-ink-muted">
+        <button type="button" onClick={() => subjects.refetch()} className="underline underline-offset-2 hover:text-ink">
+          Couldn&apos;t load. Retry
+        </button>
+      </li>
+    );
+  }
+  if (!subjects.data) {
+    return Array.from({ length: Math.min(expected, 6) }, (_, index) => (
+      <li key={index} aria-hidden className="flex h-8 items-center px-2">
+        <span className="skeleton block h-2.5" style={{ width: `${70 - ((index * 13) % 30)}%` }} />
+      </li>
+    ));
+  }
+  return subjects.data.map((subject) => {
+    const href = hrefOf(subject.slug);
+    return <Leaf key={subject.slug} href={href} label={subject.name} active={within(href)} />;
+  });
+}
 
 const itemClasses =
   "flex h-8 min-w-0 flex-1 items-center gap-2 px-2 text-[13px] transition-colors duration-100";
@@ -127,8 +175,8 @@ export function CatalogTreeView({
                         const term = index + 1;
                         const termPath = termHref(university.slug, program.slug, program.termSystem, term);
                         const label = termLabel(program.termSystem, term);
-                        const termSubjects = program.subjects.filter((subject) => subject.term === term);
-                        if (termSubjects.length === 0) {
+                        const expected = program.subjectCounts[index] ?? 0;
+                        if (expected === 0) {
                           // Lined up with sibling terms that have a toggle.
                           return (
                             <Leaf
@@ -136,7 +184,7 @@ export function CatalogTreeView({
                               href={termPath}
                               label={label}
                               active={pathname === termPath}
-                              inset={program.subjects.length > 0}
+                              inset={program.subjectCounts.some(Boolean)}
                             />
                           );
                         }
@@ -151,23 +199,20 @@ export function CatalogTreeView({
                             open={isOpen(termKey, termAuto)}
                             onToggle={() => toggle(termKey, termAuto)}
                           >
-                            {termSubjects.map((subject) => {
-                              const subjectPath = subjectHref({
-                                kind: "program",
-                                university: university.slug,
-                                program: program.slug,
-                                term: termSlug(program.termSystem, term),
-                                subject: subject.slug,
-                              });
-                              return (
-                                <Leaf
-                                  key={subject.slug}
-                                  href={subjectPath}
-                                  label={subject.name}
-                                  active={within(subjectPath)}
-                                />
-                              );
-                            })}
+                            <BranchSubjects
+                              query={`program=${program.id}&term=${term}`}
+                              expected={expected}
+                              within={within}
+                              hrefOf={(subject) =>
+                                subjectHref({
+                                  kind: "program",
+                                  university: university.slug,
+                                  program: program.slug,
+                                  term: termSlug(program.termSystem, term),
+                                  subject,
+                                })
+                              }
+                            />
                           </Node>
                         );
                       })}
@@ -183,7 +228,7 @@ export function CatalogTreeView({
         <Group label="School" href={classesHref} active={pathname === classesHref}>
           {classes.map((schoolClass) => {
             const href = classHref(schoolClass.slug);
-            if (schoolClass.subjects.length === 0) {
+            if (schoolClass.subjectCount === 0) {
               return <Leaf key={schoolClass.slug} href={href} label={schoolClass.name} active={within(href)} inset />;
             }
             const key = `c:${schoolClass.slug}`;
@@ -197,12 +242,12 @@ export function CatalogTreeView({
                 open={isOpen(key, auto)}
                 onToggle={() => toggle(key, auto)}
               >
-                {schoolClass.subjects.map((subject) => {
-                  const subjectPath = subjectHref({ kind: "class", schoolClass: schoolClass.slug, subject: subject.slug });
-                  return (
-                    <Leaf key={subject.slug} href={subjectPath} label={subject.name} active={within(subjectPath)} />
-                  );
-                })}
+                <BranchSubjects
+                  query={`class=${schoolClass.id}`}
+                  expected={schoolClass.subjectCount}
+                  within={within}
+                  hrefOf={(subject) => subjectHref({ kind: "class", schoolClass: schoolClass.slug, subject })}
+                />
               </Node>
             );
           })}

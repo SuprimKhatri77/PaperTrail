@@ -1,5 +1,6 @@
 import "server-only";
 
+import { io } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
@@ -8,8 +9,13 @@ import { env } from "@/lib/env";
 import { isAllowedAdminEmail } from "./allowlist";
 import { auth } from "./server";
 
-/** The current session, read once per request. */
+/**
+ * The current session, read once per request. `io()` first: Better Auth
+ * reads the clock (session expiry), which must happen at request time, not
+ * in a prerender or navigation prefetch (Next's instant-navigation check).
+ */
 export const getSession = cache(async () => {
+  await io();
   return auth.api.getSession({ headers: await headers() });
 });
 

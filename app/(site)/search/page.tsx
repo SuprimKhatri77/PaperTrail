@@ -1,12 +1,11 @@
-import { MagnifyingGlass } from "@phosphor-icons/react/ssr";
 import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
 import { PageBody, PageTitle, Panel, SitePage } from "@/components/site/page";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { DataTable, EmptyState, NumTd, NumTh, rowLinkClasses, TableSkeleton, Td, Th, Tr } from "@/components/ui/table";
+import { SearchBox } from "@/components/site/search-box";
 import { searchCatalog } from "@/lib/catalog/search";
 import { toSearchHits } from "@/lib/catalog/search-results";
 
@@ -54,31 +53,7 @@ async function SearchContent({ searchParams }: { searchParams: PageProps<"/searc
         description="Find a subject, past paper or note by name, course code or year."
       />
 
-      <form action="/search" role="search" className="flex items-center gap-2 border-b border-line px-4 py-2">
-        <label htmlFor="search-q" className="sr-only">
-          Search papers and notes
-        </label>
-        <div className="relative w-full max-w-md min-w-0">
-          <MagnifyingGlass
-            size={14}
-            aria-hidden
-            className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-ink-faint"
-          />
-          <input
-            id="search-q"
-            type="search"
-            name="q"
-            defaultValue={q}
-            autoFocus={!q}
-            autoComplete="off"
-            placeholder="Subject, course code or year"
-            className="h-8 w-full rounded-md border border-line-strong bg-paper pr-3 pl-8 font-mono text-xs text-ink transition-[border-color,box-shadow] duration-150 placeholder:text-ink-faint hover:border-ink/30 focus-visible:border-ink/40 focus-visible:ring-3 focus-visible:ring-ink/10 focus-visible:outline-none"
-          />
-        </div>
-        <Button type="submit" variant="secondary">
-          Search
-        </Button>
-      </form>
+      <SearchBox q={q} />
 
       {hits && total > 0 ? (
         <p className="sr-only" role="status">

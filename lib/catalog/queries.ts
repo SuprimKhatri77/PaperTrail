@@ -12,6 +12,8 @@ import {
   subjects,
   universities,
 } from "@/lib/db/schema";
+import { matchesSearch } from "@/lib/db/text-search";
+import { PAGE_SIZE, pageOffset } from "@/lib/list-params";
 import { CATALOG_TAG } from "./cache";
 import { EXPLORE_PAGE_SIZE, type ExploreFilters } from "./explore";
 import { parseTermSlug } from "./terms";
@@ -79,22 +81,25 @@ export async function listUniversities() {
   });
 }
 
-/** Every subject's name and place (program and term, or class), for the sidebar tree. */
-export async function listSubjectIndex() {
+/**
+ * How many subjects each program term and each class has, for the sidebar
+ * tree: it shows a toggle (and loading rows) only where there are subjects,
+ * and loads the subjects themselves when a branch opens.
+ */
+export async function listSubjectCounts() {
   "use cache: remote";
   cacheLife("catalog");
   cacheTag(CATALOG_TAG);
 
   return db
     .select({
-      slug: subjects.slug,
-      name: subjects.name,
-      term: subjects.term,
       programId: subjects.programId,
+      term: subjects.term,
       classId: subjects.classId,
+      count: count(),
     })
     .from(subjects)
-    .orderBy(asc(subjects.name));
+    .groupBy(subjects.programId, subjects.term, subjects.classId);
 }
 
 export type PlaceCounts = { subjects: number; papers: number; notes: number; views: number };
@@ -781,4 +786,206 @@ export async function listSitemapEntries() {
     subjects: subjectRows,
     resources: resourceRows,
   };
+}
+
+// ------------------------------------------------------------------ navigation
+
+export const NAV_UNIVERSITIES = 4;
+export const NAV_PROGRAMS = 3;
+export const NAV_CLASSES = 4;
+
+/**
+ * What the site navigation and footer show: the first few universities
+ * (alphabetical) with their first few programs, the first few school
+ * classes (highest grade first), published item counts for those, and how
+ * many there are in all, for "+2 more" and "All universities (9)". Five
+ * small queries, none of which grows with the catalog.
+ */
+export async function getNavCatalog() {
+  "use cache: remote";
+  cacheLife("catalog");
+  cacheTag(CATALOG_TAG);
+
+  const [universityRows, classRows, [totals]] = await Promise.all([
+    db.query.universities.findMany({
+      columns: { id: true, slug: true, name: true, shortName: true },
+      orderBy: asc(universities.name),
+      limit: NAV_UNIVERSITIES,
+      with: {
+        programs: {
+          columns: { id: true, slug: true, name: true, shortName: true },
+          orderBy: asc(programs.name),
+          limit: NAV_PROGRAMS,
+        },
+      },
+    }),
+    db
+      .select({ id: schoolClasses.id, slug: schoolClasses.slug, name: schoolClasses.name })
+      .from(schoolClasses)
+      .orderBy(desc(schoolClasses.grade))
+      .limit(NAV_CLASSES),
+    db
+      .select({
+        universities: sql<number>`(select count(*) from ${universities})::int`,
+        classes: sql<number>`(select count(*) from ${schoolClasses})::int`,
+      })
+      .from(sql`(select 1) as one`),
+  ]);
+
+  const universityIds = universityRows.map((university) => university.id);
+  const classIds = classRows.map((schoolClass) => schoolClass.id);
+  const [programRows, classItemRows] = await Promise.all([
+    // Every program of the shown universities: their count, and published items per program.
+    universityIds.length
+      ? db
+          .select({
+            id: programs.id,
+            universityId: programs.universityId,
+            items: count(resources.id),
+          })
+          .from(programs)
+          .leftJoin(subjects, eq(subjects.programId, programs.id))
+          .leftJoin(resources, and(eq(resources.subjectId, subjects.id), published))
+          .where(inArray(programs.universityId, universityIds))
+          .groupBy(programs.id, programs.universityId)
+      : Promise.resolve([]),
+    classIds.length
+      ? db
+          .select({ classId: subjects.classId, items: count(resources.id) })
+          .from(subjects)
+          .leftJoin(resources, and(eq(resources.subjectId, subjects.id), published))
+          .where(inArray(subjects.classId, classIds))
+          .groupBy(subjects.classId)
+      : Promise.resolve([]),
+  ]);
+
+  const programItems = new Map(programRows.map((row) => [row.id, row.items]));
+  return {
+    universities: universityRows.map((university) => {
+      const all = programRows.filter((row) => row.universityId === university.id);
+      return {
+        slug: university.slug,
+        name: university.name,
+        shortName: university.shortName,
+        items: all.reduce((sum, row) => sum + row.items, 0),
+        programCount: all.length,
+        programs: university.programs.map((program) => ({
+          slug: program.slug,
+          label: program.shortName ?? program.name,
+          items: programItems.get(program.id) ?? 0,
+        })),
+      };
+    }),
+    classes: classRows.map((schoolClass) => ({
+      slug: schoolClass.slug,
+      name: schoolClass.name,
+      items: classItemRows.find((row) => row.classId === schoolClass.id)?.items ?? 0,
+    })),
+    totals: { universities: totals?.universities ?? 0, classes: totals?.classes ?? 0 },
+  };
+}
+
+export type NavCatalog = Awaited<ReturnType<typeof getNavCatalog>>;
+
+// --------------------------------------------------------------- sidebar tree
+
+/**
+ * The subjects of one semester/year of a program, or of one school class:
+ * what a sidebar branch shows when it opens. Loaded on demand (see
+ * app/api/catalog/subjects), so the sidebar never ships the whole catalog.
+ */
+export async function listSubjectsInPlace(place: { programId: string; term: number } | { classId: string }) {
+  "use cache: remote";
+  cacheLife("catalog");
+  cacheTag(CATALOG_TAG);
+
+  return db
+    .select({ slug: subjects.slug, name: subjects.name, term: subjects.term })
+    .from(subjects)
+    .where(
+      "classId" in place
+        ? eq(subjects.classId, place.classId)
+        : and(eq(subjects.programId, place.programId), eq(subjects.term, place.term)),
+    )
+    .orderBy(asc(subjects.name))
+    .limit(200);
+}
+
+// ---------------------------------------------------------------- public lists
+
+
+/**
+ * One page of the /universities table: universities whose name, short name
+ * or programs match every word, optionally only those offering a program
+ * (by its short name, e.g. "BCA"), with their programs and totals.
+ */
+export async function listUniversityPage({ q, program, page }: { q: string; program: string; page: number }) {
+  "use cache: remote";
+  cacheLife("catalog");
+  cacheTag(CATALOG_TAG);
+
+  const programVectors = sql`coalesce((select string_agg(${programs.search}::text, ' ') from ${programs} where ${programs.universityId} = ${universities.id}), '')::tsvector`;
+  const where = and(
+    matchesSearch(sql`${universities.search} || ${programVectors}`, q),
+    program
+      ? sql`exists (select 1 from ${programs} where ${programs.universityId} = ${universities.id} and coalesce(${programs.shortName}, ${programs.name}) = ${program})`
+      : undefined,
+  );
+  const [ids, [total]] = await Promise.all([
+    db
+      .select({ id: universities.id })
+      .from(universities)
+      .where(where)
+      .orderBy(asc(universities.name), asc(universities.id))
+      .limit(PAGE_SIZE)
+      .offset(pageOffset(page)),
+    db.select({ count: count() }).from(universities).where(where),
+  ]);
+  const rows = ids.length
+    ? await db.query.universities.findMany({
+        columns: { id: true, slug: true, name: true, shortName: true, location: true },
+        where: inArray(universities.id, ids.map((row) => row.id)),
+        orderBy: asc(universities.name),
+        with: {
+          programs: { columns: { id: true, slug: true, name: true, shortName: true }, orderBy: asc(programs.name) },
+        },
+      })
+    : [];
+  return { rows, total: total?.count ?? 0 };
+}
+
+/** Program short names offered anywhere ("BCA", "BBA"), for the /universities filter. */
+export async function listProgramLabels() {
+  "use cache: remote";
+  cacheLife("catalog");
+  cacheTag(CATALOG_TAG);
+
+  const label = sql<string>`coalesce(${programs.shortName}, ${programs.name})`;
+  const rows = await db.selectDistinct({ label }).from(programs).orderBy(label);
+  return rows.map((row) => row.label);
+}
+
+/** One page of the /classes table. */
+export async function listClassPage({ q, page }: { q: string; page: number }) {
+  "use cache: remote";
+  cacheLife("catalog");
+  cacheTag(CATALOG_TAG);
+
+  const where = matchesSearch(schoolClasses.search, q);
+  const [rows, [total]] = await Promise.all([
+    db
+      .select({
+        id: schoolClasses.id,
+        slug: schoolClasses.slug,
+        name: schoolClasses.name,
+        grade: schoolClasses.grade,
+      })
+      .from(schoolClasses)
+      .where(where)
+      .orderBy(desc(schoolClasses.grade))
+      .limit(PAGE_SIZE)
+      .offset(pageOffset(page)),
+    db.select({ count: count() }).from(schoolClasses).where(where),
+  ]);
+  return { rows, total: total?.count ?? 0 };
 }

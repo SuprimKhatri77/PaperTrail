@@ -9,7 +9,7 @@ import { isPlainClick, neighbours, PeekSheet, type PeekRow, usePeek } from "@/co
 import { Badge } from "@/components/ui/badge";
 import { Spinner } from "@/components/ui/spinner";
 import { DataTable, NumTd, rowLinkClasses, Td, Tr } from "@/components/ui/table";
-import { SearchField } from "@/components/ui/table-filter";
+import { SearchField } from "@/components/ui/search-field";
 import {
   type ExploreFilters,
   exploreHref,
