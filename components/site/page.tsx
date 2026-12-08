@@ -6,11 +6,12 @@ import { cn } from "@/lib/utils";
 import { breadcrumbJsonLd, JsonLd } from "./json-ld";
 
 /*
- * Page layout inside the app shell:
+ * Page layout inside the app shell, after Langfuse's page header:
  *
- *   <SitePage crumbs={…} actions={…}>     sticky top bar: sidebar toggle, breadcrumbs, actions
- *     <PageTitle title=… description=… />
- *     …tables, tabs, panels…
+ *   <SitePage crumbs={…} actions={…}>   44px top bar: sidebar toggle, breadcrumbs, actions
+ *     <PageTitle title=… meta=… />      title band with a bottom border
+ *     <FilterTable>…</FilterTable>      tables run edge to edge
+ *     <PageBody>…panels…</PageBody>     or padded content (dashboards, viewers)
  *   </SitePage>
  */
 
@@ -29,14 +30,16 @@ export function SitePage({
   return (
     <>
       <TopBar crumbs={crumbs} actions={actions} />
-      <div className={cn("w-full flex-1 px-4 py-6 sm:px-6", className)}>{children}</div>
+      <div className={cn("flex w-full flex-1 flex-col", className)}>{children}</div>
     </>
   );
 }
 
+const chromeRow = "flex h-11 shrink-0 items-center border-b border-line";
+
 export function TopBar({ crumbs, actions }: { crumbs?: Crumb[]; actions?: ReactNode }) {
   return (
-    <header className="sticky top-0 z-30 flex h-12 shrink-0 items-center gap-2 border-b border-line bg-paper/90 px-3 backdrop-blur-md sm:px-4">
+    <header className={cn(chromeRow, "sticky top-0 z-30 gap-2 bg-paper px-3")}>
       <SidebarToggle />
       <span aria-hidden className="h-4 w-px shrink-0 bg-line" />
       {crumbs && crumbs.length > 0 ? (
@@ -52,40 +55,52 @@ export function TopBar({ crumbs, actions }: { crumbs?: Crumb[]; actions?: ReactN
   );
 }
 
-/** Title block at the top of the page body. */
+/** Title band under the top bar: title and badges on the left, actions on the right. */
 export function PageTitle({
   title,
   description,
   meta,
   actions,
-  className = "mb-6",
+  className,
 }: {
   title: ReactNode;
   description?: ReactNode;
-  /** A row of badges or facts under the title. */
+  /** Badges or facts beside the title. */
   meta?: ReactNode;
   actions?: ReactNode;
   className?: string;
 }) {
   return (
-    <div className={cn("flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between", className)}>
+    <div
+      className={cn(
+        "flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-line px-4 py-2.5",
+        className,
+      )}
+    >
       <div className="min-w-0">
-        <h1 className="text-xl font-semibold tracking-[-0.015em] text-balance">{title}</h1>
-        {description ? <p className="mt-1 max-w-3xl text-[13px] leading-relaxed text-ink-muted">{description}</p> : null}
-        {meta ? <div className="mt-2.5 flex flex-wrap items-center gap-1.5">{meta}</div> : null}
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+          <h1 className="text-base font-semibold text-ink">{title}</h1>
+          {meta ? <div className="flex flex-wrap items-center gap-1.5">{meta}</div> : null}
+        </div>
+        {description ? <p className="mt-0.5 max-w-3xl text-sm text-ink-muted">{description}</p> : null}
       </div>
-      {actions ? <div className="flex shrink-0 flex-wrap gap-2">{actions}</div> : null}
+      {actions ? <div className="flex shrink-0 flex-wrap items-center gap-1.5">{actions}</div> : null}
     </div>
   );
 }
 
-/** A titled block within a page (e.g. "Recently added"). */
-export function Section({
+/** Padded page content, for dashboards and viewers (tables go straight into the page). */
+export function PageBody({ className, children }: { className?: string; children: ReactNode }) {
+  return <div className={cn("flex flex-1 flex-col gap-4 p-4", className)}>{children}</div>;
+}
+
+/** A bordered box with a header bar, for tables and lists inside a padded page. */
+export function Panel({
   title,
   description,
   actions,
   children,
-  className = "mt-8 first:mt-0",
+  className,
 }: {
   title: string;
   description?: ReactNode;
@@ -94,11 +109,11 @@ export function Section({
   className?: string;
 }) {
   return (
-    <section className={className}>
-      <div className="mb-3 flex items-end justify-between gap-4">
-        <div>
-          <h2 className="text-sm font-semibold">{title}</h2>
-          {description ? <p className="mt-0.5 text-[13px] text-ink-muted">{description}</p> : null}
+    <section className={cn("min-w-0 overflow-hidden rounded-lg border border-line bg-surface-raised", className)}>
+      <div className="flex min-h-10 items-center justify-between gap-4 border-b border-line px-4 py-2">
+        <div className="min-w-0">
+          <h2 className="text-sm font-medium text-ink">{title}</h2>
+          {description ? <p className="text-xs text-ink-muted">{description}</p> : null}
         </div>
         {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
       </div>
@@ -107,18 +122,19 @@ export function Section({
   );
 }
 
-/** Loading state for a whole page: top bar plus title lines. Add table skeletons below. */
+/** Loading state for a whole page: top bar and title band. Add table skeletons below. */
 export function SitePageSkeleton({ children }: { children?: ReactNode }) {
   return (
     <>
-      <header className="sticky top-0 z-30 flex h-12 shrink-0 items-center gap-3 border-b border-line bg-paper px-3 sm:px-4">
+      <header className={cn(chromeRow, "sticky top-0 z-30 gap-2 bg-paper px-3")}>
         <SidebarToggle />
         <span aria-hidden className="h-4 w-px bg-line" />
-        <span className="skeleton block h-3 w-48" aria-hidden />
+        <span className="skeleton ml-1 block h-3 w-48" aria-hidden />
       </header>
-      <div className="w-full flex-1 px-4 py-6 sm:px-6" aria-hidden>
-        <span className="skeleton block h-6 w-56 max-w-full" />
-        <span className="skeleton mt-2 mb-6 block h-3.5 w-80 max-w-full" />
+      <div className="flex w-full flex-1 flex-col" aria-hidden>
+        <div className="flex h-11 items-center border-b border-line px-4">
+          <span className="skeleton block h-4 w-48 max-w-full" />
+        </div>
         {children}
       </div>
     </>

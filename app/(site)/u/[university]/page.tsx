@@ -7,7 +7,8 @@ import { Suspense } from "react";
 import { PageTitle, SitePage, SitePageSkeleton } from "@/components/site/page";
 import { Badge } from "@/components/ui/badge";
 import { buttonClasses } from "@/components/ui/button";
-import { DataTable, EmptyState, NumTd, rowLinkClasses, TableSkeleton, Td, Th, Tr } from "@/components/ui/table";
+import { DataTable, EmptyState, NumTd, NumTh, rowLinkClasses, TableSkeleton, Td, Th, Tr } from "@/components/ui/table";
+import { FilterTable } from "@/components/ui/table-filter";
 import { programHref, universitiesHref } from "@/lib/catalog/paths";
 import { getUniversity } from "@/lib/catalog/queries";
 import { programLevelLabel, termSystemLabel } from "@/lib/catalog/terms";
@@ -83,31 +84,33 @@ async function UniversityDetail({ params }: { params: PageProps<"/u/[university]
       {programCount === 0 ? (
         <EmptyState title="No programs yet" description="No programs have been added for this university yet." />
       ) : (
+        <FilterTable total={programCount} noun={["program", "programs"]} placeholder="Filter by program name">
         <DataTable minWidth={520}>
           <thead>
             <tr>
               <Th>Program</Th>
               <Th>Level</Th>
               <Th>System</Th>
-              <Th className="text-right">Terms</Th>
+              <NumTh className="w-24">Terms</NumTh>
             </tr>
           </thead>
           <tbody>
             {university.programs.map((program) => (
-              <Tr key={program.id}>
+              <Tr key={program.id} data-search={[program.name, program.shortName].filter(Boolean).join(" ").toLowerCase()}>
                 <Td>
                   <Link href={programHref(university.slug, program.slug)} className={rowLinkClasses}>
                     {program.shortName ?? program.name}
                   </Link>
                   {program.shortName ? <span className="ml-2 text-ink-muted">{program.name}</span> : null}
                 </Td>
-                <Td className="text-ink-soft">{programLevelLabel[program.level]}</Td>
-                <Td className="text-ink-soft">{termSystemLabel(program.termSystem)}</Td>
+                <Td className="text-ink-muted">{programLevelLabel[program.level]}</Td>
+                <Td className="text-ink-muted">{termSystemLabel(program.termSystem)}</Td>
                 <NumTd>{program.termCount}</NumTd>
               </Tr>
             ))}
           </tbody>
         </DataTable>
+        </FilterTable>
       )}
     </SitePage>
   );

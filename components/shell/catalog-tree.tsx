@@ -28,8 +28,8 @@ export type TreeClass = { slug: string; name: string };
 
 const itemClasses =
   "flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-[13px] transition-colors duration-100";
-const idle = "text-ink-soft hover:bg-sunken hover:text-ink";
-const current = "bg-sunken font-medium text-ink";
+const idle = "text-ink-soft hover:bg-sidebar-accent hover:text-ink";
+const current = "bg-sidebar-accent font-medium text-ink";
 
 /** Primary links at the top of the sidebar. */
 export function SidebarLinks() {

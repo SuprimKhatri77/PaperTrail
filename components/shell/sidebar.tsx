@@ -12,13 +12,13 @@ import { CatalogTree, CatalogTreeView, SidebarLinks, SidebarLinksView } from "./
 export function SiteSidebar() {
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex h-12 shrink-0 items-center px-4">
+      <div className="flex h-11 shrink-0 items-center border-b border-line px-4">
         <Link href="/" className="inline-flex items-center gap-2 rounded-sm text-sm font-semibold tracking-[-0.01em]">
           <LogoMark className="h-[18px]" />
           {site.name}
         </Link>
       </div>
-      <div className="px-3 pb-2">
+      <div className="px-3 pt-3 pb-1">
         <SearchButton className="w-full" />
       </div>
       <nav aria-label="Main" className="min-h-0 flex-1 overflow-y-auto px-3 pt-2 pb-4">

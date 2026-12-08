@@ -2,7 +2,8 @@ import type { Route } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { DataTable, NumTd, rowLinkClasses, TableSkeleton, Td, Th, Tr } from "@/components/ui/table";
+import { DataTable, GroupRow, NumTd, NumTh, rowLinkClasses, TableSkeleton, Td, Th, Tr } from "@/components/ui/table";
+import { FilterTable } from "@/components/ui/table-filter";
 
 export type SubjectListItem = {
   id: string;
@@ -14,33 +15,38 @@ export type SubjectListItem = {
   noteCount: number;
 };
 
-function SubjectRow({
-  subject,
-  href,
-  separateCode,
-}: {
-  subject: SubjectListItem;
-  href: Route;
-  separateCode: boolean;
-}) {
+const noun: [string, string] = ["subject", "subjects"];
+const placeholder = "Filter by subject name or code";
+
+function SubjectRow({ subject, href }: { subject: SubjectListItem; href: Route }) {
   return (
-    <Tr>
+    <Tr data-search={[subject.name, subject.code].filter(Boolean).join(" ").toLowerCase()}>
       <Td>
         <Link href={href} className={rowLinkClasses}>
           {subject.name}
         </Link>
-        {!separateCode && subject.code ? (
-          <span className="ml-2 font-mono text-xs text-ink-muted">{subject.code}</span>
-        ) : null}
       </Td>
-      {separateCode ? <Td className="font-mono text-xs text-ink-muted">{subject.code ?? "—"}</Td> : null}
+      <Td className="font-mono text-ink-muted">{subject.code ?? "—"}</Td>
       <NumTd>{subject.paperCount}</NumTd>
       <NumTd>{subject.noteCount}</NumTd>
     </Tr>
   );
 }
 
-/** Flat table of subjects: Subject | Code | Papers | Notes. */
+function Head() {
+  return (
+    <thead>
+      <tr>
+        <Th>Subject</Th>
+        <Th className="w-32">Code</Th>
+        <NumTh className="w-24">Papers</NumTh>
+        <NumTh className="w-24">Notes</NumTh>
+      </tr>
+    </thead>
+  );
+}
+
+/** Subjects with a filter toolbar: Subject | Code | Papers | Notes. */
 export function SubjectTable({
   subjects,
   hrefFor,
@@ -53,21 +59,16 @@ export function SubjectTable({
 }) {
   if (subjects.length === 0 && empty) return <>{empty}</>;
   return (
-    <DataTable minWidth={480}>
-      <thead>
-        <tr>
-          <Th>Subject</Th>
-          <Th>Code</Th>
-          <Th className="text-right">Papers</Th>
-          <Th className="text-right">Notes</Th>
-        </tr>
-      </thead>
-      <tbody>
-        {subjects.map((subject) => (
-          <SubjectRow key={subject.id} subject={subject} href={hrefFor(subject)} separateCode />
-        ))}
-      </tbody>
-    </DataTable>
+    <FilterTable total={subjects.length} noun={noun} placeholder={placeholder}>
+      <DataTable minWidth={480}>
+        <Head />
+        <tbody>
+          {subjects.map((subject) => (
+            <SubjectRow key={subject.id} subject={subject} href={hrefFor(subject)} />
+          ))}
+        </tbody>
+      </DataTable>
+    </FilterTable>
   );
 }
 
@@ -78,7 +79,7 @@ export type SubjectGroup = {
   subjects: SubjectListItem[];
 };
 
-/** Subjects under group header rows (e.g. one band per semester). */
+/** Subjects under group bands (one per semester), with a filter toolbar. */
 export function GroupedSubjectTable({
   groups,
   hrefFor,
@@ -86,36 +87,29 @@ export function GroupedSubjectTable({
   groups: SubjectGroup[];
   hrefFor: (subject: SubjectListItem) => Route;
 }) {
+  const total = groups.reduce((sum, group) => sum + group.subjects.length, 0);
   return (
-    <DataTable minWidth={480}>
-      <thead>
-        <tr>
-          <Th>Subject</Th>
-          <Th className="text-right">Papers</Th>
-          <Th className="text-right">Notes</Th>
-        </tr>
-      </thead>
-      {groups.map((group) => (
-        <tbody key={group.key}>
-          <tr className="bg-sunken/40">
-            <td colSpan={3} className="h-8 border-b border-line px-3 text-xs font-medium text-ink-muted">
-              {group.label}
-            </td>
-          </tr>
-          {group.subjects.length > 0 ? (
-            group.subjects.map((subject) => (
-              <SubjectRow key={subject.id} subject={subject} href={hrefFor(subject)} separateCode={false} />
-            ))
-          ) : (
-            <tr>
-              <Td colSpan={3} className="text-ink-muted">
-                No subjects yet
-              </Td>
-            </tr>
-          )}
-        </tbody>
-      ))}
-    </DataTable>
+    <FilterTable total={total} noun={noun} placeholder={placeholder}>
+      <DataTable minWidth={480}>
+        <Head />
+        {groups.map((group) => (
+          <tbody key={group.key}>
+            <GroupRow colSpan={4}>{group.label}</GroupRow>
+            {group.subjects.length > 0 ? (
+              group.subjects.map((subject) => (
+                <SubjectRow key={subject.id} subject={subject} href={hrefFor(subject)} />
+              ))
+            ) : (
+              <tr>
+                <Td colSpan={4} className="text-ink-faint">
+                  No subjects yet
+                </Td>
+              </tr>
+            )}
+          </tbody>
+        ))}
+      </DataTable>
+    </FilterTable>
   );
 }
 

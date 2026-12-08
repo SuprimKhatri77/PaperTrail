@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { PageTitle, SitePage } from "@/components/site/page";
 import { Badge } from "@/components/ui/badge";
 import { DataTable, EmptyState, rowLinkClasses, Td, Th, TableSkeleton, Tr } from "@/components/ui/table";
+import { FilterTable } from "@/components/ui/table-filter";
 import { programHref, universityHref } from "@/lib/catalog/paths";
 import { listUniversities } from "@/lib/catalog/queries";
 
@@ -35,6 +36,7 @@ async function Universities() {
   }
 
   return (
+    <FilterTable total={universities.length} noun={["university", "universities"]} placeholder="Filter by name, location or program">
     <DataTable>
       <thead>
         <tr>
@@ -45,7 +47,13 @@ async function Universities() {
       </thead>
       <tbody>
         {universities.map((university) => (
-          <Tr key={university.id}>
+          <Tr
+            key={university.id}
+            data-search={[university.name, university.shortName, university.location, ...university.programs.flatMap((program) => [program.name, program.shortName])]
+              .filter(Boolean)
+              .join(" ")
+              .toLowerCase()}
+          >
             <Td>
               <Link href={universityHref(university.slug)} className={rowLinkClasses}>
                 {university.name}
@@ -71,5 +79,6 @@ async function Universities() {
         ))}
       </tbody>
     </DataTable>
+    </FilterTable>
   );
 }

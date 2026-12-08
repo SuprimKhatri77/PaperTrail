@@ -33,7 +33,7 @@ async function Stats() {
       {figures.map((figure) => (
         <div key={figure.label} className="rounded-md border border-line bg-surface-raised px-4 py-3.5">
           <dt className="text-xs font-medium text-ink-muted">{figure.label}</dt>
-          <dd className="tabular mt-1.5 text-2xl font-semibold tracking-[-0.02em] text-ink">
+          <dd className="tabular mt-1.5 text-2xl font-medium text-ink">
             {figure.value.toLocaleString("en")}
           </dd>
         </div>

@@ -76,7 +76,7 @@ async function SubjectDetail({ params }: { params: Promise<{ id: string }> }) {
     <>
       <Breadcrumbs items={crumbs} />
       <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
-        <h1 className="text-xl font-semibold tracking-[-0.015em]">{subject.name}</h1>
+        <h1 className="text-base font-semibold text-ink">{subject.name}</h1>
         <DeleteSubject id={subject.id} name={subject.name} backHref={backHref} />
       </div>
 
@@ -97,7 +97,7 @@ async function SubjectDetail({ params }: { params: Promise<{ id: string }> }) {
               description="Upload past question papers by year, or notes for the whole subject or one unit."
             />
           ) : (
-            <DataTable>
+            <DataTable boxed>
               <thead>
                 <tr>
                   <Th>Title</Th>

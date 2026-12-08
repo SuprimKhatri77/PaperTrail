@@ -5,8 +5,8 @@
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 /* ---------------------------------------------------------------------------
-   Tokens: a neutral app palette (zinc), in the spirit of tool UIs such as
-   Langfuse. Near-black primary, hairline borders, a slightly tinted sidebar.
+   Tokens: the Langfuse app palette (zinc greys, indigo accent). Dark mode
+   keeps text soft grey on near-black, as Langfuse does.
    Token names predate the redesign: paper = app background, ink = text.
 --------------------------------------------------------------------------- */
 :root {
@@ -16,27 +16,30 @@
   --surface: #ffffff;
   --surface-raised: #ffffff;
   --sunken: #f4f4f5;
-  --sidebar: #fafafa;
+  --sidebar: #fcfcfc;
+  --sidebar-accent: #ececee;
 
-  --ink: #09090b;
+  --ink: #27272a;
   --ink-soft: #3f3f46;
   --ink-muted: #71717a;
+  --ink-faint: #a1a1aa;
   --ink-inverse: #fafafa;
+
+  --primary: #18181b;
+  --primary-ink: #fafafa;
 
   --line: #e4e4e7;
   --line-strong: #d4d4d8;
 
-
-  --accent: #2563eb;
-  --accent-soft: rgb(37 99 235 / 0.08);
+  --accent: #4e46e5;
+  --accent-soft: rgb(78 70 229 / 0.08);
 
   --danger: #dc2626;
   --danger-soft: rgb(220 38 38 / 0.08);
   --success: #16a34a;
   --success-soft: rgb(22 163 74 / 0.1);
 
-
-  --shadow-sm: 0 1px 2px rgb(9 9 11 / 0.05);
+  --shadow-sm: 0 1px 2px rgb(9 9 11 / 0.04);
   --shadow-float: 0 10px 30px -8px rgb(9 9 11 / 0.16),
     0 2px 6px rgb(9 9 11 / 0.06);
 }
@@ -44,33 +47,36 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  --paper: #09090b;
-  --surface: #09090b;
-  --surface-raised: #111113;
-  --sunken: #18181b;
-  --sidebar: #0c0c0e;
+  --paper: #0f0f0f;
+  --surface: #0f0f0f;
+  --surface-raised: #131313;
+  --sunken: #1e1e1e;
+  --sidebar: #0a0a0a;
+  --sidebar-accent: #1a1a1a;
 
-  --ink: #fafafa;
-  --ink-soft: #d4d4d8;
-  --ink-muted: #a1a1aa;
-  --ink-inverse: #09090b;
+  --ink: #b3b3b3;
+  --ink-soft: #a3a3a3;
+  --ink-muted: #8a8a8a;
+  --ink-faint: #666666;
+  --ink-inverse: #0f0f0f;
 
-  --line: #27272a;
-  --line-strong: #3f3f46;
+  --primary: #e6e6e6;
+  --primary-ink: #090909;
 
+  --line: #2b2b2b;
+  --line-strong: #3a3a3a;
 
-  --accent: #60a5fa;
-  --accent-soft: rgb(96 165 250 / 0.12);
+  --accent: #918add;
+  --accent-soft: rgb(145 138 221 / 0.14);
 
   --danger: #f87171;
   --danger-soft: rgb(248 113 113 / 0.1);
   --success: #4ade80;
   --success-soft: rgb(74 222 128 / 0.1);
 
-
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
-  --shadow-float: 0 16px 40px -8px rgb(0 0 0 / 0.6),
-    0 2px 6px rgb(0 0 0 / 0.35);
+  --shadow-float: 0 16px 40px -8px rgb(0 0 0 / 0.7),
+    0 2px 6px rgb(0 0 0 / 0.4);
 }
 
 @theme inline {
@@ -79,6 +85,10 @@
   --color-surface-raised: var(--surface-raised);
   --color-sunken: var(--sunken);
   --color-sidebar: var(--sidebar);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-primary: var(--primary);
+  --color-primary-ink: var(--primary-ink);
+  --color-ink-faint: var(--ink-faint);
   --color-accent: var(--accent);
   --color-accent-soft: var(--accent-soft);
   --color-ink: var(--ink);
@@ -92,16 +102,22 @@
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
 
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui,
-    sans-serif;
-  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular,
-    monospace;
+  --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, SFMono-Regular, monospace;
 
-  --radius-xs: 4px;
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
-  --radius-xl: 16px;
+  /* Langfuse's compact scale: 13px is the everyday size. */
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1.125rem;
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base: 0.875rem;
+  --text-base--line-height: 1.375rem;
+
+  --radius-xs: 3px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
 
   --shadow-sm: var(--shadow-sm);
   --shadow-float: var(--shadow-float);
@@ -144,7 +160,8 @@
     background: var(--paper);
     color: var(--ink);
     font-family: var(--font-sans);
-    font-feature-settings: "cv11", "ss01";
+    font-size: var(--text-base);
+    line-height: var(--text-base--line-height);
   }
 
   ::selection {

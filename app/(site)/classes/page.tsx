@@ -3,7 +3,8 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { PageTitle, SitePage } from "@/components/site/page";
-import { DataTable, EmptyState, NumTd, rowLinkClasses, TableSkeleton, Td, Th, Tr } from "@/components/ui/table";
+import { DataTable, EmptyState, NumTd, NumTh, rowLinkClasses, TableSkeleton, Td, Th, Tr } from "@/components/ui/table";
+import { FilterTable } from "@/components/ui/table-filter";
 import { classHref } from "@/lib/catalog/paths";
 import { listSchoolClasses } from "@/lib/catalog/queries";
 
@@ -34,16 +35,17 @@ async function Classes() {
   }
 
   return (
+    <FilterTable total={classes.length} noun={["class", "classes"]} placeholder="Filter classes">
     <DataTable minWidth={360}>
       <thead>
         <tr>
           <Th>Class</Th>
-          <Th className="text-right">Subjects</Th>
+          <NumTh className="w-24">Subjects</NumTh>
         </tr>
       </thead>
       <tbody>
         {classes.map((schoolClass) => (
-          <Tr key={schoolClass.id}>
+          <Tr key={schoolClass.id} data-search={schoolClass.name.toLowerCase()}>
             <Td>
               <Link href={classHref(schoolClass.slug)} className={rowLinkClasses}>
                 {schoolClass.name}
@@ -54,5 +56,6 @@ async function Classes() {
         ))}
       </tbody>
     </DataTable>
+    </FilterTable>
   );
 }

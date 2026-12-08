@@ -20,7 +20,7 @@ export function ErrorState({
 
   return (
     <div className="mx-auto w-full max-w-xl px-4 py-24 text-center sm:px-6">
-      <h1 className="text-2xl font-medium tracking-[-0.02em]">{title}</h1>
+      <h1 className="text-base font-semibold">{title}</h1>
       <p className="mt-3 text-ink-soft">
         Try again in a moment. If it keeps happening, the page may be
         temporarily unavailable.

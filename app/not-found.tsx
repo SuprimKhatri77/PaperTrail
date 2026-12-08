@@ -18,8 +18,8 @@ export default function NotFound() {
         <SitePage crumbs={[{ label: "Not found" }]} className="flex items-center justify-center">
           <div className="max-w-md py-16 text-center">
             <p className="font-mono text-xs text-ink-muted">404</p>
-            <h1 className="mt-2 text-xl font-semibold tracking-[-0.015em]">Page not found</h1>
-            <p className="mt-1.5 text-[13px] text-ink-muted">
+            <h1 className="mt-2 text-base font-semibold">Page not found</h1>
+            <p className="mt-1.5 text-sm text-ink-muted">
               The link may be old, or the paper was moved to another subject. Browse from the sidebar or search.
             </p>
             <ButtonLink href="/" variant="secondary" size="sm" className="mt-5">

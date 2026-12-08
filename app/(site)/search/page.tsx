@@ -3,10 +3,10 @@ import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { PageTitle, Section, SitePage } from "@/components/site/page";
+import { PageBody, PageTitle, Panel, SitePage } from "@/components/site/page";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { DataTable, EmptyState, NumTd, rowLinkClasses, TableSkeleton, Td, Th, Tr } from "@/components/ui/table";
+import { DataTable, EmptyState, NumTd, NumTh, rowLinkClasses, TableSkeleton, Td, Th, Tr } from "@/components/ui/table";
 import { searchCatalog } from "@/lib/catalog/search";
 import { toSearchHits } from "@/lib/catalog/search-results";
 
@@ -52,18 +52,17 @@ async function SearchContent({ searchParams }: { searchParams: PageProps<"/searc
       <PageTitle
         title="Search"
         description="Find a subject, past paper or note by name, course code or year."
-        className="mb-4"
       />
 
-      <form action="/search" role="search" className="flex gap-2">
+      <form action="/search" role="search" className="flex items-center gap-2 border-b border-line px-4 py-2">
         <label htmlFor="search-q" className="sr-only">
           Search papers and notes
         </label>
-        <div className="relative min-w-0 flex-1">
+        <div className="relative w-full max-w-md min-w-0">
           <MagnifyingGlass
-            size={15}
+            size={14}
             aria-hidden
-            className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink-muted"
+            className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-ink-faint"
           />
           <input
             id="search-q"
@@ -73,7 +72,7 @@ async function SearchContent({ searchParams }: { searchParams: PageProps<"/searc
             autoFocus={!q}
             autoComplete="off"
             placeholder="Subject, course code or year"
-            className="h-9 w-full rounded-md border border-line-strong bg-surface-raised pr-3 pl-9 text-[13px] text-ink shadow-sm transition-[border-color,box-shadow] duration-150 placeholder:text-ink-muted hover:border-ink/30 focus-visible:border-ink focus-visible:ring-3 focus-visible:ring-ink/10 focus-visible:outline-none"
+            className="h-8 w-full rounded-md border border-line-strong bg-paper pr-3 pl-8 font-mono text-xs text-ink transition-[border-color,box-shadow] duration-150 placeholder:text-ink-faint hover:border-ink/30 focus-visible:border-ink/40 focus-visible:ring-3 focus-visible:ring-ink/10 focus-visible:outline-none"
           />
         </div>
         <Button type="submit" variant="secondary">
@@ -82,12 +81,12 @@ async function SearchContent({ searchParams }: { searchParams: PageProps<"/searc
       </form>
 
       {hits && total > 0 ? (
-        <p className="mt-3 text-[13px] text-ink-muted" role="status">
+        <p className="sr-only" role="status">
           {total} {total === 1 ? "result" : "results"} for “{q}”
         </p>
       ) : null}
 
-      <div className="mt-6">
+      <div>
         {!hits ? (
           <EmptyState
             title="Search the catalog"
@@ -101,16 +100,16 @@ async function SearchContent({ searchParams }: { searchParams: PageProps<"/searc
             action={<Examples />}
           />
         ) : (
-          <>
+          <PageBody>
             {hits.subjects.length ? (
-              <Section title="Subjects">
+              <Panel title="Subjects" description={`${hits.subjects.length} ${hits.subjects.length === 1 ? "match" : "matches"}`}>
                 <DataTable minWidth={560}>
                   <thead>
                     <tr>
                       <Th>Subject</Th>
                       <Th className="hidden md:table-cell">Context</Th>
-                      <Th className="text-right">Papers</Th>
-                      <Th className="text-right">Notes</Th>
+                      <NumTh className="w-20">Papers</NumTh>
+                      <NumTh className="w-20">Notes</NumTh>
                     </tr>
                   </thead>
                   <tbody>
@@ -133,10 +132,10 @@ async function SearchContent({ searchParams }: { searchParams: PageProps<"/searc
                     ))}
                   </tbody>
                 </DataTable>
-              </Section>
+              </Panel>
             ) : null}
             {hits.resources.length ? (
-              <Section title="Papers and notes">
+              <Panel title="Papers and notes" description={`${hits.resources.length} ${hits.resources.length === 1 ? "match" : "matches"}`}>
                 <DataTable minWidth={560}>
                   <thead>
                     <tr>
@@ -165,9 +164,9 @@ async function SearchContent({ searchParams }: { searchParams: PageProps<"/searc
                     ))}
                   </tbody>
                 </DataTable>
-              </Section>
+              </Panel>
             ) : null}
-          </>
+          </PageBody>
         )}
       </div>
     </>

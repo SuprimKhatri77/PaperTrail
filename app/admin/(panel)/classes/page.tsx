@@ -46,7 +46,7 @@ async function ClassTable() {
   }
 
   return (
-    <DataTable>
+    <DataTable boxed>
       <thead>
         <tr>
           <Th>Name</Th>

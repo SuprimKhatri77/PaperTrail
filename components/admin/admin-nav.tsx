@@ -38,7 +38,7 @@ export function AdminNavLinks({
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   "flex h-8 items-center gap-2 rounded-md px-2 text-[13px] transition-colors duration-100",
-                  active ? "bg-sunken font-medium text-ink" : "text-ink-soft hover:bg-sunken hover:text-ink",
+                  active ? "bg-sidebar-accent font-medium text-ink" : "text-ink-soft hover:bg-sidebar-accent hover:text-ink",
                 )}
               >
                 <Icon size={16} weight={active ? "fill" : "regular"} className="shrink-0 text-ink-muted" aria-hidden />

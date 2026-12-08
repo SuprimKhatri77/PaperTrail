@@ -11,7 +11,7 @@ export const Tabs = TabsPrimitive.Root;
 export function TabsList({ className, ...props }: ComponentProps<typeof TabsPrimitive.List>) {
   return (
     <TabsPrimitive.List
-      className={cn("mb-4 flex gap-4 overflow-x-auto border-b border-line", className)}
+      className={cn("flex gap-5 overflow-x-auto border-b border-line px-4", className)}
       {...props}
     />
   );
@@ -21,8 +21,8 @@ export function Tab({ className, ...props }: ComponentProps<typeof TabsPrimitive
   return (
     <TabsPrimitive.Trigger
       className={cn(
-        "-mb-px inline-flex h-9 shrink-0 items-center gap-1.5 border-b-2 border-transparent px-0.5 text-[13px] text-ink-muted transition-colors",
-        "hover:text-ink data-[state=active]:border-ink data-[state=active]:font-medium data-[state=active]:text-ink",
+        "-mb-px inline-flex h-10 shrink-0 items-center gap-1.5 border-b-2 border-transparent px-0.5 text-sm text-ink-muted transition-colors",
+        "hover:text-ink data-[state=active]:border-primary data-[state=active]:font-medium data-[state=active]:text-ink",
         className,
       )}
       {...props}

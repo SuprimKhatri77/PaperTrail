@@ -45,7 +45,7 @@ async function ProgramDetail({ params }: { params: Promise<{ id: string }> }) {
         ]}
       />
       <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
-        <h1 className="text-xl font-semibold tracking-[-0.015em]">{program.name}</h1>
+        <h1 className="text-base font-semibold text-ink">{program.name}</h1>
         <DeleteProgram id={program.id} name={program.name} universityId={university.id} />
       </div>
 

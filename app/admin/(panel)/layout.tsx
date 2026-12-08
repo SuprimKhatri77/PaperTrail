@@ -3,6 +3,7 @@ import { Suspense } from "react";
 
 import { AdminAccount, AdminAccountSkeleton } from "@/components/admin/admin-account";
 import { AdminNav, AdminNavLinks } from "@/components/admin/admin-nav";
+import { AdminCrumbs, AdminCrumbsView } from "@/components/admin/admin-top-bar";
 import { MobileNav } from "@/components/admin/mobile-nav";
 import { Logo } from "@/components/logo";
 
@@ -15,7 +16,7 @@ export default function AdminPanelLayout({ children }: { children: React.ReactNo
   return (
     <div className="flex min-h-full flex-1">
       <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-line bg-sidebar px-3 pb-2.5 lg:flex">
-        <div className="flex h-12 items-center gap-2 px-1">
+        <div className="-mx-3 flex h-11 shrink-0 items-center gap-2 border-b border-line px-4">
           <Logo />
           <span className="rounded-xs border border-line px-1.5 py-0.5 font-mono text-[11px] text-ink-muted">
             admin
@@ -34,10 +35,14 @@ export default function AdminPanelLayout({ children }: { children: React.ReactNo
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-12 items-center gap-2 border-b border-line bg-paper/90 px-3 backdrop-blur-md lg:hidden">
-          <MobileNav />
-          <Logo />
-          <div className="ml-auto">
+        <header className="sticky top-0 z-30 flex h-11 shrink-0 items-center gap-2 border-b border-line bg-paper px-3 lg:px-4">
+          <div className="lg:hidden">
+            <MobileNav />
+          </div>
+          <Suspense fallback={<AdminCrumbsView pathname={null} />}>
+            <AdminCrumbs />
+          </Suspense>
+          <div className="ml-auto lg:hidden">
             <Suspense fallback={<span className="skeleton block size-8 rounded-full" />}>
               <AdminAccount compact />
             </Suspense>

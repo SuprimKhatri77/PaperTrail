@@ -44,7 +44,7 @@ async function ResourceDetail({ params }: { params: Promise<{ id: string }> }) {
       <div className="mb-8 flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="flex items-center gap-3">
-            <h1 className="text-xl font-semibold tracking-[-0.015em]">{resource.title}</h1>
+            <h1 className="text-base font-semibold text-ink">{resource.title}</h1>
             <StatusBadge status={resource.status} />
           </div>
           <p className="mt-1 text-[13px] text-ink-muted">{resourceContextLabel(resource.context)}</p>

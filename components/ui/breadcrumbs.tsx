@@ -23,7 +23,9 @@ export function Breadcrumbs({
       <ol
         className={cn(
           "flex min-w-0 items-center gap-1.5 text-[13px] text-ink-muted",
-          compact ? "flex-nowrap max-sm:[&>li:not(:nth-last-child(-n+2))]:hidden" : "flex-wrap",
+          compact
+            ? "flex-nowrap max-sm:[&>li:not(:nth-last-child(-n+2))]:hidden max-sm:[&>li:nth-last-child(2)>span[aria-hidden]]:hidden"
+            : "flex-wrap",
         )}
       >
         {items.map((item, index) => (

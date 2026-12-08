@@ -3,11 +3,11 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { JsonLd } from "@/components/site/json-ld";
-import { PageTitle, Section, SitePage } from "@/components/site/page";
+import { PageBody, PageTitle, Panel, SitePage } from "@/components/site/page";
 import { Badge } from "@/components/ui/badge";
 import { StatCard, StatCardSkeleton } from "@/components/ui/card";
 import { Kbd } from "@/components/ui/kbd";
-import { DataTable, EmptyState, NumTd, rowLinkClasses, TableSkeleton, Td, Th, Tr } from "@/components/ui/table";
+import { DataTable, EmptyState, NumTd, NumTh, rowLinkClasses, TableSkeleton, Td, Th, Tr } from "@/components/ui/table";
 import {
   classesHref,
   classHref,
@@ -45,11 +45,12 @@ export default function HomePage() {
         description="Past question papers and notes, by university course and school class."
       />
 
+      <PageBody>
       <Suspense fallback={<StatsSkeleton />}>
         <Stats />
       </Suspense>
 
-      <form action="/search" role="search" className="relative mt-4">
+      <form action="/search" role="search" className="relative">
         <label htmlFor="home-search" className="sr-only">
           Search papers and notes
         </label>
@@ -64,23 +65,22 @@ export default function HomePage() {
           type="search"
           placeholder="Search subjects, papers and notes"
           autoComplete="off"
-          className="h-9 w-full rounded-md border border-line-strong bg-surface-raised pr-14 pl-9 text-[13px] text-ink shadow-sm transition-[border-color,box-shadow] duration-150 placeholder:text-ink-muted hover:border-ink/30 focus-visible:border-ink focus-visible:ring-3 focus-visible:ring-ink/10 focus-visible:outline-none"
+          className="h-9 w-full rounded-md border border-line-strong bg-paper pr-14 pl-9 font-mono text-xs text-ink transition-[border-color,box-shadow] duration-150 placeholder:text-ink-faint hover:border-ink/30 focus-visible:border-ink/40 focus-visible:ring-3 focus-visible:ring-ink/10 focus-visible:outline-none"
         />
         <span aria-hidden className="pointer-events-none absolute top-1/2 right-2.5 hidden -translate-y-1/2 sm:block">
           <Kbd>⌘K</Kbd>
         </span>
       </form>
 
-      <Section title="Recently added" className="mt-8">
+      <Panel title="Recently added" description="The newest papers and notes">
         <Suspense fallback={<TableSkeleton rows={5} columns={4} />}>
           <Recent />
         </Suspense>
-      </Section>
+      </Panel>
 
-      <div className="mt-8 grid gap-8 lg:grid-cols-2">
-        <Section
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        <Panel
           title="Universities"
-          className=""
           actions={
             <Link href={universitiesHref} className={viewAllClasses}>
               View all<span className="sr-only"> universities</span>
@@ -90,10 +90,9 @@ export default function HomePage() {
           <Suspense fallback={<TableSkeleton rows={3} columns={2} />}>
             <Universities />
           </Suspense>
-        </Section>
-        <Section
+        </Panel>
+        <Panel
           title="School"
-          className=""
           actions={
             <Link href={classesHref} className={viewAllClasses}>
               View all<span className="sr-only"> school classes</span>
@@ -103,13 +102,14 @@ export default function HomePage() {
           <Suspense fallback={<TableSkeleton rows={3} columns={2} />}>
             <Classes />
           </Suspense>
-        </Section>
+        </Panel>
       </div>
+      </PageBody>
     </SitePage>
   );
 }
 
-const statsGrid = "grid grid-cols-2 gap-3 md:grid-cols-4";
+const statsGrid = "grid grid-cols-2 gap-4 md:grid-cols-4";
 
 async function Stats() {
   const stats = await getCatalogStats();
@@ -183,7 +183,7 @@ async function Classes() {
       <thead>
         <tr>
           <Th>Class</Th>
-          <Th className="text-right">Subjects</Th>
+          <NumTh className="w-24">Subjects</NumTh>
         </tr>
       </thead>
       <tbody>
@@ -221,7 +221,7 @@ async function Recent() {
           <Th>Title</Th>
           <Th className="hidden md:table-cell">Subject</Th>
           <Th>Kind</Th>
-          <Th className="text-right">Added</Th>
+          <NumTh className="w-32">Added</NumTh>
         </tr>
       </thead>
       <tbody>

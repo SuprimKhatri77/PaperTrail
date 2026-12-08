@@ -46,7 +46,7 @@ async function UniversityTable() {
   }
 
   return (
-    <DataTable>
+    <DataTable boxed>
       <thead>
         <tr>
           <Th>Name</Th>

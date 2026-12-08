@@ -85,7 +85,7 @@ async function ResourceTable({
           action={<ButtonLink href="/admin/resources/new">Upload</ButtonLink>}
         />
       ) : (
-        <DataTable>
+        <DataTable boxed>
           <thead>
             <tr>
               <Th>Title</Th>

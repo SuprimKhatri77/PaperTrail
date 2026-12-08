@@ -12,6 +12,7 @@ import { sendCounterBeacon } from "@/components/site/view-beacon";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import { DataTable, EmptyState, rowLinkClasses, Td, Th, Tr } from "@/components/ui/table";
+import { SearchField } from "@/components/ui/table-filter";
 import { Tab, TabCount, TabPanel, Tabs, TabsList } from "@/components/ui/tabs";
 
 export type ResourceRow = {
@@ -61,6 +62,7 @@ export function ResourceTable({
 }) {
   const [tab, setTab] = useState<TabKey>(papers.length > 0 || notes.length === 0 ? "papers" : "notes");
   const [peek, setPeek] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
   // True when the open panel added a history entry (so closing can go back).
   const pushed = useRef(false);
 
@@ -111,9 +113,17 @@ export function ResourceTable({
     setPeek(null);
   }
 
-  const list = tab === "papers" ? papers : notes;
-  const index = peek ? list.findIndex((row) => row.slug === peek) : -1;
-  const row = index >= 0 ? list[index] : null;
+  // The filter narrows the rows and what j/k steps through; a peeked row
+  // stays open even when the filter hides it.
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const matches = (item: ResourceRow) =>
+    words.every((word) => `${item.lead} ${item.label} ${item.title}`.toLowerCase().includes(word));
+  const shownPapers = words.length ? papers.filter(matches) : papers;
+  const shownNotes = words.length ? notes.filter(matches) : notes;
+  const all = tab === "papers" ? papers : notes;
+  const list = tab === "papers" ? shownPapers : shownNotes;
+  const row = peek ? (all.find((item) => item.slug === peek) ?? null) : null;
+  const index = row ? list.indexOf(row) : -1;
   const prev = index > 0 ? list[index - 1] : null;
   const next = index >= 0 && index < list.length - 1 ? list[index + 1] : null;
   const peekedId = row?.id;
@@ -161,18 +171,50 @@ export function ResourceTable({
           </Tab>
         </TabsList>
 
+        {all.length > 0 ? (
+          <div className="flex items-center gap-2 border-b border-line px-4 py-2">
+            <SearchField
+              value={query}
+              onChange={setQuery}
+              placeholder={tab === "papers" ? "Filter by year or exam" : "Filter by unit or title"}
+              label={tab === "papers" ? "Filter question papers" : "Filter notes"}
+            />
+            <p className="ml-auto hidden text-xs text-ink-muted sm:block">
+              Click a row to peek · <kbd className="font-mono">j</kbd>/<kbd className="font-mono">k</kbd> to step
+            </p>
+          </div>
+        ) : null}
+
         <TabPanel value="papers">
           {papers.length === 0 ? (
             <EmptyState title="No question papers yet" description="Papers for this subject will show up here." />
           ) : (
-            <Table rows={papers} leadLabel="Year" titleLabel="Exam" subjectName={subjectName} onOpen={open} />
+            <Table
+              rows={shownPapers}
+              total={papers.length}
+              noun={["paper", "papers"]}
+              leadLabel="Year"
+              titleLabel="Exam"
+              subjectName={subjectName}
+              onOpen={open}
+              peeked={row?.id}
+            />
           )}
         </TabPanel>
         <TabPanel value="notes">
           {notes.length === 0 ? (
             <EmptyState title="No notes yet" description="Notes for this subject will show up here." />
           ) : (
-            <Table rows={notes} leadLabel="Unit" titleLabel="Title" subjectName={subjectName} onOpen={open} />
+            <Table
+              rows={shownNotes}
+              total={notes.length}
+              noun={["note", "notes"]}
+              leadLabel="Unit"
+              titleLabel="Title"
+              subjectName={subjectName}
+              onOpen={open}
+              peeked={row?.id}
+            />
           )}
         </TabPanel>
       </Tabs>
@@ -247,19 +289,34 @@ export function ResourceTable({
 
 function Table({
   rows,
+  total,
+  noun,
   leadLabel,
   titleLabel,
   subjectName,
   onOpen,
+  peeked,
 }: {
   rows: ResourceRow[];
+  total: number;
+  noun: [string, string];
   leadLabel: string;
   titleLabel: string;
   subjectName: string;
   onOpen: (slug: string) => void;
+  /** The row open in the peek panel, shown as selected. */
+  peeked?: string;
 }) {
+  const [one, many] = noun;
   return (
-    <DataTable minWidth={480}>
+    <DataTable
+      minWidth={480}
+      footer={
+        <span className="tabular" role="status">
+          {rows.length === total ? `${total} ${total === 1 ? one : many}` : `${rows.length} of ${total} ${many}`}
+        </span>
+      }
+    >
       <thead>
         <tr>
           <Th className="w-24">{leadLabel}</Th>
@@ -272,10 +329,17 @@ function Table({
         </tr>
       </thead>
       <tbody>
+        {rows.length === 0 ? (
+          <tr>
+            <Td colSpan={5} className="h-24 text-center text-ink-muted">
+              No {many} match the filter
+            </Td>
+          </tr>
+        ) : null}
         {rows.map((row) => {
           const first = row.files[0];
           return (
-            <Tr key={row.id}>
+            <Tr key={row.id} className={row.id === peeked ? "bg-sunken" : undefined}>
               <Td className="tabular font-mono text-xs text-ink-soft">{row.lead}</Td>
               <Td>
                 <Link

@@ -38,7 +38,7 @@ async function UniversityDetail({ params }: { params: Promise<{ id: string }> })
     <>
       <Breadcrumbs items={[{ label: "Universities", href: "/admin/universities" }, { label: university.name }]} />
       <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
-        <h1 className="text-xl font-semibold tracking-[-0.015em]">{university.name}</h1>
+        <h1 className="text-base font-semibold text-ink">{university.name}</h1>
         <DeleteUniversity id={university.id} name={university.name} />
       </div>
 
@@ -58,7 +58,7 @@ async function UniversityDetail({ params }: { params: Promise<{ id: string }> })
             description="Add a program such as BCA, and choose whether its exams are semester-wise or yearly."
           />
         ) : (
-          <DataTable>
+          <DataTable boxed>
             <thead>
               <tr>
                 <Th>Program</Th>

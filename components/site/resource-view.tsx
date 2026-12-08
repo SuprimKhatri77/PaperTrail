@@ -3,7 +3,8 @@ import Link from "next/link";
 import { CopyLinkButton } from "@/components/site/copy-link-button";
 import { DownloadButton } from "@/components/site/download-button";
 import { downloadName } from "@/components/site/download-name";
-import { SitePage, SitePageSkeleton } from "@/components/site/page";
+import { PageBody, PageTitle, SitePage, SitePageSkeleton } from "@/components/site/page";
+import { Badge } from "@/components/ui/badge";
 import { filesSummary, formatDate, plural, subjectCrumbs } from "@/components/site/resource-meta";
 import { ResourceViewer } from "@/components/site/resource-viewer";
 import { ViewBeacon } from "@/components/site/view-beacon";
@@ -62,15 +63,20 @@ export async function ResourceView({ resource, path }: { resource: Resource; pat
       }
     >
       <ViewBeacon resourceId={resource.id} />
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
+      <PageTitle
+        title={resource.title}
+        description={resource.description}
+        meta={
+          <>
+            <Badge>{resourceKindLabel[resource.kind]}</Badge>
+            {resource.year ? <Badge mono>{resource.year}</Badge> : null}
+          </>
+        }
+      />
+      <PageBody>
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
         <div className="min-w-0 lg:min-h-[75vh]">
-          <h1 className="text-xl font-semibold tracking-[-0.015em] text-balance">{resource.title}</h1>
-          {resource.description ? (
-            <p className="mt-1 max-w-3xl text-[13px] leading-relaxed text-ink-muted">
-              {resource.description}
-            </p>
-          ) : null}
-          <div className="mt-4">
+          <div>
             <ResourceViewer
               files={files.map((file) => ({
                 id: file.id,
@@ -90,8 +96,8 @@ export async function ResourceView({ resource, path }: { resource: Resource; pat
 
         <aside className="space-y-4">
           <Card className="p-4">
-            <h2 className="mb-3 text-sm font-semibold">Details</h2>
-            <dl className="space-y-2 text-[13px]">
+            <h2 className="mb-3 text-sm font-medium">Details</h2>
+            <dl className="space-y-2 text-xs">
               {facts.map(([term, value]) => (
                 <div key={term} className="flex items-baseline justify-between gap-4">
                   <dt className="text-ink-muted">{term}</dt>
@@ -102,7 +108,7 @@ export async function ResourceView({ resource, path }: { resource: Resource; pat
           </Card>
 
           <Card className="p-4">
-            <h2 className="mb-2 text-sm font-semibold">More from {subject.name}</h2>
+            <h2 className="mb-2 text-sm font-medium">More from {subject.name}</h2>
             {others.length === 0 ? (
               <p className="text-[13px] text-ink-muted">Nothing else here yet.</p>
             ) : (
@@ -125,6 +131,7 @@ export async function ResourceView({ resource, path }: { resource: Resource; pat
           </Card>
         </aside>
       </div>
+      </PageBody>
     </SitePage>
   );
 }
@@ -132,10 +139,12 @@ export async function ResourceView({ resource, path }: { resource: Resource; pat
 export function ResourceViewSkeleton() {
   return (
     <SitePageSkeleton>
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
-        <span className="skeleton block h-[60vh] w-full rounded-md" />
-        <span className="skeleton block h-64 w-full rounded-md" />
-      </div>
+      <PageBody>
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
+          <span className="skeleton block h-[60vh] w-full rounded-lg" />
+          <span className="skeleton block h-64 w-full rounded-lg" />
+        </div>
+      </PageBody>
     </SitePageSkeleton>
   );
 }

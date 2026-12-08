@@ -37,7 +37,7 @@ async function ClassDetail({ params }: { params: Promise<{ id: string }> }) {
     <>
       <Breadcrumbs items={[{ label: "School classes", href: "/admin/classes" }, { label: schoolClass.name }]} />
       <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
-        <h1 className="text-xl font-semibold tracking-[-0.015em]">{schoolClass.name}</h1>
+        <h1 className="text-base font-semibold text-ink">{schoolClass.name}</h1>
         <DeleteClass id={schoolClass.id} name={schoolClass.name} />
       </div>
 
@@ -54,7 +54,7 @@ async function ClassDetail({ params }: { params: Promise<{ id: string }> }) {
         {schoolClass.subjects.length === 0 ? (
           <EmptyState title="No subjects yet" description="Add a subject such as Science, then upload its papers." />
         ) : (
-          <DataTable>
+          <DataTable boxed>
             <thead>
               <tr>
                 <Th>Subject</Th>
