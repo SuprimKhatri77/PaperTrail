@@ -267,7 +267,35 @@
 /* Sidebar collapsed on desktop: set before paint by the inline script in
    app/layout.tsx, toggled by the shell. */
 :root[data-sidebar="collapsed"] .app-sidebar {
-  display: none;
+  width: 0;
+  border-right-color: transparent;
+  /* Out of the tab order once hidden (visibility flips after the slide). */
+  visibility: hidden;
+}
+
+:root[data-sidebar="collapsed"] .app-sidebar-inner {
+  transform: translateX(-1.5rem);
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .app-sidebar {
+    transition:
+      width 280ms var(--ease-out),
+      border-color 280ms var(--ease-out),
+      visibility 0s;
+  }
+  :root[data-sidebar="collapsed"] .app-sidebar {
+    transition:
+      width 280ms var(--ease-out),
+      border-color 280ms var(--ease-out),
+      visibility 0s 280ms;
+  }
+  .app-sidebar-inner {
+    transition:
+      transform 280ms var(--ease-out),
+      opacity 200ms var(--ease-out);
+  }
 }
 
 @keyframes sheet-in {
@@ -278,5 +306,18 @@
   to {
     transform: translateX(0);
     opacity: 1;
+  }
+}
+
+/* Charts grow from their baseline on first paint (reduced motion: instant). */
+@keyframes grow-y {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes grow-x {
+  from {
+    transform: scaleX(0);
   }
 }

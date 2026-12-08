@@ -99,13 +99,13 @@ export function BarList({
         <span>{unit}</span>
       </div>
       <ul className="grid grid-cols-1 gap-1">
-        {items.map((item) => (
+        {items.map((item, index) => (
           <li key={item.key} className="flex items-center gap-3">
             <div className="relative h-7 min-w-0 flex-1 overflow-hidden">
               <span
                 aria-hidden
-                className="absolute inset-y-0 left-0 rounded-sm bg-chart-bar"
-                style={{ width: `${Math.max(2, (item.value / max) * 100)}%` }}
+                className="absolute inset-y-0 left-0 origin-left animate-[grow-x_800ms_var(--ease-out)_both] rounded-sm bg-chart-bar"
+                style={{ width: `${Math.max(2, (item.value / max) * 100)}%`, animationDelay: `${index * 50}ms` }}
               />
               <span className="relative flex h-full min-w-0 items-center gap-1.5 px-2 text-xs">
                 {item.href ? (
@@ -180,13 +180,13 @@ export function ColumnChart({
             ))}
           </div>
           <div className="relative flex items-end gap-[3px] sm:gap-1.5" style={{ height }}>
-            {data.map((datum) => {
+            {data.map((datum, index) => {
               const total = datum.values.reduce((sum, value) => sum + value, 0);
               return (
                 <div key={datum.key} className="group relative flex h-full min-w-0 flex-1 flex-col justify-end">
                   <div
-                    className="flex w-full flex-col-reverse overflow-hidden rounded-t-[3px] transition-opacity group-hover:opacity-80"
-                    style={{ height: `${(total / max) * 100}%` }}
+                    className="flex w-full origin-bottom animate-[grow-y_700ms_var(--ease-out)_both] flex-col-reverse overflow-hidden rounded-t-[3px] transition-opacity group-hover:opacity-80"
+                    style={{ height: `${(total / max) * 100}%`, animationDelay: `${index * 35}ms` }}
                   >
                     {datum.values.map((value, index) =>
                       value > 0 ? (
