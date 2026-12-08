@@ -6,6 +6,7 @@ import { Suspense } from "react";
 
 import { formatCompact } from "@/components/site/dashboard";
 import { PageTitle, SitePage, SitePageSkeleton, StatStrip } from "@/components/site/page";
+import { PlaceActivity, RailLinks, RailSection } from "@/components/site/rail";
 import { Badge } from "@/components/ui/badge";
 import { buttonClasses } from "@/components/ui/button";
 import { DataTable, EmptyState, NumTd, NumTh, rowLinkClasses, TableSkeleton, Td, Th, Tr } from "@/components/ui/table";
@@ -33,7 +34,7 @@ export default function UniversityPage({ params }: PageProps<"/u/[university]">)
   return (
     <Suspense
       fallback={
-        <SitePageSkeleton>
+        <SitePageSkeleton rail>
           <TableSkeleton rows={3} columns={7} />
         </SitePageSkeleton>
       }
@@ -55,6 +56,25 @@ async function UniversityDetail({ params }: { params: PageProps<"/u/[university]
   return (
     <SitePage
       crumbs={[{ label: "Universities", href: universitiesHref }, { label: university.name }]}
+      rail={
+        <>
+          {programCount > 0 ? (
+            <RailSection title="Programs">
+              <RailLinks
+                links={university.programs.map((program) => ({
+                  href: programHref(university.slug, program.slug),
+                  label: program.shortName ?? program.name,
+                  meta: countsOf(program.id).papers + countsOf(program.id).notes,
+                }))}
+              />
+            </RailSection>
+          ) : null}
+          <PlaceActivity
+            where={{ kind: "university", university: university.slug }}
+            place={university.shortName ?? university.name}
+          />
+        </>
+      }
       actions={
         university.website ? (
           <a

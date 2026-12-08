@@ -1,4 +1,5 @@
 import { PageTitle, SitePage, SitePageSkeleton } from "@/components/site/page";
+import { SubjectRail } from "@/components/site/rail";
 import {
   filesSummary,
   formatDate,
@@ -41,7 +42,7 @@ export function SubjectView({ subject, path }: { subject: SubjectData; path: Sub
   });
 
   return (
-    <SitePage crumbs={subjectCrumbs(subject, path, true)}>
+    <SitePage crumbs={subjectCrumbs(subject, path, true)} rail={<SubjectRail path={path} />}>
       <PageTitle
         title={subject.name}
         description={
@@ -86,7 +87,7 @@ function contextBadges(subject: SubjectData) {
 
 export function SubjectViewSkeleton() {
   return (
-    <SitePageSkeleton>
+    <SitePageSkeleton rail>
       <TableSkeleton rows={5} columns={4} />
     </SitePageSkeleton>
   );

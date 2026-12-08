@@ -5,6 +5,7 @@ import { Suspense } from "react";
 
 import { formatCompact } from "@/components/site/dashboard";
 import { PageTitle, SitePage, SitePageSkeleton, StatStrip } from "@/components/site/page";
+import { PlaceActivity, RailLinks, RailSection, termLinks } from "@/components/site/rail";
 import { GroupedSubjectTable, SubjectTableSkeleton } from "@/components/site/subject-list";
 import { Badge } from "@/components/ui/badge";
 import { subjectHref, termHref, universitiesHref, universityHref } from "@/lib/catalog/paths";
@@ -34,7 +35,7 @@ export default function ProgramPage({ params }: PageProps<"/u/[university]/[prog
   return (
     <Suspense
       fallback={
-        <SitePageSkeleton>
+        <SitePageSkeleton rail>
           <SubjectTableSkeleton rows={6} columns={3} />
         </SitePageSkeleton>
       }
@@ -77,6 +78,17 @@ async function ProgramDetail({
         { label: university.name, href: universityHref(university.slug) },
         { label: program.shortName ?? program.name },
       ]}
+      rail={
+        <>
+          <RailSection title={termSystem === "semester" ? "Semesters" : "Years"}>
+            <RailLinks links={termLinks(program)} />
+          </RailSection>
+          <PlaceActivity
+            where={{ kind: "program", university: university.slug, program: program.slug }}
+            place={program.shortName ?? program.name}
+          />
+        </>
+      }
     >
       <PageTitle
         title={program.name}

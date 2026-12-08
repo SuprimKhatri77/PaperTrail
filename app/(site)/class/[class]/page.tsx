@@ -4,6 +4,7 @@ import { Suspense } from "react";
 
 import { formatCompact } from "@/components/site/dashboard";
 import { PageTitle, SitePage, SitePageSkeleton, StatStrip } from "@/components/site/page";
+import { PlaceActivity } from "@/components/site/rail";
 import { SubjectTable, SubjectTableSkeleton } from "@/components/site/subject-list";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/table";
@@ -26,7 +27,7 @@ export default function ClassPage({ params }: PageProps<"/class/[class]">) {
   return (
     <Suspense
       fallback={
-        <SitePageSkeleton>
+        <SitePageSkeleton rail>
           <SubjectTableSkeleton />
         </SitePageSkeleton>
       }
@@ -45,7 +46,10 @@ async function ClassDetail({ params }: { params: PageProps<"/class/[class]">["pa
   const count = schoolClass.subjects.length;
 
   return (
-    <SitePage crumbs={[{ label: "School", href: classesHref }, { label: schoolClass.name }]}>
+    <SitePage
+      crumbs={[{ label: "School", href: classesHref }, { label: schoolClass.name }]}
+      rail={<PlaceActivity where={{ kind: "class", schoolClass: schoolClass.slug }} place={schoolClass.name} />}
+    >
       <PageTitle
         title={schoolClass.name}
         description={schoolClass.description}

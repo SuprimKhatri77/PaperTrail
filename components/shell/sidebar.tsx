@@ -1,40 +1,33 @@
-import Link from "next/link";
 import { Suspense } from "react";
 
-import { LogoMark } from "@/components/logo";
 import { SearchButton } from "@/components/site/command-palette";
-import { ThemeSwitcher } from "@/components/theme-switcher";
 import { listSchoolClasses, listUniversities } from "@/lib/catalog/queries";
-import { site } from "@/lib/site";
 import { CatalogTree, CatalogTreeView, SidebarLinks, SidebarLinksView } from "./catalog-tree";
 
-/** Sidebar content, shared by the desktop sidebar and the mobile drawer. */
+/**
+ * The left rail: page links and the catalog tree, shared by the desktop rail
+ * and the mobile drawer. The site navigation above it carries the logo and
+ * search on desktop, so the title row and search box show in the drawer only.
+ */
 export function SiteSidebar() {
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex h-11 shrink-0 items-center border-b border-line px-4">
-        <Link href="/" className="inline-flex items-center gap-2 rounded-sm text-sm font-semibold tracking-[-0.01em]">
-          <LogoMark className="h-[18px]" />
-          {site.name}
-        </Link>
+      <div className="flex h-12 shrink-0 items-center border-b border-lp-line px-4 pr-12 lg:hidden">
+        <span className="font-mono text-[11px] text-ink-muted">library</span>
       </div>
-      <div className="px-3 pt-3 pb-1">
+      <div className="px-3 pt-3 lg:hidden">
         <SearchButton className="w-full" />
       </div>
-      <nav aria-label="Main" className="min-h-0 flex-1 overflow-y-auto px-3 pt-2 pb-4">
+      <nav aria-label="Library" className="min-h-0 flex-1 overflow-y-auto px-3 pt-4 pb-6">
         <Suspense fallback={<SidebarLinksView pathname={null} />}>
           <SidebarLinks />
         </Suspense>
-        <div className="mt-5">
+        <div className="mt-6">
           <Suspense fallback={<TreeSkeleton />}>
             <Catalog />
           </Suspense>
         </div>
       </nav>
-      <div className="flex shrink-0 items-center justify-between border-t border-line px-3 py-2.5">
-        <span className="text-xs text-ink-muted">Theme</span>
-        <ThemeSwitcher />
-      </div>
     </div>
   );
 }

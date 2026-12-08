@@ -1,0 +1,80 @@
+import type { Route } from "next";
+import Link from "next/link";
+
+import { Frame, Mono } from "@/components/landing/frame";
+import { LogoMark } from "@/components/logo";
+import { ThemeSwitcher } from "@/components/theme-switcher";
+import { papersHref } from "@/lib/catalog/explore";
+import { classHref, universityHref } from "@/lib/catalog/paths";
+import { listSchoolClasses, listUniversities } from "@/lib/catalog/queries";
+import { site } from "@/lib/site";
+import { cn } from "@/lib/utils";
+
+/**
+ * The framed footer, after langfuse.com. It sits in the middle column, between
+ * the side rails, on the landing and on every public page.
+ */
+export async function SiteFooter({ className }: { className?: string }) {
+  const [universities, classes] = await Promise.all([listUniversities(), listSchoolClasses()]);
+  const columns: { title: string; links: { href: Route; label: string }[] }[] = [
+    {
+      title: "Browse",
+      links: [
+        { href: "/overview" as Route, label: "Overview" },
+        { href: papersHref, label: "Papers and notes" },
+        { href: "/universities" as Route, label: "Universities" },
+        { href: "/classes" as Route, label: "School classes" },
+        { href: "/search" as Route, label: "Search" },
+      ],
+    },
+    {
+      title: "Universities",
+      links: universities.map((university) => ({ href: universityHref(university.slug), label: university.name })),
+    },
+    {
+      title: "School",
+      links: classes.map((schoolClass) => ({ href: classHref(schoolClass.slug), label: schoolClass.name })),
+    },
+    {
+      title: "PaperTrail",
+      links: [
+        { href: "/#how" as Route, label: "How it works" },
+        { href: "/#why" as Route, label: "Why PaperTrail" },
+        { href: "/#faq" as Route, label: "FAQ" },
+      ],
+    },
+  ];
+  return (
+    <div className={cn("lp-hatch border-t border-lp-line px-4 pt-8 pb-10 sm:px-8", className)}>
+      <Frame as="footer" className="mx-auto max-w-[860px]">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-lp-line px-5 py-4">
+          <Link href="/" className="inline-flex items-center gap-2 text-[15px] font-semibold text-ink">
+            <LogoMark className="h-[19px]" />
+            {site.name}
+          </Link>
+          <span className="text-[13px] text-ink-muted">Past papers and notes, sorted.</span>
+        </div>
+        <nav aria-label="Footer" className="grid grid-cols-2 gap-8 px-5 py-6 sm:grid-cols-4">
+          {columns.map((column) => (
+            <div key={column.title} className="min-w-0">
+              <Mono className="text-[12px]">{column.title}</Mono>
+              <ul className="mt-3 grid gap-2.5">
+                {column.links.map((link) => (
+                  <li key={link.href}>
+                    <Link href={link.href} className="text-[14px] text-ink-soft transition-colors hover:text-ink">
+                      {link.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </nav>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-lp-line px-5 py-3">
+          <Mono className="text-[12px]">{site.name} · free past papers and notes</Mono>
+          <ThemeSwitcher />
+        </div>
+      </Frame>
+    </div>
+  );
+}

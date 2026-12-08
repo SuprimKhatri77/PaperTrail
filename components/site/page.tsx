@@ -6,40 +6,60 @@ import { cn } from "@/lib/utils";
 import { breadcrumbJsonLd, JsonLd } from "./json-ld";
 
 /*
- * Page layout inside the app shell, after Langfuse's page header:
+ * A public page inside the site shell (components/shell/app-shell.tsx), after
+ * langfuse.com's docs pages:
  *
- *   <SitePage crumbs={…} actions={…}>   44px top bar: sidebar toggle, breadcrumbs, actions
- *     <PageTitle title=… meta=… />      title band with a bottom border
- *     <FilterTable>…</FilterTable>      tables run edge to edge
- *     <PageBody>…panels…</PageBody>     or padded content (dashboards, viewers)
+ *   <SitePage crumbs={…} actions={…} rail={…}>   <main> in the middle column; the rail fills the right one
+ *     <PageTitle title=… meta=… />                 title band with a bottom border
+ *     <FilterTable>…</FilterTable>                 tables run edge to edge
+ *     <PageBody>…panels…</PageBody>                or padded content (dashboards, viewers)
  *   </SitePage>
  */
+
+/** Grid cells in the shell: the page's main column and its right rail (wide screens only). */
+export const mainCell = "flex min-w-0 flex-col bg-paper lg:col-start-2 lg:row-start-1";
+const railCell = "hidden w-60 border-l border-lp-line xl:col-start-3 xl:row-span-2 xl:row-start-1 xl:block";
 
 export function SitePage({
   crumbs,
   actions,
+  rail,
   className,
   children,
 }: {
   crumbs?: Crumb[];
   /** Small controls on the right of the top bar. */
   actions?: ReactNode;
+  /** The right rail: on this page, related links, most viewed (see components/site/rail.tsx). */
+  rail?: ReactNode;
   className?: string;
   children: ReactNode;
 }) {
   return (
     <>
-      <TopBar crumbs={crumbs} actions={actions} />
-      <div className={cn("flex w-full flex-1 flex-col", className)}>{children}</div>
+      <main className={mainCell}>
+        <TopBar crumbs={crumbs} actions={actions} />
+        <div className={cn("flex w-full flex-1 flex-col", className)}>{children}</div>
+      </main>
+      {rail ? <PageRail>{rail}</PageRail> : null}
     </>
+  );
+}
+
+function PageRail({ children }: { children: ReactNode }) {
+  return (
+    <aside aria-label="Related" className={railCell}>
+      <div className="sticky top-14 max-h-[calc(100dvh-3.5rem)] overflow-y-auto">{children}</div>
+    </aside>
   );
 }
 
 const chromeRow = "flex h-11 shrink-0 items-center border-b border-line";
 
+/** Breadcrumbs under the site navigation, sticking below it while the page scrolls. */
 export function TopBar({ crumbs, actions }: { crumbs?: Crumb[]; actions?: ReactNode }) {
   return (
-    <header className={cn(chromeRow, "sticky top-0 z-30 gap-2 bg-paper px-3")}>
+    <header className={cn(chromeRow, "sticky top-14 z-30 gap-2 bg-paper/90 px-3 backdrop-blur-md")}>
       <SidebarToggle />
       <span aria-hidden className="h-4 w-px shrink-0 bg-line" />
       {crumbs && crumbs.length > 0 ? (
@@ -55,7 +75,7 @@ export function TopBar({ crumbs, actions }: { crumbs?: Crumb[]; actions?: ReactN
   );
 }
 
-/** Title band under the top bar: title and badges on the left, actions on the right. */
+/** Title band under the top bar: badges, a large title and a lede, actions on the right. */
 export function PageTitle({
   title,
   description,
@@ -65,7 +85,7 @@ export function PageTitle({
 }: {
   title: ReactNode;
   description?: ReactNode;
-  /** Badges or facts beside the title. */
+  /** Badges or facts above the title. */
   meta?: ReactNode;
   actions?: ReactNode;
   className?: string;
@@ -73,16 +93,18 @@ export function PageTitle({
   return (
     <div
       className={cn(
-        "flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-line px-4 py-2.5",
+        "flex flex-wrap items-end justify-between gap-x-6 gap-y-3 border-b border-line px-4 pt-7 pb-5 sm:px-6",
         className,
       )}
     >
-      <div className="min-w-0">
-        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
-          <h1 className="text-base font-semibold text-ink">{title}</h1>
-          {meta ? <div className="flex flex-wrap items-center gap-1.5">{meta}</div> : null}
-        </div>
-        {description ? <p className="mt-0.5 max-w-3xl text-sm text-ink-muted">{description}</p> : null}
+      <div className="min-w-0 animate-[rise_380ms_var(--ease-out)]">
+        {meta ? <div className="mb-3 flex flex-wrap items-center gap-1.5">{meta}</div> : null}
+        <h1 className="text-[1.625rem] leading-[1.15] font-medium tracking-[-0.025em] text-ink sm:text-[2rem]">
+          {title}
+        </h1>
+        {description ? (
+          <p className="mt-2 max-w-2xl text-[15px] leading-relaxed text-ink-soft">{description}</p>
+        ) : null}
       </div>
       {actions ? <div className="flex shrink-0 flex-wrap items-center gap-1.5">{actions}</div> : null}
     </div>
@@ -143,20 +165,33 @@ export function Panel({
 }
 
 /** Loading state for a whole page: top bar and title band. Add table skeletons below. */
-export function SitePageSkeleton({ children }: { children?: ReactNode }) {
+export function SitePageSkeleton({ rail = false, children }: { rail?: boolean; children?: ReactNode }) {
   return (
     <>
-      <header className={cn(chromeRow, "sticky top-0 z-30 gap-2 bg-paper px-3")}>
-        <SidebarToggle />
-        <span aria-hidden className="h-4 w-px bg-line" />
-        <span className="skeleton ml-1 block h-3 w-48" aria-hidden />
-      </header>
-      <div className="flex w-full flex-1 flex-col" aria-hidden>
-        <div className="flex h-11 items-center border-b border-line px-4">
-          <span className="skeleton block h-4 w-48 max-w-full" />
+      <main className={mainCell} aria-busy>
+        <header className={cn(chromeRow, "sticky top-14 z-30 gap-2 bg-paper/90 px-3 backdrop-blur-md")}>
+          <SidebarToggle />
+          <span aria-hidden className="h-4 w-px bg-line" />
+          <span className="skeleton ml-1 block h-3 w-48" aria-hidden />
+        </header>
+        <div className="flex w-full flex-1 flex-col" aria-hidden>
+          <div className="border-b border-line px-4 pt-7 pb-5 sm:px-6">
+            <span className="skeleton block h-4 w-24" />
+            <span className="skeleton mt-4 block h-7 w-72 max-w-full" />
+          </div>
+          {children}
         </div>
-        {children}
-      </div>
+      </main>
+      {rail ? (
+        <PageRail>
+          <div className="grid gap-3 p-5" aria-hidden>
+            <span className="skeleton block h-3 w-24" />
+            {[0, 1, 2, 3, 4].map((row) => (
+              <span key={row} className="skeleton block h-3" style={{ width: `${90 - row * 10}%` }} />
+            ))}
+          </div>
+        </PageRail>
+      ) : null}
     </>
   );
 }

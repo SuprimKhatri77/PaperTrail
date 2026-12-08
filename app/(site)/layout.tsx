@@ -1,10 +1,13 @@
+import { SiteFooter } from "@/components/landing/site-footer";
+import { SiteNav } from "@/components/landing/site-nav";
 import { AppShell } from "@/components/shell/app-shell";
 import { SiteSidebar } from "@/components/shell/sidebar";
 
 export default function SiteLayout({ children }: LayoutProps<"/">) {
   return (
-    <AppShell sidebar={<SiteSidebar />}>
-      <main className="flex flex-1 flex-col">{children}</main>
+    <AppShell nav={<SiteNav />} sidebar={<SiteSidebar />} footer={<SiteFooter />}>
+      {children}
     </AppShell>
   );
 }
+

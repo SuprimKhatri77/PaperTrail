@@ -5,7 +5,6 @@ import type { ReactNode } from "react";
 
 import { Corners, Frame, Mark, Mono, Section, SectionHead } from "@/components/landing/frame";
 import { KeyLink, SearchKeyButton } from "@/components/landing/key-link";
-import { LandingNav } from "@/components/landing/landing-nav";
 import { OnThisPage } from "@/components/landing/on-this-page";
 import {
   BrowsePreview,
@@ -16,11 +15,12 @@ import {
   type PreviewRow,
   SearchPreview,
 } from "@/components/landing/previews";
+import { SiteFooter } from "@/components/landing/site-footer";
+import { SiteNav } from "@/components/landing/site-nav";
 import { ToolTabs } from "@/components/landing/tool-tabs";
-import { LogoMark } from "@/components/logo";
 import { formatCompact } from "@/components/site/dashboard";
 import { JsonLd } from "@/components/site/json-ld";
-import { ThemeSwitcher } from "@/components/theme-switcher";
+import { RailSection } from "@/components/site/rail";
 import { papersHref } from "@/lib/catalog/explore";
 import { classHref, programHref, resourceHref, subjectHref, subjectPathOf, universityHref } from "@/lib/catalog/paths";
 import {
@@ -274,25 +274,16 @@ export default async function LandingPage() {
         </span>
       </Link>
 
-      <LandingNav
-        universities={universityTotals.map(({ university, totals: place }) => ({
-          slug: university.slug,
-          name: university.name,
-          shortName: university.shortName,
-          items: place.papers + place.notes,
-          programs: university.programs.map((item) => ({ slug: item.slug, label: item.shortName ?? item.name })),
-        }))}
-        classes={classTotals.map(({ schoolClass, totals: place }) => ({
-          slug: schoolClass.slug,
-          name: schoolClass.name,
-          items: place.papers + place.notes,
-        }))}
-      />
+      <SiteNav />
 
-      <div className="mx-auto grid w-full max-w-[1440px] flex-1 lg:grid-cols-[minmax(0,1fr)_220px] xl:grid-cols-[250px_minmax(0,1fr)_220px]">
-        <aside aria-label="Library at a glance" className="hidden border-r border-lp-line xl:block">
+      <div className="mx-auto grid w-full max-w-[1440px] flex-1 grid-rows-[1fr_auto] lg:grid-cols-[minmax(0,1fr)_220px] xl:grid-cols-[250px_minmax(0,1fr)_220px]">
+        {/* The rails run to the bottom of the page; the footer sits between them, as on langfuse.com. */}
+        <aside
+          aria-label="Library at a glance"
+          className="hidden border-r border-lp-line xl:col-start-1 xl:row-span-2 xl:row-start-1 xl:block"
+        >
           <div className="sticky top-14 max-h-[calc(100dvh-3.5rem)] overflow-y-auto">
-            <RailBlock title="Library">
+            <RailSection title="Library">
               <dl className="grid gap-2">
                 {[
                   ["Question papers", totals.papers],
@@ -307,8 +298,8 @@ export default async function LandingPage() {
                   </div>
                 ))}
               </dl>
-            </RailBlock>
-            <RailBlock title="Most viewed" link={{ href: "/papers?sort=views" as Route, label: "View all" }}>
+            </RailSection>
+            <RailSection title="Most viewed" link={{ href: "/papers?sort=views" as Route, label: "View all" }}>
               <ul className="grid gap-3">
                 {dashboard.topViewed.slice(0, 4).map((row) => {
                   const path = subjectPathOf(row);
@@ -322,8 +313,8 @@ export default async function LandingPage() {
                   ) : null;
                 })}
               </ul>
-            </RailBlock>
-            <RailBlock title="Recently added" link={{ href: papersHref, label: "View all" }}>
+            </RailSection>
+            <RailSection title="Recently added" link={{ href: papersHref, label: "View all" }}>
               <ul className="grid gap-3">
                 {recent.map((row) => {
                   const path = subjectPathOf(row);
@@ -339,8 +330,8 @@ export default async function LandingPage() {
                   ) : null;
                 })}
               </ul>
-            </RailBlock>
-            <RailBlock title="Universities" link={{ href: "/universities" as Route, label: "View all" }}>
+            </RailSection>
+            <RailSection title="Universities" link={{ href: "/universities" as Route, label: "View all" }}>
               <ul className="grid gap-1.5">
                 {universityTotals.map(({ university, totals: place }) => (
                   <li key={university.id} className="flex items-baseline justify-between gap-2 text-[13px]">
@@ -351,11 +342,11 @@ export default async function LandingPage() {
                   </li>
                 ))}
               </ul>
-            </RailBlock>
+            </RailSection>
           </div>
         </aside>
 
-        <main className="lp-hatch min-w-0 lg:border-r lg:border-lp-line">
+        <main className="lp-hatch min-w-0 lg:col-start-1 lg:row-start-1 xl:col-start-2">
           <div className="mx-auto max-w-[860px] px-4 sm:px-8">
             {/* Hero */}
             <section id="top" aria-labelledby="top-title" className="scroll-mt-24 pt-10 sm:pt-14">
@@ -637,34 +628,15 @@ export default async function LandingPage() {
           </div>
         </main>
 
-        <aside className="hidden lg:block">
+        <SiteFooter className="min-w-0 lg:col-start-1 lg:row-start-2 xl:col-start-2" />
+
+        <aside className="hidden border-l border-lp-line lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:block xl:col-start-3">
           <div className="sticky top-14 p-5 pt-10">
             <OnThisPage sections={sections} />
           </div>
         </aside>
       </div>
-
-      <Footer
-        universities={universities.map((university) => ({ href: universityHref(university.slug), label: university.name }))}
-        classes={classes.map((schoolClass) => ({ href: classHref(schoolClass.slug), label: schoolClass.name }))}
-      />
     </>
-  );
-}
-
-function RailBlock({ title, link, children }: { title: string; link?: { href: Route; label: string }; children: ReactNode }) {
-  return (
-    <section className="border-b border-lp-line px-4 py-4">
-      <div className="mb-3 flex items-baseline justify-between">
-        <h2 className="text-[13px] font-medium text-ink">{title}</h2>
-        {link ? (
-          <Link href={link.href} className="font-mono text-[11px] text-ink-muted underline underline-offset-2 hover:text-ink">
-            {link.label}
-          </Link>
-        ) : null}
-      </div>
-      {children}
-    </section>
   );
 }
 
@@ -800,66 +772,6 @@ function faq(universities: string[], classes: string[]): [string, ReactNode][] {
       "Yes. The whole site works on small screens, papers open in the built-in viewer, and pages are light enough for mobile data.",
     ],
   ];
-}
-
-function Footer({ universities, classes }: { universities: { href: Route; label: string }[]; classes: { href: Route; label: string }[] }) {
-  const columns: { title: string; links: { href: Route; label: string }[] }[] = [
-    {
-      title: "Browse",
-      links: [
-        { href: "/overview" as Route, label: "Overview" },
-        { href: papersHref, label: "Papers and notes" },
-        { href: "/universities" as Route, label: "Universities" },
-        { href: "/classes" as Route, label: "School classes" },
-        { href: "/search" as Route, label: "Search" },
-      ],
-    },
-    { title: "Universities", links: universities },
-    { title: "School", links: classes },
-    {
-      title: "PaperTrail",
-      links: [
-        { href: "/#how" as Route, label: "How it works" },
-        { href: "/#why" as Route, label: "Why PaperTrail" },
-        { href: "/#faq" as Route, label: "FAQ" },
-      ],
-    },
-  ];
-  return (
-    <div className="mx-auto w-full max-w-[1100px] px-4 pt-6 pb-10 sm:px-8">
-      <Frame as="footer">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-lp-line px-5 py-4">
-          <Link href="/" className="inline-flex items-center gap-2 text-[15px] font-semibold text-ink">
-            <LogoMark className="h-[19px]" />
-            PaperTrail
-          </Link>
-          <span className="flex items-center gap-3 text-[13px] text-ink-muted">
-            Past papers and notes, sorted.
-          </span>
-        </div>
-        <nav aria-label="Footer" className="grid grid-cols-2 gap-8 px-5 py-6 sm:grid-cols-4">
-          {columns.map((column) => (
-            <div key={column.title}>
-              <Mono className="text-[12px]">{column.title}</Mono>
-              <ul className="mt-3 grid gap-2.5">
-                {column.links.map((link) => (
-                  <li key={link.href}>
-                    <Link href={link.href} className="text-[14px] text-ink-soft transition-colors hover:text-ink">
-                      {link.label}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </nav>
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-lp-line px-5 py-3">
-          <Mono className="text-[12px]">{site.name} · free past papers and notes</Mono>
-          <ThemeSwitcher />
-        </div>
-      </Frame>
-    </div>
-  );
 }
 
 function EmptyPreview() {
