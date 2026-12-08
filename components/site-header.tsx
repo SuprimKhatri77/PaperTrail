@@ -1,9 +1,7 @@
-import { MagnifyingGlass } from "@phosphor-icons/react/ssr";
-import type { Route } from "next";
 import Link from "next/link";
 
 import { Logo } from "@/components/logo";
-import { Kbd } from "@/components/ui/kbd";
+import { SearchButton } from "@/components/site/command-palette";
 import { classesHref, universitiesHref } from "@/lib/catalog/paths";
 
 const links = [
@@ -27,15 +25,7 @@ export function SiteHeader() {
             </Link>
           ))}
         </nav>
-        <Link
-          href={"/search" as Route}
-          aria-label="Search papers and notes"
-          className="ml-auto inline-flex h-8 items-center gap-2 rounded-md border border-line bg-surface px-2 text-sm text-ink-muted transition-colors hover:border-line-strong hover:text-ink sm:w-56 sm:px-2.5"
-        >
-          <MagnifyingGlass size={15} aria-hidden />
-          <span className="hidden sm:inline">Search</span>
-          <Kbd className="ml-auto hidden sm:inline-flex">⌘K</Kbd>
-        </Link>
+        <SearchButton />
       </div>
     </header>
   );
