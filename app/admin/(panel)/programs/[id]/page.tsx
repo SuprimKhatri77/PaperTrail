@@ -5,7 +5,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { Breadcrumbs } from "@/components/ui/breadcrumbs";
+import { SetAdminCrumbs } from "@/components/admin/admin-top-bar";
 import { AdminPage, PageHeaderSkeleton } from "@/components/admin/page-header";
 import { ButtonLink } from "@/components/ui/button";
 import { getProgramForAdmin } from "@/lib/admin/queries";
@@ -37,7 +37,7 @@ async function ProgramDetail({ params }: { params: Promise<{ id: string }> }) {
 
   return (
     <>
-      <Breadcrumbs
+      <SetAdminCrumbs
         items={[
           { label: "Universities", href: "/admin/universities" },
           { label: university.name, href: `/admin/universities/${university.id}` },

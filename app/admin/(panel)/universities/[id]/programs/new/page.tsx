@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { Breadcrumbs } from "@/components/ui/breadcrumbs";
+import { SetAdminCrumbs } from "@/components/admin/admin-top-bar";
 import { AdminPage, PageHeader, PageHeaderSkeleton } from "@/components/admin/page-header";
 import { getUniversityForAdmin } from "@/lib/admin/queries";
 import { requireAdmin } from "@/lib/auth/session";
@@ -29,7 +29,7 @@ async function NewProgram({ params }: { params: Promise<{ id: string }> }) {
 
   return (
     <>
-      <Breadcrumbs
+      <SetAdminCrumbs
         items={[
           { label: "Universities", href: "/admin/universities" },
           { label: university.name, href: `/admin/universities/${university.id}` },
