@@ -10,6 +10,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { ClassGrid, ClassGridSkeleton } from "@/components/site/class-grid";
+import { JsonLd } from "@/components/site/json-ld";
 import {
   UniversityGrid,
   UniversityGridSkeleton,
@@ -31,6 +32,7 @@ import {
   listUniversities,
 } from "@/lib/catalog/queries";
 import { termLabel } from "@/lib/catalog/terms";
+import { absoluteUrl } from "@/lib/site";
 
 const trail = ["Pokhara University", "BCA", "Semester 1", "Microprocessor"];
 
@@ -41,9 +43,23 @@ const papers = [
   { year: 2023, label: "Spring back", pages: 3 },
 ];
 
+// Lets search engines offer a search box for the site in results.
+const websiteJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  name: "PaperTrail",
+  url: absoluteUrl("/"),
+  potentialAction: {
+    "@type": "SearchAction",
+    target: `${absoluteUrl("/search")}?q={search_term_string}`,
+    "query-input": "required name=search_term_string",
+  },
+};
+
 export default function HomePage() {
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6 md:py-24">
+      <JsonLd data={websiteJsonLd} />
       <div className="grid gap-14 lg:grid-cols-[1.05fr_1fr] lg:items-center lg:gap-16">
         <section className="animate-rise">
           <h1 className="text-[40px] leading-[1.05] font-medium tracking-[-0.03em] text-ink sm:text-[56px]">
@@ -66,7 +82,7 @@ export default function HomePage() {
               id="home-search"
               name="q"
               type="search"
-              placeholder="Search a subject, course or year"
+              placeholder="Subject, course or year"
               autoComplete="off"
               className="h-11 min-w-0 flex-1"
             />
@@ -203,17 +219,17 @@ function EmptyNote({ children }: { children: ReactNode }) {
 async function Stats() {
   const stats = await getCatalogStats();
   const items = [
-    ["papers", stats.papers],
-    ["notes", stats.notes],
-    ["subjects", stats.subjects],
-    ["universities", stats.universities],
+    ["paper", "papers", stats.papers],
+    ["note", "notes", stats.notes],
+    ["subject", "subjects", stats.subjects],
+    ["university", "universities", stats.universities],
   ] as const;
   return (
     <p className="mt-6 flex flex-wrap gap-x-5 gap-y-1 text-sm text-ink-muted">
-      {items.map(([label, value]) => (
-        <span key={label}>
+      {items.map(([one, many, value]) => (
+        <span key={many}>
           <span className="font-mono tabular text-ink-soft">{value}</span>{" "}
-          {label}
+          {value === 1 ? one : many}
         </span>
       ))}
     </p>
