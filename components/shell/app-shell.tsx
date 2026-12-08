@@ -19,9 +19,10 @@ export function AppShell({ sidebar, children }: { sidebar: ReactNode; children: 
         <div className="flex min-h-dvh">
           <aside
             aria-label="Sidebar"
-            className="app-sidebar sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-line bg-sidebar lg:flex"
+            className="app-sidebar sticky top-0 hidden h-dvh w-60 shrink-0 overflow-hidden border-r border-line bg-sidebar lg:block"
           >
-            {sidebar}
+            {/* Fixed width inside, so the content slides out instead of reflowing while the width animates. */}
+            <div className="app-sidebar-inner flex h-full w-60 flex-col">{sidebar}</div>
           </aside>
           <SidebarDrawer>{sidebar}</SidebarDrawer>
           <div className="flex min-w-0 flex-1 flex-col">{children}</div>

@@ -89,6 +89,26 @@ export function PageTitle({
   );
 }
 
+/**
+ * Key numbers in a band under the title (Langfuse's detail-page summary):
+ * cells split by hairlines. Scrolls sideways on narrow screens.
+ */
+export function StatStrip({ items }: { items: { label: string; value: ReactNode; hint?: ReactNode }[] }) {
+  return (
+    <dl className="flex overflow-x-auto border-b border-line">
+      {items.map((item) => (
+        <div key={item.label} className="min-w-28 shrink-0 border-r border-line px-4 py-2.5 last:border-r-0 sm:min-w-36">
+          <dt className="text-xs text-ink-muted">{item.label}</dt>
+          <dd className="tabular mt-0.5 flex items-baseline gap-1.5 text-base font-semibold text-ink">
+            {item.value}
+            {item.hint ? <span className="text-xs font-normal text-ink-muted">{item.hint}</span> : null}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 /** Padded page content, for dashboards and viewers (tables go straight into the page). */
 export function PageBody({ className, children }: { className?: string; children: ReactNode }) {
   return <div className={cn("flex flex-1 flex-col gap-4 p-4", className)}>{children}</div>;

@@ -2,12 +2,13 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { PageTitle, SitePage, SitePageSkeleton } from "@/components/site/page";
+import { formatCompact } from "@/components/site/dashboard";
+import { PageTitle, SitePage, SitePageSkeleton, StatStrip } from "@/components/site/page";
 import { SubjectTable, SubjectTableSkeleton } from "@/components/site/subject-list";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/table";
 import { classesHref, subjectHref } from "@/lib/catalog/paths";
-import { getSchoolClass } from "@/lib/catalog/queries";
+import { getCatalogCounts, getSchoolClass, noCounts } from "@/lib/catalog/queries";
 
 export async function generateMetadata({
   params,
@@ -37,9 +38,10 @@ export default function ClassPage({ params }: PageProps<"/class/[class]">) {
 
 async function ClassDetail({ params }: { params: PageProps<"/class/[class]">["params"] }) {
   const { class: slug } = await params;
-  const schoolClass = await getSchoolClass(slug);
+  const [schoolClass, counts] = await Promise.all([getSchoolClass(slug), getCatalogCounts()]);
   if (!schoolClass) notFound();
 
+  const totals = counts.classes[schoolClass.id] ?? noCounts;
   const count = schoolClass.subjects.length;
 
   return (
@@ -52,6 +54,14 @@ async function ClassDetail({ params }: { params: PageProps<"/class/[class]">["pa
             {count} {count === 1 ? "subject" : "subjects"}
           </Badge>
         }
+      />
+      <StatStrip
+        items={[
+          { label: "Subjects", value: count },
+          { label: "Question papers", value: formatCompact(totals.papers) },
+          { label: "Notes", value: formatCompact(totals.notes) },
+          { label: "Views", value: formatCompact(totals.views) },
+        ]}
       />
       <SubjectTable
         subjects={schoolClass.subjects}

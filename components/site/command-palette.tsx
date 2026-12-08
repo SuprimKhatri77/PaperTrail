@@ -20,7 +20,7 @@ const pages = [
   { href: "/papers", label: "Papers and notes", Icon: Files },
   { href: "/universities", label: "Universities", Icon: Buildings },
   { href: "/classes", label: "School classes", Icon: GraduationCap },
-  { href: "/", label: "Overview", Icon: House },
+  { href: "/overview", label: "Overview", Icon: House },
 ];
 
 async function fetchHits(q: string, signal: AbortSignal): Promise<SearchHits> {
@@ -88,6 +88,11 @@ export function PaletteProvider({ children }: { children: ReactNode }) {
       {open ? <Palette open={open} onOpenChange={setOpen} /> : null}
     </PaletteContext.Provider>
   );
+}
+
+/** Opens the palette from anywhere inside a PaletteProvider (null outside one). */
+export function useOpenPalette() {
+  return useContext(PaletteContext);
 }
 
 /**

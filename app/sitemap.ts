@@ -26,6 +26,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   return [
     url("/"),
+    url("/overview"),
     url(universitiesHref),
     url(classesHref),
     url(papersHref),

@@ -3,11 +3,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { PageTitle, SitePage, SitePageSkeleton } from "@/components/site/page";
+import { formatCompact } from "@/components/site/dashboard";
+import { PageTitle, SitePage, SitePageSkeleton, StatStrip } from "@/components/site/page";
 import { GroupedSubjectTable, SubjectTableSkeleton } from "@/components/site/subject-list";
 import { Badge } from "@/components/ui/badge";
 import { subjectHref, termHref, universitiesHref, universityHref } from "@/lib/catalog/paths";
-import { getProgram } from "@/lib/catalog/queries";
+import { getCatalogCounts, getProgram, noCounts } from "@/lib/catalog/queries";
 import {
   programLevelLabel,
   termLabel,
@@ -49,10 +50,12 @@ async function ProgramDetail({
   params: PageProps<"/u/[university]/[program]">["params"];
 }) {
   const { university: universitySlug, program: programSlug } = await params;
-  const program = await getProgram(universitySlug, programSlug);
+  const [program, counts] = await Promise.all([getProgram(universitySlug, programSlug), getCatalogCounts()]);
   if (!program) notFound();
 
   const { university, termSystem } = program;
+  const totals = counts.programs[program.id] ?? noCounts;
+  const termsWithSubjects = new Set(program.subjects.map((subject) => subject.term)).size;
 
   const groups = termNumbers(program.termCount).map((term) => ({
     key: term,
@@ -87,6 +90,19 @@ async function ProgramDetail({
             </Badge>
           </>
         }
+      />
+      <StatStrip
+        items={[
+          { label: "Subjects", value: totals.subjects },
+          { label: "Question papers", value: formatCompact(totals.papers) },
+          { label: "Notes", value: formatCompact(totals.notes) },
+          { label: "Views", value: formatCompact(totals.views) },
+          {
+            label: termSystem === "semester" ? "Semesters covered" : "Years covered",
+            value: termsWithSubjects,
+            hint: `of ${program.termCount}`,
+          },
+        ]}
       />
 
       <GroupedSubjectTable

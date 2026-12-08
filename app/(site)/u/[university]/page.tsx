@@ -4,13 +4,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { PageTitle, SitePage, SitePageSkeleton } from "@/components/site/page";
+import { formatCompact } from "@/components/site/dashboard";
+import { PageTitle, SitePage, SitePageSkeleton, StatStrip } from "@/components/site/page";
 import { Badge } from "@/components/ui/badge";
 import { buttonClasses } from "@/components/ui/button";
 import { DataTable, EmptyState, NumTd, NumTh, rowLinkClasses, TableSkeleton, Td, Th, Tr } from "@/components/ui/table";
 import { FilterTable } from "@/components/ui/table-filter";
 import { programHref, universitiesHref } from "@/lib/catalog/paths";
-import { getUniversity } from "@/lib/catalog/queries";
+import { getCatalogCounts, getUniversity, noCounts, sumCounts } from "@/lib/catalog/queries";
 import { programLevelLabel, termSystemLabel } from "@/lib/catalog/terms";
 
 export async function generateMetadata({
@@ -33,7 +34,7 @@ export default function UniversityPage({ params }: PageProps<"/u/[university]">)
     <Suspense
       fallback={
         <SitePageSkeleton>
-          <TableSkeleton rows={3} columns={4} />
+          <TableSkeleton rows={3} columns={7} />
         </SitePageSkeleton>
       }
     >
@@ -44,9 +45,11 @@ export default function UniversityPage({ params }: PageProps<"/u/[university]">)
 
 async function UniversityDetail({ params }: { params: PageProps<"/u/[university]">["params"] }) {
   const { university: slug } = await params;
-  const university = await getUniversity(slug);
+  const [university, counts] = await Promise.all([getUniversity(slug), getCatalogCounts()]);
   if (!university) notFound();
 
+  const countsOf = (id: string) => counts.programs[id] ?? noCounts;
+  const totals = sumCounts(university.programs.map((program) => counts.programs[program.id]));
   const programCount = university.programs.length;
 
   return (
@@ -80,18 +83,30 @@ async function UniversityDetail({ params }: { params: PageProps<"/u/[university]
           </>
         }
       />
+      <StatStrip
+        items={[
+          { label: "Programs", value: programCount },
+          { label: "Subjects", value: totals.subjects },
+          { label: "Question papers", value: formatCompact(totals.papers) },
+          { label: "Notes", value: formatCompact(totals.notes) },
+          { label: "Views", value: formatCompact(totals.views) },
+        ]}
+      />
 
       {programCount === 0 ? (
         <EmptyState title="No programs yet" description="No programs have been added for this university yet." />
       ) : (
         <FilterTable total={programCount} noun={["program", "programs"]} placeholder="Filter by program name">
-        <DataTable minWidth={520}>
+        <DataTable minWidth={760}>
           <thead>
             <tr>
               <Th>Program</Th>
-              <Th>Level</Th>
-              <Th>System</Th>
-              <NumTh className="w-24">Terms</NumTh>
+              <Th className="w-28">Level</Th>
+              <Th className="w-32">System</Th>
+              <NumTh className="w-20">Terms</NumTh>
+              <NumTh className="w-24">Subjects</NumTh>
+              <NumTh className="w-24">Papers</NumTh>
+              <NumTh className="w-24">Notes</NumTh>
             </tr>
           </thead>
           <tbody>
@@ -106,6 +121,9 @@ async function UniversityDetail({ params }: { params: PageProps<"/u/[university]
                 <Td className="text-ink-muted">{programLevelLabel[program.level]}</Td>
                 <Td className="text-ink-muted">{termSystemLabel(program.termSystem)}</Td>
                 <NumTd>{program.termCount}</NumTd>
+                <NumTd>{countsOf(program.id).subjects}</NumTd>
+                <NumTd>{countsOf(program.id).papers}</NumTd>
+                <NumTd>{countsOf(program.id).notes}</NumTd>
               </Tr>
             ))}
           </tbody>

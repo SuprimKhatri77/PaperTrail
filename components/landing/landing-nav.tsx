@@ -1,0 +1,327 @@
+"use client";
+
+import {
+  ArrowRight,
+  Buildings,
+  CaretDown,
+  ChartBar,
+  Files,
+  GraduationCap,
+  List,
+  MagnifyingGlass,
+  X,
+} from "@phosphor-icons/react";
+import type { Route } from "next";
+import Link from "next/link";
+import { Dialog, NavigationMenu } from "radix-ui";
+import { useState, type ReactNode } from "react";
+
+import { LogoMark } from "@/components/logo";
+import { SearchKeyButton, KeyLink } from "@/components/landing/key-link";
+import { cn } from "@/lib/utils";
+
+export type NavUniversity = {
+  slug: string;
+  name: string;
+  shortName: string | null;
+  items: number;
+  programs: { slug: string; label: string }[];
+};
+export type NavClass = { slug: string; name: string; items: number };
+
+const browse = [
+  { href: "/overview", label: "Overview", text: "What is in the library, in charts", Icon: ChartBar },
+  { href: "/papers", label: "Papers and notes", text: "Every item in one filterable table", Icon: Files },
+  { href: "/universities", label: "Universities", text: "Courses, semesters and subjects", Icon: Buildings },
+  { href: "/classes", label: "School classes", text: "Board papers by class and subject", Icon: GraduationCap },
+  { href: "/search", label: "Search", text: "Subjects, codes, years and exams", Icon: MagnifyingGlass },
+] as const;
+
+const triggerClasses =
+  "group inline-flex h-8 items-center gap-1 px-2.5 text-[13px] text-ink-soft transition-colors hover:text-ink " +
+  "data-[state=open]:text-ink focus-visible:outline-2 focus-visible:outline-accent";
+
+const contentClasses =
+  "absolute top-0 left-0 w-full sm:w-auto " +
+  "data-[motion=from-start]:animate-[nav-from-start_220ms_var(--ease-out)] data-[motion=from-end]:animate-[nav-from-end_220ms_var(--ease-out)] " +
+  "data-[motion=to-start]:animate-[nav-to-start_220ms_var(--ease-out)] data-[motion=to-end]:animate-[nav-to-end_220ms_var(--ease-out)]";
+
+function Trigger({ children }: { children: ReactNode }) {
+  return (
+    <NavigationMenu.Trigger className={triggerClasses}>
+      {children}
+      <CaretDown
+        size={11}
+        aria-hidden
+        className="transition-transform duration-200 ease-out group-data-[state=open]:-rotate-180"
+      />
+    </NavigationMenu.Trigger>
+  );
+}
+
+function MenuLink({ href, className, children }: { href: string; className?: string; children: ReactNode }) {
+  return (
+    <NavigationMenu.Link asChild>
+      <Link href={href as Route} className={className}>
+        {children}
+      </Link>
+    </NavigationMenu.Link>
+  );
+}
+
+/** "Learn more →" in mono, with the arrow nudging on hover. */
+function More({ children = "Learn more" }: { children?: ReactNode }) {
+  return (
+    <span className="mt-3 inline-flex items-center gap-1 font-mono text-[11px] text-ink-muted transition-colors group-hover:text-ink">
+      {children}
+      <ArrowRight size={11} aria-hidden className="transition-transform duration-200 group-hover:translate-x-0.5" />
+    </span>
+  );
+}
+
+export function LandingNav({ universities, classes }: { universities: NavUniversity[]; classes: NavClass[] }) {
+  return (
+    <header className="sticky top-0 z-40 border-b border-lp-line bg-lp-bg/85 backdrop-blur-md supports-[backdrop-filter]:bg-lp-bg/70">
+      <div className="mx-auto flex h-14 max-w-[1440px] items-center gap-3 px-4 sm:px-6">
+        <Link href="/" className="inline-flex shrink-0 items-center gap-2 text-[15px] font-semibold tracking-[-0.01em] text-ink">
+          <LogoMark className="h-[19px]" />
+          PaperTrail
+        </Link>
+        <span className="hidden border border-lp-line bg-lp-panel px-2 py-0.5 font-mono text-[11px] text-ink-muted md:inline">
+          free · no sign-up
+        </span>
+
+        <NavigationMenu.Root delayDuration={60} className="relative mx-auto hidden lg:block" aria-label="Main">
+          <NavigationMenu.List className="flex items-center">
+            <NavigationMenu.Item>
+              <Trigger>Browse</Trigger>
+              <NavigationMenu.Content className={contentClasses}>
+                <div className="grid w-[680px] grid-cols-[220px_1fr]">
+                  <ul className="border-r border-lp-line p-2">
+                    {browse.map(({ href, label, Icon }) => (
+                      <li key={href}>
+                        <MenuLink
+                          href={href}
+                          className="flex items-center gap-2.5 px-2.5 py-2 text-[13px] text-ink-soft transition-colors hover:bg-lp-bg hover:text-ink"
+                        >
+                          <Icon size={15} aria-hidden className="text-ink-muted" />
+                          {label}
+                        </MenuLink>
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="grid grid-rows-2">
+                    <MenuLink href="/papers" className="group relative block border-b border-lp-line p-4 transition-colors hover:bg-lp-bg">
+                      <p className="text-[13px] font-medium text-ink">Papers explorer</p>
+                      <p className="mt-1 max-w-[230px] text-xs leading-relaxed text-ink-muted">
+                        Every paper and note in one table. Filter by place, kind and year; sort by views.
+                      </p>
+                      <More />
+                      <FilterSketch />
+                    </MenuLink>
+                    <MenuLink href="/#tools" className="group relative block p-4 transition-colors hover:bg-lp-bg">
+                      <p className="flex items-center gap-2 text-[13px] font-medium text-ink">
+                        Peek viewer <span className="bg-lp-mark px-1 font-mono text-[10px] text-ink">j / k</span>
+                      </p>
+                      <p className="mt-1 max-w-[230px] text-xs leading-relaxed text-ink-muted">
+                        Open a paper beside the list and step through the rest without leaving it.
+                      </p>
+                      <More />
+                      <PeekSketch />
+                    </MenuLink>
+                  </div>
+                </div>
+              </NavigationMenu.Content>
+            </NavigationMenu.Item>
+
+            <NavigationMenu.Item>
+              <Trigger>Universities</Trigger>
+              <NavigationMenu.Content className={contentClasses}>
+                <div className="w-[640px] p-2">
+                  <ul className="grid grid-cols-2 gap-px">
+                    {universities.map((university) => (
+                      <li key={university.slug}>
+                        <MenuLink
+                          href={`/u/${university.slug}`}
+                          className="group block p-3 transition-colors hover:bg-lp-bg"
+                        >
+                          <span className="flex items-baseline justify-between gap-3">
+                            <span className="text-[13px] font-medium text-ink">{university.name}</span>
+                            <span className="font-mono text-[11px] text-ink-muted">{university.items} items</span>
+                          </span>
+                          <span className="mt-1.5 flex flex-wrap gap-1">
+                            {university.programs.map((program) => (
+                              <span key={program.slug} className="border border-lp-line px-1.5 py-px text-[11px] text-ink-soft">
+                                {program.label}
+                              </span>
+                            ))}
+                          </span>
+                        </MenuLink>
+                      </li>
+                    ))}
+                  </ul>
+                  <MenuLink
+                    href="/universities"
+                    className="group mt-1 flex items-center justify-between border-t border-lp-line px-3 pt-2.5 pb-1"
+                  >
+                    <More>All universities</More>
+                  </MenuLink>
+                </div>
+              </NavigationMenu.Content>
+            </NavigationMenu.Item>
+
+            <NavigationMenu.Item>
+              <Trigger>School</Trigger>
+              <NavigationMenu.Content className={contentClasses}>
+                <div className="w-[360px] p-2">
+                  <ul>
+                    {classes.map((schoolClass) => (
+                      <li key={schoolClass.slug}>
+                        <MenuLink
+                          href={`/class/${schoolClass.slug}`}
+                          className="flex items-center justify-between px-3 py-2 text-[13px] text-ink-soft transition-colors hover:bg-lp-bg hover:text-ink"
+                        >
+                          {schoolClass.name}
+                          <span className="font-mono text-[11px] text-ink-muted">{schoolClass.items} items</span>
+                        </MenuLink>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </NavigationMenu.Content>
+            </NavigationMenu.Item>
+
+            {[
+              ["/#how", "How it works"],
+              ["/#why", "Why PaperTrail"],
+              ["/#faq", "FAQ"],
+            ].map(([href, label]) => (
+              <NavigationMenu.Item key={href}>
+                <MenuLink href={href} className={triggerClasses}>
+                  {label}
+                </MenuLink>
+              </NavigationMenu.Item>
+            ))}
+
+            <NavigationMenu.Indicator className="top-full z-10 flex h-2 items-end justify-center overflow-hidden transition-[width,transform] duration-200 ease-out data-[state=hidden]:animate-[fade-out_150ms] data-[state=visible]:animate-fade">
+              <span className="relative top-[60%] size-2.5 rotate-45 border-t border-l border-lp-line bg-lp-panel" />
+            </NavigationMenu.Indicator>
+          </NavigationMenu.List>
+
+          <div className="absolute top-full left-1/2 mt-2 -translate-x-1/2">
+            <NavigationMenu.Viewport className="relative h-(--radix-navigation-menu-viewport-height) w-(--radix-navigation-menu-viewport-width) origin-top overflow-hidden border border-lp-line bg-lp-panel shadow-float transition-[width,height] duration-250 ease-out data-[state=closed]:animate-[nav-out_160ms_ease-in] data-[state=open]:animate-[nav-in_200ms_var(--ease-out)]" />
+          </div>
+        </NavigationMenu.Root>
+
+        <div className="ml-auto flex items-center gap-2 lg:ml-0">
+          <SearchKeyButton className="hidden h-8 sm:inline-flex">Search</SearchKeyButton>
+          <KeyLink href="/overview" shortcut="l" tone="dark" className="h-8 max-sm:hidden">
+            Open library
+          </KeyLink>
+          <MobileMenu universities={universities} classes={classes} />
+        </div>
+      </div>
+    </header>
+  );
+}
+
+/** Tiny line drawing of filter chips and rows (decoration). */
+function FilterSketch() {
+  return (
+    <span aria-hidden className="pointer-events-none absolute top-4 right-4 grid w-[150px] gap-1.5 opacity-80">
+      <span className="flex gap-1">
+        {["kind", "place", "year"].map((chip) => (
+          <span key={chip} className="border border-lp-line bg-paper px-1.5 py-px font-mono text-[9px] text-ink-muted">
+            {chip}
+          </span>
+        ))}
+      </span>
+      {[90, 70, 82, 55].map((width) => (
+        <span key={width} className="flex items-center gap-1.5">
+          <span className="h-1.5 bg-ink/15" style={{ width: `${width}%` }} />
+          <span className="h-1.5 w-3 bg-chart-1/50" />
+        </span>
+      ))}
+    </span>
+  );
+}
+
+function PeekSketch() {
+  return (
+    <span aria-hidden className="pointer-events-none absolute top-4 right-4 flex h-[68px] w-[150px] gap-1 opacity-80">
+      <span className="grid flex-1 content-start gap-1.5 pt-1">
+        {[80, 65, 90, 70, 60].map((width, index) => (
+          <span key={index} className={cn("h-1.5", index === 1 ? "bg-chart-1/60" : "bg-ink/15")} style={{ width: `${width}%` }} />
+        ))}
+      </span>
+      <span className="grid w-[62px] content-start gap-1 border border-lp-line bg-paper p-1.5">
+        <span className="h-1.5 w-4/5 bg-ink/30" />
+        {[90, 75, 85, 60].map((width) => (
+          <span key={width} className="h-1 bg-ink/12" style={{ width: `${width}%` }} />
+        ))}
+      </span>
+    </span>
+  );
+}
+
+function MobileMenu({ universities, classes }: { universities: NavUniversity[]; classes: NavClass[] }) {
+  const [open, setOpen] = useState(false);
+  const close = () => setOpen(false);
+  const link = "block py-2 text-[15px] text-ink-soft hover:text-ink";
+  return (
+    <Dialog.Root open={open} onOpenChange={setOpen}>
+      <Dialog.Trigger
+        aria-label="Open menu"
+        className="inline-flex size-8 items-center justify-center border border-lp-line bg-lp-panel text-ink lg:hidden"
+      >
+        <List size={16} aria-hidden />
+      </Dialog.Trigger>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-50 animate-fade bg-black/25 lg:hidden" />
+        <Dialog.Content className="fixed inset-y-0 right-0 z-50 flex w-80 max-w-[88vw] flex-col overflow-y-auto border-l border-lp-line bg-lp-bg px-5 pt-4 pb-8 shadow-float outline-none data-[state=open]:animate-[sheet-in_220ms_var(--ease-out)] lg:hidden">
+          <div className="mb-4 flex items-center justify-between">
+            <Dialog.Title className="text-sm font-semibold text-ink">Menu</Dialog.Title>
+            <Dialog.Close aria-label="Close menu" className="inline-flex size-8 items-center justify-center text-ink-muted hover:text-ink">
+              <X size={16} aria-hidden />
+            </Dialog.Close>
+          </div>
+          <Dialog.Description className="sr-only">Pages, universities and school classes</Dialog.Description>
+          <nav aria-label="Main" onClick={(event) => (event.target as HTMLElement).closest("a") && close()}>
+            <Mono>browse</Mono>
+            {browse.map(({ href, label }) => (
+              <Link key={href} href={href} className={link}>
+                {label}
+              </Link>
+            ))}
+            <Mono className="mt-5 block">universities</Mono>
+            {universities.map((university) => (
+              <Link key={university.slug} href={`/u/${university.slug}` as Route} className={link}>
+                {university.name}
+              </Link>
+            ))}
+            <Mono className="mt-5 block">school</Mono>
+            {classes.map((schoolClass) => (
+              <Link key={schoolClass.slug} href={`/class/${schoolClass.slug}` as Route} className={link}>
+                {schoolClass.name}
+              </Link>
+            ))}
+            <Mono className="mt-5 block">about</Mono>
+            {[
+              ["/#how", "How it works"],
+              ["/#why", "Why PaperTrail"],
+              ["/#faq", "FAQ"],
+            ].map(([href, label]) => (
+              <Link key={href} href={href as Route} className={link}>
+                {label}
+              </Link>
+            ))}
+          </nav>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
+
+function Mono({ className, children }: { className?: string; children: ReactNode }) {
+  return <span className={cn("font-mono text-[11px] text-ink-muted", className)}>{children}</span>;
+}

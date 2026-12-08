@@ -38,7 +38,7 @@ export function SidebarLinks() {
 
 export function SidebarLinksView({ pathname }: { pathname: string | null }) {
   const links = [
-    { href: "/", label: "Overview", Icon: House, active: pathname === "/" },
+    { href: "/overview", label: "Overview", Icon: House, active: pathname === "/overview" },
     { href: "/papers", label: "Papers and notes", Icon: Files, active: pathname === "/papers" },
     { href: "/search", label: "Search", Icon: MagnifyingGlass, active: pathname === "/search" },
   ];

@@ -16,6 +16,10 @@ export type SubjectListItem = {
 };
 
 const noun: [string, string] = ["subject", "subjects"];
+
+function plural(count: number, one: string, many: string) {
+  return `${count} ${count === 1 ? one : many}`;
+}
 const placeholder = "Filter by subject name or code";
 
 function SubjectRow({ subject, href }: { subject: SubjectListItem; href: Route }) {
@@ -92,22 +96,27 @@ export function GroupedSubjectTable({
     <FilterTable total={total} noun={noun} placeholder={placeholder}>
       <DataTable minWidth={480}>
         <Head />
-        {groups.map((group) => (
-          <tbody key={group.key}>
-            <GroupRow colSpan={4}>{group.label}</GroupRow>
-            {group.subjects.length > 0 ? (
-              group.subjects.map((subject) => (
+        {groups.map((group) => {
+          const papers = group.subjects.reduce((sum, subject) => sum + subject.paperCount, 0);
+          const notes = group.subjects.reduce((sum, subject) => sum + subject.noteCount, 0);
+          return (
+            <tbody key={group.key}>
+              <GroupRow colSpan={4}>
+                <span className="flex items-center justify-between gap-4">
+                  <span>{group.label}</span>
+                  <span className="tabular font-normal text-ink-faint">
+                    {group.subjects.length === 0
+                      ? "No subjects yet"
+                      : `${plural(group.subjects.length, "subject", "subjects")} · ${plural(papers, "paper", "papers")} · ${plural(notes, "note", "notes")}`}
+                  </span>
+                </span>
+              </GroupRow>
+              {group.subjects.map((subject) => (
                 <SubjectRow key={subject.id} subject={subject} href={hrefFor(subject)} />
-              ))
-            ) : (
-              <tr>
-                <Td colSpan={4} className="text-ink-faint">
-                  No subjects yet
-                </Td>
-              </tr>
-            )}
-          </tbody>
-        ))}
+              ))}
+            </tbody>
+          );
+        })}
       </DataTable>
     </FilterTable>
   );
