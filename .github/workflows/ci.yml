@@ -47,6 +47,8 @@ jobs:
       DATABASE_URL: postgres://papertrail:papertrail@localhost:5432/papertrail
       UPSTASH_REDIS_REST_URL: http://localhost:8079
       UPSTASH_REDIS_REST_TOKEN: ci-token
+      BETTER_AUTH_SECRET: ci-secret-that-is-at-least-32-characters-long
+      ADMIN_EMAILS: admin@example.com
       NEXT_TELEMETRY_DISABLED: 1
 
     steps:
