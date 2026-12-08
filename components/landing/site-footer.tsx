@@ -7,7 +7,7 @@ import { ThemeSwitcher } from "@/components/theme-switcher";
 import { HoverGlide } from "@/components/ui/hover-glide";
 import { papersHref } from "@/lib/catalog/explore";
 import { classHref, universityHref } from "@/lib/catalog/paths";
-import { listSchoolClasses, listUniversities } from "@/lib/catalog/queries";
+import { getNavCatalog } from "@/lib/catalog/queries";
 import { site } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
@@ -16,7 +16,8 @@ import { cn } from "@/lib/utils";
  * the side rails, on the landing and on every public page.
  */
 export async function SiteFooter({ className }: { className?: string }) {
-  const [universities, classes] = await Promise.all([listUniversities(), listSchoolClasses()]);
+  // The same first few as the navigation, with a link to each full list.
+  const { universities, classes } = await getNavCatalog();
   const columns: { title: string; links: { href: Route; label: string }[] }[] = [
     {
       title: "Browse",
@@ -30,11 +31,17 @@ export async function SiteFooter({ className }: { className?: string }) {
     },
     {
       title: "Universities",
-      links: universities.map((university) => ({ href: universityHref(university.slug), label: university.name })),
+      links: [
+        ...universities.map((university) => ({ href: universityHref(university.slug), label: university.name })),
+        { href: "/universities" as Route, label: "All universities →" },
+      ],
     },
     {
       title: "School",
-      links: classes.map((schoolClass) => ({ href: classHref(schoolClass.slug), label: schoolClass.name })),
+      links: [
+        ...classes.map((schoolClass) => ({ href: classHref(schoolClass.slug), label: schoolClass.name })),
+        { href: "/classes" as Route, label: "All classes →" },
+      ],
     },
     {
       title: "PaperTrail",

@@ -2,31 +2,39 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { ListSkeleton } from "@/components/ui/list-skeleton";
 import { PageTitle, SitePage } from "@/components/site/page";
 import { PlaceActivity } from "@/components/site/rail";
-import { DataTable, EmptyState, NumTd, NumTh, rowLinkClasses, TableSkeleton, Td, Th, Tr } from "@/components/ui/table";
-import { FilterTable } from "@/components/ui/table-filter";
-import { classHref } from "@/lib/catalog/paths";
-import { getCatalogCounts, listSchoolClasses, noCounts } from "@/lib/catalog/queries";
+import { ListToolbar } from "@/components/ui/list-toolbar";
+import { Pagination } from "@/components/ui/pagination";
+import { DataTable, EmptyState, NumTd, NumTh, rowLinkClasses, Td, Th, Tr } from "@/components/ui/table";
+import { classesHref, classHref } from "@/lib/catalog/paths";
+import { getCatalogCounts, listClassPage, noCounts } from "@/lib/catalog/queries";
+import { pageParam, param, type SearchParams } from "@/lib/list-params";
 
 const description = "Question papers and notes for school classes, organised by subject.";
 
 export const metadata: Metadata = { title: "School classes", description };
 
-export default function ClassesPage() {
+export default function ClassesPage({ searchParams }: PageProps<"/classes">) {
   return (
     <SitePage crumbs={[{ label: "School" }]} rail={<PlaceActivity where={null} />}>
       <PageTitle title="School classes" description={description} />
-      <Suspense fallback={<TableSkeleton rows={4} columns={4} />}>
-        <Classes />
+      <Suspense fallback={<ListSkeleton rows={4} columns={4} />}>
+        <Classes searchParams={searchParams} />
       </Suspense>
     </SitePage>
   );
 }
 
-async function Classes() {
-  const [classes, counts] = await Promise.all([listSchoolClasses(), getCatalogCounts()]);
-  if (classes.length === 0) {
+/** One page of classes, searched on the server from the URL. */
+async function Classes({ searchParams }: { searchParams: Promise<SearchParams> }) {
+  const params = await searchParams;
+  const q = param(params, "q");
+  const page = pageParam(params);
+  const [{ rows, total }, counts] = await Promise.all([listClassPage({ q, page }), getCatalogCounts()]);
+
+  if (total === 0 && !q) {
     return (
       <EmptyState
         title="No classes yet"
@@ -36,31 +44,40 @@ async function Classes() {
   }
 
   return (
-    <FilterTable total={classes.length} noun={["class", "classes"]} placeholder="Filter classes">
-    <DataTable minWidth={480}>
-      <thead>
-        <tr>
-          <Th>Class</Th>
-          <NumTh className="w-24">Subjects</NumTh>
-          <NumTh className="w-24">Papers</NumTh>
-          <NumTh className="w-24">Notes</NumTh>
-        </tr>
-      </thead>
-      <tbody>
-        {classes.map((schoolClass) => (
-          <Tr key={schoolClass.id} data-search={schoolClass.name.toLowerCase()}>
-            <Td>
-              <Link href={classHref(schoolClass.slug)} className={rowLinkClasses}>
-                {schoolClass.name}
-              </Link>
-            </Td>
-            <NumTd>{schoolClass.subjectCount}</NumTd>
-            <NumTd>{(counts.classes[schoolClass.id] ?? noCounts).papers}</NumTd>
-            <NumTd>{(counts.classes[schoolClass.id] ?? noCounts).notes}</NumTd>
-          </Tr>
-        ))}
-      </tbody>
-    </DataTable>
-    </FilterTable>
+    <>
+      <ListToolbar params={params} total={total} noun={["class", "classes"]} placeholder="Search classes" />
+      {rows.length === 0 ? (
+        <EmptyState title="No classes match" description="Try another word, like 10 or 12." />
+      ) : (
+        <DataTable minWidth={480}>
+          <thead>
+            <tr>
+              <Th>Class</Th>
+              <NumTh className="w-24">Subjects</NumTh>
+              <NumTh className="w-24">Papers</NumTh>
+              <NumTh className="w-24">Notes</NumTh>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((schoolClass) => {
+              const place = counts.classes[schoolClass.id] ?? noCounts;
+              return (
+                <Tr key={schoolClass.id}>
+                  <Td>
+                    <Link href={classHref(schoolClass.slug)} className={rowLinkClasses}>
+                      {schoolClass.name}
+                    </Link>
+                  </Td>
+                  <NumTd>{place.subjects}</NumTd>
+                  <NumTd>{place.papers}</NumTd>
+                  <NumTd>{place.notes}</NumTd>
+                </Tr>
+              );
+            })}
+          </tbody>
+        </DataTable>
+      )}
+      <Pagination pathname={classesHref} params={params} page={page} total={total} />
+    </>
   );
 }

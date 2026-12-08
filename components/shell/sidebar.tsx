@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { SearchButton } from "@/components/site/command-palette";
 import { ActiveMarker } from "@/components/ui/active-marker";
 import { HoverGlide } from "@/components/ui/hover-glide";
-import { listSchoolClasses, listSubjectIndex, listUniversities } from "@/lib/catalog/queries";
+import { listSchoolClasses, listSubjectCounts, listUniversities } from "@/lib/catalog/queries";
 import { CatalogTree, CatalogTreeView, SidebarLinks, SidebarLinksView } from "./catalog-tree";
 
 /**
@@ -39,32 +39,34 @@ export function SiteSidebar() {
 }
 
 async function Catalog() {
-  const [universities, classes, subjects] = await Promise.all([
+  // Universities, programs and how many subjects each branch has: the
+  // subjects themselves load when a branch opens (CatalogTree).
+  const [universities, classes, counts] = await Promise.all([
     listUniversities(),
     listSchoolClasses(),
-    listSubjectIndex(),
+    listSubjectCounts(),
   ]);
-  const subjectsOf = (match: (subject: (typeof subjects)[number]) => boolean) =>
-    subjects.filter(match).map(({ slug, name, term }) => ({ slug, name, term }));
+  const termCounts = (programId: string, termCount: number) =>
+    Array.from(
+      { length: termCount },
+      (_, index) => counts.find((row) => row.programId === programId && row.term === index + 1)?.count ?? 0,
+    );
   const tree = {
     universities: universities.map(({ slug, name, shortName, programs }) => ({
       slug,
       name,
       shortName,
       programs: programs.map(({ id, slug, name, shortName, termSystem, termCount }) => ({
+        id,
         slug,
         name,
         shortName,
         termSystem,
         termCount,
-        subjects: subjectsOf((subject) => subject.programId === id),
+        subjectCounts: termCounts(id, termCount),
       })),
     })),
-    classes: classes.map(({ id, slug, name }) => ({
-      slug,
-      name,
-      subjects: subjectsOf((subject) => subject.classId === id),
-    })),
+    classes: classes.map(({ id, slug, name, subjectCount }) => ({ id, slug, name, subjectCount })),
   };
   return (
     <Suspense fallback={<CatalogTreeView {...tree} pathname={null} />}>

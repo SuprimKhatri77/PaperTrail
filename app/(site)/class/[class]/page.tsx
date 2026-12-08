@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/table";
 import { classesHref, subjectHref } from "@/lib/catalog/paths";
 import { getCatalogCounts, getSchoolClass, noCounts } from "@/lib/catalog/queries";
+import type { SearchParams } from "@/lib/list-params";
 
 export async function generateMetadata({
   params,
@@ -23,7 +24,7 @@ export async function generateMetadata({
   };
 }
 
-export default function ClassPage({ params }: PageProps<"/class/[class]">) {
+export default function ClassPage({ params, searchParams }: PageProps<"/class/[class]">) {
   return (
     <Suspense
       fallback={
@@ -32,13 +33,20 @@ export default function ClassPage({ params }: PageProps<"/class/[class]">) {
         </SitePageSkeleton>
       }
     >
-      <ClassDetail params={params} />
+      <ClassDetail params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function ClassDetail({ params }: { params: PageProps<"/class/[class]">["params"] }) {
+async function ClassDetail({
+  params,
+  searchParams,
+}: {
+  params: PageProps<"/class/[class]">["params"];
+  searchParams: Promise<SearchParams>;
+}) {
   const { class: slug } = await params;
+  const query = await searchParams;
   const [schoolClass, counts] = await Promise.all([getSchoolClass(slug), getCatalogCounts()]);
   if (!schoolClass) notFound();
 
@@ -68,6 +76,7 @@ async function ClassDetail({ params }: { params: PageProps<"/class/[class]">["pa
         ]}
       />
       <SubjectTable
+        params={query}
         subjects={schoolClass.subjects}
         hrefFor={(subject) =>
           subjectHref({ kind: "class", schoolClass: schoolClass.slug, subject: subject.slug })

@@ -2,8 +2,9 @@ import type { Route } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { DataTable, GroupRow, NumTd, NumTh, rowLinkClasses, TableSkeleton, Td, Th, Tr } from "@/components/ui/table";
-import { FilterTable } from "@/components/ui/table-filter";
+import { ListToolbar } from "@/components/ui/list-toolbar";
+import { DataTable, EmptyState, GroupRow, NumTd, NumTh, rowLinkClasses, TableSkeleton, Td, Th, Tr } from "@/components/ui/table";
+import { matchesWords, param, type SearchParams } from "@/lib/list-params";
 
 export type SubjectListItem = {
   id: string;
@@ -20,23 +21,16 @@ const noun: [string, string] = ["subject", "subjects"];
 function plural(count: number, one: string, many: string) {
   return `${count} ${count === 1 ? one : many}`;
 }
-const placeholder = "Filter by subject name or code";
+const placeholder = "Search by subject name or code";
+
+function NoMatch() {
+  return <EmptyState title="No subjects match" description="Try fewer words, or another filter." />;
+}
 
 /** `branch` draws a tree(1)-style connector from the group band above ("last" ends it). */
-function SubjectRow({
-  subject,
-  href,
-  branch,
-  group,
-}: {
-  subject: SubjectListItem;
-  href: Route;
-  branch?: "mid" | "last";
-  /** The group's key, for the group filter. */
-  group?: string;
-}) {
+function SubjectRow({ subject, href, branch }: { subject: SubjectListItem; href: Route; branch?: "mid" | "last" }) {
   return (
-    <Tr data-search={[subject.name, subject.code].filter(Boolean).join(" ").toLowerCase()} data-f-group={group}>
+    <Tr>
       <Td className={branch ? `lp-tree-cell lp-tree-cell-${branch}` : undefined}>
         <Link href={href} className={rowLinkClasses}>
           {subject.name}
@@ -62,29 +56,42 @@ function Head() {
   );
 }
 
-/** Subjects with a filter toolbar: Subject | Code | Papers | Notes. */
+/**
+ * Subjects with a search toolbar: Subject | Code | Papers | Notes. The list
+ * (one class or one semester, so short) is filtered on the server from the
+ * URL's ?q; the toolbar only writes the URL.
+ */
 export function SubjectTable({
   subjects,
+  params,
   hrefFor,
   empty,
 }: {
   subjects: SubjectListItem[];
+  params: SearchParams;
   hrefFor: (subject: SubjectListItem) => Route;
-  /** Shown instead of the table when there are no subjects. */
+  /** Shown instead of the table when there are no subjects at all. */
   empty?: ReactNode;
 }) {
   if (subjects.length === 0 && empty) return <>{empty}</>;
+  const q = param(params, "q");
+  const shown = subjects.filter((subject) => matchesWords(q, subject.name, subject.code));
   return (
-    <FilterTable total={subjects.length} noun={noun} placeholder={placeholder}>
-      <DataTable minWidth={480}>
-        <Head />
-        <tbody>
-          {subjects.map((subject) => (
-            <SubjectRow key={subject.id} subject={subject} href={hrefFor(subject)} />
-          ))}
-        </tbody>
-      </DataTable>
-    </FilterTable>
+    <>
+      <ListToolbar params={params} total={shown.length} noun={noun} placeholder={placeholder} />
+      {shown.length === 0 ? (
+        <NoMatch />
+      ) : (
+        <DataTable minWidth={480}>
+          <Head />
+          <tbody>
+            {shown.map((subject) => (
+              <SubjectRow key={subject.id} subject={subject} href={hrefFor(subject)} />
+            ))}
+          </tbody>
+        </DataTable>
+      )}
+    </>
   );
 }
 
@@ -97,18 +104,31 @@ export type SubjectGroup = {
   subjects: SubjectListItem[];
 };
 
-/** Subjects under group bands (one per semester), with a filter toolbar. */
+/**
+ * Subjects under group bands (one per semester), with a search box and a
+ * group dropdown. Filtered on the server from the URL (?q, ?group); while
+ * filtering, empty groups drop out.
+ */
 export function GroupedSubjectTable({
   groups,
+  params,
   hrefFor,
   groupFilter,
 }: {
   groups: SubjectGroup[];
+  params: SearchParams;
   hrefFor: (subject: SubjectListItem) => Route;
   /** A dropdown that narrows the table to one group ("Semester"). */
   groupFilter?: { label: string; allLabel: string };
 }) {
-  const total = groups.reduce((sum, group) => sum + group.subjects.length, 0);
+  const q = param(params, "q");
+  const picked = groupFilter ? param(params, "group") : "";
+  const filtering = Boolean(q || picked);
+  const shown = groups
+    .filter((group) => !picked || String(group.key) === picked)
+    .map((group) => ({ ...group, subjects: group.subjects.filter((subject) => matchesWords(q, subject.name, subject.code)) }))
+    .filter((group) => !filtering || group.subjects.length > 0);
+  const total = shown.reduce((sum, group) => sum + group.subjects.length, 0);
   const filters = groupFilter
     ? [
         {
@@ -121,38 +141,42 @@ export function GroupedSubjectTable({
       ]
     : [];
   return (
-    <FilterTable total={total} noun={noun} placeholder={placeholder} filters={filters}>
-      <DataTable minWidth={480}>
-        <Head />
-        {groups.map((group) => {
-          const papers = group.subjects.reduce((sum, subject) => sum + subject.paperCount, 0);
-          const notes = group.subjects.reduce((sum, subject) => sum + subject.noteCount, 0);
-          return (
-            <tbody key={group.key}>
-              <GroupRow colSpan={4}>
-                <span className="flex items-center justify-between gap-4">
-                  <span>{group.label}</span>
-                  <span className="tabular font-normal text-ink-faint">
-                    {group.subjects.length === 0
-                      ? "No subjects yet"
-                      : `${plural(group.subjects.length, "subject", "subjects")} · ${plural(papers, "paper", "papers")} · ${plural(notes, "note", "notes")}`}
+    <>
+      <ListToolbar params={params} total={total} noun={noun} placeholder={placeholder} filters={filters} />
+      {shown.length === 0 ? (
+        <NoMatch />
+      ) : (
+        <DataTable minWidth={480}>
+          <Head />
+          {shown.map((group) => {
+            const papers = group.subjects.reduce((sum, subject) => sum + subject.paperCount, 0);
+            const notes = group.subjects.reduce((sum, subject) => sum + subject.noteCount, 0);
+            return (
+              <tbody key={group.key}>
+                <GroupRow colSpan={4}>
+                  <span className="flex items-center justify-between gap-4">
+                    <span>{group.label}</span>
+                    <span className="tabular font-normal text-ink-faint">
+                      {group.subjects.length === 0
+                        ? "No subjects yet"
+                        : `${plural(group.subjects.length, "subject", "subjects")} · ${plural(papers, "paper", "papers")} · ${plural(notes, "note", "notes")}`}
+                    </span>
                   </span>
-                </span>
-              </GroupRow>
-              {group.subjects.map((subject, index) => (
-                <SubjectRow
-                  key={subject.id}
-                  subject={subject}
-                  href={hrefFor(subject)}
-                  branch={index === group.subjects.length - 1 ? "last" : "mid"}
-                  group={String(group.key)}
-                />
-              ))}
-            </tbody>
-          );
-        })}
-      </DataTable>
-    </FilterTable>
+                </GroupRow>
+                {group.subjects.map((subject, index) => (
+                  <SubjectRow
+                    key={subject.id}
+                    subject={subject}
+                    href={hrefFor(subject)}
+                    branch={index === group.subjects.length - 1 ? "last" : "mid"}
+                  />
+                ))}
+              </tbody>
+            );
+          })}
+        </DataTable>
+      )}
+    </>
   );
 }
 

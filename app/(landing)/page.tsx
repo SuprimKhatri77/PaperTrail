@@ -117,6 +117,10 @@ export default async function LandingPage() {
     university,
     totals: sumCounts(university.programs.map((program) => counts.programs[program.id])),
   }));
+  // The rail and the cards show the six universities with the most content; "View all" lists the rest.
+  const featured = [...universityTotals]
+    .sort((a, b) => b.totals.papers + b.totals.notes - (a.totals.papers + a.totals.notes))
+    .slice(0, 6);
   const classTotals = classes.map((schoolClass) => ({ schoolClass, totals: counts.classes[schoolClass.id] ?? noCounts }));
 
   // The program with the most subjects stands in for "browse".
@@ -339,7 +343,7 @@ export default async function LandingPage() {
             <RailSection title="Universities" link={{ href: "/universities" as Route, label: "View all" }}>
               <HoverGlide items="li" pad={6}>
                 <ul className="grid gap-1.5">
-                  {universityTotals.map(({ university, totals: place }) => (
+                  {featured.map(({ university, totals: place }) => (
                     <li key={university.id} className="flex items-baseline justify-between gap-2 text-[13px]">
                       <Link href={universityHref(university.slug)} className="truncate text-ink-soft hover:text-ink">
                         {university.name}
@@ -466,7 +470,7 @@ export default async function LandingPage() {
                 lede={`Papers from ${universities.length === 1 ? "one university" : `${universities.length} universities`} and ${classes.length} school classes, each under its own program, semester and subject. More are added as they are collected.`}
               />
               <div className="lp-reveal mt-10 grid gap-3 sm:grid-cols-2">
-                {universityTotals.map(({ university, totals: place }) => (
+                {featured.map(({ university, totals: place }) => (
                   <Frame key={university.id} className="flex flex-col p-5">
                     <div className="flex items-baseline justify-between gap-3">
                       <Link href={universityHref(university.slug)} className="text-[15px] font-medium text-ink hover:underline">

@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useState, useTransition } from "react";
 
 import { type DropdownGroup, type DropdownOption, DropdownSelect } from "@/components/ui/dropdown-select";
-import { SearchField } from "@/components/ui/table-filter";
+import { SearchField } from "@/components/ui/search-field";
 import { listHref, type SearchParams } from "@/lib/list-params";
 import { useDebouncedCallback } from "@/lib/use-debounce";
 import { cn } from "@/lib/utils";

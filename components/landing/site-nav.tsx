@@ -1,36 +1,13 @@
 import { LandingNav } from "@/components/landing/landing-nav";
-import { getCatalogCounts, listSchoolClasses, listUniversities, noCounts, sumCounts } from "@/lib/catalog/queries";
+import { getNavCatalog } from "@/lib/catalog/queries";
 
-/** The top navigation for the landing and every public page, with menus filled from the catalog. */
+/**
+ * The top navigation for the landing and every public page. Its menus show
+ * the first few universities (with their first few programs) and classes,
+ * plus links to the full lists, so the nav stays small however big the
+ * catalog gets.
+ */
 export async function SiteNav() {
-  const [universities, classes, counts] = await Promise.all([
-    listUniversities(),
-    listSchoolClasses(),
-    getCatalogCounts(),
-  ]);
-  return (
-    <LandingNav
-      universities={universities.map((university) => {
-        const place = sumCounts(university.programs.map((program) => counts.programs[program.id]));
-        return {
-          slug: university.slug,
-          name: university.name,
-          shortName: university.shortName,
-          items: place.papers + place.notes,
-          programs: university.programs.map((program) => {
-            const programCounts = counts.programs[program.id] ?? noCounts;
-            return {
-              slug: program.slug,
-              label: program.shortName ?? program.name,
-              items: programCounts.papers + programCounts.notes,
-            };
-          }),
-        };
-      })}
-      classes={classes.map((schoolClass) => {
-        const place = counts.classes[schoolClass.id] ?? noCounts;
-        return { slug: schoolClass.slug, name: schoolClass.name, items: place.papers + place.notes };
-      })}
-    />
-  );
+  const { universities, classes, totals } = await getNavCatalog();
+  return <LandingNav universities={universities} classes={classes} totals={totals} />;
 }

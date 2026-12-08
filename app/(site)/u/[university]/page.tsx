@@ -8,10 +8,12 @@ import { PageTitle, SitePage, SitePageSkeleton, StatStrip } from "@/components/s
 import { PlaceActivity, RailLinks, RailSection } from "@/components/site/rail";
 import { Badge } from "@/components/ui/badge";
 import { DataTable, EmptyState, NumTd, NumTh, rowLinkClasses, TableSkeleton, Td, Th, Tr } from "@/components/ui/table";
-import { FilterTable } from "@/components/ui/table-filter";
-import { programHref, universitiesHref } from "@/lib/catalog/paths";
+import { ListToolbar } from "@/components/ui/list-toolbar";
+import { Pagination } from "@/components/ui/pagination";
+import { programHref, universitiesHref, universityHref } from "@/lib/catalog/paths";
 import { getCatalogCounts, getUniversity, noCounts, sumCounts } from "@/lib/catalog/queries";
 import { programLevelLabel, termSystemLabel } from "@/lib/catalog/terms";
+import { matchesWords, pageParam, param, type SearchParams, slicePage } from "@/lib/list-params";
 
 export async function generateMetadata({
   params,
@@ -28,7 +30,7 @@ export async function generateMetadata({
   };
 }
 
-export default function UniversityPage({ params }: PageProps<"/u/[university]">) {
+export default function UniversityPage({ params, searchParams }: PageProps<"/u/[university]">) {
   return (
     <Suspense
       fallback={
@@ -37,19 +39,39 @@ export default function UniversityPage({ params }: PageProps<"/u/[university]">)
         </SitePageSkeleton>
       }
     >
-      <UniversityDetail params={params} />
+      <UniversityDetail params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function UniversityDetail({ params }: { params: PageProps<"/u/[university]">["params"] }) {
-  const { university: slug } = await params;
+async function UniversityDetail({
+  params,
+  searchParams,
+}: {
+  params: PageProps<"/u/[university]">["params"];
+  searchParams: Promise<SearchParams>;
+}) {
+  const [{ university: slug }, query] = await Promise.all([params, searchParams]);
   const [university, counts] = await Promise.all([getUniversity(slug), getCatalogCounts()]);
   if (!university) notFound();
 
   const countsOf = (id: string) => counts.programs[id] ?? noCounts;
   const totals = sumCounts(university.programs.map((program) => counts.programs[program.id]));
   const programCount = university.programs.length;
+
+  // A university's programs come with it (cached); search, filters and
+  // pages apply here on the server, from the URL.
+  const q = param(query, "q");
+  const level = param(query, "level");
+  const system = param(query, "system");
+  const page = pageParam(query);
+  const matching = university.programs.filter(
+    (program) =>
+      matchesWords(q, program.name, program.shortName) &&
+      (!level || program.level === level) &&
+      (!system || program.termSystem === system),
+  );
+  const shown = slicePage(matching, page);
 
   return (
     <SitePage
@@ -100,10 +122,12 @@ async function UniversityDetail({ params }: { params: PageProps<"/u/[university]
       {programCount === 0 ? (
         <EmptyState title="No programs yet" description="No programs have been added for this university yet." />
       ) : (
-        <FilterTable
-          total={programCount}
+        <>
+        <ListToolbar
+          params={query}
+          total={matching.length}
           noun={["program", "programs"]}
-          placeholder="Filter by program name"
+          placeholder="Search programs"
           filters={[
             {
               key: "level",
@@ -124,7 +148,10 @@ async function UniversityDetail({ params }: { params: PageProps<"/u/[university]
               })),
             },
           ]}
-        >
+        />
+        {shown.length === 0 ? (
+          <EmptyState title="No programs match" description="Try fewer words, or another filter." />
+        ) : (
         <DataTable minWidth={760}>
           <thead>
             <tr>
@@ -138,13 +165,8 @@ async function UniversityDetail({ params }: { params: PageProps<"/u/[university]
             </tr>
           </thead>
           <tbody>
-            {university.programs.map((program) => (
-              <Tr
-                key={program.id}
-                data-search={[program.name, program.shortName].filter(Boolean).join(" ").toLowerCase()}
-                data-f-level={program.level}
-                data-f-system={program.termSystem}
-              >
+            {shown.map((program) => (
+              <Tr key={program.id}>
                 <Td>
                   <Link href={programHref(university.slug, program.slug)} className={rowLinkClasses}>
                     {program.shortName ?? program.name}
@@ -161,7 +183,9 @@ async function UniversityDetail({ params }: { params: PageProps<"/u/[university]
             ))}
           </tbody>
         </DataTable>
-        </FilterTable>
+        )}
+        <Pagination pathname={universityHref(university.slug)} params={query} page={page} total={matching.length} />
+        </>
       )}
     </SitePage>
   );

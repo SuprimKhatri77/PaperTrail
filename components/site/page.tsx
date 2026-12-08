@@ -12,7 +12,7 @@ import { breadcrumbJsonLd, JsonLd } from "./json-ld";
  *
  *   <SitePage crumbs={…} actions={…} rail={…}>   <main> in the middle column; the rail fills the right one
  *     <PageTitle title=… meta=… />                 title band with a bottom border
- *     <FilterTable>…</FilterTable>                 tables run edge to edge
+ *     <ListToolbar … /> <DataTable …/>            lists run edge to edge (server-paginated)
  *     <PageBody>…panels…</PageBody>                or padded content (dashboards, viewers)
  *   </SitePage>
  */
@@ -155,7 +155,7 @@ export function Panel({
   className?: string;
 }) {
   return (
-    <section className={cn("min-w-0 overflow-hidden rounded-lg border border-line bg-surface-raised", className)}>
+    <section className={cn("min-w-0 overflow-hidden border border-line bg-surface", className)}>
       <div className="flex min-h-10 items-center justify-between gap-4 border-b border-line px-4 py-2">
         <div className="min-w-0">
           <h2 className="text-sm font-medium text-ink">{title}</h2>

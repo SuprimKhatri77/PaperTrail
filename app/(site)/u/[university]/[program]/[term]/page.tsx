@@ -17,6 +17,7 @@ import {
 } from "@/lib/catalog/paths";
 import { getProgram } from "@/lib/catalog/queries";
 import { parseTermSlug, termLabel, termSlug } from "@/lib/catalog/terms";
+import type { SearchParams } from "@/lib/list-params";
 
 export async function generateMetadata({
   params,
@@ -33,7 +34,7 @@ export async function generateMetadata({
   };
 }
 
-export default function TermPage({ params }: PageProps<"/u/[university]/[program]/[term]">) {
+export default function TermPage({ params, searchParams }: PageProps<"/u/[university]/[program]/[term]">) {
   return (
     <Suspense
       fallback={
@@ -42,17 +43,20 @@ export default function TermPage({ params }: PageProps<"/u/[university]/[program
         </SitePageSkeleton>
       }
     >
-      <TermDetail params={params} />
+      <TermDetail params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
 
 async function TermDetail({
   params,
+  searchParams,
 }: {
   params: PageProps<"/u/[university]/[program]/[term]">["params"];
+  searchParams: Promise<SearchParams>;
 }) {
   const { university: universitySlug, program: programSlug, term: termParam } = await params;
+  const query = await searchParams;
   const program = await getProgram(universitySlug, programSlug);
   if (!program) notFound();
   const term = parseTermSlug(program.termSystem, program.termCount, termParam);
@@ -111,6 +115,7 @@ async function TermDetail({
       />
 
       <SubjectTable
+        params={query}
         subjects={subjects}
         hrefFor={(subject) =>
           subjectHref({

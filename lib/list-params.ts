@@ -65,3 +65,19 @@ export function listHref(pathname: string, params: SearchParams, change: Record<
   const search = query.toString();
   return search ? `${pathname}?${search}` : pathname;
 }
+
+/**
+ * For short lists already loaded on the server (a program's subjects): true
+ * when every word of `q` appears in one of the texts, ignoring case.
+ */
+export function matchesWords(q: string, ...texts: (string | null | undefined)[]) {
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return true;
+  const haystack = texts.filter(Boolean).join(" ").toLowerCase();
+  return words.every((word) => haystack.includes(word));
+}
+
+/** One page of a list already in memory, for bounded lists filtered on the server. */
+export function slicePage<T>(rows: T[], page: number, size = PAGE_SIZE) {
+  return rows.slice(pageOffset(page, size), pageOffset(page, size) + size);
+}
