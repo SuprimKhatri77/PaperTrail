@@ -79,6 +79,57 @@ export async function listUniversities() {
   });
 }
 
+export type PlaceCounts = { subjects: number; papers: number; notes: number; views: number };
+
+/**
+ * Subjects, published papers and notes, and views for every program and
+ * class, keyed by id. One grouped query; pages sum them as they need.
+ */
+export async function getCatalogCounts() {
+  "use cache: remote";
+  cacheLife("catalog");
+  cacheTag(CATALOG_TAG);
+
+  const rows = await db
+    .select({
+      programId: subjects.programId,
+      classId: subjects.classId,
+      subjects: sql<number>`count(distinct ${subjects.id})::int`,
+      papers: count(sql`case when ${resources.kind} = 'question_paper' then 1 end`),
+      notes: count(sql`case when ${resources.kind} = 'note' then 1 end`),
+      views: sql<number>`coalesce(sum(${resources.viewCount}), 0)::int`,
+    })
+    .from(subjects)
+    .leftJoin(resources, and(eq(resources.subjectId, subjects.id), published))
+    .groupBy(subjects.programId, subjects.classId);
+
+  const programs: Record<string, PlaceCounts> = {};
+  const classes: Record<string, PlaceCounts> = {};
+  for (const { programId, classId, ...counts } of rows) {
+    if (programId) programs[programId] = counts;
+    else if (classId) classes[classId] = counts;
+  }
+  return { programs, classes };
+}
+
+export const noCounts: PlaceCounts = { subjects: 0, papers: 0, notes: 0, views: 0 };
+
+/** Adds up counts (e.g. every program of a university). */
+export function sumCounts(list: (PlaceCounts | undefined)[]): PlaceCounts {
+  return list.reduce<PlaceCounts>(
+    (total, counts) =>
+      counts
+        ? {
+            subjects: total.subjects + counts.subjects,
+            papers: total.papers + counts.papers,
+            notes: total.notes + counts.notes,
+            views: total.views + counts.views,
+          }
+        : total,
+    noCounts,
+  );
+}
+
 export async function getUniversity(slug: string) {
   "use cache: remote";
   cacheLife("catalog");

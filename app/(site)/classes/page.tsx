@@ -6,7 +6,7 @@ import { PageTitle, SitePage } from "@/components/site/page";
 import { DataTable, EmptyState, NumTd, NumTh, rowLinkClasses, TableSkeleton, Td, Th, Tr } from "@/components/ui/table";
 import { FilterTable } from "@/components/ui/table-filter";
 import { classHref } from "@/lib/catalog/paths";
-import { listSchoolClasses } from "@/lib/catalog/queries";
+import { getCatalogCounts, listSchoolClasses, noCounts } from "@/lib/catalog/queries";
 
 const description = "Question papers and notes for school classes, organised by subject.";
 
@@ -16,7 +16,7 @@ export default function ClassesPage() {
   return (
     <SitePage crumbs={[{ label: "School" }]}>
       <PageTitle title="School classes" description={description} />
-      <Suspense fallback={<TableSkeleton rows={4} columns={2} />}>
+      <Suspense fallback={<TableSkeleton rows={4} columns={4} />}>
         <Classes />
       </Suspense>
     </SitePage>
@@ -24,7 +24,7 @@ export default function ClassesPage() {
 }
 
 async function Classes() {
-  const classes = await listSchoolClasses();
+  const [classes, counts] = await Promise.all([listSchoolClasses(), getCatalogCounts()]);
   if (classes.length === 0) {
     return (
       <EmptyState
@@ -36,11 +36,13 @@ async function Classes() {
 
   return (
     <FilterTable total={classes.length} noun={["class", "classes"]} placeholder="Filter classes">
-    <DataTable minWidth={360}>
+    <DataTable minWidth={480}>
       <thead>
         <tr>
           <Th>Class</Th>
           <NumTh className="w-24">Subjects</NumTh>
+          <NumTh className="w-24">Papers</NumTh>
+          <NumTh className="w-24">Notes</NumTh>
         </tr>
       </thead>
       <tbody>
@@ -52,6 +54,8 @@ async function Classes() {
               </Link>
             </Td>
             <NumTd>{schoolClass.subjectCount}</NumTd>
+            <NumTd>{(counts.classes[schoolClass.id] ?? noCounts).papers}</NumTd>
+            <NumTd>{(counts.classes[schoolClass.id] ?? noCounts).notes}</NumTd>
           </Tr>
         ))}
       </tbody>

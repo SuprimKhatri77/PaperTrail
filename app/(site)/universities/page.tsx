@@ -4,10 +4,10 @@ import { Suspense } from "react";
 
 import { PageTitle, SitePage } from "@/components/site/page";
 import { Badge } from "@/components/ui/badge";
-import { DataTable, EmptyState, rowLinkClasses, Td, Th, TableSkeleton, Tr } from "@/components/ui/table";
+import { DataTable, EmptyState, NumTd, NumTh, rowLinkClasses, Td, Th, TableSkeleton, Tr } from "@/components/ui/table";
 import { FilterTable } from "@/components/ui/table-filter";
 import { programHref, universityHref } from "@/lib/catalog/paths";
-import { listUniversities } from "@/lib/catalog/queries";
+import { getCatalogCounts, listUniversities, sumCounts } from "@/lib/catalog/queries";
 
 const description = "Pick your university and course to find past question papers and notes for every semester or year.";
 
@@ -17,7 +17,7 @@ export default function UniversitiesPage() {
   return (
     <SitePage crumbs={[{ label: "Universities" }]}>
       <PageTitle title="Universities" description={description} />
-      <Suspense fallback={<TableSkeleton rows={3} columns={3} />}>
+      <Suspense fallback={<TableSkeleton rows={4} columns={6} />}>
         <Universities />
       </Suspense>
     </SitePage>
@@ -25,7 +25,7 @@ export default function UniversitiesPage() {
 }
 
 async function Universities() {
-  const universities = await listUniversities();
+  const [universities, counts] = await Promise.all([listUniversities(), getCatalogCounts()]);
   if (universities.length === 0) {
     return (
       <EmptyState
@@ -37,16 +37,21 @@ async function Universities() {
 
   return (
     <FilterTable total={universities.length} noun={["university", "universities"]} placeholder="Filter by name, location or program">
-    <DataTable>
+    <DataTable minWidth={720}>
       <thead>
         <tr>
           <Th>University</Th>
           <Th className="hidden md:table-cell">Location</Th>
           <Th>Programs</Th>
+          <NumTh className="w-24">Subjects</NumTh>
+          <NumTh className="w-24">Papers</NumTh>
+          <NumTh className="w-24">Notes</NumTh>
         </tr>
       </thead>
       <tbody>
-        {universities.map((university) => (
+        {universities.map((university) => {
+          const totals = sumCounts(university.programs.map((program) => counts.programs[program.id]));
+          return (
           <Tr
             key={university.id}
             data-search={[university.name, university.shortName, university.location, ...university.programs.flatMap((program) => [program.name, program.shortName])]
@@ -75,8 +80,12 @@ async function Universities() {
                 ))}
               </div>
             </Td>
+            <NumTd>{totals.subjects}</NumTd>
+            <NumTd>{totals.papers}</NumTd>
+            <NumTd>{totals.notes}</NumTd>
           </Tr>
-        ))}
+          );
+        })}
       </tbody>
     </DataTable>
     </FilterTable>
