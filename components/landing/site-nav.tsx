@@ -17,10 +17,14 @@ export async function SiteNav() {
           name: university.name,
           shortName: university.shortName,
           items: place.papers + place.notes,
-          programs: university.programs.map((program) => ({
-            slug: program.slug,
-            label: program.shortName ?? program.name,
-          })),
+          programs: university.programs.map((program) => {
+            const programCounts = counts.programs[program.id] ?? noCounts;
+            return {
+              slug: program.slug,
+              label: program.shortName ?? program.name,
+              items: programCounts.papers + programCounts.notes,
+            };
+          }),
         };
       })}
       classes={classes.map((schoolClass) => {

@@ -1,4 +1,3 @@
-import { ArrowSquareOut } from "@phosphor-icons/react/ssr";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -8,7 +7,6 @@ import { formatCompact } from "@/components/site/dashboard";
 import { PageTitle, SitePage, SitePageSkeleton, StatStrip } from "@/components/site/page";
 import { PlaceActivity, RailLinks, RailSection } from "@/components/site/rail";
 import { Badge } from "@/components/ui/badge";
-import { buttonClasses } from "@/components/ui/button";
 import { DataTable, EmptyState, NumTd, NumTh, rowLinkClasses, TableSkeleton, Td, Th, Tr } from "@/components/ui/table";
 import { FilterTable } from "@/components/ui/table-filter";
 import { programHref, universitiesHref } from "@/lib/catalog/paths";
@@ -74,20 +72,6 @@ async function UniversityDetail({ params }: { params: PageProps<"/u/[university]
             place={university.shortName ?? university.name}
           />
         </>
-      }
-      actions={
-        university.website ? (
-          <a
-            href={university.website}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={buttonClasses({ variant: "secondary", size: "sm" })}
-          >
-            Official website
-            <ArrowSquareOut size={14} aria-hidden />
-            <span className="sr-only">(opens in a new tab)</span>
-          </a>
-        ) : null
       }
     >
       <PageTitle

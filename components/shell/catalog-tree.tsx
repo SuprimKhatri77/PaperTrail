@@ -217,7 +217,7 @@ function Node({
           <span className="truncate">{label}</span>
         </Link>
       </div>
-      {open ? <ul className="ml-3 grid animate-[rise_200ms_var(--ease-out)] gap-px border-l border-lp-line pl-2">{children}</ul> : null}
+      {open ? <ul className="lp-tree ml-3 grid animate-[rise_200ms_var(--ease-out)] gap-px [--tree-mid:1rem]">{children}</ul> : null}
     </li>
   );
 }

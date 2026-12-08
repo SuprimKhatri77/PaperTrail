@@ -22,10 +22,11 @@ function plural(count: number, one: string, many: string) {
 }
 const placeholder = "Filter by subject name or code";
 
-function SubjectRow({ subject, href }: { subject: SubjectListItem; href: Route }) {
+/** `branch` draws a tree(1)-style connector from the group band above ("last" ends it). */
+function SubjectRow({ subject, href, branch }: { subject: SubjectListItem; href: Route; branch?: "mid" | "last" }) {
   return (
     <Tr data-search={[subject.name, subject.code].filter(Boolean).join(" ").toLowerCase()}>
-      <Td>
+      <Td className={branch ? `lp-tree-cell lp-tree-cell-${branch}` : undefined}>
         <Link href={href} className={rowLinkClasses}>
           {subject.name}
         </Link>
@@ -111,8 +112,13 @@ export function GroupedSubjectTable({
                   </span>
                 </span>
               </GroupRow>
-              {group.subjects.map((subject) => (
-                <SubjectRow key={subject.id} subject={subject} href={hrefFor(subject)} />
+              {group.subjects.map((subject, index) => (
+                <SubjectRow
+                  key={subject.id}
+                  subject={subject}
+                  href={hrefFor(subject)}
+                  branch={index === group.subjects.length - 1 ? "last" : "mid"}
+                />
               ))}
             </tbody>
           );
