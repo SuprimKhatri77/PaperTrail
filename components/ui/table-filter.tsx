@@ -26,12 +26,14 @@ export function SearchField({
   return (
     <div
       className={cn(
-        "flex h-8 w-full max-w-sm min-w-0 items-stretch overflow-hidden rounded-md border border-line-strong bg-paper",
-        "focus-within:border-ink/40 focus-within:ring-3 focus-within:ring-ink/10",
+        // Underlined like the form inputs: a hairline, and an ink line that grows in on focus.
+        "flex h-8 w-full max-w-sm min-w-0 items-stretch border-b border-line-strong transition-[background-size,border-color] duration-300 ease-out",
+        "bg-[linear-gradient(var(--color-ink),var(--color-ink))] bg-origin-border bg-[position:0_100%] bg-no-repeat bg-[length:0%_2px]",
+        "hover:border-ink/40 focus-within:bg-[length:100%_2px]",
         className,
       )}
     >
-      <span className="flex aspect-square shrink-0 items-center justify-center text-ink-faint" aria-hidden>
+      <span className="flex shrink-0 items-center pr-2 text-ink-faint" aria-hidden>
         <MagnifyingGlass size={14} />
       </span>
       <input
@@ -57,7 +59,7 @@ export function SearchField({
           type="button"
           onClick={() => onChange("")}
           aria-label="Clear search"
-          className="flex aspect-square shrink-0 items-center justify-center text-ink-faint hover:bg-sunken hover:text-ink"
+          className="flex shrink-0 items-center pl-2 text-ink-faint hover:text-ink"
         >
           <X size={12} />
         </button>

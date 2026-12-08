@@ -1,20 +1,19 @@
 import type { Metadata } from "next";
 
-import { Logo } from "@/components/logo";
+import { SiteFooter } from "@/components/landing/site-footer";
+import { SiteNav } from "@/components/landing/site-nav";
+import { AppShell } from "@/components/shell/app-shell";
+import { SiteSidebar } from "@/components/shell/sidebar";
 
 export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
+/** Sign-in, sign-up and password pages share the public shell (nav, rails, footer). */
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-full flex-1 flex-col bg-sidebar">
-      <header className="mx-auto flex h-16 w-full max-w-6xl items-center px-4 sm:px-6">
-        <Logo />
-      </header>
-      <main className="flex flex-1 items-start justify-center px-4 pt-8 pb-16 sm:items-center sm:pt-0">
-        {children}
-      </main>
-    </div>
+    <AppShell nav={<SiteNav />} sidebar={<SiteSidebar />} footer={<SiteFooter />}>
+      {children}
+    </AppShell>
   );
 }

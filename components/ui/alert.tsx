@@ -17,10 +17,9 @@ export function Alert({
     <div
       role={tone === "danger" ? "alert" : "status"}
       className={cn(
-        "flex items-start gap-2.5 rounded-md border px-3 py-2.5 text-sm leading-relaxed animate-fade",
-        tone === "danger"
-          ? "border-danger/25 bg-danger-soft text-danger"
-          : "border-success/25 bg-success-soft text-success",
+        // A tinted strip with a bar on its left edge, not a box (forms already sit in a frame).
+        "flex items-start gap-2.5 border-l-2 px-3 py-2.5 text-[13px] leading-relaxed animate-fade",
+        tone === "danger" ? "border-danger bg-danger-soft text-danger" : "border-success bg-success-soft text-success",
         className,
       )}
     >

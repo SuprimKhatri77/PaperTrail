@@ -388,6 +388,57 @@ td.lp-tree-cell-last {
   }
 }
 
+/* Field (components/ui/field.tsx): a floating label over an underlined input.
+   The label rests where the text goes while the input is empty and blurred,
+   and glides up (smaller, above the line) on focus or once it has a value.
+   Controls without a text input (selects, pickers) keep it up. */
+.field {
+  position: relative;
+  padding-top: 18px;
+}
+.field-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ink-muted);
+  transform-origin: left top;
+  pointer-events: none;
+}
+.field:has(:is(input, textarea):placeholder-shown:not(:focus):not(:autofill)) > .field-label {
+  /* 12px × 7/6 = the input's 14px, centred on its 36px line. */
+  transform: translateY(27px) scale(1.1667);
+  max-width: 85%;
+}
+.field:focus-within > .field-label {
+  color: var(--ink);
+}
+.field:has([aria-invalid="true"]) > .field-label {
+  color: var(--danger);
+}
+/* Placeholders (hints like "https://") only show once the label is up. */
+.field :is(input, textarea)::placeholder {
+  color: transparent;
+}
+.field :is(input, textarea):focus::placeholder {
+  color: var(--ink-faint);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .field-label {
+    transition:
+      transform 200ms var(--ease-out),
+      color 150ms var(--ease-out);
+  }
+  .field :is(input, textarea)::placeholder {
+    transition: color 150ms var(--ease-out) 60ms;
+  }
+}
+
 /* Highlighter: a marker stroke behind words. */
 /* The stroke is a fixed em-height band, so wrapped lines never overlap
    (overlap would show as a darker stripe with the translucent dark-mode ink). */
