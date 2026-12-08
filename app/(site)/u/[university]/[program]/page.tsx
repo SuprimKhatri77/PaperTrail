@@ -68,6 +68,7 @@ async function ProgramDetail({
         {termLabel(termSystem, term)}
       </Link>
     ),
+    name: termLabel(termSystem, term),
     subjects: program.subjects.filter((subject) => subject.term === term),
   }));
 
@@ -119,6 +120,10 @@ async function ProgramDetail({
 
       <GroupedSubjectTable
         groups={groups}
+        groupFilter={{
+          label: termSystem === "semester" ? "Semester" : "Year",
+          allLabel: termSystem === "semester" ? "All semesters" : "All years",
+        }}
         hrefFor={(subject) =>
           subjectHref({
             kind: "program",
