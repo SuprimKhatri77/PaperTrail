@@ -125,11 +125,13 @@
   --text-base: 0.875rem;
   --text-base--line-height: 1.375rem;
 
-  --radius-xs: 3px;
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 8px;
-  --radius-xl: 12px;
+  /* Sharp edges throughout, as on langfuse.com (rounded-full stays round). */
+  --radius: 0px;
+  --radius-xs: 0px;
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --radius-xl: 0px;
 
   --shadow-sm: var(--shadow-sm);
   --shadow-float: var(--shadow-float);
