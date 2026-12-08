@@ -5,7 +5,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { Breadcrumbs } from "@/components/admin/breadcrumbs";
+import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 import { AdminPage, PageHeaderSkeleton } from "@/components/admin/page-header";
 import { ButtonLink } from "@/components/ui/button";
 import { getProgramForAdmin } from "@/lib/admin/queries";

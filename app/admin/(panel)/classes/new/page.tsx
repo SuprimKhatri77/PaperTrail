@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { Breadcrumbs } from "@/components/admin/breadcrumbs";
+import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 import { AdminPage, PageHeader } from "@/components/admin/page-header";
 import { ClassForm } from "../class-form";
 

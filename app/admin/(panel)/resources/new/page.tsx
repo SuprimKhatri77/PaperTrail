@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { Breadcrumbs } from "@/components/admin/breadcrumbs";
+import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 import { AdminPage, PageHeader } from "@/components/admin/page-header";
 import { UploadForm } from "./upload-form";
 

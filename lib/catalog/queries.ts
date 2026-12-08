@@ -84,6 +84,7 @@ export async function getUniversity(slug: string) {
   cacheTag(CATALOG_TAG);
 
   const university = await db.query.universities.findFirst({
+    columns: { search: false },
     where: eq(universities.slug, slug),
     with: {
       programs: {
@@ -418,4 +419,57 @@ export async function getCatalogStats() {
     .where(published);
 
   return row ?? { papers: 0, notes: 0, subjects: 0, universities: 0 };
+}
+
+/** Every public catalog URL's parts, for the sitemap. Five queries, no per-row lookups. */
+export async function listSitemapEntries() {
+  "use cache: remote";
+  cacheLife("catalog");
+  cacheTag(CATALOG_TAG);
+
+  const parents = {
+    program: { slug: programs.slug, termSystem: programs.termSystem, termCount: programs.termCount },
+    university: { slug: universities.slug },
+    schoolClass: { slug: schoolClasses.slug },
+  };
+
+  const [universityRows, programRows, classRows, subjectRows, resourceRows] = await Promise.all([
+    db.select({ slug: universities.slug, updatedAt: universities.updatedAt }).from(universities),
+    db
+      .select({ program: parents.program, university: parents.university, updatedAt: programs.updatedAt })
+      .from(programs)
+      .innerJoin(universities, eq(programs.universityId, universities.id)),
+    db.select({ slug: schoolClasses.slug, updatedAt: schoolClasses.updatedAt }).from(schoolClasses),
+    db
+      .select({
+        subject: { slug: subjects.slug, term: subjects.term },
+        ...parents,
+        updatedAt: subjects.updatedAt,
+      })
+      .from(subjects)
+      .leftJoin(programs, eq(subjects.programId, programs.id))
+      .leftJoin(universities, eq(programs.universityId, universities.id))
+      .leftJoin(schoolClasses, eq(subjects.classId, schoolClasses.id)),
+    db
+      .select({
+        slug: resources.slug,
+        subject: { slug: subjects.slug, term: subjects.term },
+        ...parents,
+        updatedAt: resources.updatedAt,
+      })
+      .from(resources)
+      .innerJoin(subjects, eq(resources.subjectId, subjects.id))
+      .leftJoin(programs, eq(subjects.programId, programs.id))
+      .leftJoin(universities, eq(programs.universityId, universities.id))
+      .leftJoin(schoolClasses, eq(subjects.classId, schoolClasses.id))
+      .where(published),
+  ]);
+
+  return {
+    universities: universityRows,
+    programs: programRows,
+    classes: classRows,
+    subjects: subjectRows,
+    resources: resourceRows,
+  };
 }

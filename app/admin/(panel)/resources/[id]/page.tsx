@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { Breadcrumbs } from "@/components/admin/breadcrumbs";
+import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 import { AdminPage, PageHeaderSkeleton } from "@/components/admin/page-header";
 import { StatusBadge } from "@/components/admin/resources/status-badge";
 import { resourceContextLabel } from "@/lib/admin/format";

@@ -2,6 +2,7 @@ import { relations, sql } from "drizzle-orm";
 import { user } from "./auth";
 import {
   check,
+  customType,
   index,
   integer,
   pgEnum,
@@ -41,6 +42,22 @@ export const resourceStatus = pgEnum("resource_status", ["draft", "published"]);
 
 export const fileKind = pgEnum("file_kind", ["pdf", "image"]);
 
+/**
+ * Search vectors are generated columns ('simple' dictionary: no stemming, so
+ * course codes and non-English names match as typed). Search combines them
+ * across subject → program → university / class at query time; see
+ * lib/catalog/search.ts.
+ */
+const tsvector = customType<{ data: string }>({
+  dataType: () => "tsvector",
+});
+
+function searchVector(expression: string) {
+  return tsvector()
+    .notNull()
+    .generatedAlwaysAs(sql.raw(`to_tsvector('simple'::regconfig, ${expression})`));
+}
+
 const timestamps = {
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp({ withTimezone: true })
@@ -57,6 +74,7 @@ export const universities = pgTable("universities", {
   location: text(),
   website: text(),
   description: text(),
+  search: searchVector(`coalesce(name, '') || ' ' || coalesce(short_name, '')`),
   ...timestamps,
 });
 
@@ -74,6 +92,11 @@ export const programs = pgTable(
     termSystem: termSystem().notNull(),
     termCount: smallint().notNull(),
     description: text(),
+    // Includes the term word so "sem 3" or "year 2" matches.
+    search: searchVector(
+      `coalesce(name, '') || ' ' || coalesce(short_name, '') || ' ' || ` +
+        `case term_system when 'annual' then 'year' else 'semester' end`,
+    ),
     ...timestamps,
   },
   (t) => [
@@ -90,6 +113,7 @@ export const schoolClasses = pgTable(
     name: text().notNull(),
     grade: smallint().notNull().unique(),
     description: text(),
+    search: searchVector(`coalesce(name, '') || ' class ' || grade::text`),
     ...timestamps,
   },
   (t) => [check("school_classes_grade_range", sql`${t.grade} between 1 and 12`)],
@@ -109,6 +133,9 @@ export const subjects = pgTable(
     classId: uuid().references(() => schoolClasses.id, {
       onDelete: "restrict",
     }),
+    search: searchVector(
+      `coalesce(name, '') || ' ' || coalesce(code, '') || ' ' || coalesce(term::text, '')`,
+    ),
     ...timestamps,
   },
   (t) => [
@@ -150,6 +177,11 @@ export const resources = pgTable(
     publishedAt: timestamp({ withTimezone: true }),
     viewCount: integer().notNull().default(0),
     downloadCount: integer().notNull().default(0),
+    search: searchVector(
+      `coalesce(title, '') || ' ' || coalesce(exam_label, '') || ' ' || ` +
+        `coalesce(unit_title, '') || ' ' || coalesce(year::text, '') || ' ' || ` +
+        `case kind when 'note' then 'notes' else 'question paper' end`,
+    ),
     ...timestamps,
   },
   (t) => [

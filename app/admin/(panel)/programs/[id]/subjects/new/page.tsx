@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { Breadcrumbs } from "@/components/admin/breadcrumbs";
+import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 import { AdminPage, PageHeader, PageHeaderSkeleton } from "@/components/admin/page-header";
 import { getProgramForAdmin } from "@/lib/admin/queries";
 import { requireAdmin } from "@/lib/auth/session";
