@@ -4,6 +4,7 @@ import { slugify } from "./slug";
 export const resourceKindLabel: Record<ResourceKind, string> = {
   question_paper: "Question paper",
   note: "Note",
+  syllabus: "Syllabus",
 };
 
 /** Default title for a resource when the admin leaves it empty. */
@@ -17,6 +18,7 @@ export function defaultResourceTitle(input: {
   if (input.kind === "question_paper") {
     return [input.year, input.examLabel?.trim()].filter(Boolean).join(" ");
   }
+  if (input.kind === "syllabus") return input.year ? `Syllabus (${input.year})` : "Syllabus";
   if (input.unitNumber) {
     const title = input.unitTitle?.trim();
     return title ? `Unit ${input.unitNumber}: ${title}` : `Unit ${input.unitNumber}`;
@@ -35,6 +37,7 @@ export function resourceSlug(input: {
   if (input.kind === "question_paper") {
     return slugify([input.year, input.examLabel].filter(Boolean).join(" ")) || slugify(input.title);
   }
+  if (input.kind === "syllabus") return slugify(input.title) || "syllabus";
   if (input.unitNumber) return slugify(`unit ${input.unitNumber} ${input.title.replace(/^unit\s*\d+\s*:?\s*/i, "")}`);
   return slugify(input.title) || "notes";
 }

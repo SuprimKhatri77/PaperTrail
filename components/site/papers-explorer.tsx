@@ -12,7 +12,9 @@ import { DataTable, NumTd, rowLinkClasses, Td, Tr } from "@/components/ui/table"
 import { SearchField } from "@/components/ui/search-field";
 import {
   type ExploreFilters,
+  type ExploreKind,
   exploreHref,
+  exploreKindLabel,
   formatWhere,
   hasActiveFilters,
   parseExploreParams,
@@ -105,10 +107,11 @@ export function PapersExplorer({
           label="Kind"
           allLabel="All kinds"
           value={filters.kind ?? ""}
-          onValueChange={(value) => go({ kind: value === "paper" || value === "note" ? value : null })}
+          onValueChange={(value) => go({ kind: parseExploreParams({ kind: value }).kind })}
           options={[
             { value: "paper", label: "Papers" },
             { value: "note", label: "Notes" },
+            { value: "syllabus", label: "Syllabus" },
           ]}
         />
         <SearchSelect
@@ -154,7 +157,7 @@ export function PapersExplorer({
 }
 
 export type PapersRow = PeekRow & {
-  kind: "paper" | "note";
+  kind: ExploreKind;
   subjectCode: string | null;
   where: string;
   year: number | null;
@@ -196,7 +199,7 @@ export function PapersTable({ rows, head, footer }: { rows: PapersRow[]; head: R
                 </Link>
               </Td>
               <Td>
-                <Badge>{item.kind === "note" ? "Note" : "Paper"}</Badge>
+                <Badge>{exploreKindLabel[item.kind]}</Badge>
               </Td>
               <Td className="max-w-64">
                 <span className="block truncate">

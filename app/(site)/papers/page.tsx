@@ -22,7 +22,8 @@ import { getPlaceLabel, listResourcePage, listResourceYears } from "@/lib/catalo
 import { termLabel } from "@/lib/catalog/terms";
 import { cn } from "@/lib/utils";
 
-const description = "Every published question paper and note in one table. Filter by university, program, class, kind or year.";
+const description =
+  "Every published question paper, note and syllabus in one table. Filter by university, program, class, kind or year.";
 
 export async function generateMetadata({ searchParams }: PageProps<"/papers">): Promise<Metadata> {
   const filtered = Object.keys(await searchParams).length > 0;
@@ -120,7 +121,7 @@ function Results({ filters, rows, total }: { filters: ExploreFilters; rows: Row[
           width,
           height,
         })),
-        kind: row.kind === "note" ? "note" : "paper",
+        kind: row.kind === "question_paper" ? "paper" : row.kind,
         subjectCode: row.subject.code,
         where: whereLabel(row),
         year: row.year,

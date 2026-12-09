@@ -6,6 +6,7 @@ import {
   CaretUp,
   DownloadSimple,
   FilePdf,
+  ListBullets,
   MagnifyingGlass,
   Notebook,
 } from "@phosphor-icons/react/ssr";
@@ -267,7 +268,7 @@ export function PeekPreview({ subject, rows }: { subject: string; rows: { id: st
 export type SearchPreviewData = {
   query: string;
   subjects: { id: string; name: string; code: string | null; context: string }[];
-  resources: { id: string; kind: "question_paper" | "note"; title: string; context: string }[];
+  resources: { id: string; kind: "question_paper" | "note" | "syllabus"; title: string; context: string }[];
 };
 
 /** The ⌘K palette with live results for a real query. */
@@ -298,7 +299,7 @@ export function SearchPreview({ data }: { data: SearchPreviewData }) {
           ))}
           {data.resources.length ? <p className="px-2 pt-2 pb-1 text-[10px] font-medium text-ink-muted">Papers and notes</p> : null}
           {data.resources.map((resource) => {
-            const Icon = resource.kind === "note" ? Notebook : FilePdf;
+            const Icon = resource.kind === "note" ? Notebook : resource.kind === "syllabus" ? ListBullets : FilePdf;
             return (
               <p key={resource.id} className="flex h-8 items-center gap-2 rounded-md px-2 text-[11px]">
                 <Icon size={12} className="text-ink-muted" />

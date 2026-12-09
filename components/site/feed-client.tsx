@@ -164,9 +164,9 @@ const TAB_EVENT = "feed-tab-change";
 export type FeedTab = { id: string; label: string; count: number; panel: ReactNode };
 
 /**
- * Question papers | Notes as tabs (papers first), with an underline that
- * slides to the selected one. Both panels are server-rendered; the other one
- * is hidden, so its PDFs don't load until opened. The tab lives in the URL
+ * Question papers | Notes | Syllabus as tabs (papers first), with an
+ * underline that slides to the selected one. Every panel is server-rendered;
+ * the others are hidden, so their PDFs don't load until opened. The tab lives in the URL
  * hash (#notes), and a link to an item in the hidden tab (the rail index)
  * switches to it and scrolls there.
  */

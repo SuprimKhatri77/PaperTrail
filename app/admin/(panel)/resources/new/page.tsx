@@ -11,7 +11,7 @@ export default function UploadPage({ searchParams }: PageProps<"/admin/resources
   return (
     <AdminPage crumbs={[{ label: "Papers and notes", href: "/admin/resources" }, { label: "Upload" }]}>
       <PageTitle
-        title="Upload a paper or note"
+        title="Upload a paper, note or syllabus"
         description="Pick the subject, say what it is, add the PDF or page images. The summary ticks off each part as you go."
       />
       <Suspense fallback={<FormSkeleton fields={3} />}>

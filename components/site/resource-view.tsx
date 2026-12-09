@@ -22,7 +22,7 @@ export async function ResourceView({ resource, path }: { resource: Resource; pat
 
   const siblings = await getSubject(path);
   const others = siblings
-    ? [...siblings.papers, ...siblings.notes].filter((item) => item.id !== resource.id).slice(0, 8)
+    ? [...siblings.papers, ...siblings.notes, ...siblings.syllabi].filter((item) => item.id !== resource.id).slice(0, 8)
     : [];
 
   const totalBytes = files.reduce((sum, file) => sum + (file.sizeBytes ?? 0), 0);

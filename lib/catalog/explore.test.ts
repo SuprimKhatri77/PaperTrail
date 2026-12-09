@@ -36,6 +36,7 @@ describe("parseExploreParams", () => {
   });
 
   test("takes the first of repeated params and caps the query", () => {
+    expect(parseExploreParams({ kind: "syllabus" }).kind).toBe("syllabus");
     expect(parseExploreParams({ kind: ["note", "paper"], q: "x".repeat(300) })).toMatchObject({
       kind: "note",
       q: "x".repeat(100),

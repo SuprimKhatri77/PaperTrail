@@ -149,7 +149,7 @@ async function Overview() {
             <HoverGlide items="a[href]">
               <ul className="-mx-2 grid gap-1 text-[13px]">
                 {[
-                  { href: "/admin/resources/new", label: "Upload a paper or note", Icon: UploadSimple },
+                  { href: "/admin/resources/new", label: "Upload a paper, note or syllabus", Icon: UploadSimple },
                   { href: "/admin/universities/new", label: "Add a university", Icon: Plus },
                   { href: "/admin/classes/new", label: "Add a school class", Icon: Plus },
                 ].map(({ href, label, Icon }) => (

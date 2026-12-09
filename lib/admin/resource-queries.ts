@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import {
   programs,
   resourceFiles,
+  type ResourceKind,
   resources,
   schoolClasses,
   subjects,
@@ -36,7 +37,7 @@ const contextColumns = {
 export type ResourceFilters = {
   q?: string;
   status?: "draft" | "published" | null;
-  kind?: "question_paper" | "note" | null;
+  kind?: ResourceKind | null;
   subjectId?: string;
   page?: number;
   /** Rows per page (the overview shows a few). */

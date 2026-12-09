@@ -13,6 +13,11 @@ describe("defaultResourceTitle", () => {
     expect(defaultResourceTitle({ kind: "note", unitNumber: 2 })).toBe("Unit 2");
     expect(defaultResourceTitle({ kind: "note" })).toBe("Complete notes");
   });
+
+  test("a syllabus is named by the year it took effect, when given", () => {
+    expect(defaultResourceTitle({ kind: "syllabus", year: 2023 })).toBe("Syllabus (2023)");
+    expect(defaultResourceTitle({ kind: "syllabus" })).toBe("Syllabus");
+  });
 });
 
 describe("resourceSlug", () => {
@@ -22,6 +27,11 @@ describe("resourceSlug", () => {
 
   test("unit notes do not repeat the unit prefix", () => {
     expect(resourceSlug({ kind: "note", title: "Unit 3: Memory", unitNumber: 3 })).toBe("unit-3-memory");
+  });
+
+  test("a syllabus slugs by its title", () => {
+    expect(resourceSlug({ kind: "syllabus", title: "Syllabus (2023)", year: 2023 })).toBe("syllabus-2023");
+    expect(resourceSlug({ kind: "syllabus", title: "" })).toBe("syllabus");
   });
 });
 

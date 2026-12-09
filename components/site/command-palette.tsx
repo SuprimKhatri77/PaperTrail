@@ -1,6 +1,6 @@
 "use client";
 
-import { Books, Buildings, Files, FilePdf, GraduationCap, House, MagnifyingGlass, Notebook } from "@phosphor-icons/react";
+import { Books, Buildings, Files, FilePdf, GraduationCap, House, ListBullets, MagnifyingGlass, Notebook } from "@phosphor-icons/react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Command } from "cmdk";
 import type { Route } from "next";
@@ -273,7 +273,7 @@ function Palette({ open, onOpenChange }: { open: boolean; onOpenChange: (open: b
         {resources.length ? (
           <Command.Group heading="Papers and notes" className={groupClasses}>
             {resources.map((resource) => {
-              const Icon = resource.kind === "note" ? Notebook : FilePdf;
+              const Icon = resource.kind === "note" ? Notebook : resource.kind === "syllabus" ? ListBullets : FilePdf;
               return (
                 <Command.Item
                   key={resource.id}

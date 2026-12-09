@@ -36,7 +36,7 @@ export const programLevel = pgEnum("program_level", [
 
 export const termSystem = pgEnum("term_system", ["semester", "annual"]);
 
-export const resourceKind = pgEnum("resource_kind", ["question_paper", "note"]);
+export const resourceKind = pgEnum("resource_kind", ["question_paper", "note", "syllabus"]);
 
 export const resourceStatus = pgEnum("resource_status", ["draft", "published"]);
 
@@ -166,7 +166,7 @@ export const resources = pgTable(
     slug: text().notNull(),
     title: text().notNull(),
     description: text(),
-    /** Exam year for question papers; optional for notes. */
+    /** Exam year for question papers; optional for notes and syllabi (the year it took effect). */
     year: smallint(),
     /** e.g. "Fall regular", "Spring back", "Model question". */
     examLabel: text(),
@@ -180,7 +180,10 @@ export const resources = pgTable(
     search: searchVector(
       `coalesce(title, '') || ' ' || coalesce(exam_label, '') || ' ' || ` +
         `coalesce(unit_title, '') || ' ' || coalesce(year::text, '') || ' ' || ` +
-        `case kind when 'note' then 'notes' else 'question paper' end`,
+        // Names only the values that existed before 'syllabus': a value added by
+        // ALTER TYPE can't be used in the same transaction (the migrator runs
+        // pending migrations in one).
+        `case kind when 'note' then 'notes' when 'question_paper' then 'question paper' else 'syllabus' end`,
     ),
     ...timestamps,
   },

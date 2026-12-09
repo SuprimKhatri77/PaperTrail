@@ -8,7 +8,7 @@ import { Field } from "@/components/ui/field";
 import { Input, Textarea } from "@/components/ui/input";
 import { defaultResourceTitle } from "@/lib/catalog/resources";
 
-export type ResourceKindValue = "question_paper" | "note";
+export type ResourceKindValue = "question_paper" | "note" | "syllabus";
 
 export type ResourceDefaults = {
   kind: ResourceKindValue;
@@ -45,13 +45,15 @@ export function resourceInitialValues(defaults?: Partial<ResourceDefaults>): For
     description: defaults?.description ?? "",
     ...(kind === "question_paper"
       ? { examLabel: defaults?.examLabel ?? "" }
-      : { scope, ...(scope === "unit" ? { unitNumber: String(defaults?.unitNumber ?? ""), unitTitle: defaults?.unitTitle ?? "" } : {}) }),
+      : kind === "note"
+        ? { scope, ...(scope === "unit" ? { unitNumber: String(defaults?.unitNumber ?? ""), unitTitle: defaults?.unitTitle ?? "" } : {}) }
+        : {}),
   };
 }
 
 /**
- * The fields of a paper or note, as two field groups: what it is (type, and
- * the exam or unit), then the title and description. Inputs are
+ * The fields of a paper, note or syllabus, as two field groups: what it is
+ * (type, and the exam, unit or year), then the title and description. Inputs are
  * uncontrolled and read from FormData with readResourceFields().
  */
 export function ResourceFields({
@@ -68,13 +70,15 @@ export function ResourceFields({
   const [scope, setScope] = useState<"whole" | "unit">(defaults?.unitNumber ? "unit" : "whole");
   const [preview, setPreview] = useState({
     year: defaults?.year ? String(defaults.year) : String(new Date().getFullYear()),
+    // Optional and empty by default, so kept apart from the exam year.
+    syllabusYear: defaults?.kind === "syllabus" && defaults.year ? String(defaults.year) : "",
     examLabel: defaults?.examLabel ?? "",
     unitNumber: defaults?.unitNumber ? String(defaults.unitNumber) : "",
     unitTitle: defaults?.unitTitle ?? "",
   });
 
-  const placeholder =
-    suggestedTitle({ kind, scope, ...preview, year: kind === "question_paper" ? preview.year : "" }) || "Title";
+  const year = { question_paper: preview.year, syllabus: preview.syllabusYear, note: "" }[kind];
+  const placeholder = suggestedTitle({ kind, scope, ...preview, year }) || "Title";
   const thisYear = new Date().getFullYear();
 
   return (
@@ -82,7 +86,7 @@ export function ResourceFields({
       <FormGroup
         step={firstStep}
         title="What it is"
-        description="A question paper is filed by exam year; a note covers the whole subject or one unit."
+        description="A question paper is filed by exam year; a note covers the whole subject or one unit; a syllabus is the course outline."
       >
         <ChoiceGroup
           name="kind"
@@ -92,8 +96,9 @@ export function ResourceFields({
           options={[
             { value: "question_paper", label: "Question paper", hint: "A past exam, by year" },
             { value: "note", label: "Note", hint: "Whole subject or one unit" },
+            { value: "syllabus", label: "Syllabus", hint: "The course outline" },
           ]}
-          className="sm:col-span-4"
+          className="sm:col-span-6"
         />
 
         {kind === "question_paper" ? (
@@ -128,6 +133,26 @@ export function ResourceFields({
               </datalist>
             </Field>
           </>
+        ) : kind === "syllabus" ? (
+          <Field
+            label="Year"
+            htmlFor="year"
+            hint="Optional, the year it took effect"
+            error={errors.year}
+            className="sm:col-span-2 sm:col-start-1"
+          >
+            <Input
+              id="year"
+              name="year"
+              type="number"
+              inputMode="numeric"
+              min={1950}
+              max={thisYear + 1}
+              defaultValue={preview.syllabusYear}
+              className="font-mono tabular"
+              onChange={(event) => setPreview((value) => ({ ...value, syllabusYear: event.target.value }))}
+            />
+          </Field>
         ) : (
           <>
             <ChoiceGroup
@@ -219,6 +244,7 @@ export function resourceInputOf(values: FormValues) {
   if (kind === "question_paper") {
     return { kind, ...common, year: number("year") ?? 0, examLabel: text("examLabel") };
   }
+  if (kind === "syllabus") return { kind, ...common, year: number("year") };
   const isUnit = text("scope") === "unit";
   return {
     kind,
