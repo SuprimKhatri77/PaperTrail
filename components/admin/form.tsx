@@ -251,7 +251,7 @@ export function SaveBar({ status, children }: { status?: ReactNode; children: Re
       <p role="status" className="flex min-w-0 items-center gap-2 text-xs text-ink-muted">
         {status}
       </p>
-      <span className="ml-auto hidden items-center gap-1 text-[11px] text-ink-faint sm:inline-flex" aria-hidden>
+      <span className="ml-auto hidden items-center gap-1 text-[11px] text-ink-muted sm:inline-flex" aria-hidden>
         <Kbd>⌘</Kbd>
         <Kbd>↵</Kbd>
         <span className="ml-1">to save</span>
@@ -297,7 +297,7 @@ export function NextSteps({ steps }: { steps: ReactNode[] }) {
     <ol className="grid gap-2.5">
       {steps.map((step, index) => (
         <li key={index} className="flex gap-3 text-[13px] leading-snug text-ink-soft">
-          <span className="tabular mt-px font-mono text-[11px] text-ink-faint">{String(index + 1).padStart(2, "0")}</span>
+          <span className="tabular mt-px font-mono text-[11px] text-ink-muted">{String(index + 1).padStart(2, "0")}</span>
           <span>{step}</span>
         </li>
       ))}

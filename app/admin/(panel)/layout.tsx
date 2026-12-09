@@ -21,7 +21,7 @@ export default function AdminPanelLayout({ children }: { children: React.ReactNo
     <ShellProvider>
       <AdminShortcuts />
       <div className="site-theme flex min-h-dvh bg-lp-bg text-ink">
-        <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 border-r border-lp-line lg:block">
+        <aside aria-label="Admin sidebar" className="sticky top-0 hidden h-dvh w-60 shrink-0 border-r border-lp-line lg:block">
           <AdminSidebar />
         </aside>
         <SidebarDrawer title="Admin menu" description="Content, catalog and account">

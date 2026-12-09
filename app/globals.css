@@ -40,8 +40,9 @@
 
   --danger: #dc2626;
   --danger-soft: rgb(220 38 38 / 0.08);
-  --success: #16a34a;
-  --success-soft: rgb(22 163 74 / 0.1);
+  /* 4.7:1 as badge text on its soft fill (#16a34a was 2.7:1). */
+  --success: #15733a;
+  --success-soft: rgb(21 115 58 / 0.1);
 
   /* Charts: papers in indigo, notes in sky; bar lists fill with --chart-bar. */
   --chart-1: #6366f1;
