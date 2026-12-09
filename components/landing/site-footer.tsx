@@ -56,9 +56,8 @@ export async function SiteFooter({ className }: { className?: string }) {
     <div className={cn("lp-hatch border-t border-lp-line px-4 pt-8 pb-10 sm:px-8", className)}>
       <Frame as="footer" className="mx-auto max-w-[860px]">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-lp-line px-5 py-4">
-          <Link href="/" className="inline-flex items-center gap-2 text-[15px] font-semibold text-ink">
-            <LogoMark className="h-[19px]" />
-            {site.name}
+          <Link href="/" aria-label={`${site.name}, home`} className="inline-flex items-center text-ink">
+            <LogoMark className="h-6" />
           </Link>
           <span className="text-[13px] text-ink-muted">Past papers and notes, sorted.</span>
         </div>

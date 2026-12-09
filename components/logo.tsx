@@ -28,14 +28,11 @@ export function LogoMark({ className }: { className?: string }) {
   );
 }
 
+/** The mark alone, linking home; the name is its accessible label. */
 export function Logo({ className }: { className?: string }) {
   return (
-    <Link
-      href="/"
-      className={cn("inline-flex items-center gap-2 rounded-sm text-sm font-semibold text-ink", className)}
-    >
-      <LogoMark />
-      {site.name}
+    <Link href="/" aria-label={`${site.name}, home`} className={cn("inline-flex items-center text-ink", className)}>
+      <LogoMark className="h-[22px]" />
     </Link>
   );
 }
