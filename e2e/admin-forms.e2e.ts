@@ -33,3 +33,12 @@ test("form labels point at this page's inputs after navigating", async ({ page }
   );
   expect(misdirected).toEqual([]);
 });
+
+// Toasts are mounted by the admin layout only (public pages don't load them).
+test("saving shows a toast in the admin", async ({ page }) => {
+  await page.goto("/admin/account");
+  const name = page.getByLabel("Name", { exact: true });
+  await name.fill("E2E Admin");
+  await page.getByRole("button", { name: /save/i }).first().click();
+  await expect(page.getByText("Name updated")).toBeVisible();
+});
