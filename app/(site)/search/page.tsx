@@ -1,4 +1,5 @@
 import type { Metadata, Route } from "next";
+import { headers } from "next/headers";
 import Link from "next/link";
 import { Suspense } from "react";
 
@@ -8,6 +9,7 @@ import { DataTable, EmptyState, NumTd, NumTh, rowLinkClasses, TableSkeleton, Td,
 import { SearchBox } from "@/components/site/search-box";
 import { resourceKindLabel } from "@/lib/catalog/resources";
 import { searchCatalog } from "@/lib/catalog/search";
+import { consumeSearch } from "@/lib/catalog/search-limit";
 import { toSearchHits } from "@/lib/catalog/search-results";
 
 const examples = ["bca semester 1", "microprocessor", "2024 fall", "cmp 214"];
@@ -44,7 +46,9 @@ export default function SearchPage({ searchParams }: PageProps<"/search">) {
 
 async function SearchContent({ searchParams }: { searchParams: PageProps<"/search">["searchParams"] }) {
   const q = await readQuery(searchParams);
-  const hits = q ? toSearchHits(await searchCatalog(q)) : null;
+  // Same per-visitor cap as /api/search: only a query costs a search.
+  const limited = q ? !(await consumeSearch(await headers())).allowed : false;
+  const hits = q && !limited ? toSearchHits(await searchCatalog(q)) : null;
   const total = hits ? hits.subjects.length + hits.resources.length : 0;
 
   return (
@@ -63,7 +67,12 @@ async function SearchContent({ searchParams }: { searchParams: PageProps<"/searc
       ) : null}
 
       <div>
-        {!hits ? (
+        {limited ? (
+          <EmptyState
+            title="Too many searches"
+            description="You searched a lot in the last minute. Wait a moment, then try again."
+          />
+        ) : !hits ? (
           <EmptyState
             title="Search the catalog"
             description="Type a subject, course code or year to find papers and notes."
