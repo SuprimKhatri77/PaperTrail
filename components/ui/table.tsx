@@ -1,5 +1,6 @@
 import type { ComponentProps, ReactNode } from "react";
 
+import { HoverGlide } from "@/components/ui/hover-glide";
 import { cn } from "@/lib/utils";
 
 /*
@@ -8,7 +9,8 @@ import { cn } from "@/lib/utils";
  * with the row count. Put them straight into a page, or inside a <Panel>.
  *
  * Make a whole row clickable by giving its main link `rowLinkClasses`, which
- * stretches the link over the row (the row is `relative`). Search, filters
+ * stretches the link over the row (the row is `relative`). Hovering glides
+ * one highlight from row to row (HoverGlide), like the site's other lists. Search, filters
  * and pages come from the server (<ListToolbar>, <Pagination>).
  */
 
@@ -28,11 +30,13 @@ export function DataTable({
   return (
     <div className={cn("w-full", boxed && "overflow-hidden rounded-lg border border-line bg-surface-raised")}>
       <div className="w-full overflow-x-auto">
-        <table
-          className={cn("w-full border-separate border-spacing-0 text-left text-xs", className)}
-          style={{ minWidth }}
-          {...props}
-        />
+        <HoverGlide items="tr[data-row]">
+          <table
+            className={cn("w-full border-separate border-spacing-0 text-left text-xs", className)}
+            style={{ minWidth }}
+            {...props}
+          />
+        </HoverGlide>
       </div>
       {footer ? (
         <div className="flex h-10 items-center justify-between gap-4 border-t border-line px-4 text-xs text-ink-muted">
@@ -65,10 +69,12 @@ export function Td({ className, ...props }: ComponentProps<"td">) {
   return <td className={cn("h-9 border-b border-line px-2 text-ink site:h-12 site:py-2.5 site:text-[13px]", edge, className)} {...props} />;
 }
 
+/** A body row; the table's hover highlight glides between these. */
 export function Tr({ className, ...props }: ComponentProps<"tr">) {
   return (
     <tr
-      className={cn("relative transition-colors duration-75 hover:bg-sunken/70 [tbody:last-child>&:last-child>td]:border-b-0", className)}
+      data-row
+      className={cn("relative [tbody:last-child>&:last-child>td]:border-b-0", className)}
       {...props}
     />
   );
