@@ -104,7 +104,7 @@ export function ListToolbar({
             key={filter.key}
             label={filter.label}
             allLabel={filter.allLabel}
-            source={filter.source}
+            endpoint={`/api/admin/options?source=${filter.source}`}
             selectedLabel={filter.selectedLabel}
             value={current(filter.key)}
             onValueChange={(value) => go({ [filter.key]: value || null })}

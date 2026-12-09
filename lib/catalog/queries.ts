@@ -13,9 +13,9 @@ import {
   universities,
 } from "@/lib/db/schema";
 import { matchesSearch } from "@/lib/db/text-search";
-import { PAGE_SIZE, pageOffset } from "@/lib/list-params";
+import { FILTER_PAGE_SIZE, type FilterOptionsPage, PAGE_SIZE, pageOffset } from "@/lib/list-params";
 import { CATALOG_TAG } from "./cache";
-import { EXPLORE_PAGE_SIZE, type ExploreFilters } from "./explore";
+import { EXPLORE_PAGE_SIZE, type ExploreFilters, type ExploreWhere } from "./explore";
 import { parseTermSlug } from "./terms";
 
 /*
@@ -988,4 +988,84 @@ export async function listClassPage({ q, page }: { q: string; page: number }) {
     db.select({ count: count() }).from(schoolClasses).where(where),
   ]);
   return { rows, total: total?.count ?? 0 };
+}
+
+// ---------------------------------------------------------------- /papers places
+
+/**
+ * One page of the /papers "Where" filter, searched on the server: each
+ * university ("u/<slug>"), then its programs ("u/<slug>/<program>"), then
+ * the school classes ("class/<slug>"), highest grade first. A program matches
+ * on its own words or its university's, so "PU" finds PU and its programs.
+ * Asks for one extra row to tell whether another page follows.
+ */
+export async function findPlaceOptions({ q = "", page = 1 }: { q?: string; page?: number }): Promise<FilterOptionsPage> {
+  "use cache: remote";
+  cacheLife("catalog");
+  cacheTag(CATALOG_TAG);
+
+  const always = sql`true`;
+  const universityMatch = matchesSearch(universities.search, q) ?? always;
+  const programMatch = matchesSearch(sql`${programs.search} || ${universities.search}`, q) ?? always;
+  const classMatch = matchesSearch(schoolClasses.search, q) ?? always;
+
+  const rows = await db.execute<{ value: string; label: string; detail: string | null }>(sql`
+    select value, label, detail from (
+      select 0 as grp, ${universities.name} as k1, '' as k2, 0 as k3,
+        'u/' || ${universities.slug} as value, ${universities.name} as label, 'All programs' as detail
+      from ${universities}
+      where ${universityMatch}
+      union all
+      select 0, ${universities.name}, coalesce(${programs.shortName}, ${programs.name}), 0,
+        'u/' || ${universities.slug} || '/' || ${programs.slug},
+        coalesce(${programs.shortName}, ${programs.name}),
+        coalesce(${universities.shortName}, ${universities.name})
+      from ${programs}
+      inner join ${universities} on ${universities.id} = ${programs.universityId}
+      where ${programMatch}
+      union all
+      select 1, '', '', -${schoolClasses.grade},
+        'class/' || ${schoolClasses.slug}, ${schoolClasses.name}, 'School'
+      from ${schoolClasses}
+      where ${classMatch}
+    ) as places
+    order by grp, k1, k2, k3, value
+    limit ${FILTER_PAGE_SIZE + 1} offset ${(page - 1) * FILTER_PAGE_SIZE}`);
+
+  const options = [...rows].map(({ value, label, detail }) => ({ value, label, detail }));
+  return {
+    options: options.slice(0, FILTER_PAGE_SIZE),
+    nextPage: options.length > FILTER_PAGE_SIZE ? page + 1 : null,
+  };
+}
+
+/** The label of the place a /papers link filters by ("PU · BCA"), or null when it doesn't exist. */
+export async function getPlaceLabel(where: ExploreWhere | null): Promise<string | null> {
+  "use cache: remote";
+  cacheLife("catalog");
+  cacheTag(CATALOG_TAG);
+
+  if (!where) return null;
+  if (where.kind === "class") {
+    const [row] = await db
+      .select({ label: schoolClasses.name })
+      .from(schoolClasses)
+      .where(eq(schoolClasses.slug, where.schoolClass));
+    return row?.label ?? null;
+  }
+  if (where.kind === "university") {
+    const [row] = await db
+      .select({ label: universities.name })
+      .from(universities)
+      .where(eq(universities.slug, where.university));
+    return row?.label ?? null;
+  }
+  const [row] = await db
+    .select({
+      label: sql<string>`coalesce(${universities.shortName}, ${universities.name}) || ' · ' || coalesce(${programs.shortName}, ${programs.name})`,
+    })
+    .from(programs)
+    .innerJoin(universities, eq(universities.id, programs.universityId))
+    .where(and(eq(universities.slug, where.university), eq(programs.slug, where.program)));
+  return row?.label ?? null;
 }

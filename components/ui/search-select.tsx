@@ -7,31 +7,33 @@ import { useEffect, useId, useRef, useState } from "react";
 
 import { filterTriggerClasses } from "@/components/ui/dropdown-select";
 import { Spinner } from "@/components/ui/spinner";
-import type { FilterOption, FilterSource } from "@/lib/admin/queries";
+import type { FilterOption, FilterOptionsPage } from "@/lib/list-params";
 import { useDebouncedCallback } from "@/lib/use-debounce";
 import { cn } from "@/lib/utils";
 
-type OptionsPage = { options: FilterOption[]; nextPage: number | null };
-
-async function fetchOptions(source: FilterSource, q: string, page: number): Promise<OptionsPage> {
-  const params = new URLSearchParams({ source, page: String(page) });
-  if (q) params.set("q", q);
-  const response = await fetch(`/api/admin/options?${params}`);
+/** GET <endpoint>?q=…&page=… (the endpoint may carry its own parameters). */
+async function fetchOptions(endpoint: string, q: string, page: number): Promise<FilterOptionsPage> {
+  const url = new URL(endpoint, window.location.origin);
+  url.searchParams.set("page", String(page));
+  if (q) url.searchParams.set("q", q);
+  const response = await fetch(url);
   if (!response.ok) throw new Error(`Options failed (${response.status})`);
   return response.json();
 }
 
 /**
  * A toolbar filter for a long list of choices (programs, universities,
- * classes). It looks like DropdownSelect when closed; open, it has a search
- * box and asks the server for 20 options at a time, loading more as you
- * scroll, so the page never ships the whole catalog. Arrow keys move, Enter
- * picks, Escape closes. "" means no filter.
+ * classes, places). It looks like DropdownSelect when closed; open, it has a
+ * search box and asks `endpoint` for 20 options at a time (a
+ * FilterOptionsPage), loading more as you scroll, so the page never ships
+ * the whole catalog. Arrow keys move, Enter picks, Escape closes. "" means
+ * no filter. With `name`, the value also submits with the surrounding form.
  */
 export function SearchSelect({
   label,
   allLabel,
-  source,
+  endpoint,
+  name,
   value,
   selectedLabel,
   onValueChange,
@@ -39,7 +41,9 @@ export function SearchSelect({
 }: {
   label: string;
   allLabel: string;
-  source: FilterSource;
+  /** e.g. "/api/admin/options?source=programs". */
+  endpoint: string;
+  name?: string;
   value: string;
   /** The current value's label, read on the server. */
   selectedLabel?: string | null;
@@ -56,8 +60,8 @@ export function SearchSelect({
   const search = useDebouncedCallback((next: string) => setQuery(next.trim()), 250);
 
   const options = useInfiniteQuery({
-    queryKey: ["admin", "filter-options", source, query],
-    queryFn: ({ pageParam }) => fetchOptions(source, query, pageParam),
+    queryKey: ["filter-options", endpoint, query],
+    queryFn: ({ pageParam }) => fetchOptions(endpoint, query, pageParam),
     initialPageParam: 1,
     getNextPageParam: (last) => last.nextPage,
     enabled: open,
@@ -113,6 +117,7 @@ export function SearchSelect({
         }
       }}
     >
+      {name ? <input type="hidden" name={name} value={value} /> : null}
       <Popover.Trigger
         aria-label={`${label}: ${value ? (selectedLabel ?? "Selected") : allLabel}`}
         className={filterTriggerClasses(Boolean(value), className)}

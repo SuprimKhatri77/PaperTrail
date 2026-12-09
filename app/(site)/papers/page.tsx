@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { Suspense } from "react";
 
 import { PageTitle, SitePage } from "@/components/site/page";
-import { type PapersRow, PapersExplorer, PapersTable, type PlaceGroup } from "@/components/site/papers-explorer";
+import { type PapersRow, PapersExplorer, PapersTable } from "@/components/site/papers-explorer";
 import { filesSummary } from "@/components/site/resource-meta";
 import { EmptyState, NumTh, TableSkeleton, Th } from "@/components/ui/table";
 import {
@@ -18,7 +18,7 @@ import {
   parseExploreParams,
 } from "@/lib/catalog/explore";
 import { resourceHref, subjectPathOf } from "@/lib/catalog/paths";
-import { listResourcePage, listResourceYears, listSchoolClasses, listUniversities } from "@/lib/catalog/queries";
+import { getPlaceLabel, listResourcePage, listResourceYears } from "@/lib/catalog/queries";
 import { termLabel } from "@/lib/catalog/terms";
 import { cn } from "@/lib/utils";
 
@@ -48,34 +48,15 @@ export default function PapersPage({ searchParams }: PageProps<"/papers">) {
 
 async function Explorer({ searchParams }: { searchParams: PageProps<"/papers">["searchParams"] }) {
   const filters = parseExploreParams(await searchParams);
-  const [page, years, universities, classes] = await Promise.all([
+  // The "Where" options load as the dropdown opens; only the picked one's label is read here.
+  const [page, years, placeLabel] = await Promise.all([
     listResourcePage(filters),
     listResourceYears(),
-    listUniversities(),
-    listSchoolClasses(),
+    getPlaceLabel(filters.where),
   ]);
 
-  const places: PlaceGroup[] = [
-    ...universities.map((university) => {
-      const short = university.shortName ?? university.name;
-      return {
-        label: university.name,
-        options: [
-          { value: `u/${university.slug}`, label: `All of ${short}` },
-          ...university.programs.map((program) => ({
-            value: `u/${university.slug}/${program.slug}`,
-            label: `${short} · ${program.shortName ?? program.name}`,
-          })),
-        ],
-      };
-    }),
-    ...(classes.length
-      ? [{ label: "School", options: classes.map((schoolClass) => ({ value: `class/${schoolClass.slug}`, label: schoolClass.name })) }]
-      : []),
-  ];
-
   return (
-    <PapersExplorer filters={filters} places={places} years={years}>
+    <PapersExplorer filters={filters} placeLabel={placeLabel} years={years}>
       <Results filters={filters} rows={page.rows} total={page.total} />
     </PapersExplorer>
   );

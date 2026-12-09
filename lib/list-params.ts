@@ -10,6 +10,12 @@ const MAX_QUERY_LENGTH = 100;
 
 export type SearchParams = Record<string, string | string[] | undefined>;
 
+/** One choice in a searchable filter dropdown (<SearchSelect>), and a page of them. */
+export type FilterOption = { value: string; label: string; detail: string | null };
+export type FilterOptionsPage = { options: FilterOption[]; nextPage: number | null };
+/** How many options a searchable filter loads at a time. */
+export const FILTER_PAGE_SIZE = 20;
+
 /** The first value of a query parameter, trimmed ("" when missing). */
 export function param(params: SearchParams, key: string) {
   const value = params[key];

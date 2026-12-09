@@ -149,7 +149,8 @@ describe.skipIf(!hasDb)("admin queries (database)", () => {
   });
 
   test("finds filter options a page at a time, searched on the server", async () => {
-    const { findFilterOptions, getFilterOptionLabel, FILTER_PAGE_SIZE } = await import("./queries");
+    const { findFilterOptions, getFilterOptionLabel } = await import("./queries");
+    const { FILTER_PAGE_SIZE } = await import("@/lib/list-params");
 
     // The university's suffix finds its program (program and university words both match).
     const programs = await findFilterOptions("programs", { q: suffix });
