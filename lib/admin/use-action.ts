@@ -46,3 +46,9 @@ export function useActionMutation<Input, Output>(
 export function fieldError(error: unknown, field: string) {
   return error instanceof ActionFailure ? error.fieldErrors[field] : undefined;
 }
+
+/** The message to show above a form: only when no single field explains the failure. */
+export function formMessage(error: unknown) {
+  if (!(error instanceof ActionFailure)) return undefined;
+  return Object.keys(error.fieldErrors).length ? undefined : error.message;
+}

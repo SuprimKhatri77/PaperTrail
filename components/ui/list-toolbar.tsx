@@ -6,6 +6,8 @@ import { type ReactNode, useState, useTransition } from "react";
 
 import { type DropdownGroup, type DropdownOption, DropdownSelect } from "@/components/ui/dropdown-select";
 import { SearchField } from "@/components/ui/search-field";
+import { SearchSelect } from "@/components/ui/search-select";
+import type { FilterSource } from "@/lib/admin/queries";
 import { listHref, type SearchParams } from "@/lib/list-params";
 import { useDebouncedCallback } from "@/lib/use-debounce";
 import { cn } from "@/lib/utils";
@@ -17,6 +19,10 @@ export type ListFilter = {
   allLabel: string;
   options?: DropdownOption[];
   groups?: DropdownGroup[];
+  /** For long lists (admin only): search the options on the server, 20 at a time, instead of listing them here. */
+  source?: FilterSource;
+  /** With `source`: the current value's label. */
+  selectedLabel?: string | null;
 };
 
 /**
@@ -92,17 +98,29 @@ export function ListToolbar({
         label={`Search ${many}`}
         className="sm:w-72 sm:flex-none"
       />
-      {filters.map((filter) => (
-        <DropdownSelect
-          key={filter.key}
-          label={filter.label}
-          allLabel={filter.allLabel}
-          options={filter.options}
-          groups={filter.groups}
-          value={current(filter.key)}
-          onValueChange={(value) => go({ [filter.key]: value || null })}
-        />
-      ))}
+      {filters.map((filter) =>
+        filter.source ? (
+          <SearchSelect
+            key={filter.key}
+            label={filter.label}
+            allLabel={filter.allLabel}
+            source={filter.source}
+            selectedLabel={filter.selectedLabel}
+            value={current(filter.key)}
+            onValueChange={(value) => go({ [filter.key]: value || null })}
+          />
+        ) : (
+          <DropdownSelect
+            key={filter.key}
+            label={filter.label}
+            allLabel={filter.allLabel}
+            options={filter.options}
+            groups={filter.groups}
+            value={current(filter.key)}
+            onValueChange={(value) => go({ [filter.key]: value || null })}
+          />
+        ),
+      )}
       {active ? (
         <button
           type="button"

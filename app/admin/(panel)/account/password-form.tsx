@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { submitOnModEnter } from "@/components/admin/form";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
@@ -32,7 +33,8 @@ export function PasswordForm() {
   return (
     <form
       ref={formRef}
-      className="grid max-w-md gap-4"
+      className="grid gap-6 sm:grid-cols-2"
+      onKeyDown={submitOnModEnter}
       onSubmit={(event) => {
         event.preventDefault();
         const form = new FormData(event.currentTarget);
@@ -42,8 +44,8 @@ export function PasswordForm() {
         if (isMatch) change.mutate({ currentPassword: String(form.get("current")), newPassword });
       }}
     >
-      {change.error ? <Alert>{authErrorMessage(change.error)}</Alert> : null}
-      <Field label="Current password" htmlFor="current">
+      {change.error ? <Alert className="sm:col-span-2">{authErrorMessage(change.error)}</Alert> : null}
+      <Field label="Current password" htmlFor="current" className="sm:col-span-2">
         <PasswordInput id="current" name="current" autoComplete="current-password" required />
       </Field>
       <Field label="New password" htmlFor="new" hint="At least 10 characters.">
@@ -56,7 +58,7 @@ export function PasswordForm() {
       >
         <PasswordInput id="confirm" name="confirm" autoComplete="new-password" required aria-invalid={mismatch || undefined} />
       </Field>
-      <div>
+      <div className="sm:col-span-2">
         <Button type="submit" variant="secondary" pending={change.isPending}>
           Change password
         </Button>

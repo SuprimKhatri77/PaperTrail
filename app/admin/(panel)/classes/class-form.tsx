@@ -3,12 +3,11 @@
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
+import { AdminForm, AsideSection, FormGroup, NextSteps, PreviewCard, UrlPreview } from "@/components/admin/form";
 import { NameAndSlugFields } from "@/components/admin/slug-field";
-import { Alert } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input, Textarea } from "@/components/ui/input";
-import { fieldError, useActionMutation } from "@/lib/admin/use-action";
+import { fieldError, formMessage, useActionMutation } from "@/lib/admin/use-action";
 import { createSchoolClass, updateSchoolClass } from "./actions";
 
 type SchoolClass = {
@@ -19,17 +18,6 @@ type SchoolClass = {
   description: string | null;
 };
 
-function readForm(form: HTMLFormElement) {
-  const data = new FormData(form);
-  const text = (key: string) => String(data.get(key) ?? "");
-  return {
-    name: text("name"),
-    slug: text("slug"),
-    grade: text("grade"),
-    description: text("description"),
-  };
-}
-
 export function ClassForm({ schoolClass }: { schoolClass?: SchoolClass }) {
   const router = useRouter();
   const create = useActionMutation(createSchoolClass, {
@@ -39,54 +27,89 @@ export function ClassForm({ schoolClass }: { schoolClass?: SchoolClass }) {
     },
   });
   const update = useActionMutation(updateSchoolClass, {
-    onSuccess: () => toast.success("Changes saved"),
+    onSuccess: () => {
+      toast.success("Changes saved");
+      router.refresh();
+    },
   });
   const mutation = schoolClass ? update : create;
   const error = mutation.error;
 
   return (
-    <form
-      className="grid max-w-xl gap-5"
-      onSubmit={(event) => {
-        event.preventDefault();
-        const values = readForm(event.currentTarget);
-        if (schoolClass) update.mutate({ id: schoolClass.id, ...values });
-        else create.mutate(values);
+    <AdminForm
+      mode={schoolClass ? "edit" : "create"}
+      initial={{
+        name: schoolClass?.name ?? "",
+        slug: schoolClass?.slug ?? "",
+        grade: schoolClass ? String(schoolClass.grade) : "",
+        description: schoolClass?.description ?? "",
       }}
+      onSubmit={(values) => {
+        const input = { name: values.name, slug: values.slug, grade: values.grade, description: values.description };
+        return schoolClass ? update.mutateAsync({ id: schoolClass.id, ...input }) : create.mutateAsync(input);
+      }}
+      pending={mutation.isPending}
+      error={formMessage(error)}
+      onDiscard={update.reset}
+      submitLabel={schoolClass ? "Save changes" : "Add class"}
+      cancelHref="/admin/classes"
+      idleHint="Name, grade and URL name are required."
+      aside={(values) => (
+        <>
+          <AsideSection label="Preview">
+            <PreviewCard>
+              <p className="font-mono text-[11px] text-ink-muted">school class{values.grade ? ` · grade ${values.grade}` : ""}</p>
+              <p className="mt-2 text-[15px] leading-snug font-medium text-ink">{values.name || "Class name"}</p>
+              {values.description ? (
+                <p className="mt-2.5 line-clamp-3 text-[13px] leading-relaxed text-ink-muted">{values.description}</p>
+              ) : null}
+              <div className="mt-3 border-t border-line pt-2.5">
+                <UrlPreview prefix="/class/" slug={values.slug} />
+              </div>
+            </PreviewCard>
+          </AsideSection>
+          {schoolClass ? (
+            <AsideSection label="Good to know">
+              <p className="text-[13px] leading-relaxed text-ink-soft">
+                Each grade can have one class. Changing the URL name breaks links people have saved.
+              </p>
+            </AsideSection>
+          ) : (
+            <AsideSection label="After this">
+              <NextSteps steps={["Add the class's subjects.", "Upload past papers and notes to them."]} />
+            </AsideSection>
+          )}
+        </>
+      )}
     >
-      {error && !Object.keys(error.fieldErrors).length ? <Alert>{error.message}</Alert> : null}
-      <NameAndSlugFields
-        defaultName={schoolClass?.name}
-        defaultSlug={schoolClass?.slug}
-        urlPrefix="/class/"
-        errors={{ name: fieldError(error, "name"), slug: fieldError(error, "slug") }}
-      />
-      <Field label="Grade" htmlFor="grade" hint="1 to 12. Each grade can have one class." error={fieldError(error, "grade")}>
-        <Input
-          id="grade"
-          name="grade"
-          type="number"
-          min={1}
-          max={12}
-          required
-          defaultValue={schoolClass?.grade ?? ""}
-          className="sm:max-w-32"
-          aria-invalid={Boolean(fieldError(error, "grade")) || undefined}
+      <FormGroup title="Class" description="e.g. Class 10 (SEE).">
+        <NameAndSlugFields
+          defaultName={schoolClass?.name}
+          defaultSlug={schoolClass?.slug}
+          errors={{ name: fieldError(error, "name"), slug: fieldError(error, "slug") }}
+          afterName={
+            <Field label="Grade" htmlFor="grade" hint="1 to 12, one class each" error={fieldError(error, "grade")} className="sm:col-span-2">
+              <Input
+                id="grade"
+                name="grade"
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={12}
+                required
+                defaultValue={schoolClass?.grade ?? ""}
+                className="font-mono tabular"
+                aria-invalid={Boolean(fieldError(error, "grade")) || undefined}
+              />
+            </Field>
+          }
         />
-      </Field>
-      <Field label="Description" htmlFor="description" hint="Optional. Shown on the class page.">
-        <Textarea id="description" name="description" defaultValue={schoolClass?.description ?? ""} maxLength={2000} />
-      </Field>
-      <div className="flex gap-2">
-        <Button type="submit" pending={mutation.isPending}>
-          {schoolClass ? "Save changes" : "Add class"}
-        </Button>
-        {schoolClass ? null : (
-          <Button variant="ghost" onClick={() => router.back()}>
-            Cancel
-          </Button>
-        )}
-      </div>
-    </form>
+      </FormGroup>
+      <FormGroup title="About" description="Optional. Shown at the top of the class's page.">
+        <Field label="Description" htmlFor="description" error={fieldError(error, "description")} className="sm:col-span-6">
+          <Textarea id="description" name="description" defaultValue={schoolClass?.description ?? ""} maxLength={2000} />
+        </Field>
+      </FormGroup>
+    </AdminForm>
   );
 }

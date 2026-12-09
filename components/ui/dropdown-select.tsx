@@ -9,6 +9,16 @@ import { cn } from "@/lib/utils";
 export type DropdownOption = { value: string; label: string };
 export type DropdownGroup = { label: string; options: DropdownOption[] };
 
+/** The closed look of a toolbar filter (shared with SearchSelect): darker border once a filter is set. */
+export function filterTriggerClasses(active: boolean, className?: string) {
+  return cn(
+    "group inline-flex h-8 max-w-full min-w-0 items-center gap-1.5 border bg-paper pr-2 pl-2.5 text-xs transition-colors outline-none",
+    "hover:border-ink/30 focus-visible:border-ink/40 focus-visible:ring-3 focus-visible:ring-ink/10",
+    active ? "border-ink/40 text-ink" : "border-line-strong text-ink-soft",
+    className,
+  );
+}
+
 // Radix Select can't use "" as an item value, so "no filter" travels as this.
 const ALL = "__all";
 
@@ -59,12 +69,7 @@ export function DropdownSelect({
     >
       <Select.Trigger
         aria-label={label}
-        className={cn(
-          "group inline-flex h-8 max-w-full min-w-0 items-center gap-1.5 border bg-paper pr-2 pl-2.5 text-xs transition-colors outline-none",
-          "hover:border-ink/30 focus-visible:border-ink/40 focus-visible:ring-3 focus-visible:ring-ink/10",
-          value ? "border-ink/40 text-ink" : "border-line-strong text-ink-soft",
-          className,
-        )}
+        className={filterTriggerClasses(Boolean(value), className)}
       >
         <span className="shrink-0 font-mono text-[11px] text-ink-muted">{label}</span>
         <span className="min-w-0 truncate font-medium">

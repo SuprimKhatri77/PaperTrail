@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { AdminPage, AdminPageSkeleton, FormSection, FormSkeleton, PageTitle } from "@/components/admin/page";
+import { AdminPage, AdminPageSkeleton, FormSkeleton, PageTitle } from "@/components/admin/page";
 import { getUniversityForAdmin } from "@/lib/admin/queries";
 import { requireAdmin } from "@/lib/auth/session";
 import { isUuid } from "@/lib/list-params";
@@ -34,12 +34,7 @@ async function NewProgram({ params }: { params: Promise<{ id: string }> }) {
       ]}
     >
       <PageTitle title="Add a program" description={`A program offered by ${university.name}. Subjects come next.`} />
-      <FormSection
-        title="Details"
-        description="Semester-wise programs hold exams every six months; yearly programs once a year. Subjects are grouped by these terms."
-      >
-        <ProgramForm university={{ id: university.id, slug: university.slug }} />
-      </FormSection>
+      <ProgramForm university={{ id: university.id, slug: university.slug, name: university.name }} />
     </AdminPage>
   );
 }

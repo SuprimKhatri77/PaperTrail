@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { AdminPage, AdminPageSkeleton, FormSection, FormSkeleton, PageTitle } from "@/components/admin/page";
+import { AdminPage, AdminPageSkeleton, FormSkeleton, PageTitle } from "@/components/admin/page";
 import { getProgramForAdmin } from "@/lib/admin/queries";
 import { requireAdmin } from "@/lib/auth/session";
 import { isUuid, param, type SearchParams } from "@/lib/list-params";
@@ -47,21 +47,17 @@ async function NewProgramSubject({
         title="Add a subject"
         description={`A subject in ${program.name} at ${university.name}. Papers and notes come next.`}
       />
-      <FormSection
-        title="Details"
-        description="The name, an optional course code as printed on the exam papers, and the semester or year it's taught in."
-      >
-        <SubjectForm
-          parent={{
-            kind: "program",
-            programId: program.id,
-            urlPrefix: `/u/${university.slug}/${program.slug}/`,
-            termSystem: program.termSystem,
-            termCount: program.termCount,
-            defaultTerm,
-          }}
-        />
-      </FormSection>
+      <SubjectForm
+        parent={{
+          kind: "program",
+          programId: program.id,
+          urlPrefix: `/u/${university.slug}/${program.slug}/`,
+          termSystem: program.termSystem,
+          termCount: program.termCount,
+          defaultTerm,
+          place: [university.name, program.shortName ?? program.name],
+        }}
+      />
     </AdminPage>
   );
 }

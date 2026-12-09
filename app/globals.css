@@ -593,3 +593,9 @@ td.lp-tree-cell-last {
     transform: scaleX(0);
   }
 }
+
+/* The suggestions arrow on an input with a datalist (e.g. "Exam"): a quiet hint, not a black triangle. */
+input[list]::-webkit-calendar-picker-indicator {
+  opacity: 0.35;
+  cursor: pointer;
+}

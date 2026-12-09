@@ -9,7 +9,6 @@ import {
   AdminPageSkeleton,
   AdminSection,
   DangerZone,
-  FormSection,
   FormSkeleton,
   PageTitle,
   StatStrip,
@@ -120,13 +119,9 @@ async function UniversityDetail({ params }: { params: Promise<{ id: string }> })
         )}
       </AdminSection>
 
-      <FormSection
-        id="details"
-        title="Details"
-        description="The name and URL students see. Changing the URL name breaks links people have saved."
-      >
+      <AdminSection id="details" title="Details" description="Edit and save. The preview beside the fields updates as you type.">
         <UniversityForm university={university} />
-      </FormSection>
+      </AdminSection>
 
       <DangerZone
         title="Delete university"

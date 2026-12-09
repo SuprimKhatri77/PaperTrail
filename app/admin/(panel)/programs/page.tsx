@@ -8,7 +8,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { ListToolbar } from "@/components/ui/list-toolbar";
 import { Pagination } from "@/components/ui/pagination";
 import { DataTable, NumTd, NumTh, rowLinkClasses, Td, Th, Tr } from "@/components/ui/table";
-import { listProgramsForAdmin, listUniversityOptions } from "@/lib/admin/queries";
+import { getFilterOptionLabel, listProgramsForAdmin } from "@/lib/admin/queries";
 import { requireAdmin } from "@/lib/auth/session";
 import { programLevelLabel, termSystemLabel } from "@/lib/catalog/terms";
 import { oneOf, pageParam, param, type SearchParams, uuidParam } from "@/lib/list-params";
@@ -33,9 +33,9 @@ async function ProgramList({ searchParams }: { searchParams: Promise<SearchParam
   const universityId = uuidParam(params, "university");
   const level = oneOf(programLevel.enumValues, param(params, "level"));
   const page = pageParam(params);
-  const [{ rows, total }, universities] = await Promise.all([
+  const [{ rows, total }, universityLabel] = await Promise.all([
     listProgramsForAdmin({ q, universityId, level, page }),
-    listUniversityOptions(),
+    getFilterOptionLabel("universities", universityId),
   ]);
 
   return (
@@ -59,7 +59,8 @@ async function ProgramList({ searchParams }: { searchParams: Promise<SearchParam
             key: "university",
             label: "University",
             allLabel: "All universities",
-            options: universities.map((university) => ({ value: university.id, label: university.name })),
+            source: "universities",
+            selectedLabel: universityLabel,
           },
           {
             key: "level",

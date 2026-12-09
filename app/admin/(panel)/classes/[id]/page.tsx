@@ -9,7 +9,6 @@ import {
   AdminPageSkeleton,
   AdminSection,
   DangerZone,
-  FormSection,
   FormSkeleton,
   PageTitle,
   StatStrip,
@@ -107,9 +106,9 @@ async function ClassDetail({ params }: { params: Promise<{ id: string }> }) {
         )}
       </AdminSection>
 
-      <FormSection id="details" title="Details" description="The name, grade and URL students see.">
+      <AdminSection id="details" title="Details" description="Edit and save. The preview beside the fields updates as you type.">
         <ClassForm schoolClass={schoolClass} />
-      </FormSection>
+      </AdminSection>
 
       <DangerZone title="Delete class" description="Only possible once its subjects are deleted, so no papers are lost by accident.">
         <DeleteClass id={schoolClass.id} name={schoolClass.name} />
