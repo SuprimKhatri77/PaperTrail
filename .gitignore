@@ -53,3 +53,4 @@ CLAUDE.local.md
 /blob-report/
 /playwright/.cache/
 /.playwright-mcp/
+/e2e/.auth/
