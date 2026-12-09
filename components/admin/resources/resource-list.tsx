@@ -24,10 +24,11 @@ export const resourceFilters: ListFilter[] = [
   {
     key: "kind",
     label: "Type",
-    allLabel: "Papers and notes",
+    allLabel: "All types",
     options: [
       { value: "question_paper", label: "Question papers" },
       { value: "note", label: "Notes" },
+      { value: "syllabus", label: "Syllabus" },
     ],
   },
 ];
@@ -36,7 +37,7 @@ export function readResourceListParams(params: SearchParams) {
   return {
     q: param(params, "q"),
     status: oneOf(["draft", "published"] as const, param(params, "status")),
-    kind: oneOf(["question_paper", "note"] as const, param(params, "kind")),
+    kind: oneOf(["question_paper", "note", "syllabus"] as const, param(params, "kind")),
     page: pageParam(params),
   };
 }
@@ -63,7 +64,7 @@ export function ResourceList({
         pathname={pathname}
         noun="papers or notes"
         title="Nothing uploaded yet"
-        description="Upload past question papers by year, or notes for a whole subject or one unit."
+        description="Upload past question papers by year, notes for a whole subject or one unit, or the syllabus."
         action={<ButtonLink href={uploadHref}>Upload</ButtonLink>}
       />
     );

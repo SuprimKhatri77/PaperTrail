@@ -5,9 +5,10 @@ import { cn } from "@/lib/utils";
 export type Choice<Value extends string> = { value: Value; label: string; hint?: ReactNode };
 
 /**
- * A few options shown side by side as tiles, one picked. Native radios
- * underneath, so it submits with the form and arrow keys move between tiles.
- * Pass `value` + `onChange` to control it, or `defaultValue`.
+ * A few options side by side as radio buttons: a round dot, the label and an
+ * optional hint under it. No boxes (the forms' inputs have none either).
+ * Native radios underneath, so it submits with the form and arrow keys move
+ * between options. Pass `value` + `onChange` to control it, or `defaultValue`.
  */
 export function ChoiceGroup<Value extends string>({
   name,
@@ -25,43 +26,41 @@ export function ChoiceGroup<Value extends string>({
   value?: Value;
   defaultValue?: Value;
   onChange?: (value: Value) => void;
-  /** "sm": one-line tiles. */
+  /** "sm": labels only, no hints. */
   size?: "sm" | "md";
   className?: string;
 }) {
   return (
     <fieldset className={cn("min-w-0", className)}>
-      <legend className="mb-2 text-xs text-ink-muted">{legend}</legend>
-      <div
-        className="grid gap-2"
-        style={{ gridTemplateColumns: `repeat(${Math.min(options.length, 4)}, minmax(0, 1fr))` }}
-      >
+      <legend className="mb-3 text-xs text-ink-muted">{legend}</legend>
+      <div className="flex flex-wrap gap-x-8 gap-y-3">
         {options.map((option) => (
-          <label
-            key={option.value}
-            className={cn(
-              "group relative min-w-0 cursor-pointer border border-line-strong bg-paper transition-[border-color,background-color] duration-150",
-              "hover:border-ink/40 has-checked:border-ink has-checked:bg-surface has-focus-visible:ring-3 has-focus-visible:ring-ink/10",
-              size === "sm" ? "px-3 py-2" : "px-3.5 py-3",
-            )}
-          >
+          <label key={option.value} className="group flex min-w-0 cursor-pointer items-start gap-2.5">
             <input
               type="radio"
               name={name}
               value={option.value}
-              className="sr-only"
+              className="peer sr-only"
               {...(value !== undefined
                 ? { checked: value === option.value, onChange: () => onChange?.(option.value) }
                 : { defaultChecked: defaultValue === option.value, onChange: () => onChange?.(option.value) })}
             />
             <span
               aria-hidden
-              className="absolute top-2.5 right-2.5 size-2 border border-line-strong transition-colors group-has-checked:border-ink group-has-checked:bg-ink"
+              className={cn(
+                "mt-0.5 grid size-4 shrink-0 place-items-center rounded-full border border-line-strong bg-paper transition-colors duration-150",
+                "group-hover:border-ink/50 peer-checked:border-ink peer-focus-visible:ring-3 peer-focus-visible:ring-ink/15",
+                "after:size-2 after:scale-0 after:rounded-full after:bg-ink after:transition-transform after:duration-150 peer-checked:after:scale-100",
+              )}
             />
-            <span className="block truncate pr-4 text-sm font-medium text-ink">{option.label}</span>
-            {option.hint && size === "md" ? (
-              <span className="mt-0.5 block text-[12.5px] leading-snug text-ink-muted">{option.hint}</span>
-            ) : null}
+            <span className="min-w-0">
+              <span className="block text-sm text-ink-soft transition-colors group-hover:text-ink group-has-checked:font-medium group-has-checked:text-ink">
+                {option.label}
+              </span>
+              {option.hint && size === "md" ? (
+                <span className="mt-0.5 block text-[12.5px] leading-snug text-ink-muted">{option.hint}</span>
+              ) : null}
+            </span>
           </label>
         ))}
       </div>

@@ -16,8 +16,9 @@ import { SLUG_PATTERN } from "./slug";
 export const papersHref = "/papers" as Route;
 export const EXPLORE_PAGE_SIZE = 50;
 
-export const exploreKinds = ["paper", "note"] as const;
+export const exploreKinds = ["paper", "note", "syllabus"] as const;
 export type ExploreKind = (typeof exploreKinds)[number];
+export const exploreKindLabel: Record<ExploreKind, string> = { paper: "Paper", note: "Note", syllabus: "Syllabus" };
 
 export const exploreSorts = ["added", "year", "views", "downloads"] as const;
 export type ExploreSort = (typeof exploreSorts)[number];

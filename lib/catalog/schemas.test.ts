@@ -35,4 +35,10 @@ describe("catalog input schemas", () => {
     expect(paper.status).toBe("draft");
     expect(resourceInput.safeParse({ kind: "note", subjectId: uuid, unitNumber: 2, unitTitle: "Memory" }).success).toBe(true);
   });
+
+  test("a syllabus needs no year and drops exam and unit fields", () => {
+    const syllabus = resourceInput.parse({ kind: "syllabus", subjectId: uuid, examLabel: "Fall", unitNumber: 2 });
+    expect(syllabus).toEqual({ kind: "syllabus", subjectId: uuid, status: "draft" });
+    expect(resourceInput.safeParse({ kind: "syllabus", subjectId: uuid, year: "1800" }).success).toBe(false);
+  });
 });

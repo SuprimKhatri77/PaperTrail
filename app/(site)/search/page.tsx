@@ -6,6 +6,7 @@ import { PageBody, PageTitle, Panel, SitePage } from "@/components/site/page";
 import { Badge } from "@/components/ui/badge";
 import { DataTable, EmptyState, NumTd, NumTh, rowLinkClasses, TableSkeleton, Td, Th, Tr } from "@/components/ui/table";
 import { SearchBox } from "@/components/site/search-box";
+import { resourceKindLabel } from "@/lib/catalog/resources";
 import { searchCatalog } from "@/lib/catalog/search";
 import { toSearchHits } from "@/lib/catalog/search-results";
 
@@ -133,7 +134,7 @@ async function SearchContent({ searchParams }: { searchParams: PageProps<"/searc
                           </span>
                         </Td>
                         <Td>
-                          <Badge>{resource.kind === "note" ? "Note" : "Paper"}</Badge>
+                          <Badge>{resource.kind === "question_paper" ? "Paper" : resourceKindLabel[resource.kind]}</Badge>
                         </Td>
                       </Tr>
                     ))}

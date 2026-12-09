@@ -399,7 +399,7 @@ const fileSelection = {
   pageCount: resourceFiles.pageCount,
 };
 
-/** A subject with all its published papers and notes (and their files). */
+/** A subject with all its published papers, notes and syllabi (and their files). */
 export async function getSubject(path: SubjectPath) {
   "use cache: remote";
   cacheLife("catalog");
@@ -411,7 +411,7 @@ export async function getSubject(path: SubjectPath) {
   const items = await db.query.resources.findMany({
     columns: resourceListColumns,
     where: and(eq(resources.subjectId, subject.id), published),
-    // Notes: whole-subject first, then by unit. Papers (no unit): newest year first.
+    // Notes: whole-subject first, then by unit. Papers and syllabi (no unit): newest year first.
     orderBy: [
       sql`${resources.unitNumber} asc nulls first`,
       sql`${resources.year} desc nulls last`,
@@ -426,6 +426,7 @@ export async function getSubject(path: SubjectPath) {
     ...subject,
     papers: items.filter((item) => item.kind === "question_paper"),
     notes: items.filter((item) => item.kind === "note"),
+    syllabi: items.filter((item) => item.kind === "syllabus"),
   };
 }
 
@@ -616,7 +617,7 @@ export async function listResourcePage(filters: ExploreFilters) {
   cacheTag(CATALOG_TAG);
 
   const conditions: (SQL | undefined)[] = [published];
-  if (filters.kind) conditions.push(eq(resources.kind, filters.kind === "paper" ? "question_paper" : "note"));
+  if (filters.kind) conditions.push(eq(resources.kind, filters.kind === "paper" ? "question_paper" : filters.kind));
   if (filters.year) conditions.push(eq(resources.year, filters.year));
   const where = filters.where;
   if (where?.kind === "university") conditions.push(eq(universities.slug, where.university));

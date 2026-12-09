@@ -8,7 +8,7 @@ import type { SubjectPath } from "@/lib/catalog/queries";
 import { termLabel } from "@/lib/catalog/terms";
 
 export function SubjectView({ subject, path }: { subject: SubjectData; path: SubjectPath }) {
-  const { papers, notes } = subject;
+  const { papers, notes, syllabi } = subject;
   const index = feedIndex(subject);
 
   return (
@@ -38,6 +38,7 @@ export function SubjectView({ subject, path }: { subject: SubjectData; path: Sub
             ))}
             <Badge>{plural(papers.length, "paper")}</Badge>
             <Badge>{plural(notes.length, "note")}</Badge>
+            {syllabi.length ? <Badge>Syllabus</Badge> : null}
           </>
         }
       />

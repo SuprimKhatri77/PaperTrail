@@ -1,0 +1,3 @@
+ALTER TYPE "public"."resource_kind" ADD VALUE 'syllabus';--> statement-breakpoint
+ALTER TABLE "resources" drop column "search";--> statement-breakpoint
+ALTER TABLE "resources" ADD COLUMN "search" "tsvector" GENERATED ALWAYS AS (to_tsvector('simple'::regconfig, coalesce(title, '') || ' ' || coalesce(exam_label, '') || ' ' || coalesce(unit_title, '') || ' ' || coalesce(year::text, '') || ' ' || case kind when 'note' then 'notes' when 'question_paper' then 'question paper' else 'syllabus' end)) STORED NOT NULL;

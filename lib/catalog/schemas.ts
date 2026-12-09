@@ -97,6 +97,12 @@ export const resourceInput = z.discriminatedUnion("kind", [
     unitTitle: optionalText(160),
     ...resourceFields,
   }),
+  z.object({
+    kind: z.literal("syllabus"),
+    /** The year it took effect, when known. */
+    year: z.coerce.number().int().min(1950).max(currentYear + 1).nullish(),
+    ...resourceFields,
+  }),
 ]);
 
 /** Upload limits shared by the uploader UI and the server. */

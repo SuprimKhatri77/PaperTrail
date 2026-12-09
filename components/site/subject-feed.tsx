@@ -13,9 +13,10 @@ import { resourceHref } from "@/lib/catalog/paths";
 import type { SubjectPath } from "@/lib/catalog/queries";
 
 /*
- * A subject's papers and notes read in place: question papers grouped by exam
- * year (newest first), notes by unit, each shown inline (the PDF embedded,
- * note pages as images) so nothing needs a click to be read.
+ * A subject's papers, notes and syllabus read in place: question papers
+ * grouped by exam year (newest first), notes by unit, syllabi newest first,
+ * each shown inline (the PDF embedded, note pages as images) so nothing needs
+ * a click to be read.
  */
 
 type Item = SubjectData["papers"][number];
@@ -57,6 +58,16 @@ function noteGroups(notes: Item[]): Group[] {
   return [...groups.values()].map((group) => ({ ...group, meta: plural(group.items.length, "note") }));
 }
 
+/** Syllabi newest first, one heading each (the year it took effect); the first is the latest. */
+function syllabusGroups(syllabi: Item[]): Group[] {
+  return syllabi.map((syllabus, index) => ({
+    id: `syllabus-${syllabus.slug}`,
+    label: syllabus.year ? String(syllabus.year) : "Year not given",
+    meta: index === 0 ? "latest" : "earlier",
+    items: [{ item: syllabus, label: syllabus.title }],
+  }));
+}
+
 /** The index for the right rail, matching the feed's sections. */
 export function feedIndex(subject: SubjectData): FeedIndexGroup[] {
   const toIndex = (groups: Group[]) =>
@@ -68,20 +79,24 @@ export function feedIndex(subject: SubjectData): FeedIndexGroup[] {
   const sections: FeedIndexGroup[] = [];
   if (subject.papers.length) sections.push({ id: "papers", label: "Question papers", groups: toIndex(paperGroups(subject.papers)) });
   if (subject.notes.length) sections.push({ id: "notes", label: "Notes", groups: toIndex(noteGroups(subject.notes)) });
+  if (subject.syllabi.length) {
+    sections.push({ id: "syllabus", label: "Syllabus", groups: toIndex(syllabusGroups(subject.syllabi)) });
+  }
   return sections;
 }
 
 export function SubjectFeed({ subject, path }: { subject: SubjectData; path: SubjectPath }) {
   const papers = paperGroups(subject.papers);
   const notes = noteGroups(subject.notes);
+  const syllabi = syllabusGroups(subject.syllabi);
   const groups = (list: Group[]) => list.map((group) => <FeedGroup key={group.id} group={group} subject={subject} path={path} />);
 
   return (
     <>
       <FeedKeys />
       <FeedTabs
-        // Papers first, unless the subject only has notes.
-        defaultIndex={papers.length === 0 && notes.length > 0 ? 1 : 0}
+        // The first tab with something in it, papers first.
+        defaultIndex={papers.length ? 0 : notes.length ? 1 : syllabi.length ? 2 : 0}
         aside={
           <span className="hidden sm:inline">
             <kbd className="font-mono">j</kbd> / <kbd className="font-mono">k</kbd> next and previous
@@ -112,6 +127,20 @@ export function SubjectFeed({ subject, path }: { subject: SubjectData; path: Sub
                   <EmptyState title="No notes yet" description="Notes for this subject will show up here." />
                 ) : (
                   groups(notes)
+                )}
+              </FeedPanel>
+            ),
+          },
+          {
+            id: "syllabus",
+            label: "Syllabus",
+            count: subject.syllabi.length,
+            panel: (
+              <FeedPanel title="Syllabus" jump={syllabi}>
+                {syllabi.length === 0 ? (
+                  <EmptyState title="No syllabus yet" description="The syllabus for this subject will show up here." />
+                ) : (
+                  groups(syllabi)
                 )}
               </FeedPanel>
             ),

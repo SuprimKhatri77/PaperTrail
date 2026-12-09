@@ -103,12 +103,14 @@ export function UploadForm({ initialSubjectId }: { initialSubjectId?: string }) 
   }
 
   // The summary's checklist, from what's filled in so far.
-  const kind = values.kind === "note" ? "note" : "question_paper";
+  const kind = values.kind === "note" || values.kind === "syllabus" ? values.kind : "question_paper";
   const year = Number(values.year);
   const detailsDone =
     kind === "question_paper"
       ? Number.isInteger(year) && year >= 1950
-      : values.scope !== "unit" || Number(values.unitNumber) >= 1;
+      : kind === "syllabus"
+        ? !values.year || (Number.isInteger(year) && year >= 1950)
+        : values.scope !== "unit" || Number(values.unitNumber) >= 1;
   const title = values.title?.trim() || suggestedTitle(values);
   const fileCheck = checkFileSet(files.map((file) => ({ mimeType: file.type, sizeBytes: file.size })));
   const totalSize = files.reduce((sum, file) => sum + file.size, 0);
@@ -158,7 +160,9 @@ export function UploadForm({ initialSubjectId }: { initialSubjectId?: string }) 
                   detail={
                     kind === "question_paper"
                       ? [values.year, values.examLabel].filter(Boolean).join(" · ") || "Exam year needed"
-                      : values.scope === "unit"
+                      : kind === "syllabus"
+                        ? values.year ? `From ${values.year}` : "Year optional"
+                        : values.scope === "unit"
                         ? values.unitNumber ? `Unit ${values.unitNumber}` : "Unit number needed"
                         : "Whole subject"
                   }
