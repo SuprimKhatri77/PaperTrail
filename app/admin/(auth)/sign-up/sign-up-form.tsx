@@ -7,7 +7,7 @@ import Link from "next/link";
 import { AuthCard } from "@/components/auth/auth-card";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Field } from "@/components/ui/field";
+import { Field, useFieldIds } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { authClient } from "@/lib/auth/client";
@@ -16,6 +16,7 @@ import { authErrorMessage } from "@/lib/auth/errors";
 type Values = { name: string; email: string; password: string };
 
 export function SignUpForm() {
+  const ids = useFieldIds();
   const signUp = useMutation({
     mutationFn: async (values: Values) => {
       const { error } = await authClient.signUp.email({ ...values, callbackURL: "/admin" });
@@ -75,21 +76,21 @@ export function SignUpForm() {
       >
         {signUp.error ? <Alert>{authErrorMessage(signUp.error)}</Alert> : null}
 
-        <Field label="Name" htmlFor="name">
-          <Input id="name" name="name" autoComplete="name" required maxLength={80} autoFocus />
+        <Field label="Name" htmlFor={ids("name")}>
+          <Input id={ids("name")} name="name" autoComplete="name" required maxLength={80} autoFocus />
         </Field>
-        <Field label="Email" htmlFor="email">
-          <Input id="email" name="email" type="email" autoComplete="email" required />
+        <Field label="Email" htmlFor={ids("email")}>
+          <Input id={ids("email")} name="email" type="email" autoComplete="email" required />
         </Field>
-        <Field label="Password" htmlFor="password" hint="At least 10 characters.">
+        <Field label="Password" htmlFor={ids("password")} hint="At least 10 characters.">
           <PasswordInput
-            id="password"
+            id={ids("password")}
             name="password"
             autoComplete="new-password"
             required
             minLength={10}
             maxLength={128}
-            aria-describedby="password-hint"
+            aria-describedby={`${ids("password")}-hint`}
           />
         </Field>
 

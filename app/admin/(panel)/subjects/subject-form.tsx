@@ -6,7 +6,7 @@ import { toast } from "sonner";
 
 import { AdminForm, AsideSection, FormGroup, NextSteps, PreviewCard, UrlPreview } from "@/components/admin/form";
 import { NameAndSlugFields } from "@/components/admin/slug-field";
-import { Field } from "@/components/ui/field";
+import { Field, useFieldIds } from "@/components/ui/field";
 import { Input, Textarea } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { fieldError, formMessage, useActionMutation } from "@/lib/admin/use-action";
@@ -39,6 +39,7 @@ export type SubjectParent =
   | { kind: "class"; classId: string; urlPrefix: string; place: string[] };
 
 export function SubjectForm({ parent, subject }: { parent: SubjectParent; subject?: Subject }) {
+  const ids = useFieldIds();
   const router = useRouter();
   const create = useActionMutation(createSubject, {
     onSuccess: ({ id }) => {
@@ -130,19 +131,19 @@ export function SubjectForm({ parent, subject }: { parent: SubjectParent; subjec
           defaultSlug={subject?.slug}
           errors={{ name: fieldError(error, "name"), slug: fieldError(error, "slug") }}
           afterName={
-            <Field label="Code" htmlFor="code" hint="Optional, e.g. CMP 214" error={fieldError(error, "code")} className="sm:col-span-2">
-              <Input id="code" name="code" defaultValue={subject?.code ?? ""} maxLength={32} className="font-mono" />
+            <Field label="Code" htmlFor={ids("code")} hint="Optional, e.g. CMP 214" error={fieldError(error, "code")} className="sm:col-span-2">
+              <Input id={ids("code")} name="code" defaultValue={subject?.code ?? ""} maxLength={32} className="font-mono" />
             </Field>
           }
           afterSlug={
             parent.kind === "program" ? (
               <Field
                 label={parent.termSystem === "semester" ? "Semester" : "Year"}
-                htmlFor="term"
+                htmlFor={ids("term")}
                 error={fieldError(error, "term")}
                 className="sm:col-span-2"
               >
-                <Select id="term" name="term" defaultValue={initialTerm}>
+                <Select id={ids("term")} name="term" defaultValue={initialTerm}>
                   {termNumbers(parent.termCount).map((number) => (
                     <option key={number} value={number}>
                       {termLabel(parent.termSystem, number)}
@@ -155,8 +156,8 @@ export function SubjectForm({ parent, subject }: { parent: SubjectParent; subjec
         />
       </FormGroup>
       <FormGroup title="About" description="Optional. Shown on the subject's page.">
-        <Field label="Description" htmlFor="description" error={fieldError(error, "description")} className="sm:col-span-6">
-          <Textarea id="description" name="description" defaultValue={subject?.description ?? ""} maxLength={2000} />
+        <Field label="Description" htmlFor={ids("description")} error={fieldError(error, "description")} className="sm:col-span-6">
+          <Textarea id={ids("description")} name="description" defaultValue={subject?.description ?? ""} maxLength={2000} />
         </Field>
       </FormGroup>
     </AdminForm>

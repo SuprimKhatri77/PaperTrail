@@ -4,6 +4,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { MagnifyingGlass, X } from "@phosphor-icons/react";
 import { useId, useState } from "react";
 
+import { useFieldIds } from "@/components/ui/field";
 import { HoverGlide } from "@/components/ui/hover-glide";
 import { Spinner } from "@/components/ui/spinner";
 import { resourceContextLabel } from "@/lib/admin/format";
@@ -101,6 +102,7 @@ export function SubjectPicker({
 }
 
 function SubjectSearch({ error, onPick }: { error?: string; onPick: (subject: PickerSubject) => void }) {
+  const ids = useFieldIds();
   const listId = useId();
   const [text, setText] = useState("");
   const [query, setQuery] = useState("");
@@ -124,14 +126,14 @@ function SubjectSearch({ error, onPick }: { error?: string; onPick: (subject: Pi
       <div className="field field-indent">
         <div className="relative">
           <input
-            id="pick-subject"
+            id={ids("pick-subject")}
             role="combobox"
             aria-expanded
             aria-controls={listId}
             aria-autocomplete="list"
             aria-activedescendant={options[active] ? optionId(active) : undefined}
             aria-invalid={Boolean(error) || undefined}
-            aria-describedby={error ? "pick-subject-error" : undefined}
+            aria-describedby={error ? ids("pick-subject-error") : undefined}
             value={text}
             placeholder="e.g. bca sem 1 micro"
             autoComplete="off"
@@ -184,12 +186,12 @@ function SubjectSearch({ error, onPick }: { error?: string; onPick: (subject: Pi
             ) : null}
           </span>
         </div>
-        <label htmlFor="pick-subject" className="field-label">
+        <label htmlFor={ids("pick-subject")} className="field-label">
           Find the subject
         </label>
       </div>
       {error ? (
-        <p id="pick-subject-error" role="alert" className="text-xs text-danger">
+        <p id={ids("pick-subject-error")} role="alert" className="text-xs text-danger">
           {error}
         </p>
       ) : null}

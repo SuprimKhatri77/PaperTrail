@@ -8,12 +8,13 @@ import { useState } from "react";
 import { AuthCard } from "@/components/auth/auth-card";
 import { Alert } from "@/components/ui/alert";
 import { Button, ButtonLink } from "@/components/ui/button";
-import { Field } from "@/components/ui/field";
+import { Field, useFieldIds } from "@/components/ui/field";
 import { PasswordInput } from "@/components/ui/password-input";
 import { authClient } from "@/lib/auth/client";
 import { authErrorMessage } from "@/lib/auth/errors";
 
 export function ResetPasswordForm() {
+  const ids = useFieldIds();
   const router = useRouter();
   const params = useSearchParams();
   const token = params.get("token");
@@ -63,9 +64,9 @@ export function ResetPasswordForm() {
         }}
       >
         {reset.error ? <Alert>{authErrorMessage(reset.error)}</Alert> : null}
-        <Field label="New password" htmlFor="password" hint="At least 10 characters.">
+        <Field label="New password" htmlFor={ids("password")} hint="At least 10 characters.">
           <PasswordInput
-            id="password"
+            id={ids("password")}
             name="password"
             autoComplete="new-password"
             required
@@ -76,11 +77,11 @@ export function ResetPasswordForm() {
         </Field>
         <Field
           label="Repeat new password"
-          htmlFor="confirm"
+          htmlFor={ids("confirm")}
           error={mismatch ? "The two passwords do not match." : undefined}
         >
           <PasswordInput
-            id="confirm"
+            id={ids("confirm")}
             name="confirm"
             autoComplete="new-password"
             required
