@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
 export async function SiteFooter({ className }: { className?: string }) {
   // The same first few as the navigation, with a link to each full list.
   const { universities, classes } = await getNavCatalog();
-  const columns: { title: string; links: { href: Route; label: string }[] }[] = [
+  const columns: { title: string; links: { href: Route; label: string }[]; empty?: string }[] = [
     {
       title: "Browse",
       links: [
@@ -31,17 +31,23 @@ export async function SiteFooter({ className }: { className?: string }) {
     },
     {
       title: "Universities",
-      links: [
-        ...universities.map((university) => ({ href: universityHref(university.slug), label: university.name })),
-        { href: "/universities" as Route, label: "All universities →" },
-      ],
+      links: universities.length
+        ? [
+            ...universities.map((university) => ({ href: universityHref(university.slug), label: university.name })),
+            { href: "/universities" as Route, label: "All universities →" },
+          ]
+        : [],
+      empty: "None yet",
     },
     {
       title: "School",
-      links: [
-        ...classes.map((schoolClass) => ({ href: classHref(schoolClass.slug), label: schoolClass.name })),
-        { href: "/classes" as Route, label: "All classes →" },
-      ],
+      links: classes.length
+        ? [
+            ...classes.map((schoolClass) => ({ href: classHref(schoolClass.slug), label: schoolClass.name })),
+            { href: "/classes" as Route, label: "All classes →" },
+          ]
+        : [],
+      empty: "None yet",
     },
     {
       title: "PaperTrail",
@@ -74,6 +80,9 @@ export async function SiteFooter({ className }: { className?: string }) {
                       </Link>
                     </li>
                   ))}
+                  {column.links.length === 0 && column.empty ? (
+                    <li className="text-[14px] text-ink-muted">{column.empty}</li>
+                  ) : null}
                 </ul>
               </div>
             ))}

@@ -152,6 +152,9 @@ export function LandingNav({
                 <Trigger>Universities</Trigger>
                 <NavigationMenu.Content className={contentClasses}>
                   <HoverGlide items="a[href]" className="w-[640px] p-2">
+                    {universities.length === 0 ? (
+                      <MenuEmpty title="No universities yet" detail="Universities show up here as their papers are added." />
+                    ) : null}
                     <ul className="grid grid-cols-2 gap-px">
                       {universities.map((university) => (
                         <li key={university.slug} className="p-3">
@@ -191,13 +194,15 @@ export function LandingNav({
                         </li>
                       ))}
                     </ul>
-                    <MenuLink
-                      href="/universities"
-                      className="group mt-1 flex items-center justify-between border-t border-lp-line px-3 pt-2.5 pb-1"
-                    >
-                      <More>All universities</More>
-                      <span className="mt-3 font-mono text-[11px] text-ink-muted">{totals.universities}</span>
-                    </MenuLink>
+                    {totals.universities > 0 ? (
+                      <MenuLink
+                        href="/universities"
+                        className="group mt-1 flex items-center justify-between border-t border-lp-line px-3 pt-2.5 pb-1"
+                      >
+                        <More>All universities</More>
+                        <span className="mt-3 font-mono text-[11px] text-ink-muted">{totals.universities}</span>
+                      </MenuLink>
+                    ) : null}
                   </HoverGlide>
                 </NavigationMenu.Content>
               </NavigationMenu.Item>
@@ -206,6 +211,9 @@ export function LandingNav({
                 <Trigger>School</Trigger>
                 <NavigationMenu.Content className={contentClasses}>
                   <HoverGlide items="a[href]" className="w-[360px] p-2">
+                    {classes.length === 0 ? (
+                      <MenuEmpty title="No school classes yet" detail="Classes show up here as their papers are added." />
+                    ) : null}
                     <ul>
                       {classes.map((schoolClass) => (
                         <li key={schoolClass.slug}>
@@ -219,13 +227,15 @@ export function LandingNav({
                         </li>
                       ))}
                     </ul>
-                    <MenuLink
-                      href="/classes"
-                      className="group mt-1 flex items-center justify-between border-t border-lp-line px-3 pt-2.5 pb-1"
-                    >
-                      <More>All school classes</More>
-                      <span className="mt-3 font-mono text-[11px] text-ink-muted">{totals.classes}</span>
-                    </MenuLink>
+                    {totals.classes > 0 ? (
+                      <MenuLink
+                        href="/classes"
+                        className="group mt-1 flex items-center justify-between border-t border-lp-line px-3 pt-2.5 pb-1"
+                      >
+                        <More>All school classes</More>
+                        <span className="mt-3 font-mono text-[11px] text-ink-muted">{totals.classes}</span>
+                      </MenuLink>
+                    ) : null}
                   </HoverGlide>
                 </NavigationMenu.Content>
               </NavigationMenu.Item>
@@ -378,18 +388,26 @@ function MobileMenu({
                 </ul>
               </div>
             ))}
-            <Link href="/universities" className="block py-1.5 font-mono text-[12px] text-ink-muted hover:text-ink">
-              All {totals.universities} universities →
-            </Link>
+            {totals.universities > 0 ? (
+              <Link href="/universities" className="block py-1.5 font-mono text-[12px] text-ink-muted hover:text-ink">
+                All universities →
+              </Link>
+            ) : (
+              <MobileEmpty>No universities yet. They show up here as their papers are added.</MobileEmpty>
+            )}
             <Mono className="mt-5 block">school</Mono>
             {classes.map((schoolClass) => (
               <Link key={schoolClass.slug} href={`/class/${schoolClass.slug}` as Route} className={link}>
                 {schoolClass.name}
               </Link>
             ))}
-            <Link href="/classes" className="block py-1.5 font-mono text-[12px] text-ink-muted hover:text-ink">
-              All {totals.classes} school classes →
-            </Link>
+            {totals.classes > 0 ? (
+              <Link href="/classes" className="block py-1.5 font-mono text-[12px] text-ink-muted hover:text-ink">
+                All school classes →
+              </Link>
+            ) : (
+              <MobileEmpty>No school classes yet. They show up here as their papers are added.</MobileEmpty>
+            )}
             <Mono className="mt-5 block">about</Mono>
             {[
               ["/#how", "How it works"],
@@ -409,4 +427,18 @@ function MobileMenu({
 
 function Mono({ className, children }: { className?: string; children: ReactNode }) {
   return <span className={cn("font-mono text-[11px] text-ink-muted", className)}>{children}</span>;
+}
+
+/** A dropdown with nothing to list yet: say so instead of an empty panel. */
+function MenuEmpty({ title, detail }: { title: string; detail: string }) {
+  return (
+    <div className="px-3 py-5">
+      <p className="text-[13px] font-medium text-ink">{title}</p>
+      <p className="mt-1 text-[12.5px] text-ink-muted">{detail}</p>
+    </div>
+  );
+}
+
+function MobileEmpty({ children }: { children: ReactNode }) {
+  return <p className="py-1.5 text-[14px] leading-snug text-ink-muted">{children}</p>;
 }
