@@ -44,6 +44,9 @@ const serverSchema = z
 
     /** UploadThing app token; uploads are disabled without it. */
     UPLOADTHING_TOKEN: z.string().min(1).optional(),
+
+    /** Vercel sends it as a bearer token to the cron routes; without it they refuse every call. */
+    CRON_SECRET: z.string().min(16, "Use at least 16 characters (openssl rand -hex 32)").optional(),
   })
   .superRefine((env, context) => {
     if (env.EMAIL_PROVIDER === "resend" && !env.RESEND_API_KEY) {

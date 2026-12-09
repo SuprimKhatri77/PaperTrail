@@ -94,7 +94,15 @@ export const createResource = adminAction(
           sizeBytes: file.sizeBytes,
         })),
       );
-      await tx.delete(pendingUploads).where(inArray(pendingUploads.storageKey, keys));
+      // Claim the uploads. Fewer rows than keys means the daily cleanup took
+      // some in the meantime and their files are gone: undo the insert.
+      const claimed = await tx
+        .delete(pendingUploads)
+        .where(inArray(pendingUploads.storageKey, keys))
+        .returning({ key: pendingUploads.storageKey });
+      if (claimed.length !== keys.length) {
+        throw new ActionError("Some files expired before they were saved. Remove them and upload again.");
+      }
       return row.id;
     });
 
