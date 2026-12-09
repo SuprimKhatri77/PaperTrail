@@ -173,10 +173,10 @@ function FeedPanel({ title, jump, children }: { title: string; jump: Group[]; ch
 function FeedGroup({ group, subject, path }: { group: Group; subject: SubjectData; path: SubjectPath }) {
   return (
     <div id={group.id} className="scroll-mt-28">
-      <h3 className="flex h-9 items-center gap-2 font-mono text-[13px] text-ink">
+      <h2 className="flex h-9 items-center gap-2 font-mono text-[13px] text-ink">
         {group.label}
         <span className="text-[11px] text-ink-muted">· {group.meta}</span>
-      </h3>
+      </h2>
       <ol className="lp-tree grid gap-6 [--tree-mid:1.375rem]">
         {group.items.map(({ item, label }) => (
           <li key={item.id}>
@@ -197,11 +197,11 @@ function FeedItem({ item, label, subject, path }: { item: Item; label: string; s
       <SeenBeacon resourceId={item.id}>
         <div className="border border-line bg-surface">
           <header className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 border-b border-line py-1.5 pr-1.5 pl-4">
-            <h4 id={`${itemId(item)}-title`} className="text-[14px] font-medium text-ink">
+            <h3 id={`${itemId(item)}-title`} className="text-[14px] font-medium text-ink">
               <Link href={href} className="underline-offset-4 hover:underline">
                 {label}
               </Link>
-            </h4>
+            </h3>
             <span className="tabular font-mono text-[11px] text-ink-muted">
               {filesSummary(item.files)}
               {published ? ` · ${published}` : ""}

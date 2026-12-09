@@ -284,16 +284,18 @@ export default async function LandingPage() {
   return (
     <>
       <JsonLd data={websiteJsonLd} />
-      <Link
-        href={papersHref}
-        className="group flex h-8 items-center justify-center gap-1.5 bg-ink px-4 text-[12px] text-paper dark:border-b dark:border-lp-line dark:bg-lp-panel dark:text-ink"
-      >
-        <span className="hidden sm:inline">New: every paper and note in one filterable table</span>
-        <span className="sm:hidden">New: the papers explorer</span>
-        <span className="inline-flex items-center gap-1 underline underline-offset-2">
-          Try it <ArrowRight size={11} aria-hidden className="transition-transform group-hover:translate-x-0.5" />
-        </span>
-      </Link>
+      <aside aria-label="What's new">
+        <Link
+          href={papersHref}
+          className="group flex h-8 items-center justify-center gap-1.5 bg-ink px-4 text-[12px] text-paper dark:border-b dark:border-lp-line dark:bg-lp-panel dark:text-ink"
+        >
+          <span className="hidden sm:inline">New: every paper and note in one filterable table</span>
+          <span className="sm:hidden">New: the papers explorer</span>
+          <span className="inline-flex items-center gap-1 underline underline-offset-2">
+            Try it <ArrowRight size={11} aria-hidden className="transition-transform group-hover:translate-x-0.5" />
+          </span>
+        </Link>
+      </aside>
 
       <SiteNav />
 
@@ -689,7 +691,7 @@ function PlaceTile({ href, mark, name, meta }: { href: Route; mark: string; name
   return (
     <li className="border-lp-line not-last:border-r max-lg:nth-[2n]:border-r-0 max-sm:border-b">
       <Link href={href} className="group flex h-full flex-col items-center px-3 py-5 text-center transition-colors hover:bg-lp-bg">
-        <span className="text-[22px] font-semibold tracking-[-0.02em] text-ink/60 transition-colors group-hover:text-ink">{mark}</span>
+        <span className="text-[22px] font-semibold tracking-[-0.02em] text-ink/70 transition-colors group-hover:text-ink">{mark}</span>
         <span className="mt-1 line-clamp-1 text-[11px] text-ink-muted">{name}</span>
         <span className="mt-1.5 font-mono text-[10px] text-ink-muted">{meta}</span>
       </Link>

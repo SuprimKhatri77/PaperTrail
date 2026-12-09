@@ -156,7 +156,7 @@ export function GroupedSubjectTable({
                 <GroupRow colSpan={4}>
                   <span className="flex items-center justify-between gap-4">
                     <span>{group.label}</span>
-                    <span className="tabular font-normal text-ink-faint">
+                    <span className="tabular font-normal text-ink-muted">
                       {group.subjects.length === 0
                         ? "No subjects yet"
                         : `${plural(group.subjects.length, "subject", "subjects")} · ${plural(papers, "paper", "papers")} · ${plural(notes, "note", "notes")}`}
