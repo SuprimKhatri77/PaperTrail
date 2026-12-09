@@ -17,6 +17,13 @@ const fileKeys = z
   .min(1, "Add a PDF or at least one image.")
   .max(uploadLimits.maxImagesPerResource);
 
+/**
+ * Pixel size of each image, by storage key, measured in the browser before
+ * saving. Only used to reserve the page's space while it loads.
+ */
+const pixels = z.number().int().min(1).max(50_000);
+const imageSizes = z.record(z.string().max(200), z.object({ width: pixels, height: pixels })).optional();
+
 type ResourceFields = z.output<typeof resourceInput>;
 
 /** Title, slug and the kind-specific columns, derived the same way on create and update. */
@@ -51,7 +58,7 @@ async function assertSubjectExists(subjectId: string) {
 }
 
 export const createResource = adminAction(
-  z.intersection(resourceInput, z.object({ fileKeys })),
+  z.intersection(resourceInput, z.object({ fileKeys, imageSizes })),
   async (input, { userId }) => {
     await assertSubjectExists(input.subjectId);
 
@@ -92,6 +99,7 @@ export const createResource = adminAction(
           name: file.name,
           mimeType: file.mimeType,
           sizeBytes: file.sizeBytes,
+          ...(fileCheck.kind === "image" ? input.imageSizes?.[file.storageKey] : undefined),
         })),
       );
       // Claim the uploads. Fewer rows than keys means the daily cleanup took
