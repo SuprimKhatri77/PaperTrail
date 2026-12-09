@@ -98,7 +98,11 @@ export function usePeek(accept: (key: string) => boolean) {
   return { peek, open, step, close };
 }
 
-/** The side panel for one row, with previous/next, download and "Open page". */
+/**
+ * The side panel for one row, with previous/next, download and "Open page".
+ * Stays mounted with `row` null so the panel can slide out: it keeps showing
+ * the last row until the close animation ends.
+ */
 export function PeekSheet({
   row,
   prev,
@@ -106,17 +110,22 @@ export function PeekSheet({
   onStep,
   onClose,
 }: {
-  row: PeekRow;
+  row: PeekRow | null;
   prev: PeekRow | null;
   next: PeekRow | null;
   onStep: (key: string) => void;
   onClose: () => void;
 }) {
+  const [last, setLast] = useState(row);
+  if (row && row !== last) setLast(row);
+  const shown = row ?? last;
+
   useEffect(() => {
-    sendCounterBeacon(row.id, "view");
-  }, [row.id]);
+    if (row) sendCounterBeacon(row.id, "view");
+  }, [row?.id]); // eslint-disable-line react-hooks/exhaustive-deps -- once per opened row
 
   const onKey = useEffectEvent((event: KeyboardEvent) => {
+    if (!row) return;
     if (event.metaKey || event.ctrlKey || event.altKey) return;
     const target = event.target;
     if (target instanceof Element && target.closest("input, textarea, select, [contenteditable]")) return;
@@ -131,15 +140,16 @@ export function PeekSheet({
     return () => window.removeEventListener("keydown", listener);
   }, []);
 
-  const first = row.files[0];
+  if (!shown) return null;
+  const first = shown.files[0];
   return (
     <Sheet
-      open
+      open={Boolean(row)}
       onOpenChange={(isOpen) => {
         if (!isOpen) onClose();
       }}
-      title={row.title}
-      description={`${row.subjectName} · ${row.filesSummary}`}
+      title={shown.title}
+      description={`${shown.subjectName} · ${shown.filesSummary}`}
       actions={
         <>
           <Button
@@ -164,14 +174,14 @@ export function PeekSheet({
           </Button>
           {first?.kind === "pdf" ? (
             <DownloadButton
-              resourceId={row.id}
+              resourceId={shown.id}
               url={first.url}
-              filename={downloadName(row.subjectName, row.title, first.name)}
+              filename={downloadName(shown.subjectName, shown.title, first.name)}
               variant="ghost"
               size="sm"
             />
           ) : null}
-          <ButtonLink href={row.href as Route} variant="secondary" size="sm">
+          <ButtonLink href={shown.href as Route} variant="secondary" size="sm">
             <ArrowSquareOut size={16} aria-hidden />
             Open page
           </ButtonLink>
@@ -179,11 +189,11 @@ export function PeekSheet({
       }
     >
       <ResourceViewer
-        key={row.id}
-        files={row.files}
-        title={row.title}
-        resourceId={row.id}
-        subjectName={row.subjectName}
+        key={shown.id}
+        files={shown.files}
+        title={shown.title}
+        resourceId={shown.id}
+        subjectName={shown.subjectName}
         fill
       />
     </Sheet>

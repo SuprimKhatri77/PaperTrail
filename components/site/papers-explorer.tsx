@@ -220,7 +220,7 @@ export function PapersTable({ rows, head, footer }: { rows: PapersRow[]; head: R
           ))}
         </tbody>
       </DataTable>
-      {row ? <PeekSheet row={row} prev={prev} next={next} onStep={step} onClose={close} /> : null}
+      <PeekSheet row={row} prev={prev} next={next} onStep={step} onClose={close} />
     </>
   );
 }
