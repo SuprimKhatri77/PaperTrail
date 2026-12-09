@@ -101,6 +101,22 @@ function plural(count: number, one: string, many: string) {
   return `${formatCompact(count)} ${count === 1 ? one : many}`;
 }
 
+/** "4 universities", or a plain phrase while there are none (never "0 universities"). */
+function countOr(count: number, one: string, many: string, none: string) {
+  return count ? plural(count, one, many) : none;
+}
+
+function placesLede(universities: number, classes: number) {
+  const places = [
+    universities === 0 ? null : universities === 1 ? "one university" : `${universities} universities`,
+    classes === 0 ? null : plural(classes, "school class", "school classes"),
+  ].filter(Boolean);
+  if (places.length === 0) {
+    return "Each university program and school class gets its own pages, by semester and subject, as its papers are added.";
+  }
+  return `Papers from ${places.join(" and ")}, each under its own program, semester and subject. More are added as they are collected.`;
+}
+
 export default async function LandingPage() {
   const [dashboard, universities, classes, counts, popular, years, recent] = await Promise.all([
     getDashboard(),
@@ -363,18 +379,25 @@ export default async function LandingPage() {
             <section id="top" aria-labelledby="top-title" className="scroll-mt-24 pt-10 sm:pt-14">
               <Frame className="lp-rise">
                 <p className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-lp-line px-4 py-2.5 text-[13px] text-ink-muted">
-                  <span>
-                    <b className="font-semibold text-ink">{formatCompact(totals.papers)}</b> question papers
-                  </span>
-                  <span aria-hidden>·</span>
-                  <span>
-                    <b className="font-semibold text-ink">{formatCompact(totals.notes)}</b> notes
-                  </span>
-                  <span aria-hidden>·</span>
-                  <span>
-                    <b className="font-semibold text-ink">{totals.universities}</b> universities and{" "}
-                    <b className="font-semibold text-ink">{totals.classes}</b> classes
-                  </span>
+                  {totals.papers + totals.notes === 0 ? (
+                    <span>The library is just getting started: papers show up here as they are added.</span>
+                  ) : (
+                    <>
+                      <span>
+                        <b className="font-semibold text-ink">{formatCompact(totals.papers)}</b> question papers
+                      </span>
+                      <span aria-hidden>·</span>
+                      <span>
+                        <b className="font-semibold text-ink">{formatCompact(totals.notes)}</b> notes
+                      </span>
+                      <span aria-hidden>·</span>
+                      <span>
+                        <b className="font-semibold text-ink">{totals.universities}</b>{" "}
+                        {totals.universities === 1 ? "university" : "universities"} and{" "}
+                        <b className="font-semibold text-ink">{totals.classes}</b> {totals.classes === 1 ? "class" : "classes"}
+                      </span>
+                    </>
+                  )}
                 </p>
                 <div className="px-5 pt-12 pb-12 text-center sm:px-10 sm:pt-16">
                   <h1
@@ -400,23 +423,27 @@ export default async function LandingPage() {
                     </SearchKeyButton>
                   </div>
                 </div>
-                <ul className="grid grid-cols-2 border-t border-lp-line sm:grid-cols-3 lg:grid-cols-5">
-                  {universityTotals.slice(0, 4).map(({ university, totals: place }) => (
-                    <PlaceTile
-                      key={university.id}
-                      href={universityHref(university.slug)}
-                      mark={university.shortName ?? university.name}
-                      name={university.name}
-                      meta={`${place.papers} papers`}
-                    />
-                  ))}
-                  <PlaceTile
-                    href={"/classes" as Route}
-                    mark="School"
-                    name={classes.map((schoolClass) => schoolClass.name.replace("Class ", "")).join(", ")}
-                    meta={`${sumCounts(classTotals.map((item) => item.totals)).papers} papers`}
-                  />
-                </ul>
+                {universityTotals.length || classes.length ? (
+                  <ul className="grid grid-cols-2 border-t border-lp-line sm:grid-cols-3 lg:grid-cols-5">
+                    {universityTotals.slice(0, 4).map(({ university, totals: place }) => (
+                      <PlaceTile
+                        key={university.id}
+                        href={universityHref(university.slug)}
+                        mark={university.shortName ?? university.name}
+                        name={university.name}
+                        meta={plural(place.papers, "paper", "papers")}
+                      />
+                    ))}
+                    {classes.length ? (
+                      <PlaceTile
+                        href={"/classes" as Route}
+                        mark="School"
+                        name={classes.map((schoolClass) => schoolClass.name.replace("Class ", "")).join(", ")}
+                        meta={plural(sumCounts(classTotals.map((item) => item.totals)).papers, "paper", "papers")}
+                      />
+                    ) : null}
+                  </ul>
+                ) : null}
               </Frame>
             </section>
 
@@ -433,11 +460,11 @@ export default async function LandingPage() {
               />
               <Flow
                 steps={[
-                  { title: "University", detail: plural(totals.universities, "university", "universities"), example: biggest?.university.shortName ?? "TU" },
-                  { title: "Program", detail: plural(universities.reduce((sum, university) => sum + university.programs.length, 0), "program", "programs"), example: biggest ? biggest.program.shortName ?? biggest.program.name : "BCA" },
+                  { title: "University", detail: countOr(totals.universities, "university", "universities", "where you study"), example: biggest?.university.shortName ?? "TU" },
+                  { title: "Program", detail: countOr(universities.reduce((sum, university) => sum + university.programs.length, 0), "program", "programs", "your course"), example: biggest ? biggest.program.shortName ?? biggest.program.name : "BCA" },
                   { title: "Semester", detail: "semesters or years", example: browse?.term ?? "Semester 1" },
-                  { title: "Subject", detail: plural(totals.subjects, "subject", "subjects"), example: browse?.subjects[0]?.name ?? "Mathematics" },
-                  { title: "Paper", detail: `${plural(totals.papers, "paper", "papers")}, ${plural(totals.notes, "note", "notes")}`, example: newestYear ? `${newestYear} papers` : "Notes", highlight: true },
+                  { title: "Subject", detail: countOr(totals.subjects, "subject", "subjects", "your subject"), example: browse?.subjects[0]?.name ?? "Mathematics" },
+                  { title: "Paper", detail: totals.papers + totals.notes ? `${plural(totals.papers, "paper", "papers")}, ${plural(totals.notes, "note", "notes")}` : "papers and notes", example: newestYear ? `${newestYear} papers` : "Notes", highlight: true },
                 ]}
               />
             </Section>
@@ -467,9 +494,14 @@ export default async function LandingPage() {
                     Built around <Mark>your syllabus.</Mark>
                   </>
                 }
-                lede={`Papers from ${universities.length === 1 ? "one university" : `${universities.length} universities`} and ${classes.length} school classes, each under its own program, semester and subject. More are added as they are collected.`}
+                lede={placesLede(universities.length, classes.length)}
               />
-              <div className="lp-reveal mt-10 grid gap-3 sm:grid-cols-2">
+              {featured.length === 0 && classTotals.length === 0 ? (
+                <div className="lp-reveal mt-10">
+                  <EmptyPreview />
+                </div>
+              ) : null}
+              <div className="lp-reveal mt-10 grid gap-3 empty:hidden sm:grid-cols-2">
                 {featured.map(({ university, totals: place }) => (
                   <Frame key={university.id} className="flex flex-col p-5">
                     <div className="flex items-baseline justify-between gap-3">
@@ -491,27 +523,29 @@ export default async function LandingPage() {
                     </Mono>
                   </Frame>
                 ))}
-                <Frame className="flex flex-col p-5">
-                  <div className="flex items-baseline justify-between gap-3">
-                    <Link href={"/classes" as Route} className="text-[15px] font-medium text-ink hover:underline">
-                      School
-                    </Link>
-                    <Mono>board exams</Mono>
-                  </div>
-                  <HoverGlide items="a[href]" pad={6} className="mt-4 flex flex-wrap gap-x-5 gap-y-2">
-                    {classTotals.map(({ schoolClass }) => (
-                      <DotLink key={schoolClass.id} href={classHref(schoolClass.slug)}>
-                        {schoolClass.name}
-                      </DotLink>
-                    ))}
-                  </HoverGlide>
-                  <Mono className="mt-auto pt-5">
-                    {(() => {
-                      const school = sumCounts(classTotals.map((item) => item.totals));
-                      return `${plural(school.subjects, "subject", "subjects")} · ${plural(school.papers, "paper", "papers")} · ${plural(school.notes, "note", "notes")}`;
-                    })()}
-                  </Mono>
-                </Frame>
+                {classTotals.length ? (
+                  <Frame className="flex flex-col p-5">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <Link href={"/classes" as Route} className="text-[15px] font-medium text-ink hover:underline">
+                        School
+                      </Link>
+                      <Mono>board exams</Mono>
+                    </div>
+                    <HoverGlide items="a[href]" pad={6} className="mt-4 flex flex-wrap gap-x-5 gap-y-2">
+                      {classTotals.map(({ schoolClass }) => (
+                        <DotLink key={schoolClass.id} href={classHref(schoolClass.slug)}>
+                          {schoolClass.name}
+                        </DotLink>
+                      ))}
+                    </HoverGlide>
+                    <Mono className="mt-auto pt-5">
+                      {(() => {
+                        const school = sumCounts(classTotals.map((item) => item.totals));
+                        return `${plural(school.subjects, "subject", "subjects")} · ${plural(school.papers, "paper", "papers")} · ${plural(school.notes, "note", "notes")}`;
+                      })()}
+                    </Mono>
+                  </Frame>
+                ) : null}
               </div>
             </Section>
 
