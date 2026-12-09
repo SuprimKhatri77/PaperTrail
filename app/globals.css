@@ -24,7 +24,8 @@
 
   --ink: #27272a;
   --ink-soft: #3f3f46;
-  --ink-muted: #71717a;
+  /* #67676f keeps 4.5:1 on the warm paper and the tinted bars (#71717a did not). */
+  --ink-muted: #67676f;
   --ink-faint: #a1a1aa;
   --ink-inverse: #fafafa;
 
@@ -39,8 +40,9 @@
 
   --danger: #dc2626;
   --danger-soft: rgb(220 38 38 / 0.08);
-  --success: #16a34a;
-  --success-soft: rgb(22 163 74 / 0.1);
+  /* 4.7:1 as badge text on its soft fill (#16a34a was 2.7:1). */
+  --success: #15733a;
+  --success-soft: rgb(21 115 58 / 0.1);
 
   /* Charts: papers in indigo, notes in sky; bar lists fill with --chart-bar. */
   --chart-1: #6366f1;
@@ -73,7 +75,7 @@
 
   --ink: #b3b3b3;
   --ink-soft: #a3a3a3;
-  --ink-muted: #8a8a8a;
+  --ink-muted: #939393;
   --ink-faint: #666666;
   --ink-inverse: #0f0f0f;
 

@@ -216,7 +216,7 @@ export function UploadForm({ initialSubjectId }: { initialSubjectId?: string }) 
               <Button type="submit" size="lg" pending={busy} className="w-full">
                 {isUploading ? "Uploading" : publish ? "Upload and publish" : "Upload as draft"}
               </Button>
-              <p className="hidden items-center justify-center gap-1 text-[11px] text-ink-faint sm:flex" aria-hidden>
+              <p className="hidden items-center justify-center gap-1 text-[11px] text-ink-muted sm:flex" aria-hidden>
                 <Kbd>⌘</Kbd>
                 <Kbd>↵</Kbd>
                 <span className="ml-1">from any field</span>

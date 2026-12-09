@@ -118,11 +118,9 @@ export function SearchSelect({
       }}
     >
       {name ? <input type="hidden" name={name} value={value} /> : null}
-      <Popover.Trigger
-        aria-label={`${label}: ${value ? (selectedLabel ?? "Selected") : allLabel}`}
-        className={filterTriggerClasses(Boolean(value), className)}
-      >
-        <span className="shrink-0 font-mono text-[11px] text-ink-muted">{label}</span>
+      {/* Named by its visible text ("Where Anywhere"); the space only separates the words for screen readers. */}
+      <Popover.Trigger className={filterTriggerClasses(Boolean(value), className)}>
+        <span className="shrink-0 font-mono text-[11px] text-ink-muted">{label}</span>{" "}
         <span className="min-w-0 truncate font-medium">{value ? (selectedLabel ?? "Selected") : allLabel}</span>
         <CaretDown
           size={11}

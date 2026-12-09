@@ -166,7 +166,7 @@ export function ColumnChart({
       </div>
 
       <div className="flex gap-2" aria-hidden>
-        <div className="flex flex-col justify-between text-right font-mono text-[10px] text-ink-faint" style={{ height }}>
+        <div className="flex flex-col justify-between text-right font-mono text-[10px] text-ink-muted" style={{ height }}>
           {ticks.map((tick) => (
             <span key={tick} className="-my-1.5 leading-3">
               {formatCompact(tick)}
@@ -217,7 +217,7 @@ export function ColumnChart({
               <span
                 key={datum.key}
                 className={cn(
-                  "min-w-0 flex-1 truncate text-center font-mono text-[10px] text-ink-faint",
+                  "min-w-0 flex-1 truncate text-center font-mono text-[10px] text-ink-muted",
                   // On narrow screens label every other column.
                   index % 2 === 1 && "max-sm:invisible",
                 )}

@@ -13,7 +13,7 @@ jobs:
   check:
     name: Lint, typecheck, test, build
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
 
     services:
       postgres:
@@ -48,7 +48,7 @@ jobs:
       UPSTASH_REDIS_REST_URL: http://localhost:8079
       UPSTASH_REDIS_REST_TOKEN: ci-token
       BETTER_AUTH_SECRET: ci-secret-that-is-at-least-32-characters-long
-      ADMIN_EMAILS: admin@example.com
+      ADMIN_EMAILS: admin@example.com,e2e-admin@example.com
       NEXT_TELEMETRY_DISABLED: 1
 
     steps:
@@ -73,5 +73,23 @@ jobs:
       - name: Unit tests
         run: bun run test
 
+      # Before the build: it prerenders pages from this data.
+      - name: Prepare e2e data
+        run: bun e2e/prepare.ts
+
       - name: Build
         run: bun run build
+
+      - name: Install Playwright's Chromium
+        run: bunx playwright install --with-deps chromium
+
+      - name: End-to-end tests
+        run: bun run e2e
+
+      - name: Upload the Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7

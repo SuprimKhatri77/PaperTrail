@@ -195,18 +195,21 @@ function SubjectSearch({ error, onPick }: { error?: string; onPick: (subject: Pi
       ) : null}
 
       <p className="mt-2 font-mono text-[11px] text-ink-muted">{query ? "matches" : "recently uploaded to"}</p>
+      {/* Messages sit outside the listbox, which may only hold options. */}
+      {results.isError ? (
+        <p className="py-3 text-[13px] text-danger">Could not load subjects. Check your connection and try again.</p>
+      ) : options.length === 0 && !loading ? (
+        <p className="py-3 text-[13px] text-ink-muted">
+          {query
+            ? "No subject matches. Try fewer words, or add the subject from its program or class first."
+            : "Type a few words from the subject or where it's taught."}
+        </p>
+      ) : null}
       <HoverGlide items='[role="option"]'>
         <ul id={listId} role="listbox" aria-label="Subjects" className="grid">
-          {results.isError ? (
-            <li className="py-3 text-[13px] text-danger">Could not load subjects. Check your connection and try again.</li>
-          ) : options.length === 0 && !loading ? (
-            <li className="py-3 text-[13px] text-ink-muted">
-              {query
-                ? "No subject matches. Try fewer words, or add the subject from its program or class first."
-                : "Type a few words from the subject or where it's taught."}
-            </li>
-          ) : (
-            options.map((subject, index) => (
+          {results.isError
+            ? null
+            : options.map((subject, index) => (
               <li
                 key={subject.id}
                 id={optionId(index)}
@@ -226,8 +229,7 @@ function SubjectSearch({ error, onPick }: { error?: string; onPick: (subject: Pi
                 </span>
                 <span className="shrink-0 truncate text-xs text-ink-muted">{placeOf(subject)}</span>
               </li>
-            ))
-          )}
+            ))}
         </ul>
       </HoverGlide>
     </div>

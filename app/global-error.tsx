@@ -2,6 +2,8 @@
 
 import { useEffect } from "react";
 
+import { reportError } from "@/lib/report-error";
+
 // Renders its own document without globals.css, so styles are inline and
 // follow the OS colour scheme.
 export default function GlobalError({
@@ -13,6 +15,7 @@ export default function GlobalError({
 }) {
   useEffect(() => {
     console.error(error);
+    reportError(error);
   }, [error]);
 
   return (

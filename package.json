@@ -15,11 +15,13 @@
     "services:up": "docker compose up -d",
     "services:down": "docker compose down",
     "db:migrate:deploy": "bun scripts/migrate.ts --deploy",
-    "db:seed": "bun scripts/seed.ts"
+    "db:seed": "bun scripts/seed.ts",
+    "e2e": "playwright test"
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",
     "@react-email/components": "^1.0.12",
+    "@sentry/nextjs": "11.24.0",
     "@tanstack/react-query": "^5.108.7",
     "@uploadthing/react": "^7.3.3",
     "@upstash/redis": "^1.41.1",
@@ -39,6 +41,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.2",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/bun": "^1.4.5",
     "@types/node": "^20",

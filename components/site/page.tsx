@@ -121,7 +121,11 @@ export function PageTitle({
  */
 export function StatStrip({ items }: { items: { label: string; value: ReactNode; hint?: ReactNode }[] }) {
   return (
-    <dl className="flex overflow-x-auto border-b border-line">
+    // Focusable so keyboard users can scroll it sideways when it overflows.
+    <dl
+      tabIndex={0}
+      className="flex overflow-x-auto border-b border-line outline-none focus-visible:ring-3 focus-visible:ring-ink/10 focus-visible:ring-inset"
+    >
       {items.map((item) => (
         <div key={item.label} className="min-w-28 shrink-0 border-r border-line px-4 py-2.5 last:border-r-0 sm:min-w-36">
           <dt className="font-mono text-[11px] text-ink-muted">{item.label}</dt>

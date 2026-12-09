@@ -44,7 +44,7 @@ export function ResourceViewer({
       </p>
     );
   }
-  if (first.kind === "pdf") return <PdfViewer file={first} title={title} fill={fill} lazy={lazy} />;
+  if (first.kind === "pdf") return <PdfViewer file={first} title={title} fill={fill} />;
   return (
     <ImagePages
       files={files}
@@ -57,7 +57,7 @@ export function ResourceViewer({
   );
 }
 
-function PdfViewer({ file, title, fill, lazy }: { file: ViewerFile; title: string; fill: boolean; lazy: boolean }) {
+function PdfViewer({ file, title, fill }: { file: ViewerFile; title: string; fill: boolean }) {
   return (
     <div className={fill ? "flex h-full flex-col" : undefined}>
       {/* Small screens: most mobile browsers cannot render a PDF inline. */}
@@ -87,7 +87,10 @@ function PdfViewer({ file, title, fill, lazy }: { file: ViewerFile; title: strin
       <iframe
         src={file.url}
         title={`${title} (PDF)`}
-        loading={lazy ? "lazy" : undefined}
+        // Always lazy: a hidden (display: none) iframe still fetches its PDF
+        // unless it is lazy, so phones, which get the card above, would
+        // download the whole file. In view on wider screens, it loads at once.
+        loading="lazy"
         className={
           fill
             ? "hidden min-h-0 w-full flex-1 bg-surface-raised sm:block"
