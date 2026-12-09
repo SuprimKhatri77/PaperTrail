@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { FormGroup, type FormValues } from "@/components/admin/form";
 import { ChoiceGroup } from "@/components/ui/choice-group";
-import { Field } from "@/components/ui/field";
+import { Field, useFieldIds } from "@/components/ui/field";
 import { Input, Textarea } from "@/components/ui/input";
 import { defaultResourceTitle } from "@/lib/catalog/resources";
 
@@ -66,6 +66,7 @@ export function ResourceFields({
   /** Numbers the two groups from here (the upload's steps). */
   firstStep?: number;
 }) {
+  const ids = useFieldIds();
   const [kind, setKind] = useState<ResourceKindValue>(defaults?.kind ?? "question_paper");
   const [scope, setScope] = useState<"whole" | "unit">(defaults?.unitNumber ? "unit" : "whole");
   const [preview, setPreview] = useState({
@@ -103,9 +104,9 @@ export function ResourceFields({
 
         {kind === "question_paper" ? (
           <>
-            <Field label="Exam year" htmlFor="year" error={errors.year} className="sm:col-span-2 sm:col-start-1">
+            <Field label="Exam year" htmlFor={ids("year")} error={errors.year} className="sm:col-span-2 sm:col-start-1">
               <Input
-                id="year"
+                id={ids("year")}
                 name="year"
                 type="number"
                 inputMode="numeric"
@@ -117,16 +118,16 @@ export function ResourceFields({
                 onChange={(event) => setPreview((value) => ({ ...value, year: event.target.value }))}
               />
             </Field>
-            <Field label="Exam" htmlFor="examLabel" hint="Optional, e.g. Fall regular or Back" error={errors.examLabel} className="sm:col-span-4">
+            <Field label="Exam" htmlFor={ids("examLabel")} hint="Optional, e.g. Fall regular or Back" error={errors.examLabel} className="sm:col-span-4">
               <Input
-                id="examLabel"
+                id={ids("examLabel")}
                 name="examLabel"
-                list="exam-label-suggestions"
+                list={ids("exam-label-suggestions")}
                 maxLength={80}
                 defaultValue={preview.examLabel}
                 onChange={(event) => setPreview((value) => ({ ...value, examLabel: event.target.value }))}
               />
-              <datalist id="exam-label-suggestions">
+              <datalist id={ids("exam-label-suggestions")}>
                 {examLabelSuggestions.map((label) => (
                   <option key={label} value={label} />
                 ))}
@@ -136,13 +137,13 @@ export function ResourceFields({
         ) : kind === "syllabus" ? (
           <Field
             label="Year"
-            htmlFor="year"
+            htmlFor={ids("year")}
             hint="Optional, the year it took effect"
             error={errors.year}
             className="sm:col-span-2 sm:col-start-1"
           >
             <Input
-              id="year"
+              id={ids("year")}
               name="year"
               type="number"
               inputMode="numeric"
@@ -167,9 +168,9 @@ export function ResourceFields({
               ]}
               className="sm:col-span-4 sm:col-start-1"
             />
-            <Field label="Year" htmlFor="year" hint="Optional, when written" error={errors.year} className="sm:col-span-2 sm:self-end">
+            <Field label="Year" htmlFor={ids("year")} hint="Optional, when written" error={errors.year} className="sm:col-span-2 sm:self-end">
               <Input
-                id="year"
+                id={ids("year")}
                 name="year"
                 type="number"
                 inputMode="numeric"
@@ -181,9 +182,9 @@ export function ResourceFields({
             </Field>
             {scope === "unit" ? (
               <>
-                <Field label="Unit" htmlFor="unitNumber" error={errors.unitNumber} className="sm:col-span-2">
+                <Field label="Unit" htmlFor={ids("unitNumber")} error={errors.unitNumber} className="sm:col-span-2">
                   <Input
-                    id="unitNumber"
+                    id={ids("unitNumber")}
                     name="unitNumber"
                     type="number"
                     inputMode="numeric"
@@ -195,9 +196,9 @@ export function ResourceFields({
                     onChange={(event) => setPreview((value) => ({ ...value, unitNumber: event.target.value }))}
                   />
                 </Field>
-                <Field label="Unit title" htmlFor="unitTitle" hint="Optional" error={errors.unitTitle} className="sm:col-span-4">
+                <Field label="Unit title" htmlFor={ids("unitTitle")} hint="Optional" error={errors.unitTitle} className="sm:col-span-4">
                   <Input
-                    id="unitTitle"
+                    id={ids("unitTitle")}
                     name="unitTitle"
                     maxLength={160}
                     defaultValue={preview.unitTitle}
@@ -215,11 +216,11 @@ export function ResourceFields({
         title="Title and description"
         description="Leave the title empty to use the suggested one."
       >
-        <Field label="Title" htmlFor="title" hint={`Suggested: ${placeholder}`} error={errors.title} className="sm:col-span-6">
-          <Input id="title" name="title" maxLength={200} placeholder={placeholder} defaultValue={defaults?.title ?? ""} />
+        <Field label="Title" htmlFor={ids("title")} hint={`Suggested: ${placeholder}`} error={errors.title} className="sm:col-span-6">
+          <Input id={ids("title")} name="title" maxLength={200} placeholder={placeholder} defaultValue={defaults?.title ?? ""} />
         </Field>
-        <Field label="Description" htmlFor="description" hint="Optional" error={errors.description} className="sm:col-span-6">
-          <Textarea id="description" name="description" maxLength={2000} defaultValue={defaults?.description ?? ""} />
+        <Field label="Description" htmlFor={ids("description")} hint="Optional" error={errors.description} className="sm:col-span-6">
+          <Textarea id={ids("description")} name="description" maxLength={2000} defaultValue={defaults?.description ?? ""} />
         </Field>
       </FormGroup>
     </>

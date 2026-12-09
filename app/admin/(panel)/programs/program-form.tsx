@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { AdminForm, AsideSection, FormGroup, NextSteps, PreviewCard, UrlPreview } from "@/components/admin/form";
 import { NameAndSlugFields } from "@/components/admin/slug-field";
 import { ChoiceGroup } from "@/components/ui/choice-group";
-import { Field } from "@/components/ui/field";
+import { Field, useFieldIds } from "@/components/ui/field";
 import { Input, Textarea } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { fieldError, formMessage, useActionMutation } from "@/lib/admin/use-action";
@@ -41,6 +41,7 @@ export function ProgramForm({
   university: { id: string; slug: string; name: string };
   program?: Program;
 }) {
+  const ids = useFieldIds();
   const router = useRouter();
   const create = useActionMutation(createProgram, {
     onSuccess: ({ id }) => {
@@ -147,13 +148,13 @@ export function ProgramForm({
           defaultSlug={program?.slug}
           errors={{ name: fieldError(error, "name"), slug: fieldError(error, "slug") }}
           afterName={
-            <Field label="Short name" htmlFor="shortName" hint="e.g. BCA" error={fieldError(error, "shortName")} className="sm:col-span-2">
-              <Input id="shortName" name="shortName" defaultValue={program?.shortName ?? ""} maxLength={32} />
+            <Field label="Short name" htmlFor={ids("shortName")} hint="e.g. BCA" error={fieldError(error, "shortName")} className="sm:col-span-2">
+              <Input id={ids("shortName")} name="shortName" defaultValue={program?.shortName ?? ""} maxLength={32} />
             </Field>
           }
           afterSlug={
-            <Field label="Level" htmlFor="level" error={fieldError(error, "level")} className="sm:col-span-2">
-              <Select id="level" name="level" defaultValue={program?.level ?? "bachelor"}>
+            <Field label="Level" htmlFor={ids("level")} error={fieldError(error, "level")} className="sm:col-span-2">
+              <Select id={ids("level")} name="level" defaultValue={program?.level ?? "bachelor"}>
                 {levels.map((level) => (
                   <option key={level} value={level}>
                     {programLevelLabel[level]}
@@ -177,13 +178,13 @@ export function ProgramForm({
         />
         <Field
           label="Number of terms"
-          htmlFor="termCount"
+          htmlFor={ids("termCount")}
           hint="Semesters or years, 1 to 12"
           error={fieldError(error, "termCount")}
           className="sm:col-span-2 sm:self-end"
         >
           <Input
-            id="termCount"
+            id={ids("termCount")}
             name="termCount"
             type="number"
             inputMode="numeric"
@@ -197,8 +198,8 @@ export function ProgramForm({
         </Field>
       </FormGroup>
       <FormGroup title="About" description="Optional. Shown at the top of the program's page.">
-        <Field label="Description" htmlFor="description" error={fieldError(error, "description")} className="sm:col-span-6">
-          <Textarea id="description" name="description" defaultValue={program?.description ?? ""} maxLength={2000} />
+        <Field label="Description" htmlFor={ids("description")} error={fieldError(error, "description")} className="sm:col-span-6">
+          <Textarea id={ids("description")} name="description" defaultValue={program?.description ?? ""} maxLength={2000} />
         </Field>
       </FormGroup>
     </AdminForm>

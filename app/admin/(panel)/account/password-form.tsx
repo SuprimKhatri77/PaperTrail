@@ -8,12 +8,13 @@ import { toast } from "sonner";
 import { submitOnModEnter } from "@/components/admin/form";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Field } from "@/components/ui/field";
+import { Field, useFieldIds } from "@/components/ui/field";
 import { PasswordInput } from "@/components/ui/password-input";
 import { authClient } from "@/lib/auth/client";
 import { authErrorMessage } from "@/lib/auth/errors";
 
 export function PasswordForm() {
+  const ids = useFieldIds();
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
   const [mismatch, setMismatch] = useState(false);
@@ -45,18 +46,18 @@ export function PasswordForm() {
       }}
     >
       {change.error ? <Alert className="sm:col-span-2">{authErrorMessage(change.error)}</Alert> : null}
-      <Field label="Current password" htmlFor="current" className="sm:col-span-2">
-        <PasswordInput id="current" name="current" autoComplete="current-password" required />
+      <Field label="Current password" htmlFor={ids("current")} className="sm:col-span-2">
+        <PasswordInput id={ids("current")} name="current" autoComplete="current-password" required />
       </Field>
-      <Field label="New password" htmlFor="new" hint="At least 10 characters.">
-        <PasswordInput id="new" name="new" autoComplete="new-password" required minLength={10} maxLength={128} />
+      <Field label="New password" htmlFor={ids("new")} hint="At least 10 characters.">
+        <PasswordInput id={ids("new")} name="new" autoComplete="new-password" required minLength={10} maxLength={128} />
       </Field>
       <Field
         label="Repeat new password"
-        htmlFor="confirm"
+        htmlFor={ids("confirm")}
         error={mismatch ? "The two passwords do not match." : undefined}
       >
-        <PasswordInput id="confirm" name="confirm" autoComplete="new-password" required aria-invalid={mismatch || undefined} />
+        <PasswordInput id={ids("confirm")} name="confirm" autoComplete="new-password" required aria-invalid={mismatch || undefined} />
       </Field>
       <div className="sm:col-span-2">
         <Button type="submit" variant="secondary" pending={change.isPending}>

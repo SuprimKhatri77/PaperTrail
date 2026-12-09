@@ -1,6 +1,16 @@
-import type { ComponentProps, ReactNode } from "react";
+import { type ComponentProps, type ReactNode, useId } from "react";
 
 import { cn } from "@/lib/utils";
+
+/**
+ * Ids for one form's fields, unique on the page: `ids("name")`. Next keeps
+ * recently visited pages mounted but hidden, so fixed ids like "name" would
+ * repeat and a label could point at a hidden page's input.
+ */
+export function useFieldIds() {
+  const prefix = useId();
+  return (name: string) => `${prefix}${name}`;
+}
 
 export function Label({ className, ...props }: ComponentProps<"label">) {
   return <label className={cn("text-sm font-medium text-ink", className)} {...props} />;

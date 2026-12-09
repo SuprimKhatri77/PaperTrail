@@ -5,7 +5,7 @@ import { toast } from "sonner";
 
 import { AdminForm, AsideSection, FormGroup, NextSteps, PreviewCard, UrlPreview } from "@/components/admin/form";
 import { NameAndSlugFields } from "@/components/admin/slug-field";
-import { Field } from "@/components/ui/field";
+import { Field, useFieldIds } from "@/components/ui/field";
 import { Input, Textarea } from "@/components/ui/input";
 import { fieldError, formMessage, useActionMutation } from "@/lib/admin/use-action";
 import { createSchoolClass, updateSchoolClass } from "./actions";
@@ -19,6 +19,7 @@ type SchoolClass = {
 };
 
 export function ClassForm({ schoolClass }: { schoolClass?: SchoolClass }) {
+  const ids = useFieldIds();
   const router = useRouter();
   const create = useActionMutation(createSchoolClass, {
     onSuccess: ({ id }) => {
@@ -88,9 +89,9 @@ export function ClassForm({ schoolClass }: { schoolClass?: SchoolClass }) {
           defaultSlug={schoolClass?.slug}
           errors={{ name: fieldError(error, "name"), slug: fieldError(error, "slug") }}
           afterName={
-            <Field label="Grade" htmlFor="grade" hint="1 to 12, one class each" error={fieldError(error, "grade")} className="sm:col-span-2">
+            <Field label="Grade" htmlFor={ids("grade")} hint="1 to 12, one class each" error={fieldError(error, "grade")} className="sm:col-span-2">
               <Input
-                id="grade"
+                id={ids("grade")}
                 name="grade"
                 type="number"
                 inputMode="numeric"
@@ -106,8 +107,8 @@ export function ClassForm({ schoolClass }: { schoolClass?: SchoolClass }) {
         />
       </FormGroup>
       <FormGroup title="About" description="Optional. Shown at the top of the class's page.">
-        <Field label="Description" htmlFor="description" error={fieldError(error, "description")} className="sm:col-span-6">
-          <Textarea id="description" name="description" defaultValue={schoolClass?.description ?? ""} maxLength={2000} />
+        <Field label="Description" htmlFor={ids("description")} error={fieldError(error, "description")} className="sm:col-span-6">
+          <Textarea id={ids("description")} name="description" defaultValue={schoolClass?.description ?? ""} maxLength={2000} />
         </Field>
       </FormGroup>
     </AdminForm>

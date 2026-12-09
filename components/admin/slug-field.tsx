@@ -2,7 +2,7 @@
 
 import { type ReactNode, useState } from "react";
 
-import { Field } from "@/components/ui/field";
+import { Field, useFieldIds } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { slugify } from "@/lib/catalog/slug";
 
@@ -32,15 +32,16 @@ export function NameAndSlugFields({
   afterName?: ReactNode;
   afterSlug?: ReactNode;
 }) {
+  const ids = useFieldIds();
   const [name, setName] = useState(defaultName);
   const [slug, setSlug] = useState(defaultSlug);
   const [slugTouched, setSlugTouched] = useState(Boolean(defaultSlug));
 
   return (
     <>
-      <Field label={nameLabel} htmlFor="name" error={errors.name} className={className.name}>
+      <Field label={nameLabel} htmlFor={ids("name")} error={errors.name} className={className.name}>
         <Input
-          id="name"
+          id={ids("name")}
           name="name"
           value={name}
           required
@@ -55,7 +56,7 @@ export function NameAndSlugFields({
       {afterName}
       <Field
         label="URL name"
-        htmlFor="slug"
+        htmlFor={ids("slug")}
         error={errors.slug}
         className={className.slug}
         hint={
@@ -70,7 +71,7 @@ export function NameAndSlugFields({
         }
       >
         <Input
-          id="slug"
+          id={ids("slug")}
           name="slug"
           value={slug}
           required

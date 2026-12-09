@@ -8,7 +8,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { AuthCard } from "@/components/auth/auth-card";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Field } from "@/components/ui/field";
+import { Field, useFieldIds } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { authClient } from "@/lib/auth/client";
@@ -24,6 +24,7 @@ const notices: Record<string, { tone: "danger" | "success"; text: string }> = {
 };
 
 export function SignInForm() {
+  const ids = useFieldIds();
   const router = useRouter();
   const params = useSearchParams();
   const next = safeAdminPath(params.get("next"));
@@ -67,12 +68,12 @@ export function SignInForm() {
         {notice && !signIn.error ? <Alert tone={notice.tone}>{notice.text}</Alert> : null}
         {signIn.error ? <Alert>{authErrorMessage(signIn.error)}</Alert> : null}
 
-        <Field label="Email" htmlFor="email">
-          <Input id="email" name="email" type="email" autoComplete="email" required autoFocus />
+        <Field label="Email" htmlFor={ids("email")}>
+          <Input id={ids("email")} name="email" type="email" autoComplete="email" required autoFocus />
         </Field>
         <Field
           label="Password"
-          htmlFor="password"
+          htmlFor={ids("password")}
           action={
             <Link
               href="/admin/forgot-password"
@@ -82,7 +83,7 @@ export function SignInForm() {
             </Link>
           }
         >
-          <PasswordInput id="password" name="password" autoComplete="current-password" required />
+          <PasswordInput id={ids("password")} name="password" autoComplete="current-password" required />
         </Field>
 
         <Button type="submit" size="lg" className="mt-2 w-full" pending={signIn.isPending}>
