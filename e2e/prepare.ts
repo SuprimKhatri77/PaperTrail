@@ -5,7 +5,7 @@
  *   bun e2e/prepare.ts
  *
  * It empties every table, so it refuses any database that isn't on this
- * machine, and locally any database whose name doesn't end in "_e2e".
+ * machine, and outside GitHub Actions any whose name doesn't end in "_e2e".
  */
 import { spawnSync } from "node:child_process";
 
@@ -16,7 +16,10 @@ import { admin, ci, databaseUrl } from "./env";
 
 const url = new URL(databaseUrl);
 const name = url.pathname.slice(1);
-if (!["localhost", "127.0.0.1"].includes(url.hostname) || (!ci && !name.endsWith("_e2e"))) {
+// CI=1 alone is easy to set by hand, so only GitHub Actions may reset a
+// database without the _e2e suffix (its throwaway service container).
+const throwaway = name.endsWith("_e2e") || process.env.GITHUB_ACTIONS === "true";
+if (!["localhost", "127.0.0.1"].includes(url.hostname) || !throwaway) {
   console.error(`[e2e] Refusing to reset ${url.hostname}/${name}: only a local *_e2e database (or CI's) can be reset.`);
   process.exit(1);
 }
