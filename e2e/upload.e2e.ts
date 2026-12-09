@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { crc32, deflateSync } from "node:zlib";
 
 import { expect, type Page, test } from "@playwright/test";
 import postgres from "postgres";
@@ -26,6 +27,31 @@ const pdf = Buffer.from(
   "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n" +
     "3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n",
 );
+
+/** A blank RGB PNG of the given size, built by hand (no image library needed). */
+function png(width: number, height: number) {
+  const chunk = (type: string, data: Buffer) => {
+    const body = Buffer.concat([Buffer.from(type), data]);
+    const length = Buffer.alloc(4);
+    length.writeUInt32BE(data.length);
+    const crc = Buffer.alloc(4);
+    crc.writeUInt32BE(crc32(body));
+    return Buffer.concat([length, body, crc]);
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header.set([8, 2, 0, 0, 0], 8); // 8-bit RGB
+  const rows = Buffer.alloc((width * 3 + 1) * height, 0xff);
+  for (let row = 0; row < height; row++) rows[row * (width * 3 + 1)] = 0; // filter: none
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk("IHDR", header),
+    chunk("IDAT", deflateSync(rows)),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
+}
+const scan = png(30, 42);
 
 test("an admin uploads a paper and a visitor views and downloads it", async ({ page }) => {
   const [subject] = await sql<{ id: string }[]>`select id from subjects where slug = 'microprocessor'`;
@@ -64,6 +90,31 @@ test("an admin uploads a paper and a visitor views and downloads it", async ({ p
   // The subject page lists it.
   await page.goto(publicHref!.split("/").slice(0, -1).join("/"));
   await expect(page.getByRole("link", { name: title }).first()).toBeVisible();
+});
+
+test("scanned pages keep their size, so the page doesn't jump while they load", async ({ page }) => {
+  const [subject] = await sql<{ id: string }[]>`select id from subjects where slug = 'microprocessor'`;
+  await fakeUploadThing(page);
+
+  const title = `E2E scan ${randomUUID().slice(0, 8)}`;
+  await page.goto(`/admin/resources/new?subject=${subject.id}`);
+  await expect(page.getByText("Microprocessor ·")).toBeVisible();
+  await page.getByLabel("Exam year").fill("2023");
+  await page.getByLabel("Title", { exact: true }).fill(title);
+  await page.locator('input[type="file"]').setInputFiles({ name: "page-1.png", mimeType: "image/png", buffer: scan });
+  await page.getByRole("button", { name: "Upload and publish" }).click();
+  await expect(page).toHaveURL(/\/admin\/resources\/[0-9a-f-]{36}$/);
+  const resourceId = page.url().split("/").pop()!;
+
+  const [file] = await sql<{ width: number; height: number }[]>`
+    select width, height from resource_files where resource_id = ${resourceId}`;
+  expect(file).toEqual({ width: 30, height: 42 });
+
+  const publicHref = await page.getByRole("link", { name: "View on the site" }).getAttribute("href");
+  await page.goto(publicHref!);
+  const image = page.getByRole("img", { name: `Page 1 of ${title}` });
+  await expect(image).toHaveAttribute("width", "30");
+  await expect(image).toHaveAttribute("height", "42");
 });
 
 /** Answers UploadThing's presign and upload requests, and serves the "stored" files. */
@@ -109,7 +160,8 @@ async function fakeUploadThing(page: Page) {
       });
     }
     if (kind === "f" && request.method() === "GET") {
-      return route.fulfill({ headers: cors, contentType: "application/pdf", body: pdf });
+      const image = uploads.get(key)?.type.startsWith("image/");
+      return route.fulfill({ headers: cors, contentType: image ? "image/png" : "application/pdf", body: image ? scan : pdf });
     }
     return route.fulfill({ status: 404, headers: cors });
   });

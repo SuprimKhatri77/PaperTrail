@@ -160,7 +160,8 @@ function ImagePages({
             height={file.height ?? undefined}
             loading={index === 0 && !lazy ? "eager" : "lazy"}
             decoding="async"
-            className="block h-auto w-full"
+            // Without a stored size (older uploads), reserve an A4-shaped box.
+            className={file.width && file.height ? "block h-auto w-full" : "block aspect-[1/1.414] w-full object-contain"}
           />
         </li>
       ))}
