@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { AdminPage, AdminPageSkeleton, FormSection, FormSkeleton, PageTitle } from "@/components/admin/page";
+import { AdminPage, AdminPageSkeleton, FormSkeleton, PageTitle } from "@/components/admin/page";
 import { getSchoolClassForAdmin } from "@/lib/admin/queries";
 import { requireAdmin } from "@/lib/auth/session";
 import { isUuid } from "@/lib/list-params";
@@ -34,9 +34,7 @@ async function NewClassSubject({ params }: { params: Promise<{ id: string }> }) 
       ]}
     >
       <PageTitle title="Add a subject" description={`A subject in ${schoolClass.name}. Papers and notes come next.`} />
-      <FormSection title="Details" description="The name and an optional course code, as printed on the exam papers.">
-        <SubjectForm parent={{ kind: "class", classId: schoolClass.id, urlPrefix: `/class/${schoolClass.slug}/` }} />
-      </FormSection>
+      <SubjectForm parent={{ kind: "class", classId: schoolClass.id, urlPrefix: `/class/${schoolClass.slug}/`, place: [schoolClass.name] }} />
     </AdminPage>
   );
 }

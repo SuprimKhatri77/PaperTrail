@@ -4,6 +4,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
+import { submitOnModEnter } from "@/components/admin/form";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
@@ -26,20 +27,21 @@ export function ProfileForm({ name, email }: { name: string; email: string }) {
 
   return (
     <form
-      className="grid max-w-md gap-4"
+      className="grid gap-6 sm:grid-cols-2"
+      onKeyDown={submitOnModEnter}
       onSubmit={(event) => {
         event.preventDefault();
         update.mutate(String(new FormData(event.currentTarget).get("name")).trim());
       }}
     >
-      {update.error ? <Alert>{authErrorMessage(update.error)}</Alert> : null}
+      {update.error ? <Alert className="sm:col-span-2">{authErrorMessage(update.error)}</Alert> : null}
       <Field label="Name" htmlFor="name">
         <Input id="name" name="name" defaultValue={name} required maxLength={80} autoComplete="name" />
       </Field>
       <Field label="Email" htmlFor="email" hint="Admin access follows the email allowlist.">
         <Input id="email" value={email} readOnly disabled aria-describedby="email-hint" />
       </Field>
-      <div>
+      <div className="sm:col-span-2">
         <Button type="submit" variant="secondary" pending={update.isPending}>
           Save name
         </Button>

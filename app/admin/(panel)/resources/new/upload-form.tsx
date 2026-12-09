@@ -1,27 +1,51 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { AsideSection, CheckRow, FormGroup, FormLayout, submitOnModEnter, useLiveValues } from "@/components/admin/form";
 import { FileDropzone } from "@/components/admin/resources/file-dropzone";
-import { readResourceFields, ResourceFields } from "@/components/admin/resources/resource-fields";
-import { SubjectPicker } from "@/components/admin/resources/subject-picker";
+import {
+  resourceInitialValues,
+  resourceInputOf,
+  ResourceFields,
+  suggestedTitle,
+} from "@/components/admin/resources/resource-fields";
+import { placeOf, SubjectPicker, usePresetSubject } from "@/components/admin/resources/subject-picker";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Kbd } from "@/components/ui/kbd";
+import type { PickerSubject } from "@/lib/admin/queries";
 import { fieldError, useActionMutation } from "@/lib/admin/use-action";
 import { checkFileSet } from "@/lib/catalog/files";
+import { formatFileSize, resourceKindLabel } from "@/lib/catalog/resources";
 import { useUploadThing } from "@/lib/storage/uploadthing-client";
+import { cn } from "@/lib/utils";
 import { createResource } from "../actions";
 
 function fileId(file: File) {
   return `${file.name}:${file.size}:${file.lastModified}`;
 }
 
+/**
+ * Upload a paper or note: the subject, what it is, its title and the files on
+ * the left; on the right a summary that ticks off each part as it's filled
+ * in, with the publish switch and the upload button (below the fields on
+ * phones).
+ */
 export function UploadForm({ initialSubjectId }: { initialSubjectId?: string }) {
   const router = useRouter();
-  // The server checks the subject exists; an unknown id just fails with a message.
-  const [subjectId, setSubjectId] = useState(initialSubjectId ?? "");
+  // undefined: untouched, so a subject preselected by the link (?subject=) counts.
+  const [picked, setPicked] = useState<PickerSubject | null | undefined>(undefined);
+  const preset = usePresetSubject(initialSubjectId);
+  const subject = picked === undefined ? (preset.data ?? null) : picked;
+  // A preset counts while it loads; once settled, only if it was found (a
+  // deleted subject must not let the files upload first and fail after).
+  const subjectId =
+    picked !== undefined ? (picked?.id ?? "") : initialSubjectId && preset.isPending ? initialSubjectId : (subject?.id ?? "");
+
+  const { values, track } = useLiveValues(resourceInitialValues());
   const [files, setFiles] = useState<File[]>([]);
   const [publish, setPublish] = useState(true);
   const [progress, setProgress] = useState<number | null>(null);
@@ -33,10 +57,16 @@ export function UploadForm({ initialSubjectId }: { initialSubjectId?: string }) 
     onUploadProgress: setProgress,
   });
 
+  // One upload at a time: locked from submit until the save fails, or for
+  // good once it succeeds (the page moves on to the new record).
+  const submitting = useRef(false);
   const create = useActionMutation(createResource, {
     onSuccess: ({ id }) => {
       toast.success(publish ? "Published" : "Saved as draft");
       router.push(`/admin/resources/${id}`);
+    },
+    onError: () => {
+      submitting.current = false;
     },
   });
 
@@ -72,93 +102,149 @@ export function UploadForm({ initialSubjectId }: { initialSubjectId?: string }) 
     return files.map((file) => uploaded.get(fileId(file))!);
   }
 
+  // The summary's checklist, from what's filled in so far.
+  const kind = values.kind === "note" ? "note" : "question_paper";
+  const year = Number(values.year);
+  const detailsDone =
+    kind === "question_paper"
+      ? Number.isInteger(year) && year >= 1950
+      : values.scope !== "unit" || Number(values.unitNumber) >= 1;
+  const title = values.title?.trim() || suggestedTitle(values);
+  const fileCheck = checkFileSet(files.map((file) => ({ mimeType: file.type, sizeBytes: file.size })));
+  const totalSize = files.reduce((sum, file) => sum + file.size, 0);
+
   return (
     <form
-      className="grid"
+      onChange={track}
+      onKeyDown={submitOnModEnter}
       onSubmit={async (event) => {
         event.preventDefault();
+        // ⌘↵ submits even while the button is disabled: don't upload twice.
+        if (busy || submitting.current) return;
         setProblem(null);
         const form = event.currentTarget;
         if (!subjectId) return setProblem("Choose the subject this belongs to.");
-        const check = checkFileSet(files.map((file) => ({ mimeType: file.type, sizeBytes: file.size })));
-        if (!check.ok) return setProblem(check.error);
+        if (!fileCheck.ok) return setProblem(fileCheck.error);
 
+        submitting.current = true;
         const fileKeys = await uploadMissing();
-        if (!fileKeys) return;
+        if (!fileKeys) {
+          submitting.current = false;
+          return;
+        }
+        const data: Record<string, string> = {};
+        for (const [key, value] of new FormData(form)) if (typeof value === "string") data[key] = value;
         create.mutate({
-          ...readResourceFields(form),
+          ...resourceInputOf(data),
           subjectId,
           status: publish ? "published" : "draft",
           fileKeys,
         } as Parameters<typeof createResource>[0]);
       }}
     >
-      <Step number={1} title="Where it belongs" description="Search for the subject by name, code, program or semester.">
-        <SubjectPicker initialSubjectId={initialSubjectId} onChange={setSubjectId} error={fieldError(create.error, "subjectId")} />
-      </Step>
+      <FormLayout
+        aside={
+          <>
+            <AsideSection label="Summary">
+              <ul className="grid gap-3.5">
+                <CheckRow
+                  done={Boolean(subject)}
+                  label="Subject"
+                  detail={subject ? `${subject.name} · ${placeOf(subject)}` : "Not chosen yet"}
+                />
+                <CheckRow
+                  done={detailsDone}
+                  label={resourceKindLabel[kind]}
+                  detail={
+                    kind === "question_paper"
+                      ? [values.year, values.examLabel].filter(Boolean).join(" · ") || "Exam year needed"
+                      : values.scope === "unit"
+                        ? values.unitNumber ? `Unit ${values.unitNumber}` : "Unit number needed"
+                        : "Whole subject"
+                  }
+                />
+                <CheckRow done={Boolean(title)} label="Title" detail={title || "Suggested once the year is in"} />
+                <CheckRow
+                  done={files.length > 0 && fileCheck.ok}
+                  label="Files"
+                  detail={
+                    files.length === 0
+                      ? "None added yet"
+                      : `${files.length} ${files.length === 1 ? "file" : "files"} · ${formatFileSize(totalSize)}${fileCheck.ok ? "" : " · see the message"}`
+                  }
+                />
+              </ul>
+            </AsideSection>
+            <AsideSection label="Publish">
+              <label className="flex cursor-pointer items-start gap-3">
+                <input
+                  type="checkbox"
+                  role="switch"
+                  checked={publish}
+                  onChange={(event) => setPublish(event.target.checked)}
+                  className="peer sr-only"
+                />
+                <span
+                  aria-hidden
+                  className={cn(
+                    "relative mt-0.5 h-4 w-7 shrink-0 border transition-colors duration-200 peer-focus-visible:ring-3 peer-focus-visible:ring-ink/10",
+                    publish ? "border-ink bg-ink" : "border-line-strong bg-paper",
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "absolute top-[2px] size-2.5 transition-[left,background-color] duration-200 ease-out",
+                      publish ? "left-[14px] bg-paper" : "left-[2px] bg-ink-muted",
+                    )}
+                  />
+                </span>
+                <span className="text-[13px] leading-snug">
+                  <span className="block text-ink">{publish ? "Publish now" : "Save as a draft"}</span>
+                  <span className="mt-0.5 block text-xs text-ink-muted">
+                    {publish ? "Students can see it right away." : "Only admins can see it until you publish."}
+                  </span>
+                </span>
+              </label>
+            </AsideSection>
+            <div className="grid gap-3 px-5 py-5">
+              {problem ? <Alert>{problem}</Alert> : null}
+              {create.error && !problem ? <Alert>{create.error.message}</Alert> : null}
+              <Button type="submit" size="lg" pending={busy} className="w-full">
+                {isUploading ? "Uploading" : publish ? "Upload and publish" : "Upload as draft"}
+              </Button>
+              <p className="hidden items-center justify-center gap-1 text-[11px] text-ink-faint sm:flex" aria-hidden>
+                <Kbd>⌘</Kbd>
+                <Kbd>↵</Kbd>
+                <span className="ml-1">from any field</span>
+              </p>
+            </div>
+          </>
+        }
+      >
+        <FormGroup step={1} title="Subject" description="Search by name, code, program or semester.">
+          <div className="sm:col-span-6">
+            <SubjectPicker initialSubjectId={initialSubjectId} onChange={setPicked} error={fieldError(create.error, "subjectId")} />
+          </div>
+        </FormGroup>
 
-      <Step number={2} title="What it is" description="A question paper is filed by exam year; a note covers the whole subject or one unit.">
         <ResourceFields
+          firstStep={2}
           errors={{
             year: fieldError(create.error, "year"),
             examLabel: fieldError(create.error, "examLabel"),
             unitNumber: fieldError(create.error, "unitNumber"),
             unitTitle: fieldError(create.error, "unitTitle"),
             title: fieldError(create.error, "title"),
+            description: fieldError(create.error, "description"),
           }}
         />
-      </Step>
 
-      <Step number={3} title="Files" description="One PDF, or page images in reading order (move them up or down).">
-        <FileDropzone files={files} onChange={setFiles} disabled={busy} progress={progress} />
-      </Step>
-
-      <div className="grid gap-4 px-4 py-8 md:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] md:gap-12">
-        <div aria-hidden />
-        <div className="grid max-w-2xl gap-4">
-        {problem ? <Alert>{problem}</Alert> : null}
-        {create.error && !problem ? <Alert>{create.error.message}</Alert> : null}
-        <label className="inline-flex w-fit cursor-pointer items-center gap-2.5 text-sm">
-          <input
-            type="checkbox"
-            checked={publish}
-            onChange={(event) => setPublish(event.target.checked)}
-            className="size-4 accent-[var(--ink)]"
-          />
-          Publish now
-          <span className="text-ink-muted">(otherwise saved as a draft only admins can see)</span>
-        </label>
-        <div>
-          <Button type="submit" size="lg" pending={busy}>
-            {isUploading ? "Uploading" : publish ? "Upload and publish" : "Upload as draft"}
-          </Button>
-        </div>
-        </div>
-      </div>
+        <FormGroup step={4} title="Files" description="One PDF, or page images in reading order.">
+          <div className="sm:col-span-6">
+            <FileDropzone files={files} onChange={setFiles} disabled={busy} progress={progress} />
+          </div>
+        </FormGroup>
+      </FormLayout>
     </form>
-  );
-}
-
-/** One numbered step of the upload, in the admin's form-section layout. */
-function Step({
-  number,
-  title,
-  description,
-  children,
-}: {
-  number: number;
-  title: string;
-  description: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <section className="grid gap-5 border-b border-line px-4 py-8 md:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] md:gap-12">
-      <div>
-        <p className="font-mono text-[11px] text-ink-muted">step {String(number).padStart(2, "0")}</p>
-        <h2 className="mt-1 text-sm font-medium text-ink">{title}</h2>
-        <p className="mt-1.5 text-[13px] leading-relaxed text-ink-muted">{description}</p>
-      </div>
-      <div className="min-w-0 max-w-2xl">{children}</div>
-    </section>
   );
 }

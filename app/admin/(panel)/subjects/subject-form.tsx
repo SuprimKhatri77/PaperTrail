@@ -1,16 +1,15 @@
 "use client";
 
+import type { Route } from "next";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
 import { toast } from "sonner";
 
+import { AdminForm, AsideSection, FormGroup, NextSteps, PreviewCard, UrlPreview } from "@/components/admin/form";
 import { NameAndSlugFields } from "@/components/admin/slug-field";
-import { Alert } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input, Textarea } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import { fieldError, useActionMutation } from "@/lib/admin/use-action";
+import { fieldError, formMessage, useActionMutation } from "@/lib/admin/use-action";
 import { termLabel, termNumbers, termSlug } from "@/lib/catalog/terms";
 import type { TermSystem } from "@/lib/db/schema";
 import { createSubject, updateSubject } from "./actions";
@@ -34,25 +33,13 @@ export type SubjectParent =
       termCount: number;
       /** Term preselected on a new subject. */
       defaultTerm?: number;
+      /** Names of the places above it, for the preview: [university, program]. */
+      place: string[];
     }
-  | { kind: "class"; classId: string; urlPrefix: string };
-
-function readForm(form: HTMLFormElement) {
-  const data = new FormData(form);
-  const text = (key: string) => String(data.get(key) ?? "");
-  return {
-    name: text("name"),
-    slug: text("slug"),
-    code: text("code"),
-    description: text("description"),
-    term: text("term"),
-  };
-}
+  | { kind: "class"; classId: string; urlPrefix: string; place: string[] };
 
 export function SubjectForm({ parent, subject }: { parent: SubjectParent; subject?: Subject }) {
   const router = useRouter();
-  const [term, setTerm] = useState(String(subject?.term ?? (parent.kind === "program" ? (parent.defaultTerm ?? 1) : "")));
-
   const create = useActionMutation(createSubject, {
     onSuccess: ({ id }) => {
       toast.success("Subject added");
@@ -67,60 +54,111 @@ export function SubjectForm({ parent, subject }: { parent: SubjectParent; subjec
   });
   const mutation = subject ? update : create;
   const error = mutation.error;
+  const initialTerm = String(subject?.term ?? (parent.kind === "program" ? (parent.defaultTerm ?? 1) : ""));
 
-  const urlPrefix =
+  // The program's URL prefix plus the chosen term: /u/tu/bca/semester-3/
+  const urlPrefixFor = (term: string) =>
     parent.kind === "program" ? `${parent.urlPrefix}${termSlug(parent.termSystem, Number(term) || 1)}/` : parent.urlPrefix;
 
   return (
-    <form
-      className="grid max-w-xl gap-5"
-      onSubmit={(event) => {
-        event.preventDefault();
-        const { term: termValue, ...values } = readForm(event.currentTarget);
+    <AdminForm
+      mode={subject ? "edit" : "create"}
+      initial={{
+        name: subject?.name ?? "",
+        slug: subject?.slug ?? "",
+        code: subject?.code ?? "",
+        description: subject?.description ?? "",
+        ...(parent.kind === "program" ? { term: initialTerm } : {}),
+      }}
+      onSubmit={(values) => {
+        const fields = { name: values.name, slug: values.slug, code: values.code, description: values.description };
         const input =
           parent.kind === "program"
-            ? { parent: "program" as const, programId: parent.programId, term: termValue, ...values }
-            : { parent: "class" as const, classId: parent.classId, ...values };
-        if (subject) update.mutate({ id: subject.id, ...input });
-        else create.mutate(input);
+            ? { parent: "program" as const, programId: parent.programId, term: values.term, ...fields }
+            : { parent: "class" as const, classId: parent.classId, ...fields };
+        return subject ? update.mutateAsync({ id: subject.id, ...input }) : create.mutateAsync(input);
+      }}
+      pending={mutation.isPending}
+      error={formMessage(error)}
+      onDiscard={update.reset}
+      submitLabel={subject ? "Save changes" : "Add subject"}
+      cancelHref={(parent.kind === "program" ? `/admin/programs/${parent.programId}` : `/admin/classes/${parent.classId}`) as Route}
+      idleHint="Name and URL name are required."
+      aside={(values) => {
+        const termName = parent.kind === "program" ? termLabel(parent.termSystem, Number(values.term) || 1) : null;
+        return (
+          <>
+            <AsideSection label="Preview">
+              <PreviewCard>
+                <p className="flex flex-wrap gap-x-1.5 font-mono text-[11px] text-ink-muted">
+                  {[...parent.place, ...(termName ? [termName] : [])].map((part, index) => (
+                    <span key={index}>
+                      {index ? <span className="mr-1.5 text-ink-faint">/</span> : null}
+                      {part}
+                    </span>
+                  ))}
+                </p>
+                <p className="mt-2 text-[15px] leading-snug font-medium text-ink">{values.name || "Subject name"}</p>
+                {values.code ? <p className="mt-1 font-mono text-[12px] text-ink-soft">{values.code}</p> : null}
+                {values.description ? (
+                  <p className="mt-2.5 line-clamp-3 text-[13px] leading-relaxed text-ink-muted">{values.description}</p>
+                ) : null}
+                <div className="mt-3 border-t border-line pt-2.5">
+                  <UrlPreview prefix={urlPrefixFor(values.term ?? "")} slug={values.slug} />
+                </div>
+              </PreviewCard>
+            </AsideSection>
+            {subject ? (
+              <AsideSection label="Good to know">
+                <p className="text-[13px] leading-relaxed text-ink-soft">
+                  The URL name{parent.kind === "program" ? ` and ${parent.termSystem === "annual" ? "year" : "semester"}` : ""} are
+                  part of every paper&apos;s link: changing them breaks links people have saved.
+                </p>
+              </AsideSection>
+            ) : (
+              <AsideSection label="After this">
+                <NextSteps steps={["Upload its past papers, filed by exam year.", "Add notes for the whole subject or one unit."]} />
+              </AsideSection>
+            )}
+          </>
+        );
       }}
     >
-      {error && !Object.keys(error.fieldErrors).length ? <Alert>{error.message}</Alert> : null}
-      <NameAndSlugFields
-        defaultName={subject?.name}
-        defaultSlug={subject?.slug}
-        urlPrefix={urlPrefix}
-        errors={{ name: fieldError(error, "name"), slug: fieldError(error, "slug") }}
-      />
-      <div className="grid gap-5 sm:grid-cols-2">
-        <Field label="Code" htmlFor="code" hint="e.g. CMP 214" error={fieldError(error, "code")}>
-          <Input id="code" name="code" defaultValue={subject?.code ?? ""} maxLength={32} />
+      <FormGroup title="Subject" description="As printed on the exam papers.">
+        <NameAndSlugFields
+          defaultName={subject?.name}
+          defaultSlug={subject?.slug}
+          errors={{ name: fieldError(error, "name"), slug: fieldError(error, "slug") }}
+          afterName={
+            <Field label="Code" htmlFor="code" hint="Optional, e.g. CMP 214" error={fieldError(error, "code")} className="sm:col-span-2">
+              <Input id="code" name="code" defaultValue={subject?.code ?? ""} maxLength={32} className="font-mono" />
+            </Field>
+          }
+          afterSlug={
+            parent.kind === "program" ? (
+              <Field
+                label={parent.termSystem === "semester" ? "Semester" : "Year"}
+                htmlFor="term"
+                error={fieldError(error, "term")}
+                className="sm:col-span-2"
+              >
+                <Select id="term" name="term" defaultValue={initialTerm}>
+                  {termNumbers(parent.termCount).map((number) => (
+                    <option key={number} value={number}>
+                      {termLabel(parent.termSystem, number)}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            ) : null
+          }
+        />
+      </FormGroup>
+      <FormGroup title="About" description="Optional. Shown on the subject's page.">
+        <Field label="Description" htmlFor="description" error={fieldError(error, "description")} className="sm:col-span-6">
+          <Textarea id="description" name="description" defaultValue={subject?.description ?? ""} maxLength={2000} />
         </Field>
-        {parent.kind === "program" ? (
-          <Field label={parent.termSystem === "semester" ? "Semester" : "Year"} htmlFor="term" error={fieldError(error, "term")}>
-            <Select id="term" name="term" value={term} onChange={(event) => setTerm(event.target.value)}>
-              {termNumbers(parent.termCount).map((number) => (
-                <option key={number} value={number}>
-                  {termLabel(parent.termSystem, number)}
-                </option>
-              ))}
-            </Select>
-          </Field>
-        ) : null}
-      </div>
-      <Field label="Description" htmlFor="description" hint="Optional. Shown on the subject page.">
-        <Textarea id="description" name="description" defaultValue={subject?.description ?? ""} maxLength={2000} />
-      </Field>
-      <div className="flex gap-2">
-        <Button type="submit" pending={mutation.isPending}>
-          {subject ? "Save changes" : "Add subject"}
-        </Button>
-        {subject ? null : (
-          <Button variant="ghost" onClick={() => router.back()}>
-            Cancel
-          </Button>
-        )}
-      </div>
-    </form>
+      </FormGroup>
+    </AdminForm>
   );
 }

@@ -20,8 +20,19 @@ async function fetchSubjects(query: { q?: string; id?: string }): Promise<Picker
   return (await response.json()).subjects;
 }
 
+/** The subject a link preselected (?subject=<id>), loaded once and shared by the picker and the upload summary. */
+export function usePresetSubject(id: string | undefined) {
+  return useQuery({
+    queryKey: ["admin", "subject", id],
+    queryFn: () => fetchSubjects({ id }),
+    enabled: Boolean(id),
+    staleTime: Infinity,
+    select: (subjects) => subjects[0] ?? null,
+  });
+}
+
 /** "PU · BCA · Semester 1" or "Class 10". */
-function placeOf(subject: PickerSubject) {
+export function placeOf(subject: PickerSubject) {
   return resourceContextLabel({ ...subject, subject: { name: "", term: subject.term } }) || "—";
 }
 
@@ -30,7 +41,7 @@ function placeOf(subject: PickerSubject) {
  * words from the subject and its place ("bca sem 1 micro") and pick from up
  * to 12 matches. The server searches (debounced while typing), so nothing
  * loads the whole catalog. Empty, it lists the subjects you uploaded to
- * last. Calls onChange with the subject id (or "").
+ * last. Calls onChange with the subject (or null).
  */
 export function SubjectPicker({
   initialSubjectId,
@@ -38,18 +49,13 @@ export function SubjectPicker({
   error,
 }: {
   initialSubjectId?: string;
-  onChange: (subjectId: string) => void;
+  onChange: (subject: PickerSubject | null) => void;
   error?: string;
 }) {
   const [chosen, setChosen] = useState<PickerSubject | null>(null);
   const [cleared, setCleared] = useState(false);
-  const preset = useQuery({
-    queryKey: ["admin", "subject", initialSubjectId],
-    queryFn: () => fetchSubjects({ id: initialSubjectId }),
-    enabled: Boolean(initialSubjectId),
-    staleTime: Infinity,
-  });
-  const selected = chosen ?? (cleared ? null : (preset.data?.[0] ?? null));
+  const preset = usePresetSubject(initialSubjectId);
+  const selected = chosen ?? (cleared ? null : (preset.data ?? null));
 
   if (initialSubjectId && preset.isPending && !chosen && !cleared) {
     return <span className="skeleton block h-14 w-full max-w-md" aria-busy />;
@@ -72,7 +78,7 @@ export function SubjectPicker({
             onClick={() => {
               setChosen(null);
               setCleared(true);
-              onChange("");
+              onChange(null);
             }}
             className="shrink-0 text-xs text-ink-muted underline decoration-ink/25 underline-offset-4 hover:text-ink hover:decoration-ink"
           >
@@ -88,7 +94,7 @@ export function SubjectPicker({
       error={error}
       onPick={(subject) => {
         setChosen(subject);
-        onChange(subject.id);
+        onChange(subject);
       }}
     />
   );

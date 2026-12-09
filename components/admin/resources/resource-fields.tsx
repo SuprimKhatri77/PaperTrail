@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 
+import { FormGroup, type FormValues } from "@/components/admin/form";
+import { ChoiceGroup } from "@/components/ui/choice-group";
 import { Field } from "@/components/ui/field";
 import { Input, Textarea } from "@/components/ui/input";
 import { defaultResourceTitle } from "@/lib/catalog/resources";
-import { cn } from "@/lib/utils";
 
 export type ResourceKindValue = "question_paper" | "note";
 
@@ -21,16 +22,47 @@ export type ResourceDefaults = {
 
 const examLabelSuggestions = ["Regular", "Back", "Fall", "Spring", "Model question", "Pre-board"];
 
+/** The title used when the title field is left empty, from what's typed so far. */
+export function suggestedTitle(values: FormValues) {
+  const kind = (values.kind as ResourceKindValue) || "question_paper";
+  return defaultResourceTitle({
+    kind,
+    year: Number(values.year) || null,
+    examLabel: values.examLabel,
+    unitNumber: kind === "note" && values.scope === "unit" ? Number(values.unitNumber) || null : null,
+    unitTitle: kind === "note" && values.scope === "unit" ? values.unitTitle : "",
+  });
+}
+
+/** The starting values of the fields below, by input name (for AdminForm). */
+export function resourceInitialValues(defaults?: Partial<ResourceDefaults>): FormValues {
+  const kind = defaults?.kind ?? "question_paper";
+  const scope = defaults?.unitNumber ? "unit" : "whole";
+  return {
+    kind,
+    year: defaults?.year ? String(defaults.year) : kind === "question_paper" ? String(new Date().getFullYear()) : "",
+    title: defaults?.title ?? "",
+    description: defaults?.description ?? "",
+    ...(kind === "question_paper"
+      ? { examLabel: defaults?.examLabel ?? "" }
+      : { scope, ...(scope === "unit" ? { unitNumber: String(defaults?.unitNumber ?? ""), unitTitle: defaults?.unitTitle ?? "" } : {}) }),
+  };
+}
+
 /**
- * Type-specific fields for a paper or note. Inputs are uncontrolled and
- * read from FormData with readResourceFields().
+ * The fields of a paper or note, as two field groups: what it is (type, and
+ * the exam or unit), then the title and description. Inputs are
+ * uncontrolled and read from FormData with readResourceFields().
  */
 export function ResourceFields({
   defaults,
   errors,
+  firstStep,
 }: {
   defaults?: Partial<ResourceDefaults>;
   errors: Record<string, string | undefined>;
+  /** Numbers the two groups from here (the upload's steps). */
+  firstStep?: number;
 }) {
   const [kind, setKind] = useState<ResourceKindValue>(defaults?.kind ?? "question_paper");
   const [scope, setScope] = useState<"whole" | "unit">(defaults?.unitNumber ? "unit" : "whole");
@@ -42,146 +74,144 @@ export function ResourceFields({
   });
 
   const placeholder =
-    defaultResourceTitle({
-      kind,
-      year: Number(preview.year) || null,
-      examLabel: preview.examLabel,
-      unitNumber: scope === "unit" ? Number(preview.unitNumber) || null : null,
-      unitTitle: preview.unitTitle,
-    }) || "Title";
+    suggestedTitle({ kind, scope, ...preview, year: kind === "question_paper" ? preview.year : "" }) || "Title";
+  const thisYear = new Date().getFullYear();
 
   return (
-    <div className="grid gap-5">
-      <input type="hidden" name="kind" value={kind} />
-      <div role="radiogroup" aria-label="Type" className="grid grid-cols-2 gap-2 sm:max-w-md">
-        {(
-          [
+    <>
+      <FormGroup
+        step={firstStep}
+        title="What it is"
+        description="A question paper is filed by exam year; a note covers the whole subject or one unit."
+      >
+        <ChoiceGroup
+          name="kind"
+          legend="Type"
+          value={kind}
+          onChange={setKind}
+          options={[
             { value: "question_paper", label: "Question paper", hint: "A past exam, by year" },
             { value: "note", label: "Note", hint: "Whole subject or one unit" },
-          ] as const
-        ).map((option) => (
-          <button
-            key={option.value}
-            type="button"
-            role="radio"
-            aria-checked={kind === option.value}
-            onClick={() => setKind(option.value)}
-            className={cn(
-              "border px-3.5 py-3 text-left transition-[border-color,background-color] duration-150",
-              kind === option.value ? "border-ink bg-surface" : "border-line-strong hover:border-ink/40",
-            )}
-          >
-            <span className="block text-sm font-medium text-ink">{option.label}</span>
-            <span className="mt-0.5 block text-[13px] text-ink-soft">{option.hint}</span>
-          </button>
-        ))}
-      </div>
+          ]}
+          className="sm:col-span-4"
+        />
 
-      {kind === "question_paper" ? (
-        <div className="grid gap-5 sm:grid-cols-[140px_1fr]">
-          <Field label="Exam year" htmlFor="year" error={errors.year}>
-            <Input
-              id="year"
-              name="year"
-              type="number"
-              inputMode="numeric"
-              min={1950}
-              max={new Date().getFullYear() + 1}
-              required
-              defaultValue={preview.year}
-              className="font-mono tabular"
-              onChange={(event) => setPreview((value) => ({ ...value, year: event.target.value }))}
+        {kind === "question_paper" ? (
+          <>
+            <Field label="Exam year" htmlFor="year" error={errors.year} className="sm:col-span-2 sm:col-start-1">
+              <Input
+                id="year"
+                name="year"
+                type="number"
+                inputMode="numeric"
+                min={1950}
+                max={thisYear + 1}
+                required
+                defaultValue={preview.year}
+                className="font-mono tabular"
+                onChange={(event) => setPreview((value) => ({ ...value, year: event.target.value }))}
+              />
+            </Field>
+            <Field label="Exam" htmlFor="examLabel" hint="Optional, e.g. Fall regular or Back" error={errors.examLabel} className="sm:col-span-4">
+              <Input
+                id="examLabel"
+                name="examLabel"
+                list="exam-label-suggestions"
+                maxLength={80}
+                defaultValue={preview.examLabel}
+                onChange={(event) => setPreview((value) => ({ ...value, examLabel: event.target.value }))}
+              />
+              <datalist id="exam-label-suggestions">
+                {examLabelSuggestions.map((label) => (
+                  <option key={label} value={label} />
+                ))}
+              </datalist>
+            </Field>
+          </>
+        ) : (
+          <>
+            <ChoiceGroup
+              name="scope"
+              legend="Covers"
+              size="sm"
+              value={scope}
+              onChange={setScope}
+              options={[
+                { value: "whole", label: "Whole subject" },
+                { value: "unit", label: "One unit" },
+              ]}
+              className="sm:col-span-4 sm:col-start-1"
             />
-          </Field>
-          <Field label="Exam" htmlFor="examLabel" hint="Optional, e.g. Fall regular or Back" error={errors.examLabel}>
-            <Input
-              id="examLabel"
-              name="examLabel"
-              list="exam-label-suggestions"
-              maxLength={80}
-              defaultValue={preview.examLabel}
-              onChange={(event) => setPreview((value) => ({ ...value, examLabel: event.target.value }))}
-            />
-            <datalist id="exam-label-suggestions">
-              {examLabelSuggestions.map((label) => (
-                <option key={label} value={label} />
-              ))}
-            </datalist>
-          </Field>
-        </div>
-      ) : (
-        <div className="grid gap-4">
-          <div role="radiogroup" aria-label="Covers" className="flex gap-5 text-sm">
-            {(["whole", "unit"] as const).map((value) => (
-              <label key={value} className="inline-flex cursor-pointer items-center gap-2">
-                <input
-                  type="radio"
-                  name="scope"
-                  value={value}
-                  checked={scope === value}
-                  onChange={() => setScope(value)}
-                  className="size-4 accent-[var(--ink)]"
-                />
-                {value === "whole" ? "Whole subject" : "One unit"}
-              </label>
-            ))}
-          </div>
-          {scope === "unit" ? (
-            <div className="grid gap-5 sm:grid-cols-[120px_1fr]">
-              <Field label="Unit" htmlFor="unitNumber" error={errors.unitNumber}>
-                <Input
-                  id="unitNumber"
-                  name="unitNumber"
-                  type="number"
-                  inputMode="numeric"
-                  min={1}
-                  max={99}
-                  required
-                  defaultValue={preview.unitNumber}
-                  className="font-mono tabular"
-                  onChange={(event) => setPreview((value) => ({ ...value, unitNumber: event.target.value }))}
-                />
-              </Field>
-              <Field label="Unit title" htmlFor="unitTitle" hint="Optional" error={errors.unitTitle}>
-                <Input
-                  id="unitTitle"
-                  name="unitTitle"
-                  maxLength={160}
-                  defaultValue={preview.unitTitle}
-                  onChange={(event) => setPreview((value) => ({ ...value, unitTitle: event.target.value }))}
-                />
-              </Field>
-            </div>
-          ) : null}
-          <Field label="Year" htmlFor="year" hint="Optional, when the notes were written" error={errors.year}>
-            <Input
-              id="year"
-              name="year"
-              type="number"
-              inputMode="numeric"
-              min={1950}
-              max={new Date().getFullYear() + 1}
-              defaultValue={defaults?.year ?? ""}
-              className="max-w-[140px] font-mono tabular"
-            />
-          </Field>
-        </div>
-      )}
+            <Field label="Year" htmlFor="year" hint="Optional, when written" error={errors.year} className="sm:col-span-2 sm:self-end">
+              <Input
+                id="year"
+                name="year"
+                type="number"
+                inputMode="numeric"
+                min={1950}
+                max={thisYear + 1}
+                defaultValue={defaults?.year ?? ""}
+                className="font-mono tabular"
+              />
+            </Field>
+            {scope === "unit" ? (
+              <>
+                <Field label="Unit" htmlFor="unitNumber" error={errors.unitNumber} className="sm:col-span-2">
+                  <Input
+                    id="unitNumber"
+                    name="unitNumber"
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={99}
+                    required
+                    defaultValue={preview.unitNumber}
+                    className="font-mono tabular"
+                    onChange={(event) => setPreview((value) => ({ ...value, unitNumber: event.target.value }))}
+                  />
+                </Field>
+                <Field label="Unit title" htmlFor="unitTitle" hint="Optional" error={errors.unitTitle} className="sm:col-span-4">
+                  <Input
+                    id="unitTitle"
+                    name="unitTitle"
+                    maxLength={160}
+                    defaultValue={preview.unitTitle}
+                    onChange={(event) => setPreview((value) => ({ ...value, unitTitle: event.target.value }))}
+                  />
+                </Field>
+              </>
+            ) : null}
+          </>
+        )}
+      </FormGroup>
 
-      <Field label="Title" htmlFor="title" hint="Leave empty to use the suggested title" error={errors.title}>
-        <Input id="title" name="title" maxLength={200} placeholder={placeholder} defaultValue={defaults?.title ?? ""} />
-      </Field>
-      <Field label="Description" htmlFor="description" hint="Optional" error={errors.description}>
-        <Textarea id="description" name="description" maxLength={2000} defaultValue={defaults?.description ?? ""} />
-      </Field>
-    </div>
+      <FormGroup
+        step={firstStep ? firstStep + 1 : undefined}
+        title="Title and description"
+        description="Leave the title empty to use the suggested one."
+      >
+        <Field label="Title" htmlFor="title" hint={`Suggested: ${placeholder}`} error={errors.title} className="sm:col-span-6">
+          <Input id="title" name="title" maxLength={200} placeholder={placeholder} defaultValue={defaults?.title ?? ""} />
+        </Field>
+        <Field label="Description" htmlFor="description" hint="Optional" error={errors.description} className="sm:col-span-6">
+          <Textarea id="description" name="description" maxLength={2000} defaultValue={defaults?.description ?? ""} />
+        </Field>
+      </FormGroup>
+    </>
   );
 }
 
 /** Reads the fields above from a form, shaped for resourceInput. */
 export function readResourceFields(form: HTMLFormElement) {
   const data = new FormData(form);
-  const text = (key: string) => String(data.get(key) ?? "").trim();
+  const values: FormValues = {};
+  for (const [key, value] of data) if (typeof value === "string") values[key] = value;
+  return resourceInputOf(values);
+}
+
+/** The fields above, from form values, shaped for resourceInput. */
+export function resourceInputOf(values: FormValues) {
+  const text = (key: string) => (values[key] ?? "").trim();
   const number = (key: string) => (text(key) === "" ? null : Number(text(key)));
   const kind = text("kind") as ResourceKindValue;
   const common = { title: text("title"), description: text("description") };

@@ -9,7 +9,6 @@ import {
   AdminPageSkeleton,
   AdminSection,
   DangerZone,
-  FormSection,
   FormSkeleton,
   PageTitle,
 } from "@/components/admin/page";
@@ -79,6 +78,7 @@ async function SubjectDetail({
       urlPrefix: `/u/${university.slug}/${program.slug}/`,
       termSystem: program.termSystem,
       termCount: program.termCount,
+      place: [university.name, program.shortName ?? program.name],
     };
     place = (
       <>
@@ -102,7 +102,7 @@ async function SubjectDetail({
       { label: schoolClass.name, href: backHref },
       { label: subject.name },
     ];
-    formParent = { kind: "class", classId: schoolClass.id, urlPrefix: `/class/${schoolClass.slug}/` };
+    formParent = { kind: "class", classId: schoolClass.id, urlPrefix: `/class/${schoolClass.slug}/`, place: [schoolClass.name] };
     place = <PlaceLink href={backHref}>{schoolClass.name}</PlaceLink>;
     publicHref = subjectHref({ kind: "class", schoolClass: schoolClass.slug, subject: subject.slug });
   }
@@ -156,9 +156,9 @@ async function SubjectDetail({
         <Pagination pathname={pathname} params={query} page={filters.page} total={uploads.total} className="border-b-0" />
       </AdminSection>
 
-      <FormSection id="details" title="Details" description="Name, code and where it's taught. The URL name is part of every paper's link.">
+      <AdminSection id="details" title="Details" description="Edit and save. The preview beside the fields updates as you type.">
         <SubjectForm parent={formParent} subject={subject} />
-      </FormSection>
+      </AdminSection>
 
       <DangerZone title="Delete subject" description="Only possible once its papers and notes are deleted, so nothing is lost by accident.">
         <DeleteSubject id={subject.id} name={subject.name} backHref={backHref} />

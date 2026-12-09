@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -16,13 +16,21 @@ export function NameAndSlugFields({
   defaultSlug = "",
   urlPrefix,
   errors,
+  className = { name: "sm:col-span-4", slug: "sm:col-span-4" },
+  afterName,
+  afterSlug,
 }: {
   nameLabel?: string;
   defaultName?: string;
   defaultSlug?: string;
-  /** Shown before the slug, e.g. "/u/" */
-  urlPrefix: string;
+  /** Shown before the slug under the field, e.g. "/u/". Leave out when a preview beside the form shows the URL. */
+  urlPrefix?: string;
   errors: { name?: string; slug?: string };
+  /** Grid spans inside a FormGroup. */
+  className?: { name?: string; slug?: string };
+  /** Fields that sit beside the name and beside the URL name, in tab order. */
+  afterName?: ReactNode;
+  afterSlug?: ReactNode;
 }) {
   const [name, setName] = useState(defaultName);
   const [slug, setSlug] = useState(defaultSlug);
@@ -30,7 +38,7 @@ export function NameAndSlugFields({
 
   return (
     <>
-      <Field label={nameLabel} htmlFor="name" error={errors.name}>
+      <Field label={nameLabel} htmlFor="name" error={errors.name} className={className.name}>
         <Input
           id="name"
           name="name"
@@ -44,15 +52,21 @@ export function NameAndSlugFields({
           }}
         />
       </Field>
+      {afterName}
       <Field
         label="URL name"
         htmlFor="slug"
         error={errors.slug}
+        className={className.slug}
         hint={
-          <span className="font-mono text-xs">
-            {urlPrefix}
-            <span className="text-ink">{slug || "…"}</span>
-          </span>
+          urlPrefix === undefined ? (
+            "Lowercase letters, numbers and hyphens"
+          ) : (
+            <span className="font-mono text-xs">
+              {urlPrefix}
+              <span className="text-ink">{slug || "…"}</span>
+            </span>
+          )
         }
       >
         <Input
@@ -71,6 +85,7 @@ export function NameAndSlugFields({
           }}
         />
       </Field>
+      {afterSlug}
     </>
   );
 }

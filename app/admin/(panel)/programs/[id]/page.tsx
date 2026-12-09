@@ -9,7 +9,6 @@ import {
   AdminPageSkeleton,
   AdminSection,
   DangerZone,
-  FormSection,
   FormSkeleton,
   PageTitle,
   StatStrip,
@@ -145,13 +144,9 @@ async function ProgramDetail({ params }: { params: Promise<{ id: string }> }) {
         </DataTable>
       </AdminSection>
 
-      <FormSection
-        id="details"
-        title="Details"
-        description="Name, level and how exams are held. Lowering the number of terms is refused while later terms have subjects."
-      >
-        <ProgramForm university={{ id: university.id, slug: university.slug }} program={program} />
-      </FormSection>
+      <AdminSection id="details" title="Details" description="Edit and save. The preview beside the fields updates as you type.">
+        <ProgramForm university={{ id: university.id, slug: university.slug, name: university.name }} program={program} />
+      </AdminSection>
 
       <DangerZone title="Delete program" description="Only possible once its subjects are deleted, so no papers are lost by accident.">
         <DeleteProgram id={program.id} name={program.name} universityId={university.id} />

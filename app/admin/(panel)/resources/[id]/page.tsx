@@ -9,7 +9,6 @@ import {
   AdminPageSkeleton,
   AdminSection,
   DangerZone,
-  FormSection,
   FormSkeleton,
   PageTitle,
   StatStrip,
@@ -123,7 +122,7 @@ async function ResourceDetail({ params }: { params: Promise<{ id: string }> }) {
         </ol>
       </AdminSection>
 
-      <FormSection id="details" title="Details" description="What students see: the title, the exam or unit, and an optional description.">
+      <AdminSection id="details" title="Details" description="Edit and save. The preview beside the fields updates as you type.">
         <ResourceEditForm
           resource={{
             id: resource.id,
@@ -137,8 +136,9 @@ async function ResourceDetail({ params }: { params: Promise<{ id: string }> }) {
             unitTitle: resource.unitTitle,
             description: resource.description,
           }}
+          place={resourceContextLabel(resource.context)}
         />
-      </FormSection>
+      </AdminSection>
 
       <DangerZone title="Delete" description="Removes this paper or note and its files from storage. This cannot be undone.">
         <DeleteResource id={resource.id} subjectId={resource.subjectId} />

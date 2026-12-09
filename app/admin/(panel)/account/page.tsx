@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { Suspense } from "react";
 
-import { AdminPage, AdminPageSkeleton, FormSection, FormSkeleton, PageTitle } from "@/components/admin/page";
+import { AdminPage, AdminPageSkeleton, AdminSection, FormSkeleton, PageTitle, Panel, PanelGrid } from "@/components/admin/page";
 import { auth } from "@/lib/auth/server";
 import { requireAdmin } from "@/lib/auth/session";
 import { describeUserAgent } from "@/lib/user-agent";
@@ -17,8 +17,7 @@ export default function AccountPage() {
     <Suspense
       fallback={
         <AdminPageSkeleton>
-          <FormSkeleton fields={2} />
-          <FormSkeleton fields={3} />
+          <FormSkeleton fields={4} />
         </AdminPageSkeleton>
       }
     >
@@ -45,15 +44,17 @@ async function AccountSections() {
   return (
     <AdminPage crumbs={[{ label: "Account" }]}>
       <PageTitle title="Account" description="Your profile, password and the devices you're signed in on." />
-      <FormSection title="Profile" description="Your name appears in the admin panel. The email is your sign-in and can't be changed here.">
-        <ProfileForm name={user.name} email={user.email} />
-      </FormSection>
-      <FormSection title="Password" description="At least 10 characters. Changing it signs out your other devices.">
-        <PasswordForm />
-      </FormSection>
-      <FormSection title="Signed-in devices" description="End any session you don't recognise.">
+      <PanelGrid>
+        <Panel title="Profile" description="Your name appears in the admin panel. The email is your sign-in and can't be changed here.">
+          <ProfileForm name={user.name} email={user.email} />
+        </Panel>
+        <Panel title="Password" description="At least 10 characters. Changing it signs out your other devices.">
+          <PasswordForm />
+        </Panel>
+      </PanelGrid>
+      <AdminSection title="Signed-in devices" count={devices.length} description="End any session you don't recognise.">
         <SessionList sessions={devices} />
-      </FormSection>
+      </AdminSection>
     </AdminPage>
   );
 }

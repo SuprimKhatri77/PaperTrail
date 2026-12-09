@@ -15,7 +15,8 @@ export { ListSkeleton } from "@/components/ui/list-skeleton";
  *     <PageTitle … actions={…} />   framed title band with the main action
  *     <StatStrip … />               key numbers (detail pages)
  *     <AdminSection title=…>        a list: toolbar, table, pagination
- *     <FormSection title=…>         label and help on the left, form on the right
+ *     <AdminSection title="Details"> an AdminForm (components/admin/form.tsx):
+ *                                   fields on a grid, a live preview beside them
  *     <DangerZone …>                delete, last
  *   </AdminPage>
  */
@@ -97,40 +98,32 @@ export function AdminSection({
   );
 }
 
-/** A form block: what it is and what it changes on the left, the fields on the right. */
-export function FormSection({
-  id,
-  title,
-  description,
-  tone = "default",
-  children,
-}: {
-  id?: string;
-  title: string;
-  description?: ReactNode;
-  tone?: "default" | "danger";
-  children: ReactNode;
-}) {
+/** Panels side by side (stacked on phones), e.g. Profile beside Password. */
+export function PanelGrid({ children }: { children: ReactNode }) {
+  return <div className="grid divide-line border-b border-line lg:grid-cols-2 lg:divide-x">{children}</div>;
+}
+
+/** A small self-contained form or block in a PanelGrid: a heading and a line of help above it. */
+export function Panel({ title, description, children }: { title: string; description?: ReactNode; children: ReactNode }) {
   return (
-    <section
-      id={id}
-      className="grid gap-5 border-b border-line px-4 py-8 md:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] md:gap-12"
-    >
-      <div>
-        <h2 className={cn("text-sm font-medium", tone === "danger" ? "text-danger" : "text-ink")}>{title}</h2>
-        {description ? <p className="mt-1.5 text-[13px] leading-relaxed text-ink-muted">{description}</p> : null}
-      </div>
-      <div className="min-w-0 max-w-2xl">{children}</div>
+    <section className="min-w-0 border-b border-line px-4 pt-5 pb-7 last:border-b-0 lg:border-b-0">
+      <h2 className="text-sm font-medium text-ink">{title}</h2>
+      {description ? <p className="mt-1 text-[13px] leading-relaxed text-ink-muted">{description}</p> : null}
+      <div className="mt-6">{children}</div>
     </section>
   );
 }
 
-/** Deleting, always last on a detail page. */
+/** Deleting, always last on a detail page: one row, what it does on the left and the button on the right. */
 export function DangerZone({ title, description, children }: { title: string; description: ReactNode; children: ReactNode }) {
   return (
-    <FormSection title={title} description={description} tone="danger">
-      {children}
-    </FormSection>
+    <section className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 border-b border-line px-4 py-5">
+      <div className="min-w-0 max-w-2xl">
+        <h2 className="text-sm font-medium text-danger">{title}</h2>
+        <p className="mt-1 text-[13px] leading-relaxed text-ink-muted">{description}</p>
+      </div>
+      <div className="shrink-0">{children}</div>
+    </section>
   );
 }
 
@@ -174,21 +167,24 @@ export function AdminPageSkeleton({
   );
 }
 
-/** Form fields that are loading, in the FormSection layout. */
+/** A form that is loading, in the AdminForm layout: field groups on the left, the preview aside on the right. */
 export function FormSkeleton({ fields = 4 }: { fields?: number }) {
   return (
-    <div aria-hidden className="grid gap-5 border-b border-line px-4 py-8 md:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] md:gap-12">
-      <div className="grid content-start gap-2">
-        <span className="skeleton block h-3.5 w-24" />
-        <span className="skeleton block h-3 w-48" />
+    <div aria-hidden className="grid border-b border-line lg:grid-cols-[minmax(0,1fr)_19rem] xl:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="px-4 pt-5 pb-7">
+        <span className="skeleton block h-3.5 w-40" />
+        <div className="mt-7 grid gap-x-8 gap-y-8 sm:grid-cols-6">
+          {Array.from({ length: fields }, (_, field) => (
+            <div key={field} className={cn("grid gap-3", field % 2 === 0 ? "sm:col-span-4" : "sm:col-span-2")}>
+              <span className="skeleton block h-2.5 w-20" />
+              <span className="block h-px bg-line-strong" />
+            </div>
+          ))}
+        </div>
       </div>
-      <div className="grid max-w-2xl gap-7">
-        {Array.from({ length: fields }, (_, field) => (
-          <div key={field} className="grid gap-3">
-            <span className="skeleton block h-2.5 w-20" />
-            <span className="block h-px bg-line-strong" />
-          </div>
-        ))}
+      <div className="hidden border-l border-line bg-surface/50 px-5 py-5 lg:block">
+        <span className="skeleton block h-2.5 w-16" />
+        <span className="mt-4 block h-36 border border-line bg-paper" />
       </div>
     </div>
   );

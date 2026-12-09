@@ -3,12 +3,11 @@
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
+import { AdminForm, AsideSection, FormGroup, NextSteps, PreviewCard, UrlPreview } from "@/components/admin/form";
 import { NameAndSlugFields } from "@/components/admin/slug-field";
-import { Alert } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input, Textarea } from "@/components/ui/input";
-import { fieldError, useActionMutation } from "@/lib/admin/use-action";
+import { fieldError, formMessage, useActionMutation } from "@/lib/admin/use-action";
 import { createUniversity, updateUniversity } from "./actions";
 
 type University = {
@@ -20,18 +19,6 @@ type University = {
   description: string | null;
 };
 
-function readForm(form: HTMLFormElement) {
-  const data = new FormData(form);
-  const text = (key: string) => String(data.get(key) ?? "");
-  return {
-    name: text("name"),
-    slug: text("slug"),
-    shortName: text("shortName"),
-    location: text("location"),
-    description: text("description"),
-  };
-}
-
 export function UniversityForm({ university }: { university?: University }) {
   const router = useRouter();
   const create = useActionMutation(createUniversity, {
@@ -41,49 +28,101 @@ export function UniversityForm({ university }: { university?: University }) {
     },
   });
   const update = useActionMutation(updateUniversity, {
-    onSuccess: () => toast.success("Changes saved"),
+    onSuccess: () => {
+      toast.success("Changes saved");
+      router.refresh();
+    },
   });
   const mutation = university ? update : create;
   const error = mutation.error;
 
   return (
-    <form
-      className="grid max-w-xl gap-5"
-      onSubmit={(event) => {
-        event.preventDefault();
-        const values = readForm(event.currentTarget);
-        if (university) update.mutate({ id: university.id, ...values });
-        else create.mutate(values);
+    <AdminForm
+      mode={university ? "edit" : "create"}
+      initial={{
+        name: university?.name ?? "",
+        slug: university?.slug ?? "",
+        shortName: university?.shortName ?? "",
+        location: university?.location ?? "",
+        description: university?.description ?? "",
       }}
+      onSubmit={(values) => {
+        const input = {
+          name: values.name,
+          slug: values.slug,
+          shortName: values.shortName,
+          location: values.location,
+          description: values.description,
+        };
+        return university ? update.mutateAsync({ id: university.id, ...input }) : create.mutateAsync(input);
+      }}
+      pending={mutation.isPending}
+      error={formMessage(error)}
+      onDiscard={update.reset}
+      submitLabel={university ? "Save changes" : "Add university"}
+      cancelHref="/admin/universities"
+      idleHint="Name and URL name are required."
+      aside={(values) => (
+        <>
+          <AsideSection label="Preview">
+            <PreviewCard>
+              <p className="font-mono text-[11px] text-ink-muted">university</p>
+              <p className="mt-1.5 text-[15px] leading-snug font-medium text-ink">{values.name || "University name"}</p>
+              {values.shortName || values.location ? (
+                <p className="mt-1 text-[13px] text-ink-soft">
+                  {[values.shortName, values.location].filter(Boolean).join(" · ")}
+                </p>
+              ) : null}
+              {values.description ? (
+                <p className="mt-2.5 line-clamp-3 text-[13px] leading-relaxed text-ink-muted">{values.description}</p>
+              ) : null}
+              <div className="mt-3 border-t border-line pt-2.5">
+                <UrlPreview prefix="/u/" slug={values.slug} />
+              </div>
+            </PreviewCard>
+          </AsideSection>
+          {university ? (
+            <AsideSection label="Good to know">
+              <p className="text-[13px] leading-relaxed text-ink-soft">
+                Changing the URL name breaks links people have saved or shared.
+              </p>
+            </AsideSection>
+          ) : (
+            <AsideSection label="After this">
+              <NextSteps
+                steps={[
+                  "Add its programs, such as BCA, on the university's page.",
+                  "Add each program's subjects, semester by semester.",
+                  "Upload past papers and notes to the subjects.",
+                ]}
+              />
+            </AsideSection>
+          )}
+        </>
+      )}
     >
-      {error && !error.fieldErrors.name && !error.fieldErrors.slug ? <Alert>{error.message}</Alert> : null}
-      <NameAndSlugFields
-        defaultName={university?.name}
-        defaultSlug={university?.slug}
-        urlPrefix="/u/"
-        errors={{ name: fieldError(error, "name"), slug: fieldError(error, "slug") }}
-      />
-      <div className="grid gap-5 sm:grid-cols-2">
-        <Field label="Short name" htmlFor="shortName" hint="e.g. PU" error={fieldError(error, "shortName")}>
-          <Input id="shortName" name="shortName" defaultValue={university?.shortName ?? ""} maxLength={32} />
+      <FormGroup title="Name and address" description="What students see, and the page's URL.">
+        <NameAndSlugFields
+          defaultName={university?.name}
+          defaultSlug={university?.slug}
+          errors={{ name: fieldError(error, "name"), slug: fieldError(error, "slug") }}
+          afterName={
+            <Field label="Short name" htmlFor="shortName" hint="e.g. PU" error={fieldError(error, "shortName")} className="sm:col-span-2">
+              <Input id="shortName" name="shortName" defaultValue={university?.shortName ?? ""} maxLength={32} />
+            </Field>
+          }
+          afterSlug={
+            <Field label="Location" htmlFor="location" hint="City, country" error={fieldError(error, "location")} className="sm:col-span-2">
+              <Input id="location" name="location" defaultValue={university?.location ?? ""} maxLength={120} />
+            </Field>
+          }
+        />
+      </FormGroup>
+      <FormGroup title="About" description="Optional. Shown at the top of the university's page.">
+        <Field label="Description" htmlFor="description" error={fieldError(error, "description")} className="sm:col-span-6">
+          <Textarea id="description" name="description" defaultValue={university?.description ?? ""} maxLength={2000} />
         </Field>
-        <Field label="Location" htmlFor="location" hint="City, country" error={fieldError(error, "location")}>
-          <Input id="location" name="location" defaultValue={university?.location ?? ""} maxLength={120} />
-        </Field>
-      </div>
-      <Field label="Description" htmlFor="description" hint="Optional. Shown on the university page.">
-        <Textarea id="description" name="description" defaultValue={university?.description ?? ""} maxLength={2000} />
-      </Field>
-      <div className="flex gap-2">
-        <Button type="submit" pending={mutation.isPending}>
-          {university ? "Save changes" : "Add university"}
-        </Button>
-        {university ? null : (
-          <Button variant="ghost" onClick={() => router.back()}>
-            Cancel
-          </Button>
-        )}
-      </div>
-    </form>
+      </FormGroup>
+    </AdminForm>
   );
 }
