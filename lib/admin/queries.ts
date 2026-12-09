@@ -5,7 +5,7 @@ import { and, asc, count, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { programs, resources, schoolClasses, subjects, universities, type ProgramLevel } from "@/lib/db/schema";
 import { matchesSearch } from "@/lib/db/text-search";
-import { PAGE_SIZE, pageOffset } from "@/lib/list-params";
+import { FILTER_PAGE_SIZE, type FilterOption, type FilterOptionsPage, PAGE_SIZE, pageOffset } from "@/lib/list-params";
 
 /*
  * Admin reads: always fresh (no cache), may include drafts, and only
@@ -412,10 +412,6 @@ export async function listEmptyPrograms(limit = 5) {
 export type FilterSource = "universities" | "programs" | "classes";
 export const filterSources: FilterSource[] = ["universities", "programs", "classes"];
 
-export type FilterOption = { value: string; label: string; detail: string | null };
-
-export const FILTER_PAGE_SIZE = 20;
-
 /**
  * One page of options for a filter dropdown, searched on the server, so a
  * long catalog never loads whole. Asks for one extra row to tell whether
@@ -424,7 +420,7 @@ export const FILTER_PAGE_SIZE = 20;
 export async function findFilterOptions(
   source: FilterSource,
   { q = "", page = 1 }: { q?: string; page?: number },
-): Promise<{ options: FilterOption[]; nextPage: number | null }> {
+): Promise<FilterOptionsPage> {
   const limit = FILTER_PAGE_SIZE + 1;
   const offset = (page - 1) * FILTER_PAGE_SIZE;
   let rows: FilterOption[];

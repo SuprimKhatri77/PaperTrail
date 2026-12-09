@@ -19,9 +19,8 @@ import {
   papersHref,
 } from "@/lib/catalog/explore";
 import { DropdownSelect } from "@/components/ui/dropdown-select";
+import { SearchSelect } from "@/components/ui/search-select";
 import { cn } from "@/lib/utils";
-
-export type PlaceGroup = { label: string; options: { value: string; label: string }[] };
 
 /**
  * Filter toolbar for /papers. Filters live in the URL: changing one navigates
@@ -31,12 +30,13 @@ export type PlaceGroup = { label: string; options: { value: string; label: strin
  */
 export function PapersExplorer({
   filters,
-  places,
+  placeLabel,
   years,
   children,
 }: {
   filters: ExploreFilters;
-  places: PlaceGroup[];
+  /** The label of the place in ?where, read on the server. */
+  placeLabel: string | null;
   years: number[];
   /** The server-rendered table. */
   children: ReactNode;
@@ -111,13 +111,14 @@ export function PapersExplorer({
             { value: "note", label: "Notes" },
           ]}
         />
-        <DropdownSelect
+        <SearchSelect
           name="where"
           label="Where"
           allLabel="Anywhere"
+          endpoint="/api/catalog/places"
           value={filters.where ? formatWhere(filters.where) : ""}
+          selectedLabel={placeLabel}
           onValueChange={(value) => go({ where: parseExploreParams({ where: value }).where })}
-          groups={places}
           className="max-w-64"
         />
         <DropdownSelect
