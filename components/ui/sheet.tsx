@@ -27,8 +27,8 @@ export function Sheet({
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 animate-fade bg-black/20 dark:bg-black/50" />
-        <Dialog.Content className="fixed inset-y-0 right-0 z-50 flex w-full max-w-[min(56rem,100vw)] flex-col border-l border-line bg-paper shadow-float outline-none data-[state=open]:animate-[sheet-in_220ms_var(--ease-out)] sm:w-[85vw]">
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/20 data-[state=closed]:animate-scrim-out data-[state=open]:animate-scrim-in dark:bg-black/50" />
+        <Dialog.Content className="fixed inset-y-0 right-0 z-50 flex w-full max-w-[min(56rem,100vw)] flex-col border-l border-line bg-paper shadow-float outline-none data-[state=closed]:animate-drawer-out-right data-[state=open]:animate-drawer-in-right sm:w-[85vw]">
           <div className="flex h-12 shrink-0 items-center gap-2 border-b border-line pr-2 pl-4">
             <div className="min-w-0 flex-1">
               <Dialog.Title className="truncate text-sm font-semibold">{title}</Dialog.Title>

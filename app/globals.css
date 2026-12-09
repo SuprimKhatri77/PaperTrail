@@ -330,17 +330,6 @@
   }
 }
 
-@keyframes sheet-in {
-  from {
-    transform: translateX(24px);
-    opacity: 0;
-  }
-  to {
-    transform: translateX(0);
-    opacity: 1;
-  }
-}
-
 /* ---------------------------------------------------------------------------
    Landing page motion. Everything here is decoration: without support (or
    with reduced motion) the content simply shows.
