@@ -1,10 +1,7 @@
 import type { Metadata } from "next";
 
-import { SiteFooter } from "@/components/landing/site-footer";
-import { SiteNav } from "@/components/landing/site-nav";
-import { AppShell } from "@/components/shell/app-shell";
-import { SiteSidebar } from "@/components/shell/sidebar";
-import { SitePage } from "@/components/site/page";
+import { Corners } from "@/components/landing/frame";
+import { Logo } from "@/components/logo";
 import { ArrowLink } from "@/components/ui/arrow-link";
 
 export const metadata: Metadata = {
@@ -12,21 +9,28 @@ export const metadata: Metadata = {
   robots: { index: false },
 };
 
+/*
+ * For URLs that match no route. Kept free of the site shell and of data:
+ * Next sends the root not-found tree with every page, so the nav and the
+ * catalog sidebar here made every page heavier. Missing things inside the
+ * site use app/(site)/not-found.tsx, which has the shell.
+ */
 export default function NotFound() {
   return (
-    <AppShell nav={<SiteNav />} sidebar={<SiteSidebar />} footer={<SiteFooter />}>
-      <SitePage crumbs={[{ label: "Not found" }]} className="flex items-center justify-center">
-        <div className="max-w-md py-16 text-center">
-          <p className="font-mono text-xs text-ink-muted">404</p>
-          <h1 className="mt-2 text-[1.75rem] font-medium tracking-[-0.025em]">Page not found</h1>
-          <p className="mt-1.5 text-sm text-ink-muted">
-            The link may be old, or the paper was moved to another subject. Browse from the sidebar or search.
-          </p>
-          <ArrowLink href="/" direction="left" className="mt-5">
-            Back to the front page
+    <main className="site-theme lp-hatch flex flex-1 flex-col items-center justify-center bg-lp-bg px-4 py-16 text-ink">
+      <Logo className="mb-8" />
+      <div className="relative w-full max-w-md border border-lp-line bg-lp-panel px-6 py-7 text-center sm:px-8">
+        <Corners />
+        <p className="font-mono text-[11px] text-ink-muted">404</p>
+        <h1 className="mt-2 text-[1.75rem] font-medium tracking-[-0.025em]">Page not found</h1>
+        <p className="mt-1.5 text-sm text-ink-muted">The link may be old or mistyped. Start from the front page or search.</p>
+        <div className="mt-6 flex justify-center gap-6">
+          <ArrowLink href="/" direction="left">
+            Front page
           </ArrowLink>
+          <ArrowLink href="/search">Search</ArrowLink>
         </div>
-      </SitePage>
-    </AppShell>
+      </div>
+    </main>
   );
 }
