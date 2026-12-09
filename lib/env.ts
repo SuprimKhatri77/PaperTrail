@@ -21,4 +21,5 @@ export const env: ServerEnv = parseServerEnv({
   SMTP_USER: process.env.SMTP_USER || undefined,
   SMTP_PASSWORD: process.env.SMTP_PASSWORD || undefined,
   UPLOADTHING_TOKEN: process.env.UPLOADTHING_TOKEN || undefined,
+  CRON_SECRET: process.env.CRON_SECRET || undefined,
 });
