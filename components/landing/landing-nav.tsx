@@ -98,10 +98,10 @@ export function LandingNav({
       <div className="mx-auto flex h-14 max-w-[1440px] items-center gap-3 px-4 sm:px-6">
         <Link
           href="/"
-          className="inline-flex shrink-0 items-center gap-2 text-[15px] font-semibold tracking-[-0.01em] text-ink"
+          aria-label="PaperTrail, home"
+          className="inline-flex shrink-0 items-center text-ink"
         >
-          <LogoMark className="h-[19px]" />
-          PaperTrail
+          <LogoMark className="h-6" />
         </Link>
 
         <NavigationMenu.Root delayDuration={60} className="relative mx-auto hidden lg:block" aria-label="Main">
