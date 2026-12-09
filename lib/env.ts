@@ -14,7 +14,11 @@ export const env: ServerEnv = parseServerEnv({
   BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET,
   ADMIN_EMAILS: process.env.ADMIN_EMAILS,
   EMAIL_FROM: process.env.EMAIL_FROM,
+  EMAIL_PROVIDER: process.env.EMAIL_PROVIDER || undefined,
   RESEND_API_KEY: process.env.RESEND_API_KEY || undefined,
-  SMTP_URL: process.env.SMTP_URL || undefined,
+  SMTP_HOST: process.env.SMTP_HOST || undefined,
+  SMTP_PORT: process.env.SMTP_PORT || undefined,
+  SMTP_USER: process.env.SMTP_USER || undefined,
+  SMTP_PASSWORD: process.env.SMTP_PASSWORD || undefined,
   UPLOADTHING_TOKEN: process.env.UPLOADTHING_TOKEN || undefined,
 });

@@ -14,8 +14,21 @@ describe("parseServerEnv", () => {
   test("accepts a complete environment and fills defaults", () => {
     const env = parseServerEnv(valid);
     expect(env.NODE_ENV).toBe("development");
-    expect(env.SMTP_URL).toBe("smtp://localhost:1026");
+    expect(env.EMAIL_PROVIDER).toBe("smtp");
+    expect(env.SMTP_HOST).toBe("localhost");
+    expect(env.SMTP_PORT).toBe(1026);
     expect(env.RESEND_API_KEY).toBeUndefined();
+  });
+
+  test("SMTP: the port comes from a string; user and password go together", () => {
+    expect(parseServerEnv({ ...valid, SMTP_HOST: "mail.test", SMTP_PORT: "465" }).SMTP_PORT).toBe(465);
+    expect(() => parseServerEnv({ ...valid, SMTP_USER: "someone" })).toThrow(/SMTP_PASSWORD/);
+  });
+
+  test("Resend needs its key", () => {
+    expect(() => parseServerEnv({ ...valid, EMAIL_PROVIDER: "resend" })).toThrow(/RESEND_API_KEY/);
+    expect(parseServerEnv({ ...valid, EMAIL_PROVIDER: "resend", RESEND_API_KEY: "re_x" }).EMAIL_PROVIDER).toBe("resend");
+    expect(() => parseServerEnv({ ...valid, EMAIL_PROVIDER: "sendgrid" })).toThrow(/EMAIL_PROVIDER/);
   });
 
   test("names every missing or invalid variable", () => {
