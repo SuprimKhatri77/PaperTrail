@@ -147,4 +147,32 @@ describe.skipIf(!hasDb)("admin queries (database)", () => {
     const picked = await findSubjectsForPicker({ id: subjectIds.a });
     expect(picked[0]).toMatchObject({ name: "A", program: { id: programId } });
   });
+
+  test("finds filter options a page at a time, searched on the server", async () => {
+    const { findFilterOptions, getFilterOptionLabel, FILTER_PAGE_SIZE } = await import("./queries");
+
+    // The university's suffix finds its program (program and university words both match).
+    const programs = await findFilterOptions("programs", { q: suffix });
+    expect(programs.options).toEqual([{ value: programId, label: "Test Program", detail: `Test University ${suffix}` }]);
+    expect(programs.nextPage).toBeNull();
+
+    const universities = await findFilterOptions("universities", { q: `university ${suffix}` });
+    expect(universities.options.map((option) => option.value)).toEqual([universityId]);
+
+    const classes = await findFilterOptions("classes", { q: suffix });
+    expect(classes.options[0]).toMatchObject({ value: classId, label: `Test Class ${suffix}` });
+
+    // Pages never overlap, and only a full page says another may follow.
+    const first = await findFilterOptions("programs", { page: 1 });
+    expect(first.options.length).toBeLessThanOrEqual(FILTER_PAGE_SIZE);
+    if (first.nextPage) {
+      const second = await findFilterOptions("programs", { page: first.nextPage });
+      const seen = new Set(first.options.map((option) => option.value));
+      expect(second.options.some((option) => seen.has(option.value))).toBe(false);
+    }
+
+    expect(await getFilterOptionLabel("programs", programId)).toBe(`Test Program · Test University ${suffix}`);
+    expect(await getFilterOptionLabel("classes", classId)).toBe(`Test Class ${suffix}`);
+    expect(await getFilterOptionLabel("universities", null)).toBeNull();
+  });
 });

@@ -8,7 +8,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { ListToolbar } from "@/components/ui/list-toolbar";
 import { Pagination } from "@/components/ui/pagination";
 import { DataTable, NumTd, NumTh, rowLinkClasses, Td, Th, Tr } from "@/components/ui/table";
-import { listClassOptions, listProgramOptions, listSubjectsForAdmin } from "@/lib/admin/queries";
+import { getFilterOptionLabel, listSubjectsForAdmin } from "@/lib/admin/queries";
 import { requireAdmin } from "@/lib/auth/session";
 import { oneOf, pageParam, param, type SearchParams, uuidParam } from "@/lib/list-params";
 
@@ -32,19 +32,11 @@ async function SubjectList({ searchParams }: { searchParams: Promise<SearchParam
   const classId = uuidParam(params, "class");
   const uploads = oneOf(["none"] as const, param(params, "uploads"));
   const page = pageParam(params);
-  const [{ rows, total }, programs, classes] = await Promise.all([
+  const [{ rows, total }, programLabel, classLabel] = await Promise.all([
     listSubjectsForAdmin({ q, programId, classId, empty: uploads === "none", page }),
-    listProgramOptions(),
-    listClassOptions(),
+    getFilterOptionLabel("programs", programId),
+    getFilterOptionLabel("classes", classId),
   ]);
-
-  // Programs grouped under their university in the dropdown.
-  const groups = new Map<string, { value: string; label: string }[]>();
-  for (const program of programs) {
-    const list = groups.get(program.university.name) ?? [];
-    list.push({ value: program.id, label: program.shortName ?? program.name });
-    groups.set(program.university.name, list);
-  }
 
   return (
     <AdminPage crumbs={[{ label: "Subjects" }]}>
@@ -67,13 +59,15 @@ async function SubjectList({ searchParams }: { searchParams: Promise<SearchParam
             key: "program",
             label: "Program",
             allLabel: "All programs",
-            groups: [...groups].map(([label, options]) => ({ label, options })),
+            source: "programs",
+            selectedLabel: programLabel,
           },
           {
             key: "class",
             label: "Class",
             allLabel: "All classes",
-            options: classes.map((schoolClass) => ({ value: schoolClass.id, label: schoolClass.name })),
+            source: "classes",
+            selectedLabel: classLabel,
           },
           {
             key: "uploads",

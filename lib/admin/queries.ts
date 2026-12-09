@@ -58,13 +58,6 @@ export async function listUniversitiesForAdmin({ q = "", page = 1 }: { q?: strin
   );
 }
 
-/** Every university's id and name, for filter dropdowns. */
-export async function listUniversityOptions() {
-  return db
-    .select({ id: universities.id, name: universities.name, shortName: universities.shortName })
-    .from(universities)
-    .orderBy(asc(universities.name));
-}
 
 export async function getUniversityForAdmin(id: string) {
   const [university, programRows] = await Promise.all([
@@ -125,19 +118,6 @@ export async function listProgramsForAdmin({ q = "", universityId, level, page =
   );
 }
 
-/** Every program with its university, for filter dropdowns grouped by university. */
-export async function listProgramOptions() {
-  return db
-    .select({
-      id: programs.id,
-      name: programs.name,
-      shortName: programs.shortName,
-      university: { id: universities.id, name: universities.name },
-    })
-    .from(programs)
-    .innerJoin(universities, eq(universities.id, programs.universityId))
-    .orderBy(asc(universities.name), asc(programs.name));
-}
 
 export async function getProgramForAdmin(id: string) {
   const [[row], subjectRows] = await Promise.all([
@@ -195,12 +175,6 @@ export async function listSchoolClassesForAdmin({ q = "", page = 1 }: { q?: stri
   );
 }
 
-export async function listClassOptions() {
-  return db
-    .select({ id: schoolClasses.id, name: schoolClasses.name })
-    .from(schoolClasses)
-    .orderBy(desc(schoolClasses.grade));
-}
 
 export async function getSchoolClassForAdmin(id: string) {
   const [schoolClass, subjectRows] = await Promise.all([
@@ -432,3 +406,85 @@ export async function listEmptyPrograms(limit = 5) {
     .limit(limit);
 }
 
+// -------------------------------------------------------------- filter options
+
+/** What a list's searchable filter dropdown picks from. */
+export type FilterSource = "universities" | "programs" | "classes";
+export const filterSources: FilterSource[] = ["universities", "programs", "classes"];
+
+export type FilterOption = { value: string; label: string; detail: string | null };
+
+export const FILTER_PAGE_SIZE = 20;
+
+/**
+ * One page of options for a filter dropdown, searched on the server, so a
+ * long catalog never loads whole. Asks for one extra row to tell whether
+ * another page follows.
+ */
+export async function findFilterOptions(
+  source: FilterSource,
+  { q = "", page = 1 }: { q?: string; page?: number },
+): Promise<{ options: FilterOption[]; nextPage: number | null }> {
+  const limit = FILTER_PAGE_SIZE + 1;
+  const offset = (page - 1) * FILTER_PAGE_SIZE;
+  let rows: FilterOption[];
+
+  if (source === "universities") {
+    rows = await db
+      .select({ value: universities.id, label: universities.name, detail: universities.shortName })
+      .from(universities)
+      .where(matchesSearch(universities.search, q))
+      .orderBy(asc(universities.name), asc(universities.id))
+      .limit(limit)
+      .offset(offset);
+  } else if (source === "programs") {
+    rows = await db
+      .select({
+        value: programs.id,
+        label: sql<string>`coalesce(${programs.shortName}, ${programs.name})`,
+        detail: sql<string>`coalesce(${universities.shortName}, ${universities.name})`,
+      })
+      .from(programs)
+      .innerJoin(universities, eq(universities.id, programs.universityId))
+      .where(matchesSearch(sql`${programs.search} || ${universities.search}`, q))
+      .orderBy(asc(universities.name), asc(programs.name), asc(programs.id))
+      .limit(limit)
+      .offset(offset);
+  } else {
+    rows = await db
+      .select({
+        value: schoolClasses.id,
+        label: schoolClasses.name,
+        detail: sql<string>`'Grade ' || ${schoolClasses.grade}`,
+      })
+      .from(schoolClasses)
+      .where(matchesSearch(schoolClasses.search, q))
+      .orderBy(desc(schoolClasses.grade), asc(schoolClasses.id))
+      .limit(limit)
+      .offset(offset);
+  }
+
+  return {
+    options: rows.slice(0, FILTER_PAGE_SIZE),
+    nextPage: rows.length > FILTER_PAGE_SIZE ? page + 1 : null,
+  };
+}
+
+/** The label of the option a filter has picked (from the URL), so the closed dropdown can show it. */
+export async function getFilterOptionLabel(source: FilterSource, id: string | null): Promise<string | null> {
+  if (!id) return null;
+  if (source === "universities") {
+    const [row] = await db.select({ label: universities.name }).from(universities).where(eq(universities.id, id));
+    return row?.label ?? null;
+  }
+  if (source === "programs") {
+    const [row] = await db
+      .select({ label: sql<string>`coalesce(${programs.shortName}, ${programs.name}) || ' · ' || coalesce(${universities.shortName}, ${universities.name})` })
+      .from(programs)
+      .innerJoin(universities, eq(universities.id, programs.universityId))
+      .where(eq(programs.id, id));
+    return row?.label ?? null;
+  }
+  const [row] = await db.select({ label: schoolClasses.name }).from(schoolClasses).where(eq(schoolClasses.id, id));
+  return row?.label ?? null;
+}
