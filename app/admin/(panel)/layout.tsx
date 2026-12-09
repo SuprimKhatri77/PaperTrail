@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Toaster } from "sonner";
 
 import { AdminShortcuts } from "@/components/admin/admin-shortcuts";
 import { AdminSidebar } from "@/components/admin/admin-sidebar";
@@ -29,6 +30,16 @@ export default function AdminPanelLayout({ children }: { children: React.ReactNo
         </SidebarDrawer>
         <div className="flex min-w-0 flex-1 flex-col">{children}</div>
       </div>
+      {/* Only the admin shows toasts, so the public pages don't load sonner. */}
+      <Toaster
+        position="bottom-right"
+        toastOptions={{
+          classNames: {
+            toast: "!bg-surface-raised !text-ink !border !border-line-strong !shadow-float !rounded-lg !font-sans",
+            description: "!text-ink-soft",
+          },
+        }}
+      />
     </ShellProvider>
   );
 }

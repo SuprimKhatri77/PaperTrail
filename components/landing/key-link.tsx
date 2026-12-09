@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useEffectEvent, type ReactNode } from "react";
 
-import { useOpenPalette } from "@/components/site/command-palette";
+import { preloadPalette, useOpenPalette } from "@/components/site/command-palette";
 import { cn } from "@/lib/utils";
 
 /*
@@ -79,6 +79,8 @@ export function SearchKeyButton({ tone = "light", className, children }: { tone?
     <a
       href="/search"
       aria-keyshortcuts="/"
+      onPointerEnter={preloadPalette}
+      onFocus={preloadPalette}
       onClick={(event) => {
         if (!openPalette || event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
         event.preventDefault();
