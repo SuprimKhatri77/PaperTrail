@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <style>
+    .ink { fill: #18181b }
+    @media (prefers-color-scheme: dark) { .ink { fill: #f4f4f0 } }
+  </style>
+  <path class="ink" fill-rule="evenodd" d="M6 3h13v7h7v11H14v8H6z M10 15h12v2H10z"/>
+  <path class="ink" opacity=".45" d="M19 3l7 7h-7z"/>
+  <path fill="#ecef5a" d="M10 9h7v3h-7z"/>
+</svg>

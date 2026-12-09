@@ -3,34 +3,27 @@ import Link from "next/link";
 import { site } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
-/** Page with a folded corner and a trail of three ruled lines. */
+/**
+ * The PaperTrail mark: a page with a folded corner whose stem makes a P. The
+ * first ruled line is highlighted (the landing's marker yellow), the second
+ * is cut out so the mark sits on any background. Drawn in `currentColor`.
+ * Same geometry as app/icon.svg and the tile icons (app/favicon.ico,
+ * app/apple-icon.png, public/icon-*.png), on a 32 grid cropped to the shape.
+ */
+export const logoPaths = {
+  body: "M6 3h13v7h7v11H14v8H6z M10 15h12v2H10z",
+  fold: "M19 3l7 7h-7z",
+  highlight: "M10 9h7v3h-7z",
+} as const;
+
+export const logoHighlight = "#ecef5a";
+
 export function LogoMark({ className }: { className?: string }) {
   return (
-    <svg
-      viewBox="0 0 20 24"
-      aria-hidden
-      className={cn("h-5 w-auto shrink-0", className)}
-      fill="none"
-    >
-      <path
-        d="M2.75 1.75h9.5l5 5v15.5h-14.5z"
-        className="fill-surface-raised stroke-ink"
-        strokeWidth="1.5"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M12.25 1.75v5h5"
-        className="stroke-ink"
-        strokeWidth="1.5"
-        strokeLinejoin="round"
-      />
-      <path d="M6 12h8" className="stroke-accent/40" strokeWidth="3.5" />
-      <path
-        d="M6 12h8M6 15.5h8M6 19h5"
-        className="stroke-ink"
-        strokeWidth="1.25"
-        strokeLinecap="round"
-      />
+    <svg viewBox="6 3 20 26" aria-hidden className={cn("h-5 w-auto shrink-0", className)}>
+      <path d={logoPaths.body} fill="currentColor" fillRule="evenodd" />
+      <path d={logoPaths.fold} fill="currentColor" opacity={0.45} />
+      <path d={logoPaths.highlight} fill={logoHighlight} />
     </svg>
   );
 }
@@ -39,10 +32,7 @@ export function Logo({ className }: { className?: string }) {
   return (
     <Link
       href="/"
-      className={cn(
-        "inline-flex items-center gap-2 rounded-sm text-sm font-semibold text-ink",
-        className,
-      )}
+      className={cn("inline-flex items-center gap-2 rounded-sm text-sm font-semibold text-ink", className)}
     >
       <LogoMark />
       {site.name}

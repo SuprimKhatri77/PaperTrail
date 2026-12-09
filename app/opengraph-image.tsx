@@ -1,17 +1,19 @@
 import { ImageResponse } from "next/og";
 
+import { logoHighlight, logoPaths } from "@/components/logo";
 import { site } from "@/lib/site";
 
 export const alt = `${site.name}: past papers and notes, sorted`;
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
-const background = "#09090b";
-const raised = "#111113";
-const ink = "#fafafa";
+// The landing's dark palette.
+const background = "#0c0c0b";
+const raised = "#121211";
+const ink = "#f4f4f0";
 const inkMuted = "#a1a1aa";
-const line = "#27272a";
-const accent = "#60a5fa";
+const line = "#2b2b28";
+const marker = "rgb(232 238 96 / 0.28)";
 
 const rows = [
   ["2024", "Fall · Regular", "PDF"],
@@ -19,7 +21,7 @@ const rows = [
   ["2023", "Fall · Regular", "PDF"],
 ];
 
-/** Site-wide share card: the dark app look with a sample papers table. */
+/** Site-wide share card: the logo, the hero line (with its marker highlight) and a sample papers table. */
 export default function Image() {
   return new ImageResponse(
     (
@@ -37,13 +39,17 @@ export default function Image() {
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 14, fontSize: 30, fontWeight: 600 }}>
-          <div style={{ width: 14, height: 14, borderRadius: 4, background: accent }} />
+          <svg viewBox="6 3 20 26" width={30} height={39}>
+            <path d={logoPaths.body} fill={ink} fillRule="evenodd" />
+            <path d={logoPaths.fold} fill={ink} opacity={0.45} />
+            <path d={logoPaths.highlight} fill={logoHighlight} />
+          </svg>
           {site.name}
         </div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
           <div style={{ display: "flex", fontSize: 68, fontWeight: 600, letterSpacing: -2, lineHeight: 1.05 }}>
-            Past papers and notes, sorted
+            Past papers and notes,&nbsp;<span style={{ background: marker, padding: "0 8px" }}>sorted.</span>
           </div>
           <div style={{ display: "flex", fontSize: 28, color: inkMuted }}>
             Every question paper by year and every note by unit, for your course or class.
@@ -55,8 +61,7 @@ export default function Image() {
             display: "flex",
             flexDirection: "column",
             border: `1px solid ${line}`,
-            borderRadius: 10,
-            background: raised,
+                        background: raised,
             fontSize: 22,
           }}
         >
