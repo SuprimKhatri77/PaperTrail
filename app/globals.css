@@ -176,6 +176,18 @@
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 
   --animate-fade: fade 200ms var(--ease-out) both;
+
+  /* Drawers (the site menu and the library sidebar on small screens): they
+     slide all the way in from the edge and back out, with the scrim fading
+     alongside. Radix keeps a closing drawer mounted until its exit animation
+     ends, so the exit needs its own keyframes. */
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --animate-drawer-in-left: drawer-in-left 320ms var(--ease-drawer) both;
+  --animate-drawer-out-left: drawer-out-left 220ms var(--ease-drawer) forwards;
+  --animate-drawer-in-right: drawer-in-right 320ms var(--ease-drawer) both;
+  --animate-drawer-out-right: drawer-out-right 220ms var(--ease-drawer) forwards;
+  --animate-scrim-in: fade 320ms var(--ease-drawer) both;
+  --animate-scrim-out: fade-out 220ms var(--ease-drawer) forwards;
   --animate-shimmer: shimmer 1.6s linear infinite;
 
   @keyframes fade {
@@ -292,14 +304,27 @@
   }
 }
 
-@keyframes slide-in {
+@keyframes drawer-in-left {
   from {
-    transform: translateX(-12px);
-    opacity: 0;
+    transform: translateX(-100%);
   }
+}
+
+@keyframes drawer-out-left {
   to {
-    transform: translateX(0);
-    opacity: 1;
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes drawer-in-right {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes drawer-out-right {
+  to {
+    transform: translateX(100%);
   }
 }
 

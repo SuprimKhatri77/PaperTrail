@@ -339,8 +339,8 @@ function MobileMenu({
         <List size={16} aria-hidden />
       </Dialog.Trigger>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 animate-fade bg-black/25 lg:hidden" />
-        <Dialog.Content className="fixed inset-y-0 right-0 z-50 flex w-80 max-w-[88vw] flex-col overflow-y-auto border-l border-lp-line bg-lp-bg px-5 pt-4 pb-8 shadow-float outline-none data-[state=open]:animate-[sheet-in_220ms_var(--ease-out)] lg:hidden">
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/25 data-[state=closed]:animate-scrim-out data-[state=open]:animate-scrim-in lg:hidden" />
+        <Dialog.Content className="fixed inset-y-0 right-0 z-50 flex w-80 max-w-[88vw] flex-col overflow-y-auto border-l border-lp-line bg-lp-bg px-5 pt-4 pb-8 shadow-float outline-none data-[state=closed]:animate-drawer-out-right data-[state=open]:animate-drawer-in-right lg:hidden">
           <div className="mb-4 flex items-center justify-between">
             <Dialog.Title className="text-sm font-semibold text-ink">Menu</Dialog.Title>
             <Dialog.Close

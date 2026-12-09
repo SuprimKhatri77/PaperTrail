@@ -72,10 +72,10 @@ export function SidebarDrawer({
   return (
     <Dialog.Root open={drawerOpen} onOpenChange={setDrawerOpen}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 animate-fade bg-black/30 lg:hidden" />
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/30 data-[state=closed]:animate-scrim-out data-[state=open]:animate-scrim-in lg:hidden" />
         <Dialog.Content
           onClick={onClick}
-          className="fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col border-r border-lp-line bg-lp-bg shadow-float outline-none data-[state=open]:animate-[slide-in_200ms_var(--ease-out)] lg:hidden"
+          className="fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col border-r border-lp-line bg-lp-bg shadow-float outline-none data-[state=closed]:animate-drawer-out-left data-[state=open]:animate-drawer-in-left lg:hidden"
         >
           <Dialog.Title className="sr-only">{title}</Dialog.Title>
           <Dialog.Description className="sr-only">{description}</Dialog.Description>
