@@ -2,21 +2,21 @@ import "server-only";
 
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { APIError } from "better-auth/api";
+import { APIError, createAuthMiddleware, isAPIError } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { after } from "next/server";
-import { createElement } from "react";
-
 import { db } from "@/lib/db";
 import { account, session, user, verification } from "@/lib/db/schema";
+import { passwordChangedMessage, resetPasswordMessage, verifyEmailMessage } from "@/lib/email/messages";
+import { describeRequest } from "@/lib/email/request-details";
 import { sendEmail } from "@/lib/email/send";
-import { ActionEmail } from "@/lib/email/templates/action-email";
 import { env } from "@/lib/env";
 import { isAllowedAdminEmail } from "./allowlist";
 import { redisRateLimitStorage } from "./rate-limit";
 
 const HOUR = 60 * 60;
 const DAY = 24 * HOUR;
+const MIN_PASSWORD_LENGTH = 10;
 
 /**
  * Emails are sent after the response so a request takes the same time
@@ -47,22 +47,27 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
     requireEmailVerification: true,
-    minPasswordLength: 10,
+    minPasswordLength: MIN_PASSWORD_LENGTH,
     maxPasswordLength: 128,
     resetPasswordTokenExpiresIn: HOUR,
     revokeSessionsOnPasswordReset: true,
-    sendResetPassword: async ({ user, url }) => {
+    sendResetPassword: async ({ user, url }, request) => {
       sendLater({
         to: user.email,
-        subject: "Reset your PaperTrail password",
-        react: createElement(ActionEmail, {
-          preview: "Choose a new password for your admin account",
-          greetingName: user.name,
-          body: "Someone asked to reset the password for your PaperTrail admin account. Choose a new one with the button below.",
-          actionLabel: "Choose a new password",
+        ...resetPasswordMessage({
+          user,
           url,
           expiresIn: "1 hour",
+          minPasswordLength: MIN_PASSWORD_LENGTH,
+          request: describeRequest(request?.headers),
+          siteUrl: env.SITE_URL,
         }),
+      });
+    },
+    onPasswordReset: async ({ user }, request) => {
+      sendLater({
+        to: user.email,
+        ...passwordChangedMessage({ user, how: "reset", request: describeRequest(request?.headers), siteUrl: env.SITE_URL }),
       });
     },
   },
@@ -72,17 +77,15 @@ export const auth = betterAuth({
     sendOnSignIn: true,
     autoSignInAfterVerification: true,
     expiresIn: DAY,
-    sendVerificationEmail: async ({ user, url }) => {
+    sendVerificationEmail: async ({ user, url }, request) => {
       sendLater({
         to: user.email,
-        subject: "Confirm your PaperTrail admin email",
-        react: createElement(ActionEmail, {
-          preview: "Confirm your email to finish setting up your admin account",
-          greetingName: user.name,
-          body: "Confirm this email address to finish setting up your PaperTrail admin account.",
-          actionLabel: "Confirm email",
+        ...verifyEmailMessage({
+          user,
           url,
           expiresIn: "24 hours",
+          request: describeRequest(request?.headers),
+          siteUrl: env.SITE_URL,
         }),
       });
     },
@@ -105,6 +108,20 @@ export const auth = betterAuth({
       "/change-password": { window: 60, max: 5 },
     },
     customStorage: redisRateLimitStorage,
+  },
+
+  hooks: {
+    // A password changed on the account page gets the same notice as a reset
+    // (onPasswordReset only covers the emailed-link flow).
+    after: createAuthMiddleware(async (ctx) => {
+      if (ctx.path !== "/change-password" || isAPIError(ctx.context.returned)) return;
+      const user = ctx.context.newSession?.user ?? ctx.context.session?.user;
+      if (!user) return;
+      sendLater({
+        to: user.email,
+        ...passwordChangedMessage({ user, how: "changed", request: describeRequest(ctx.headers), siteUrl: env.SITE_URL }),
+      });
+    }),
   },
 
   databaseHooks: {
