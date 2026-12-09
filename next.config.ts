@@ -10,11 +10,15 @@ const nextConfig: NextConfig = {
     remote: require.resolve("./cache-handlers/redis.mjs"),
   },
   cacheLife: {
-    // Public catalog: refreshed on every admin write via updateTag, so it can
-    // live long. Expire matches the handler's 30-day Redis TTL cap.
+    // Public catalog: every admin write clears it at once via updateTag. The
+    // hourly refresh is the safety net for changes made outside the admin
+    // (SQL in the database console) or a clear that didn't reach Redis.
+    // Expire matches the handler's 30-day Redis TTL cap. No stampede guard is
+    // needed here: Next runs one fill per key per instance and the other
+    // requests wait for it, and the hourly refresh happens in the background.
     catalog: {
       stale: 5 * 60,
-      revalidate: 24 * 60 * 60,
+      revalidate: 60 * 60,
       expire: 30 * 24 * 60 * 60,
     },
   },
