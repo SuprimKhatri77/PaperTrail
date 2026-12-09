@@ -270,7 +270,7 @@ export default async function LandingPage() {
       <JsonLd data={websiteJsonLd} />
       <Link
         href={papersHref}
-        className="group flex h-8 items-center justify-center gap-1.5 bg-ink px-4 text-[12px] text-paper"
+        className="group flex h-8 items-center justify-center gap-1.5 bg-ink px-4 text-[12px] text-paper dark:border-b dark:border-lp-line dark:bg-lp-panel dark:text-ink"
       >
         <span className="hidden sm:inline">New: every paper and note in one filterable table</span>
         <span className="sm:hidden">New: the papers explorer</span>
