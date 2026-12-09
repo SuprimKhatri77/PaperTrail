@@ -1,7 +1,8 @@
 "use client";
 
-import * as Sentry from "@sentry/nextjs";
 import { useEffect } from "react";
+
+import { reportError } from "@/lib/report-error";
 
 // Renders its own document without globals.css, so styles are inline and
 // follow the OS colour scheme.
@@ -14,7 +15,7 @@ export default function GlobalError({
 }) {
   useEffect(() => {
     console.error(error);
-    Sentry.captureException(error);
+    reportError(error);
   }, [error]);
 
   return (

@@ -1,9 +1,9 @@
 "use client";
 
-import * as Sentry from "@sentry/nextjs";
 import { useEffect } from "react";
 import { ErrorState } from "@/components/error-state";
 import { mainCell } from "@/components/site/page";
+import { reportError } from "@/lib/report-error";
 
 export default function SiteError(props: {
   error: Error & { digest?: string };
@@ -11,7 +11,7 @@ export default function SiteError(props: {
 }) {
   const { error } = props;
   useEffect(() => {
-    Sentry.captureException(error);
+    reportError(error);
   }, [error]);
 
   return (

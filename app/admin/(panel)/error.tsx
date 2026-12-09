@@ -1,14 +1,14 @@
 "use client";
 
-import * as Sentry from "@sentry/nextjs";
 import { useEffect } from "react";
 import { AdminPage } from "@/components/admin/page";
 import { ErrorState } from "@/components/error-state";
+import { reportError } from "@/lib/report-error";
 
 export default function AdminError(props: { error: Error & { digest?: string }; retry: () => void }) {
   const { error } = props;
   useEffect(() => {
-    Sentry.captureException(error);
+    reportError(error);
   }, [error]);
 
   return (
