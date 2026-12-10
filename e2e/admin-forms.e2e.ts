@@ -42,3 +42,26 @@ test("saving shows a toast in the admin", async ({ page }) => {
   await page.getByRole("button", { name: /save/i }).first().click();
   await expect(page.getByText("Name updated")).toBeVisible();
 });
+
+// After creating a record the page moves on to it, but Next keeps the form's
+// page mounted (hidden). Coming back must give a blank, working form, not the
+// last one's values locked by the save that already finished.
+test("a create form starts blank after a save", async ({ page }) => {
+  const form = page.locator("form").filter({ visible: true });
+  async function add(name: string) {
+    await form.getByLabel("Name", { exact: true }).fill(name);
+    await form.getByRole("button", { name: "Add university" }).click();
+    await expect(page.getByRole("heading", { name })).toBeVisible();
+  }
+
+  const suffix = crypto.randomUUID().slice(0, 8);
+  await page.goto("/admin/universities/new");
+  await add(`E2E University ${suffix}`);
+
+  // Back through the list's button (client-side navigation).
+  await page.getByLabel("Admin sidebar").getByRole("link", { name: "Universities" }).click();
+  await page.getByRole("link", { name: "Add university" }).filter({ visible: true }).click();
+  await expect(page).toHaveURL(/\/admin\/universities\/new$/);
+  await expect(form.getByLabel("Name", { exact: true })).toHaveValue("");
+  await add(`E2E University ${suffix} two`);
+});
