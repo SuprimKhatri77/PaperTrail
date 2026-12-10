@@ -4,15 +4,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import {
-  AdminPage,
-  AdminPageSkeleton,
-  AdminSection,
-  DangerZone,
-  FormSkeleton,
-  PageTitle,
-  StatStrip,
-} from "@/components/admin/page";
+import { programForm } from "@/components/admin/form-skeletons";
+import { AdminPage, AdminSection, DangerZone, detailsSection, PageTitle, StatStrip } from "@/components/admin/page";
+import { Bone, FormSkeleton, LinkSkeleton, PageSkeleton, TableSkeleton } from "@/components/admin/skeletons";
 import { ArrowLink } from "@/components/ui/arrow-link";
 import { Badge } from "@/components/ui/badge";
 import { DataTable, NumTd, NumTh, rowLinkClasses, Td, Th, Tr } from "@/components/ui/table";
@@ -28,7 +22,27 @@ export const metadata: Metadata = { title: "Program" };
 
 export default function ProgramPage({ params }: PageProps<"/admin/programs/[id]">) {
   return (
-    <Suspense fallback={<AdminPageSkeleton stats><FormSkeleton /></AdminPageSkeleton>}>
+    <Suspense
+      fallback={
+        <PageSkeleton
+          crumbs={[{ label: "Programs", href: "/admin/programs" }, null, null]}
+          meta={3}
+          actions={<LinkSkeleton />}
+          stats={["Semesters", "Subjects", "Papers and notes"]}
+        >
+          <AdminSection id="subjects" title="Subjects" description={<Bone className="h-2.5 w-80" />}>
+            <TableSkeleton
+              rows={8}
+              groupEvery={1}
+              columns={[{ label: "Subject", bar: "w-48" }, { label: "Code", bar: "w-16" }, { label: "Papers and notes", num: true }]}
+            />
+          </AdminSection>
+          <AdminSection {...detailsSection}>
+            <FormSkeleton groups={programForm} aside={["Preview", "Good to know"]} />
+          </AdminSection>
+        </PageSkeleton>
+      }
+    >
       <ProgramDetail params={params} />
     </Suspense>
   );
@@ -144,7 +158,7 @@ async function ProgramDetail({ params }: { params: Promise<{ id: string }> }) {
         </DataTable>
       </AdminSection>
 
-      <AdminSection id="details" title="Details" description="Edit and save. The preview beside the fields updates as you type.">
+      <AdminSection {...detailsSection}>
         <ProgramForm university={{ id: university.id, slug: university.slug, name: university.name }} program={program} />
       </AdminSection>
 

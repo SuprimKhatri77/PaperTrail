@@ -4,7 +4,8 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { ListEmpty } from "@/components/admin/list";
-import { AdminPage, AdminPageSkeleton, PageTitle } from "@/components/admin/page";
+import { AdminPage, PageTitle } from "@/components/admin/page";
+import { PageSkeleton, TableSkeleton, ToolbarSkeleton } from "@/components/admin/skeletons";
 import { ButtonLink } from "@/components/ui/button";
 import { ListToolbar } from "@/components/ui/list-toolbar";
 import { Pagination } from "@/components/ui/pagination";
@@ -16,10 +17,29 @@ import { pageParam, param, type SearchParams } from "@/lib/list-params";
 export const metadata: Metadata = { title: "Universities" };
 
 const pathname = "/admin/universities";
+const crumbs = [{ label: "Universities" }];
+const head = {
+  title: "Universities",
+  description: "Each university offers programs (BCA, BBA…), and each program has subjects by semester or year.",
+  actions: (
+    <ButtonLink href="/admin/universities/new">
+      <Plus size={14} aria-hidden />
+      Add university
+    </ButtonLink>
+  ),
+};
+const search = "Search by name";
 
 export default function UniversitiesPage({ searchParams }: PageProps<"/admin/universities">) {
   return (
-    <Suspense fallback={<AdminPageSkeleton />}>
+    <Suspense
+      fallback={
+        <PageSkeleton crumbs={crumbs} {...head}>
+          <ToolbarSkeleton placeholder={search} />
+          <TableSkeleton columns={[{ label: "University" }, { label: "Location" }, { label: "Programs", num: true }]} rows={12} />
+        </PageSkeleton>
+      }
+    >
       <UniversityList searchParams={searchParams} />
     </Suspense>
   );
@@ -31,21 +51,11 @@ async function UniversityList({ searchParams }: { searchParams: Promise<SearchPa
   const q = param(params, "q");
   const page = pageParam(params);
   const { rows, total } = await listUniversitiesForAdmin({ q, page });
-  const add = (
-    <ButtonLink href="/admin/universities/new">
-      <Plus size={14} aria-hidden />
-      Add university
-    </ButtonLink>
-  );
 
   return (
-    <AdminPage crumbs={[{ label: "Universities" }]}>
-      <PageTitle
-        title="Universities"
-        description="Each university offers programs (BCA, BBA…), and each program has subjects by semester or year."
-        actions={add}
-      />
-      <ListToolbar params={params} total={total} noun={["university", "universities"]} placeholder="Search by name" />
+    <AdminPage crumbs={crumbs}>
+      <PageTitle {...head} />
+      <ListToolbar params={params} total={total} noun={["university", "universities"]} placeholder={search} />
       {rows.length === 0 ? (
         <ListEmpty
           filtered={Boolean(q)}
@@ -53,7 +63,7 @@ async function UniversityList({ searchParams }: { searchParams: Promise<SearchPa
           noun="universities"
           title="No universities yet"
           description="Add a university, then its programs and subjects, to start uploading papers."
-          action={add}
+          action={head.actions}
         />
       ) : (
         <DataTable>

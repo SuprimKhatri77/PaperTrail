@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { AdminPage, AdminPageSkeleton, FormSkeleton, PageTitle } from "@/components/admin/page";
+import { subjectForm } from "@/components/admin/form-skeletons";
+import { AdminPage, PageTitle } from "@/components/admin/page";
+import { FormSkeleton, PageSkeleton } from "@/components/admin/skeletons";
 import { getProgramForAdmin } from "@/lib/admin/queries";
 import { requireAdmin } from "@/lib/auth/session";
 import { isUuid, param, type SearchParams } from "@/lib/list-params";
@@ -12,7 +14,13 @@ export const metadata: Metadata = { title: "Add subject" };
 
 export default function NewProgramSubjectPage({ params, searchParams }: PageProps<"/admin/programs/[id]/subjects/new">) {
   return (
-    <Suspense fallback={<AdminPageSkeleton><FormSkeleton /></AdminPageSkeleton>}>
+    <Suspense
+      fallback={
+        <PageSkeleton crumbs={[{ label: "Programs", href: "/admin/programs" }, null, { label: "New subject" }]} title="Add a subject" description>
+          <FormSkeleton groups={subjectForm(true)} filled={false} submit="Add subject" aside={["Preview", "After this"]} />
+        </PageSkeleton>
+      }
+    >
       <NewProgramSubject params={params} searchParams={searchParams} />
     </Suspense>
   );

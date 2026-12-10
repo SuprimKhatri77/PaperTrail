@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { Suspense } from "react";
 
-import { AdminPage, AdminPageSkeleton, AdminSection, FormSkeleton, PageTitle, Panel, PanelGrid } from "@/components/admin/page";
+import { AdminPage, AdminSection, PageTitle, Panel, PanelGrid } from "@/components/admin/page";
+import { ButtonSkeleton, Field, PageSkeleton, RowsSkeleton } from "@/components/admin/skeletons";
 import { auth } from "@/lib/auth/server";
 import { requireAdmin } from "@/lib/auth/session";
 import { describeUserAgent } from "@/lib/user-agent";
@@ -12,13 +13,45 @@ import { SessionList } from "./session-list";
 
 export const metadata: Metadata = { title: "Account" };
 
+const crumbs = [{ label: "Account" }];
+const head = { title: "Account", description: "Your profile, password and the devices you're signed in on." };
+const profilePanel = {
+  title: "Profile",
+  description: "Your name appears in the admin panel. The email is your sign-in and can't be changed here.",
+};
+const passwordPanel = { title: "Password", description: "At least 10 characters. Changing it signs out your other devices." };
+const devicesSection = { title: "Signed-in devices", description: "End any session you don't recognise." };
+
 export default function AccountPage() {
   return (
     <Suspense
       fallback={
-        <AdminPageSkeleton>
-          <FormSkeleton fields={4} />
-        </AdminPageSkeleton>
+        <PageSkeleton crumbs={crumbs} {...head}>
+          <PanelGrid>
+            <Panel {...profilePanel}>
+              <div aria-hidden className="grid gap-6 sm:grid-cols-2">
+                <Field field={{ label: "Name" }} filled className="grid content-start gap-1.5" />
+                <Field field={{ label: "Email", hint: "Admin access follows the email allowlist." }} filled className="grid content-start gap-1.5" />
+                <div className="sm:col-span-2">
+                  <ButtonSkeleton variant="secondary">Save name</ButtonSkeleton>
+                </div>
+              </div>
+            </Panel>
+            <Panel {...passwordPanel}>
+              <div aria-hidden className="grid gap-6 sm:grid-cols-2">
+                <Field field={{ label: "Current password" }} filled={false} className="sm:col-span-2" />
+                <Field field={{ label: "New password", hint: "At least 10 characters." }} filled={false} className="grid content-start gap-1.5" />
+                <Field field={{ label: "Repeat new password" }} filled={false} className="grid content-start gap-1.5" />
+                <div className="sm:col-span-2">
+                  <ButtonSkeleton variant="secondary">Change password</ButtonSkeleton>
+                </div>
+              </div>
+            </Panel>
+          </PanelGrid>
+          <AdminSection {...devicesSection}>
+            <RowsSkeleton rows={2} />
+          </AdminSection>
+        </PageSkeleton>
       }
     >
       <AccountSections />
@@ -42,17 +75,17 @@ async function AccountSections() {
     .sort((a, b) => Number(b.current) - Number(a.current) || b.lastActive.localeCompare(a.lastActive));
 
   return (
-    <AdminPage crumbs={[{ label: "Account" }]}>
-      <PageTitle title="Account" description="Your profile, password and the devices you're signed in on." />
+    <AdminPage crumbs={crumbs}>
+      <PageTitle {...head} />
       <PanelGrid>
-        <Panel title="Profile" description="Your name appears in the admin panel. The email is your sign-in and can't be changed here.">
+        <Panel {...profilePanel}>
           <ProfileForm name={user.name} email={user.email} />
         </Panel>
-        <Panel title="Password" description="At least 10 characters. Changing it signs out your other devices.">
+        <Panel {...passwordPanel}>
           <PasswordForm />
         </Panel>
       </PanelGrid>
-      <AdminSection title="Signed-in devices" count={devices.length} description="End any session you don't recognise.">
+      <AdminSection {...devicesSection} count={devices.length}>
         <SessionList sessions={devices} />
       </AdminSection>
     </AdminPage>

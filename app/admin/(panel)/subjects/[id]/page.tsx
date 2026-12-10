@@ -4,15 +4,22 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
+import { subjectForm } from "@/components/admin/form-skeletons";
+import { AdminPage, AdminSection, DangerZone, detailsSection, PageTitle } from "@/components/admin/page";
 import {
-  AdminPage,
-  AdminPageSkeleton,
-  AdminSection,
-  DangerZone,
+  readResourceListParams,
+  ResourceList,
+  resourceFilters,
+  resourceListColumns,
+} from "@/components/admin/resources/resource-list";
+import {
+  ButtonSkeleton,
   FormSkeleton,
-  PageTitle,
-} from "@/components/admin/page";
-import { readResourceListParams, ResourceList, resourceFilters } from "@/components/admin/resources/resource-list";
+  LinkSkeleton,
+  PageSkeleton,
+  TableSkeleton,
+  ToolbarSkeleton,
+} from "@/components/admin/skeletons";
 import { ResourceOrder } from "@/components/admin/resources/resource-order";
 import { ArrowLink } from "@/components/ui/arrow-link";
 import { Badge } from "@/components/ui/badge";
@@ -31,9 +38,36 @@ import { DeleteSubject } from "./delete-subject";
 
 export const metadata: Metadata = { title: "Subject" };
 
+const uploadsSection = {
+  id: "uploads",
+  title: "Papers and notes",
+  description: "Drafts included. Open one to publish it, change its details or delete it.",
+};
+const uploadsSearch = "Search this subject";
+
 export default function SubjectPage({ params, searchParams }: PageProps<"/admin/subjects/[id]">) {
   return (
-    <Suspense fallback={<AdminPageSkeleton><FormSkeleton /></AdminPageSkeleton>}>
+    <Suspense
+      fallback={
+        <PageSkeleton crumbs={[{ label: "Subjects", href: "/admin/subjects" }, null, null]} meta={3} actions={<LinkSkeleton />}>
+          <AdminSection
+            {...uploadsSection}
+            actions={
+              <ButtonSkeleton>
+                <Plus size={14} aria-hidden />
+                Upload
+              </ButtonSkeleton>
+            }
+          >
+            <ToolbarSkeleton placeholder={uploadsSearch} filters={["Status", "Type"]} />
+            <TableSkeleton rows={8} minWidth={560} columns={resourceListColumns(false)} />
+          </AdminSection>
+          <AdminSection {...detailsSection}>
+            <FormSkeleton groups={subjectForm(true)} aside={["Preview", "Good to know"]} />
+          </AdminSection>
+        </PageSkeleton>
+      }
+    >
       <SubjectDetail params={params} searchParams={searchParams} />
     </Suspense>
   );
@@ -135,18 +169,12 @@ async function SubjectDetail({
         }
       />
 
-      <AdminSection
-        id="uploads"
-        title="Papers and notes"
-        count={uploads.total}
-        description="Drafts included. Open one to publish it, change its details or delete it."
-        actions={upload}
-      >
+      <AdminSection {...uploadsSection} count={uploads.total} actions={upload}>
         <ListToolbar
           params={query}
           total={uploads.total}
           noun={["paper or note", "papers and notes"]}
-          placeholder="Search this subject"
+          placeholder={uploadsSearch}
           filters={resourceFilters}
         />
         <ResourceList
@@ -169,7 +197,7 @@ async function SubjectDetail({
         </AdminSection>
       ) : null}
 
-      <AdminSection id="details" title="Details" description="Edit and save. The preview beside the fields updates as you type.">
+      <AdminSection {...detailsSection}>
         <SubjectForm parent={formParent} subject={subject} />
       </AdminSection>
 

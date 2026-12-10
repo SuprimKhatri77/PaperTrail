@@ -4,15 +4,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import {
-  AdminPage,
-  AdminPageSkeleton,
-  AdminSection,
-  DangerZone,
-  FormSkeleton,
-  PageTitle,
-  StatStrip,
-} from "@/components/admin/page";
+import { classForm } from "@/components/admin/form-skeletons";
+import { AdminPage, AdminSection, DangerZone, detailsSection, PageTitle, StatStrip } from "@/components/admin/page";
+import { ButtonSkeleton, FormSkeleton, LinkSkeleton, PageSkeleton, TableSkeleton } from "@/components/admin/skeletons";
 import { ArrowLink } from "@/components/ui/arrow-link";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
@@ -28,7 +22,35 @@ export const metadata: Metadata = { title: "School class" };
 
 export default function ClassPage({ params }: PageProps<"/admin/classes/[id]">) {
   return (
-    <Suspense fallback={<AdminPageSkeleton stats><FormSkeleton /></AdminPageSkeleton>}>
+    <Suspense
+      fallback={
+        <PageSkeleton
+          crumbs={[{ label: "School classes", href: "/admin/classes" }, null]}
+          meta={2}
+          actions={<LinkSkeleton />}
+          stats={["Subjects", "Papers and notes"]}
+        >
+          <AdminSection
+            id="subjects"
+            title="Subjects"
+            actions={
+              <ButtonSkeleton>
+                <Plus size={14} aria-hidden />
+                Add subject
+              </ButtonSkeleton>
+            }
+          >
+            <TableSkeleton
+              rows={6}
+              columns={[{ label: "Subject", bar: "w-40" }, { label: "Code", bar: "w-16" }, { label: "Papers and notes", num: true }]}
+            />
+          </AdminSection>
+          <AdminSection {...detailsSection}>
+            <FormSkeleton groups={classForm} aside={["Preview", "Good to know"]} />
+          </AdminSection>
+        </PageSkeleton>
+      }
+    >
       <ClassDetail params={params} />
     </Suspense>
   );
@@ -106,7 +128,7 @@ async function ClassDetail({ params }: { params: Promise<{ id: string }> }) {
         )}
       </AdminSection>
 
-      <AdminSection id="details" title="Details" description="Edit and save. The preview beside the fields updates as you type.">
+      <AdminSection {...detailsSection}>
         <ClassForm schoolClass={schoolClass} />
       </AdminSection>
 
