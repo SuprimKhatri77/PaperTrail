@@ -1,7 +1,7 @@
 "use client";
 
 import type { Route } from "next";
-import { Fragment, type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { Fragment, type FormEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { Corners } from "@/components/landing/frame";
 import { Alert } from "@/components/ui/alert";
@@ -64,6 +64,34 @@ export function useLiveValues(initial: FormValues) {
  * in a description). Does nothing while the submit button is disabled or
  * busy: requestSubmit() alone would ignore that.
  */
+/**
+ * For forms that create a record. Next keeps the last few pages mounted
+ * (hidden) after you navigate away, so the form would come back as it was
+ * left: filled in, and locked by the save that already finished. Call the
+ * returned function once the record is saved; `reset` then runs as the page
+ * is hidden, so the next visit starts blank. A draft left without saving
+ * is kept.
+ */
+export function useResetAfterLeaving(reset: () => void) {
+  const saved = useRef(false);
+  const latest = useRef(reset);
+  useLayoutEffect(() => {
+    latest.current = reset;
+  });
+  // A layout effect's cleanup runs when the page is hidden (and on unmount).
+  useLayoutEffect(
+    () => () => {
+      if (!saved.current) return;
+      saved.current = false;
+      latest.current();
+    },
+    [],
+  );
+  return () => {
+    saved.current = true;
+  };
+}
+
 export function submitOnModEnter(event: React.KeyboardEvent<HTMLFormElement>) {
   if (event.key !== "Enter" || !(event.metaKey || event.ctrlKey)) return;
   event.preventDefault();
@@ -109,6 +137,13 @@ export function AdminForm({
   const [resetKey, setResetKey] = useState(0);
   const saving = useRef(false);
   const dirty = differs(values, baseline);
+  // A new record's form starts over once the page moves on to the record.
+  const resetAfterLeaving = useResetAfterLeaving(() => {
+    saving.current = false;
+    setBaseline(initial);
+    setValues(initial);
+    setResetKey((key) => key + 1);
+  });
 
   // After a save the page refreshes with what the server stored, which can
   // differ from what was typed (spaces trimmed, "08" stored as 8). Start over
@@ -138,7 +173,7 @@ export function AdminForm({
       onSubmit={async (event) => {
         event.preventDefault();
         // One save at a time. A new record stays locked after it's created,
-        // while the page moves on to it.
+        // while the page moves on to it (and is reset once it has).
         if (pending || saving.current) return;
         saving.current = true;
         const submitted = readValues(event.currentTarget);
@@ -146,6 +181,7 @@ export function AdminForm({
           await onSubmit(submitted);
           setBaseline(submitted);
           if (mode === "edit") saving.current = false;
+          else resetAfterLeaving();
         } catch {
           // The mutation holds the error; the form shows it.
           saving.current = false;

@@ -110,6 +110,39 @@ test("an admin uploads a paper and a visitor views and downloads it", async ({ p
   await expect(page.getByRole("link", { name: title }).first()).toBeVisible();
 });
 
+// Next keeps the last few pages mounted (hidden) after navigating away, so
+// the upload form would come back as it was left: the last subject and files
+// still filled in, and locked by the finished save.
+test("the upload form starts fresh after a save", async ({ page }) => {
+  const [subject] = await sql<{ id: string }[]>`select id from subjects where slug = 'microprocessor'`;
+  await fakeUploadThing(page);
+
+  // Hidden pages stay in the document: only the visible form counts.
+  const form = page.locator("form").filter({ visible: true });
+  async function upload(title: string) {
+    await form.getByLabel("Exam year").fill("2022");
+    await form.getByLabel("Title", { exact: true }).fill(title);
+    await form.locator('input[type="file"]').setInputFiles({ name: "paper.pdf", mimeType: "application/pdf", buffer: pdf });
+    await form.getByRole("button", { name: "Upload and publish" }).click();
+    await expect(page.getByRole("heading", { name: title })).toBeVisible();
+  }
+
+  await page.goto(`/admin/resources/new?subject=${subject.id}`);
+  await expect(page.getByText("Microprocessor ·")).toBeVisible();
+  await upload(`E2E first ${randomUUID().slice(0, 8)}`);
+
+  // Back to the form from the sidebar (a client-side navigation).
+  await page.getByRole("link", { name: "Upload", exact: true }).filter({ visible: true }).click();
+  await expect(page).toHaveURL(/\/admin\/resources\/new$/);
+  await expect(form).toContainText("Not chosen yet");
+  await expect(form).toContainText("None added yet");
+
+  // And a second upload goes through.
+  await form.getByLabel("Find the subject").fill("Microprocessor");
+  await form.getByRole("option", { name: /Microprocessor/ }).first().click();
+  await upload(`E2E second ${randomUUID().slice(0, 8)}`);
+});
+
 test("scanned pages keep their size, so the page doesn't jump while they load", async ({ page }) => {
   const [subject] = await sql<{ id: string }[]>`select id from subjects where slug = 'microprocessor'`;
   await fakeUploadThing(page);
