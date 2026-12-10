@@ -1,6 +1,6 @@
 import { FeedIndex } from "@/components/site/feed-client";
 import { PageTitle, SitePage, SitePageSkeleton } from "@/components/site/page";
-import { RailSection, SubjectRail } from "@/components/site/rail";
+import { placeOfSubject, RailSection, SubjectRail } from "@/components/site/rail";
 import { plural, type SubjectData, subjectCrumbs } from "@/components/site/resource-meta";
 import { feedIndex, SubjectFeed } from "@/components/site/subject-feed";
 import { Badge } from "@/components/ui/badge";
@@ -21,7 +21,7 @@ export function SubjectView({ subject, path }: { subject: SubjectData; path: Sub
               <FeedIndex sections={index} />
             </RailSection>
           ) : null}
-          <SubjectRail path={path} />
+          <SubjectRail path={path} place={placeOfSubject(subject)} />
         </>
       }
     >

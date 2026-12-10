@@ -606,16 +606,8 @@ function containsPattern(word: string) {
   return `%${word.replace(/[\\%_]/g, "\\$&")}%`;
 }
 
-/**
- * One page of the /papers explorer and the total count for its filters.
- * Two queries over the same joins (subject → program → university or class),
- * so rows never multiply.
- */
-export async function listResourcePage(filters: ExploreFilters) {
-  "use cache: remote";
-  cacheLife("catalog");
-  cacheTag(CATALOG_TAG);
-
+/** The explorer's filters as a WHERE clause over the explorer's joins. */
+function exploreWhere(filters: Pick<ExploreFilters, "q" | "kind" | "year" | "where">) {
   const conditions: (SQL | undefined)[] = [published];
   if (filters.kind) conditions.push(eq(resources.kind, filters.kind === "paper" ? "question_paper" : filters.kind));
   if (filters.year) conditions.push(eq(resources.year, filters.year));
@@ -637,44 +629,62 @@ export async function listResourcePage(filters: ExploreFilters) {
       ),
     );
   }
-  const matches = and(...conditions);
+  return and(...conditions);
+}
 
-  const order = {
+/** Sort orders; the id after the key keeps the order stable between pages. */
+function exploreOrder(sort: ExploreFilters["sort"]) {
+  const keys = {
     added: [desc(resources.publishedAt)],
     year: [sql`${resources.year} desc nulls last`, desc(resources.publishedAt)],
     views: [desc(resources.viewCount), desc(resources.publishedAt)],
     downloads: [desc(resources.downloadCount), desc(resources.publishedAt)],
-  }[filters.sort];
+  }[sort];
+  return [...keys, asc(resources.id)];
+}
 
+/** One explorer row: the resource with where it sits (for its link and context). */
+const exploreRow = {
+  id: resources.id,
+  slug: resources.slug,
+  kind: resources.kind,
+  title: resources.title,
+  year: resources.year,
+  publishedAt: resources.publishedAt,
+  viewCount: resources.viewCount,
+  downloadCount: resources.downloadCount,
+  subject: { slug: subjects.slug, name: subjects.name, code: subjects.code, term: subjects.term },
+  program: {
+    slug: programs.slug,
+    shortName: programs.shortName,
+    name: programs.name,
+    termSystem: programs.termSystem,
+  },
+  university: { slug: universities.slug, shortName: universities.shortName, name: universities.name },
+  schoolClass: { slug: schoolClasses.slug, name: schoolClasses.name },
+};
+
+/**
+ * One page of the /papers explorer and the total count for its filters.
+ * Two queries over the same joins (subject → program → university or class),
+ * so rows never multiply.
+ */
+export async function listResourcePage(filters: ExploreFilters) {
+  "use cache: remote";
+  cacheLife("catalog");
+  cacheTag(CATALOG_TAG);
+
+  const matches = exploreWhere(filters);
   const [rows, [total]] = await Promise.all([
     db
-      .select({
-        id: resources.id,
-        slug: resources.slug,
-        kind: resources.kind,
-        title: resources.title,
-        year: resources.year,
-        publishedAt: resources.publishedAt,
-        viewCount: resources.viewCount,
-        downloadCount: resources.downloadCount,
-        subject: { slug: subjects.slug, name: subjects.name, code: subjects.code, term: subjects.term },
-        program: {
-          slug: programs.slug,
-          shortName: programs.shortName,
-          name: programs.name,
-          termSystem: programs.termSystem,
-        },
-        university: { slug: universities.slug, shortName: universities.shortName, name: universities.name },
-        schoolClass: { slug: schoolClasses.slug, name: schoolClasses.name },
-      })
+      .select(exploreRow)
       .from(resources)
       .innerJoin(subjects, eq(resources.subjectId, subjects.id))
       .leftJoin(programs, eq(subjects.programId, programs.id))
       .leftJoin(universities, eq(programs.universityId, universities.id))
       .leftJoin(schoolClasses, eq(subjects.classId, schoolClasses.id))
       .where(matches)
-      // The id keeps the order stable between pages when the sort key ties.
-      .orderBy(...order, asc(resources.id))
+      .orderBy(...exploreOrder(filters.sort))
       .limit(EXPLORE_PAGE_SIZE)
       .offset((filters.page - 1) * EXPLORE_PAGE_SIZE),
     db
@@ -702,6 +712,27 @@ export async function listResourcePage(filters: ExploreFilters) {
     rows: rows.map((row) => ({ ...row, files: filesOf.get(row.id) ?? [] })),
     total: total?.count ?? 0,
   };
+}
+
+/**
+ * The rail's "Most viewed" or "Recently added" in a place (null: the whole
+ * library). A few rows only: no files and no total, unlike an explorer page.
+ */
+export async function listPlaceActivity(where: ExploreWhere | null, sort: "views" | "added", limit: number) {
+  "use cache: remote";
+  cacheLife("catalog");
+  cacheTag(CATALOG_TAG);
+
+  return db
+    .select(exploreRow)
+    .from(resources)
+    .innerJoin(subjects, eq(resources.subjectId, subjects.id))
+    .leftJoin(programs, eq(subjects.programId, programs.id))
+    .leftJoin(universities, eq(programs.universityId, universities.id))
+    .leftJoin(schoolClasses, eq(subjects.classId, schoolClasses.id))
+    .where(exploreWhere({ q: "", kind: null, year: null, where }))
+    .orderBy(...exploreOrder(sort))
+    .limit(limit);
 }
 
 /** Years that have published resources, newest first (the explorer's year filter). */

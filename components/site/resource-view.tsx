@@ -5,7 +5,7 @@ import { DownloadButton } from "@/components/site/download-button";
 import { downloadName } from "@/components/site/download-name";
 import { FullscreenButton } from "@/components/site/fullscreen";
 import { PageBody, PageTitle, SitePage, SitePageSkeleton } from "@/components/site/page";
-import { RailSection, SubjectRail } from "@/components/site/rail";
+import { placeOfSubject, RailSection, SubjectRail } from "@/components/site/rail";
 import { Badge } from "@/components/ui/badge";
 import { filesSummary, formatDate, plural, subjectCrumbs } from "@/components/site/resource-meta";
 import { ResourceViewer } from "@/components/site/resource-viewer";
@@ -18,11 +18,19 @@ import { formatFileSize, resourceKindLabel } from "@/lib/catalog/resources";
 
 type Resource = NonNullable<Awaited<ReturnType<typeof getResource>>>;
 
-export async function ResourceView({ resource, path }: { resource: Resource; path: SubjectPath }) {
+/** `siblings` is the subject's listing, fetched alongside the resource (not after it). */
+export function ResourceView({
+  resource,
+  siblings,
+  path,
+}: {
+  resource: Resource;
+  siblings: Awaited<ReturnType<typeof getSubject>>;
+  path: SubjectPath;
+}) {
   const { subject, files } = resource;
   const first = files[0];
 
-  const siblings = await getSubject(path);
   const others = siblings
     ? [...siblings.papers, ...siblings.notes, ...siblings.syllabi].filter((item) => item.id !== resource.id).slice(0, 8)
     : [];
@@ -97,7 +105,7 @@ export async function ResourceView({ resource, path }: { resource: Resource; pat
         <>
           <RailSection title="Details">{details}</RailSection>
           <RailSection title={`More from ${subject.name}`}>{more}</RailSection>
-          <SubjectRail path={path} exclude={resource.id} />
+          <SubjectRail path={path} place={placeOfSubject(subject)} exclude={resource.id} />
         </>
       }
     >
