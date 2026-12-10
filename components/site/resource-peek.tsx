@@ -6,8 +6,10 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { DownloadButton } from "@/components/site/download-button";
 import { downloadName } from "@/components/site/download-name";
+import { FullscreenButton } from "@/components/site/fullscreen";
 import { ResourceViewer, type ViewerFile } from "@/components/site/resource-viewer";
 import { sendCounterBeacon } from "@/components/site/view-beacon";
+import { viewerId } from "@/components/site/viewer-id";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 
@@ -172,6 +174,9 @@ export function PeekSheet({
           >
             <CaretDown size={16} aria-hidden />
           </Button>
+          {first ? (
+            <FullscreenButton target={viewerId(shown.id)} pdf={first.kind === "pdf"} shortcut={Boolean(row)} variant="ghost" />
+          ) : null}
           {first?.kind === "pdf" ? (
             <DownloadButton
               resourceId={shown.id}
