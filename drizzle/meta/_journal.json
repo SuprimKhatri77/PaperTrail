@@ -36,6 +36,13 @@
       "when": 1796789776283,
       "tag": "0004_syllabus",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796892160207,
+      "tag": "0005_resource_position",
+      "breakpoints": true
     }
   ]
 }

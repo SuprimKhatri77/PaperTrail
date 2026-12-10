@@ -177,6 +177,12 @@ export const resources = pgTable(
     publishedAt: timestamp({ withTimezone: true }),
     viewCount: integer().notNull().default(0),
     downloadCount: integer().notNull().default(0),
+    /**
+     * Place on the subject's page among resources of the same kind, lowest
+     * first; set by dragging in the admin. Gaps and ties are fine (ties fall
+     * back to the default order: unit, newest year, title).
+     */
+    position: integer().notNull().default(0),
     search: searchVector(
       `coalesce(title, '') || ' ' || coalesce(exam_label, '') || ' ' || ` +
         `coalesce(unit_title, '') || ' ' || coalesce(year::text, '') || ' ' || ` +

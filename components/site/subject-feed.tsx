@@ -15,9 +15,10 @@ import { resourceHref } from "@/lib/catalog/paths";
 import type { SubjectPath } from "@/lib/catalog/queries";
 
 /*
- * A subject's papers, notes and syllabus read in place: question papers
- * grouped by exam year (newest first), notes by unit, syllabi newest first,
- * each shown inline (the PDF embedded, note pages as images) so nothing needs
+ * A subject's papers, notes and syllabus read in place, in the order set
+ * in the admin (by default newest year first, notes by unit): question
+ * papers grouped by exam year, notes by unit, a heading where its group's
+ * first item is. Each is shown inline (the PDF embedded, note pages as images) so nothing needs
  * a click to be read.
  */
 
@@ -26,7 +27,7 @@ type Group = { id: string; label: string; meta: string; items: { item: Item; lab
 
 const itemId = (item: Item) => `r-${item.slug}`;
 
-/** Papers by year, newest first (the query already orders them); undated last. */
+/** Papers by year, in the order the query gives (a year's heading sits at its first paper). */
 function paperGroups(papers: Item[]): Group[] {
   const groups = new Map<string, Group>();
   for (const paper of papers) {
@@ -43,7 +44,7 @@ function paperGroups(papers: Item[]): Group[] {
   return [...groups.values()].map((group) => ({ ...group, meta: plural(group.items.length, "paper") }));
 }
 
-/** Notes for the whole subject first, then unit by unit. */
+/** Notes by unit, in the order the query gives (by default whole-subject first, then unit by unit). */
 function noteGroups(notes: Item[]): Group[] {
   const groups = new Map<string, Group>();
   for (const note of notes) {
@@ -60,12 +61,17 @@ function noteGroups(notes: Item[]): Group[] {
   return [...groups.values()].map((group) => ({ ...group, meta: plural(group.items.length, "note") }));
 }
 
-/** Syllabi newest first, one heading each (the year it took effect); the first is the latest. */
+/** Syllabi in the query's order, one heading each (the year it took effect); the newest year is "latest". */
 function syllabusGroups(syllabi: Item[]): Group[] {
-  return syllabi.map((syllabus, index) => ({
+  // The first with the highest year, or the first shown if none has a year.
+  const latest = syllabi.reduce<Item | undefined>(
+    (best, syllabus) => (!best || (syllabus.year ?? -Infinity) > (best.year ?? -Infinity) ? syllabus : best),
+    undefined,
+  );
+  return syllabi.map((syllabus) => ({
     id: `syllabus-${syllabus.slug}`,
     label: syllabus.year ? String(syllabus.year) : "Year not given",
-    meta: index === 0 ? "latest" : "earlier",
+    meta: syllabus === latest ? "latest" : "earlier",
     items: [{ item: syllabus, label: syllabus.title }],
   }));
 }

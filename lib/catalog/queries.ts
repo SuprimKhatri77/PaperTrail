@@ -15,6 +15,7 @@ import {
 import { matchesSearch } from "@/lib/db/text-search";
 import { FILTER_PAGE_SIZE, type FilterOptionsPage, PAGE_SIZE, pageOffset } from "@/lib/list-params";
 import { CATALOG_TAG } from "./cache";
+import { resourceOrder } from "./resource-order";
 import { EXPLORE_PAGE_SIZE, type ExploreFilters, type ExploreWhere } from "./explore";
 import { parseTermSlug } from "./terms";
 
@@ -411,12 +412,8 @@ export async function getSubject(path: SubjectPath) {
   const items = await db.query.resources.findMany({
     columns: resourceListColumns,
     where: and(eq(resources.subjectId, subject.id), published),
-    // Notes: whole-subject first, then by unit. Papers and syllabi (no unit): newest year first.
-    orderBy: [
-      sql`${resources.unitNumber} asc nulls first`,
-      sql`${resources.year} desc nulls last`,
-      asc(resources.title),
-    ],
+    // The admin's order for each kind, then notes by unit, papers and syllabi newest year first.
+    orderBy: resourceOrder,
     with: {
       files: { columns: fileColumns, orderBy: asc(resourceFiles.position) },
     },

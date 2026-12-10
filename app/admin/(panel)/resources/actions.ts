@@ -6,10 +6,11 @@ import { z } from "zod";
 
 import { ActionError, adminAction } from "@/lib/admin/action";
 import { checkFileSet } from "@/lib/catalog/files";
+import { defaultOrderIds, joiningPosition, writeResourceOrder } from "@/lib/catalog/resource-order";
 import { dedupeSlug, defaultResourceTitle, resourceSlug } from "@/lib/catalog/resources";
 import { resourceInput, uploadLimits } from "@/lib/catalog/schemas";
 import { db } from "@/lib/db";
-import { pendingUploads, resourceFiles, resources, subjects } from "@/lib/db/schema";
+import { pendingUploads, resourceFiles, resourceKind, resources, subjects } from "@/lib/db/schema";
 import { deleteStoredFiles } from "@/lib/storage/server";
 
 const fileKeys = z
@@ -84,6 +85,7 @@ export const createResource = adminAction(
         .values({
           ...columns,
           subjectId: input.subjectId,
+          position: joiningPosition(input.subjectId, columns.kind),
           status: input.status,
           publishedAt: published ? new Date() : null,
         })
@@ -122,7 +124,12 @@ export const updateResource = adminAction(
   z.intersection(resourceInput, z.object({ id: z.uuid() })),
   async (input) => {
     const [existing] = await db
-      .select({ subjectId: resources.subjectId, status: resources.status, publishedAt: resources.publishedAt })
+      .select({
+        subjectId: resources.subjectId,
+        kind: resources.kind,
+        status: resources.status,
+        publishedAt: resources.publishedAt,
+      })
       .from(resources)
       .where(eq(resources.id, input.id));
     if (!existing) throw new ActionError("This paper or note no longer exists.");
@@ -130,11 +137,14 @@ export const updateResource = adminAction(
 
     const columns = await resourceColumns(input, input.id);
     const publishedNow = input.status === "published";
+    // Moved to another subject or kind: it joins that list like a new upload.
+    const moved = existing.subjectId !== input.subjectId || existing.kind !== columns.kind;
     await db
       .update(resources)
       .set({
         ...columns,
         subjectId: input.subjectId,
+        ...(moved ? { position: joiningPosition(input.subjectId, columns.kind) } : {}),
         status: input.status,
         publishedAt: publishedNow ? (existing.publishedAt ?? new Date()) : null,
       })
@@ -155,6 +165,45 @@ export const setResourceStatus = adminAction(
     return null;
   },
 );
+
+const orderList = z.object({ subjectId: z.uuid(), kind: z.enum(resourceKind.enumValues) });
+
+/** The ids in one subject's list of a kind, locked until the transaction ends. */
+async function lockList(tx: Pick<typeof db, "select">, { subjectId, kind }: z.output<typeof orderList>) {
+  const rows = await tx
+    .select({ id: resources.id })
+    .from(resources)
+    .where(and(eq(resources.subjectId, subjectId), eq(resources.kind, kind)))
+    .for("update");
+  return new Set(rows.map((row) => row.id));
+}
+
+/** Saves the order of a subject's papers, notes or syllabi, dragged in the admin. */
+export const reorderResources = adminAction(
+  z.intersection(orderList, z.object({ ids: z.array(z.uuid()).min(1).max(500) })),
+  async ({ ids, ...list }) => {
+    await db.transaction(async (tx) => {
+      const current = await lockList(tx, list);
+      // The whole list, each once: anything else means it changed since the page loaded.
+      const same = new Set(ids).size === ids.length && ids.length === current.size && ids.every((id) => current.has(id));
+      if (!same) {
+        throw new ActionError("This list changed since the page loaded. It now shows the latest; drag again.");
+      }
+      await writeResourceOrder(tx, ids);
+    });
+    return null;
+  },
+);
+
+/** Puts a list back in the default order (newest year first, notes by unit); returns it. */
+export const resetResourceOrder = adminAction(orderList, async (list) => {
+  return db.transaction(async (tx) => {
+    await lockList(tx, list);
+    const ids = await defaultOrderIds(tx, list.subjectId, list.kind);
+    await writeResourceOrder(tx, ids);
+    return { ids };
+  });
+});
 
 export const deleteResource = adminAction(z.object({ id: z.uuid() }), async ({ id }) => {
   const keys = await db.transaction(async (tx) => {
