@@ -6,7 +6,9 @@ import { DownloadButton } from "@/components/site/download-button";
 import { downloadName } from "@/components/site/download-name";
 import { type FeedIndexGroup, FeedKeys, FeedTabs, SeenBeacon } from "@/components/site/feed-client";
 import { filesSummary, formatDate, plural, type SubjectData } from "@/components/site/resource-meta";
+import { FullscreenButton } from "@/components/site/fullscreen";
 import { ResourceViewer } from "@/components/site/resource-viewer";
+import { viewerId } from "@/components/site/viewer-id";
 import { ArrowLink } from "@/components/ui/arrow-link";
 import { EmptyState } from "@/components/ui/table";
 import { resourceHref } from "@/lib/catalog/paths";
@@ -207,6 +209,7 @@ function FeedItem({ item, label, subject, path }: { item: Item; label: string; s
               {published ? ` · ${published}` : ""}
             </span>
             <span className="ml-auto flex items-center gap-1">
+              {first ? <FullscreenButton target={viewerId(item.id)} pdf={first.kind === "pdf"} variant="ghost" /> : null}
               {first?.kind === "pdf" ? (
                 <DownloadButton
                   resourceId={item.id}

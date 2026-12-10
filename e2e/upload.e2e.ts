@@ -78,6 +78,14 @@ test("an admin uploads a paper and a visitor views and downloads it", async ({ p
   await expect(visitor.getByRole("heading", { name: title })).toBeVisible();
   await expect(visitor.locator("iframe")).toHaveAttribute("src", new RegExp(`^${fakeStorageOrigin}/f/`));
 
+  // Full screen: a bar with the title and a way out.
+  await visitor.getByRole("button", { name: "Full screen" }).click();
+  const exit = visitor.getByRole("button", { name: /Exit full screen/ });
+  await expect(exit).toBeVisible();
+  await expect(visitor.locator("[data-fullscreen]")).toContainText(title);
+  await exit.click();
+  await expect(visitor.locator("[data-fullscreen]")).toHaveCount(0);
+
   const counted = visitor.waitForRequest(
     (request) => request.method() === "POST" && request.url().endsWith(`/api/resources/${resourceId}/download`),
   );

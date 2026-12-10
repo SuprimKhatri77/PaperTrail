@@ -3,12 +3,14 @@ import Link from "next/link";
 import { CopyLinkButton } from "@/components/site/copy-link-button";
 import { DownloadButton } from "@/components/site/download-button";
 import { downloadName } from "@/components/site/download-name";
+import { FullscreenButton } from "@/components/site/fullscreen";
 import { PageBody, PageTitle, SitePage, SitePageSkeleton } from "@/components/site/page";
 import { RailSection, SubjectRail } from "@/components/site/rail";
 import { Badge } from "@/components/ui/badge";
 import { filesSummary, formatDate, plural, subjectCrumbs } from "@/components/site/resource-meta";
 import { ResourceViewer } from "@/components/site/resource-viewer";
 import { ViewBeacon } from "@/components/site/view-beacon";
+import { viewerId } from "@/components/site/viewer-id";
 import { Card } from "@/components/ui/card";
 import { resourceHref } from "@/lib/catalog/paths";
 import { getResource, getSubject, type SubjectPath } from "@/lib/catalog/queries";
@@ -79,6 +81,7 @@ export async function ResourceView({ resource, path }: { resource: Resource; pat
       crumbs={[...subjectCrumbs(subject, path, true), { label: resource.title }]}
       actions={
         <>
+          {first ? <FullscreenButton target={viewerId(resource.id)} pdf={first.kind === "pdf"} shortcut /> : null}
           {first?.kind === "pdf" ? (
             <DownloadButton
               resourceId={resource.id}

@@ -2,8 +2,11 @@ import { ArrowSquareOut, FilePdf } from "@phosphor-icons/react/ssr";
 
 import { DownloadButton } from "@/components/site/download-button";
 import { downloadName } from "@/components/site/download-name";
+import { FullscreenTarget } from "@/components/site/fullscreen";
+import { viewerId } from "@/components/site/viewer-id";
 import { buttonClasses } from "@/components/ui/button";
 import { formatFileSize } from "@/lib/catalog/resources";
+import { cn } from "@/lib/utils";
 
 export type ViewerFile = {
   id: string;
@@ -44,22 +47,27 @@ export function ResourceViewer({
       </p>
     );
   }
-  if (first.kind === "pdf") return <PdfViewer file={first} title={title} fill={fill} />;
   return (
-    <ImagePages
-      files={files}
-      title={title}
-      resourceId={resourceId}
-      subjectName={subjectName}
-      fill={fill}
-      lazy={lazy}
-    />
+    <FullscreenTarget id={viewerId(resourceId)} title={title}>
+      {first.kind === "pdf" ? (
+        <PdfViewer file={first} title={title} fill={fill} />
+      ) : (
+        <ImagePages
+          files={files}
+          title={title}
+          resourceId={resourceId}
+          subjectName={subjectName}
+          fill={fill}
+          lazy={lazy}
+        />
+      )}
+    </FullscreenTarget>
   );
 }
 
 function PdfViewer({ file, title, fill }: { file: ViewerFile; title: string; fill: boolean }) {
   return (
-    <div className={fill ? "flex h-full flex-col" : undefined}>
+    <div className={cn(fill && "flex h-full flex-col", "group-data-[fullscreen]/fs:flex group-data-[fullscreen]/fs:h-full group-data-[fullscreen]/fs:flex-col")}>
       {/* Small screens: most mobile browsers cannot render a PDF inline. */}
       <div className="rounded-md border border-line bg-surface-raised p-4 max-sm:m-4 sm:hidden">
         <div className="flex items-start gap-3">
@@ -91,18 +99,21 @@ function PdfViewer({ file, title, fill }: { file: ViewerFile; title: string; fil
         // unless it is lazy, so phones, which get the card above, would
         // download the whole file. In view on wider screens, it loads at once.
         loading="lazy"
-        className={
+        className={cn(
           fill
             ? "hidden min-h-0 w-full flex-1 bg-surface-raised sm:block"
-            : "hidden h-[75vh] w-full rounded-md border border-line bg-surface-raised sm:block"
-        }
+            : "hidden h-[75vh] w-full rounded-md border border-line bg-surface-raised sm:block",
+          // Full screen: the PDF takes all the space under the bar.
+          "group-data-[fullscreen]/fs:h-auto group-data-[fullscreen]/fs:min-h-0 group-data-[fullscreen]/fs:flex-1 group-data-[fullscreen]/fs:rounded-none group-data-[fullscreen]/fs:border-0",
+        )}
       />
       <p
-        className={
+        className={cn(
           fill
             ? "hidden shrink-0 border-t border-line px-4 py-2 text-xs text-ink-muted sm:block"
-            : "mt-2 hidden text-xs text-ink-muted sm:block"
-        }
+            : "mt-2 hidden text-xs text-ink-muted sm:block",
+          "group-data-[fullscreen]/fs:hidden",
+        )}
       >
         Can&apos;t see the PDF?{" "}
         <a
@@ -134,7 +145,13 @@ function ImagePages({
   lazy: boolean;
 }) {
   return (
-    <ol className={fill ? "space-y-4 p-4" : "space-y-4"}>
+    <ol
+      className={cn(
+        fill ? "space-y-4 p-4" : "space-y-4",
+        // Full screen: pages centred at a readable width.
+        "group-data-[fullscreen]/fs:mx-auto group-data-[fullscreen]/fs:max-w-4xl group-data-[fullscreen]/fs:p-4",
+      )}
+    >
       {files.map((file, index) => (
         <li key={file.id} className="overflow-hidden rounded-md border border-line bg-surface-raised">
           <div className="flex h-9 items-center justify-between gap-3 border-b border-line pr-1 pl-3">
