@@ -131,18 +131,3 @@ export function EmptyState({
     </div>
   );
 }
-
-export function TableSkeleton({ rows = 4, columns = 4 }: { rows?: number; columns?: number }) {
-  return (
-    <div aria-hidden>
-      <div className="h-9 border-b border-line bg-surface" />
-      {Array.from({ length: rows }, (_, row) => (
-        <div key={row} className="flex h-9 items-center gap-6 border-b border-line px-4 last:border-b-0">
-          {Array.from({ length: columns }, (_, column) => (
-            <span key={column} className={cn("skeleton h-2.5", column === 0 ? "w-40" : "w-14")} />
-          ))}
-        </div>
-      ))}
-    </div>
-  );
-}

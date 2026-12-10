@@ -2,11 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { ListSkeleton } from "@/components/ui/list-skeleton";
 import { PageTitle, SitePage } from "@/components/site/page";
 import { PlaceActivity } from "@/components/site/rail";
 import { ListToolbar } from "@/components/ui/list-toolbar";
 import { Pagination } from "@/components/ui/pagination";
+import { TableSkeleton, ToolbarSkeleton } from "@/components/ui/skeletons";
 import { DataTable, EmptyState, NumTd, NumTh, rowLinkClasses, Td, Th, Tr } from "@/components/ui/table";
 import { classesHref, classHref } from "@/lib/catalog/paths";
 import { getCatalogCounts, listClassPage, noCounts } from "@/lib/catalog/queries";
@@ -20,7 +20,23 @@ export default function ClassesPage({ searchParams }: PageProps<"/classes">) {
   return (
     <SitePage crumbs={[{ label: "School" }]} rail={<PlaceActivity where={null} />}>
       <PageTitle title="School classes" description={description} />
-      <Suspense fallback={<ListSkeleton rows={4} columns={4} />}>
+      <Suspense
+        fallback={
+          <>
+            <ToolbarSkeleton placeholder="Search classes" />
+            <TableSkeleton
+              columns={[
+                { label: "Class", bar: "w-16" },
+                { label: "Subjects", num: true, className: "w-24", bar: "w-4" },
+                { label: "Papers", num: true, className: "w-24", bar: "w-5" },
+                { label: "Notes", num: true, className: "w-24", bar: "w-4" },
+              ]}
+              rows={4}
+              minWidth={480}
+            />
+          </>
+        }
+      >
         <Classes searchParams={searchParams} />
       </Suspense>
     </SitePage>

@@ -4,10 +4,12 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { formatCompact } from "@/components/site/dashboard";
-import { PageTitle, SitePage, SitePageSkeleton, StatStrip } from "@/components/site/page";
+import { PageTitle, SitePage, StatStrip } from "@/components/site/page";
+import { activityRail, SitePageSkeleton } from "@/components/site/skeletons";
 import { PlaceActivity, RailLinks, RailSection } from "@/components/site/rail";
 import { Badge } from "@/components/ui/badge";
-import { DataTable, EmptyState, NumTd, NumTh, rowLinkClasses, TableSkeleton, Td, Th, Tr } from "@/components/ui/table";
+import { type ColumnSkeleton, TableSkeleton, ToolbarSkeleton } from "@/components/ui/skeletons";
+import { DataTable, EmptyState, NumTd, NumTh, rowLinkClasses, Td, Th, Tr } from "@/components/ui/table";
 import { ListToolbar } from "@/components/ui/list-toolbar";
 import { Pagination } from "@/components/ui/pagination";
 import { programHref, universitiesHref, universityHref } from "@/lib/catalog/paths";
@@ -34,8 +36,15 @@ export default function UniversityPage({ params, searchParams }: PageProps<"/u/[
   return (
     <Suspense
       fallback={
-        <SitePageSkeleton rail>
-          <TableSkeleton rows={3} columns={7} />
+        <SitePageSkeleton
+          crumbs={[{ label: "Universities", href: universitiesHref }, null]}
+          meta={2}
+          description
+          stats={["Programs", "Subjects", "Question papers", "Notes", "Views"]}
+          rail={[{ title: "Programs", kind: "links", rows: 3 }, ...activityRail]}
+        >
+          <ToolbarSkeleton placeholder="Search programs" filters={["Level", "System"]} />
+          <TableSkeleton columns={programColumns} rows={3} minWidth={760} />
         </SitePageSkeleton>
       }
     >
@@ -43,6 +52,16 @@ export default function UniversityPage({ params, searchParams }: PageProps<"/u/[
     </Suspense>
   );
 }
+
+const programColumns: ColumnSkeleton[] = [
+  { label: "Program", bar: "w-56" },
+  { label: "Level", className: "w-28", bar: "w-16" },
+  { label: "System", className: "w-32", bar: "w-20" },
+  { label: "Terms", num: true, className: "w-20", bar: "w-4" },
+  { label: "Subjects", num: true, className: "w-24", bar: "w-5" },
+  { label: "Papers", num: true, className: "w-24", bar: "w-5" },
+  { label: "Notes", num: true, className: "w-24", bar: "w-5" },
+];
 
 async function UniversityDetail({
   params,

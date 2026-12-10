@@ -4,7 +4,7 @@ import { CopyLinkButton } from "@/components/site/copy-link-button";
 import { DownloadButton } from "@/components/site/download-button";
 import { downloadName } from "@/components/site/download-name";
 import { FullscreenButton } from "@/components/site/fullscreen";
-import { PageBody, PageTitle, SitePage, SitePageSkeleton } from "@/components/site/page";
+import { PageBody, PageTitle, SitePage } from "@/components/site/page";
 import { placeOfSubject, RailSection, SubjectRail } from "@/components/site/rail";
 import { Badge } from "@/components/ui/badge";
 import { filesSummary, formatDate, plural, subjectCrumbs } from "@/components/site/resource-meta";
@@ -151,15 +151,5 @@ export function ResourceView({
         </div>
       </PageBody>
     </SitePage>
-  );
-}
-
-export function ResourceViewSkeleton() {
-  return (
-    <SitePageSkeleton rail>
-      <PageBody>
-        <span className="skeleton block h-[60vh] w-full" />
-      </PageBody>
-    </SitePageSkeleton>
   );
 }

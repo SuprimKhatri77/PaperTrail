@@ -3,7 +3,9 @@ import { Suspense } from "react";
 import { SearchButton } from "@/components/site/command-palette";
 import { ActiveMarker } from "@/components/ui/active-marker";
 import { HoverGlide } from "@/components/ui/hover-glide";
+import { Bone } from "@/components/ui/skeletons";
 import { listSchoolClasses, listSubjectCounts, listUniversities } from "@/lib/catalog/queries";
+import { cn } from "@/lib/utils";
 import { CatalogTree, CatalogTreeView, SidebarLinks, SidebarLinksView } from "./catalog-tree";
 
 /**
@@ -75,12 +77,27 @@ async function Catalog() {
   );
 }
 
+/** The tree while it loads: both groups, with rows as tall as the tree's links. */
 function TreeSkeleton() {
   return (
-    <div className="grid gap-2 px-2" aria-hidden>
-      <span className="skeleton mb-1 block h-3 w-20" />
-      {[0, 1, 2, 3].map((row) => (
-        <span key={row} className="skeleton block h-4" style={{ width: `${80 - row * 12}%` }} />
+    <div className="grid grid-cols-1 gap-5" aria-hidden>
+      {["universities", "school"].map((label) => (
+        <div key={label}>
+          <div className="flex h-7 items-center justify-between px-2">
+            <span className="font-mono text-[11px] text-ink-muted">{label}</span>
+            <span className="px-1 font-mono text-[11px] text-ink-muted">All</span>
+          </div>
+          <div className="grid grid-cols-1 gap-px">
+            {[0, 1, 2, 3].map((row) => (
+              <div key={row} className="flex h-8 items-center">
+                <span className="size-6 shrink-0" />
+                <span className="px-2">
+                  <Bone className={cn("h-2.5", row % 2 ? "w-24" : "w-32")} />
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
       ))}
     </div>
   );

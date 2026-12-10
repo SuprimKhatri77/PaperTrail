@@ -47,7 +47,7 @@ export function SitePage({
   );
 }
 
-function PageRail({ children }: { children: ReactNode }) {
+export function PageRail({ children }: { children: ReactNode }) {
   return (
     <aside aria-label="Related" className={railCell}>
       <div className="sticky top-14 max-h-[calc(100dvh-3.5rem)] overflow-y-auto">{children}</div>
@@ -55,12 +55,14 @@ function PageRail({ children }: { children: ReactNode }) {
   );
 }
 
-const chromeRow = "flex h-11 shrink-0 items-center border-b border-line";
+/** The top bar's row: breadcrumbs on the left, small controls on the right. */
+export const topBarClasses =
+  "sticky top-14 z-30 flex h-11 shrink-0 items-center gap-2 border-b border-line bg-paper/90 px-3 backdrop-blur-md lg:px-4";
 
 /** Breadcrumbs under the site navigation, sticking below it while the page scrolls. */
 export function TopBar({ crumbs, actions }: { crumbs?: Crumb[]; actions?: ReactNode }) {
   return (
-    <header className={cn(chromeRow, "sticky top-14 z-30 gap-2 bg-paper/90 px-3 backdrop-blur-md lg:px-4")}>
+    <header className={topBarClasses}>
       <SidebarToggle />
       <span aria-hidden className="h-4 w-px shrink-0 bg-line lg:hidden" />
       {crumbs && crumbs.length > 0 ? (
@@ -169,39 +171,5 @@ export function Panel({
       </div>
       {children}
     </section>
-  );
-}
-
-/** Loading state for a whole page: top bar and title band. Add table skeletons below. */
-export function SitePageSkeleton({ rail = false, children }: { rail?: boolean; children?: ReactNode }) {
-  return (
-    <>
-      <main className={mainCell} aria-busy>
-        <header className={cn(chromeRow, "sticky top-14 z-30 gap-2 bg-paper/90 px-3 backdrop-blur-md")}>
-          <SidebarToggle />
-          <span aria-hidden className="h-4 w-px bg-line lg:hidden" />
-          <span className="skeleton ml-1 block h-3 w-48 lg:ml-0" aria-hidden />
-        </header>
-        <div className="flex w-full flex-1 flex-col" aria-hidden>
-          <div className="lp-hatch border-b border-line px-4 py-6 sm:px-6">
-            <div className="border border-line bg-surface px-5 py-5 sm:px-6">
-              <span className="skeleton block h-4 w-24" />
-              <span className="skeleton mt-4 block h-7 w-72 max-w-full" />
-            </div>
-          </div>
-          {children}
-        </div>
-      </main>
-      {rail ? (
-        <PageRail>
-          <div className="grid gap-3 p-5" aria-hidden>
-            <span className="skeleton block h-3 w-24" />
-            {[0, 1, 2, 3, 4].map((row) => (
-              <span key={row} className="skeleton block h-3" style={{ width: `${90 - row * 10}%` }} />
-            ))}
-          </div>
-        </PageRail>
-      ) : null}
-    </>
   );
 }

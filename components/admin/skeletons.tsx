@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 import { AdminSection, barClasses, PageTitle, StatStrip } from "@/components/admin/page";
 import { SidebarToggle } from "@/components/shell/sidebar-toggle";
-import { DataTable, NumTd, NumTh, Td, Th } from "@/components/ui/table";
+import { Bone } from "@/components/ui/skeletons";
 import { cn } from "@/lib/utils";
 
 /*
@@ -18,10 +18,8 @@ import { cn } from "@/lib/utils";
  *   </PageSkeleton>
  */
 
-/** A grey bar for one piece of text that's loading. */
-export function Bone({ className }: { className?: string }) {
-  return <span aria-hidden className={cn("skeleton inline-block h-3 w-24 max-w-full align-middle", className)} />;
-}
+// Shared with the public site; re-exported so admin pages import from one place.
+export { Bone, ButtonSkeleton, type ColumnSkeleton, TableSkeleton, ToolbarSkeleton } from "@/components/ui/skeletons";
 
 type CrumbSkeleton = { label: string; href?: string } | null;
 
@@ -97,95 +95,6 @@ function TopBarSkeleton({ crumbs }: { crumbs: CrumbSkeleton[] }) {
         ))}
       </ol>
     </header>
-  );
-}
-
-/** A list's toolbar: the search box, its filters (by label) and the count. */
-export function ToolbarSkeleton({ placeholder, filters = [] }: { placeholder: string; filters?: string[] }) {
-  return (
-    <div aria-hidden className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-4 py-2.5">
-      <span className="flex h-8 w-full max-w-sm min-w-0 items-center gap-2 border-b border-line-strong font-mono text-xs text-ink-faint sm:w-72 sm:flex-none">
-        <span className="size-3.5 shrink-0" />
-        {placeholder}
-      </span>
-      {filters.map((label) => (
-        <span key={label} className="inline-flex h-8 items-center gap-1.5 border border-line-strong bg-paper pr-2 pl-2.5 text-xs">
-          <span className="font-mono text-[11px] text-ink-muted">{label}</span>
-          <Bone className="w-16" />
-        </span>
-      ))}
-      <Bone className="ml-auto h-2.5 w-20" />
-    </div>
-  );
-}
-
-export type ColumnSkeleton = {
-  label: string;
-  /** Right-aligned (numbers, dates). */
-  num?: boolean;
-  /** Width class of the bar in each row. */
-  bar?: string;
-  /** Extra classes on the header cell (e.g. a fixed width). */
-  className?: string;
-};
-
-/** Table rows that are loading, under the real column headings. */
-export function TableSkeleton({
-  columns,
-  rows = 8,
-  minWidth,
-  groupEvery,
-}: {
-  columns: ColumnSkeleton[];
-  rows?: number;
-  minWidth?: number;
-  /** A group heading row (e.g. "Semester 1") before every this many rows. */
-  groupEvery?: number;
-}) {
-  return (
-    <div aria-hidden>
-      <DataTable minWidth={minWidth}>
-        <thead>
-          <tr>
-            {columns.map((column) =>
-              column.num ? (
-                <NumTh key={column.label} className={column.className}>
-                  {column.label}
-                </NumTh>
-              ) : (
-                <Th key={column.label} className={column.className}>
-                  {column.label}
-                </Th>
-              ),
-            )}
-          </tr>
-        </thead>
-        <tbody>
-          {Array.from({ length: rows }, (_, row) => [
-            groupEvery && row % groupEvery === 0 ? (
-              <tr key={`group-${row}`}>
-                <td colSpan={columns.length} className="h-10 border-b border-line bg-sunken/50 px-4">
-                  <Bone className="h-2.5 w-20" />
-                </td>
-              </tr>
-            ) : null,
-            <tr key={row}>
-              {columns.map((column, index) =>
-                column.num ? (
-                  <NumTd key={column.label}>
-                    <Bone className={cn("h-2.5", column.bar ?? "w-8")} />
-                  </NumTd>
-                ) : (
-                  <Td key={column.label}>
-                    <Bone className={cn("h-2.5", column.bar ?? (index === 0 ? (row % 3 === 1 ? "w-28" : "w-40") : "w-24"))} />
-                  </Td>
-                ),
-              )}
-            </tr>,
-          ])}
-        </tbody>
-      </DataTable>
-    </div>
   );
 }
 
@@ -385,21 +294,6 @@ export function LinkSkeleton({ children = "View on the site" }: { children?: Rea
     <span aria-hidden className="inline-flex items-center gap-1.5 text-[13px] font-medium whitespace-nowrap text-ink-muted">
       <span className="underline decoration-ink/20 underline-offset-4">{children}</span>
       <span className="size-[13px]" />
-    </span>
-  );
-}
-
-/** A button whose target loads with the page (e.g. "Add program"): same size, not clickable yet. */
-export function ButtonSkeleton({ children, variant = "primary" }: { children: ReactNode; variant?: "primary" | "secondary" }) {
-  return (
-    <span
-      aria-hidden
-      className={cn(
-        "inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium site:rounded-none",
-        variant === "primary" ? "bg-primary/50 text-primary-ink" : "border border-line-strong text-ink-muted",
-      )}
-    >
-      {children}
     </span>
   );
 }
