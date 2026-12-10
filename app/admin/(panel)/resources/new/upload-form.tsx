@@ -4,7 +4,15 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { AsideSection, CheckRow, FormGroup, FormLayout, submitOnModEnter, useLiveValues } from "@/components/admin/form";
+import {
+  AsideSection,
+  CheckRow,
+  FormGroup,
+  FormLayout,
+  submitOnModEnter,
+  useLiveValues,
+  useResetAfterLeaving,
+} from "@/components/admin/form";
 import { FileDropzone } from "@/components/admin/resources/file-dropzone";
 import {
   resourceInitialValues,
@@ -35,6 +43,14 @@ function fileId(file: File) {
  * phones).
  */
 export function UploadForm({ initialSubjectId }: { initialSubjectId?: string }) {
+  // After an upload, the next visit gets a new, empty form (subject, fields,
+  // files and the finished save's lock all start over).
+  const [round, setRound] = useState(0);
+  const resetAfterLeaving = useResetAfterLeaving(() => setRound((value) => value + 1));
+  return <Upload key={round} initialSubjectId={initialSubjectId} onSaved={resetAfterLeaving} />;
+}
+
+function Upload({ initialSubjectId, onSaved }: { initialSubjectId?: string; onSaved: () => void }) {
   const router = useRouter();
   // undefined: untouched, so a subject preselected by the link (?subject=) counts.
   const [picked, setPicked] = useState<PickerSubject | null | undefined>(undefined);
@@ -62,6 +78,7 @@ export function UploadForm({ initialSubjectId }: { initialSubjectId?: string }) 
   const submitting = useRef(false);
   const create = useActionMutation(createResource, {
     onSuccess: ({ id }) => {
+      onSaved();
       toast.success(publish ? "Published" : "Saved as draft");
       router.push(`/admin/resources/${id}`);
     },
