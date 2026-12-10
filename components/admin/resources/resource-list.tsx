@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { ListEmpty, shortDate } from "@/components/admin/list";
 import { StatusBadge } from "@/components/admin/resources/status-badge";
+import type { ColumnSkeleton } from "@/components/admin/skeletons";
 import { ButtonLink } from "@/components/ui/button";
 import type { ListFilter } from "@/components/ui/list-toolbar";
 import { DataTable, NumTd, NumTh, rowLinkClasses, Td, Th, Tr } from "@/components/ui/table";
@@ -40,6 +41,19 @@ export function readResourceListParams(params: SearchParams) {
     kind: oneOf(["question_paper", "note", "syllabus"] as const, param(params, "kind")),
     page: pageParam(params),
   };
+}
+
+/** The table's columns, for its loading state (TableSkeleton). */
+export function resourceListColumns(showPlace = true): ColumnSkeleton[] {
+  return [
+    { label: "Title", bar: "w-36" },
+    ...(showPlace ? [{ label: "Where", bar: "w-44" }] : []),
+    { label: "Type", bar: "w-20" },
+    { label: "Status", bar: "w-16" },
+    { label: "Views", num: true },
+    { label: "Files", num: true, bar: "w-4" },
+    { label: "Changed", num: true, bar: "w-20" },
+  ];
 }
 
 /** One page of papers and notes as a table (the papers list and a subject's uploads). */
