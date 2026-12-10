@@ -69,6 +69,16 @@ test("an admin uploads a paper and a visitor views and downloads it", async ({ p
   const resourceId = page.url().split("/").pop()!;
   await expect(page.getByRole("heading", { name: title })).toBeVisible();
 
+  // A new question paper goes above the papers already there (other specs
+  // upload to this subject at the same time, so only older ones count).
+  const [placed] = await sql<{ first: boolean }[]>`
+    select r.position <= all (
+      select position from resources
+      where subject_id = r.subject_id and kind = r.kind and created_at < r.created_at
+    ) as first
+    from resources r where r.id = ${resourceId}`;
+  expect(placed.first).toBe(true);
+
   // The public page, as a visitor would see it.
   const publicHref = await page.getByRole("link", { name: "View on the site" }).getAttribute("href");
   expect(publicHref).toMatch(/^\/u\/pokhara-university\/bca\/semester-1\/microprocessor\//);
