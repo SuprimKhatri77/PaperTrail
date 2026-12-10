@@ -13,6 +13,7 @@ import {
   subjects,
   universities,
 } from "@/lib/db/schema";
+import { resourceOrder } from "@/lib/catalog/resource-order";
 import { matchesSearch } from "@/lib/db/text-search";
 import { PAGE_SIZE, pageOffset } from "@/lib/list-params";
 
@@ -120,3 +121,27 @@ export async function getResourceForAdmin(id: string) {
   ]);
   return resource && context ? { ...resource, context } : null;
 }
+
+/** A subject's papers, notes and syllabi in their order on the site, drafts included (for dragging). */
+export async function listResourceOrder(subjectId: string) {
+  const rows = await db
+    .select({
+      id: resources.id,
+      title: resources.title,
+      kind: resources.kind,
+      status: resources.status,
+      year: resources.year,
+      examLabel: resources.examLabel,
+      unitNumber: resources.unitNumber,
+    })
+    .from(resources)
+    .where(eq(resources.subjectId, subjectId))
+    .orderBy(...resourceOrder);
+  return {
+    question_paper: rows.filter((row) => row.kind === "question_paper"),
+    note: rows.filter((row) => row.kind === "note"),
+    syllabus: rows.filter((row) => row.kind === "syllabus"),
+  } satisfies Record<ResourceKind, typeof rows>;
+}
+
+export type ResourceOrderRow = Awaited<ReturnType<typeof listResourceOrder>>["note"][number];

@@ -13,6 +13,7 @@ import {
   PageTitle,
 } from "@/components/admin/page";
 import { readResourceListParams, ResourceList, resourceFilters } from "@/components/admin/resources/resource-list";
+import { ResourceOrder } from "@/components/admin/resources/resource-order";
 import { ArrowLink } from "@/components/ui/arrow-link";
 import { Badge } from "@/components/ui/badge";
 import type { Crumb } from "@/components/ui/breadcrumbs";
@@ -20,7 +21,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { ListToolbar } from "@/components/ui/list-toolbar";
 import { Pagination } from "@/components/ui/pagination";
 import { getSubjectForAdmin } from "@/lib/admin/queries";
-import { listResourcesForAdmin } from "@/lib/admin/resource-queries";
+import { listResourceOrder, listResourcesForAdmin } from "@/lib/admin/resource-queries";
 import { requireAdmin } from "@/lib/auth/session";
 import { subjectHref } from "@/lib/catalog/paths";
 import { termLabel, termSlug } from "@/lib/catalog/terms";
@@ -49,10 +50,12 @@ async function SubjectDetail({
   const [{ id }, query] = await Promise.all([params, searchParams]);
   if (!isUuid(id)) notFound();
   const filters = readResourceListParams(query);
-  const [subject, uploads] = await Promise.all([
+  const [subject, uploads, order] = await Promise.all([
     getSubjectForAdmin(id),
     listResourcesForAdmin({ ...filters, subjectId: id }),
+    listResourceOrder(id),
   ]);
+  const ordered = order.question_paper.length + order.note.length + order.syllabus.length;
   if (!subject) notFound();
 
   const { parent } = subject;
@@ -155,6 +158,16 @@ async function SubjectDetail({
         />
         <Pagination pathname={pathname} params={query} page={filters.page} total={uploads.total} className="border-b-0" />
       </AdminSection>
+
+      {ordered ? (
+        <AdminSection
+          id="order"
+          title="Order on the site"
+          description="What shows first on the subject's page, for papers, notes and syllabi separately. Drafts take their place once published."
+        >
+          <ResourceOrder subjectId={subject.id} rows={order} />
+        </AdminSection>
+      ) : null}
 
       <AdminSection id="details" title="Details" description="Edit and save. The preview beside the fields updates as you type.">
         <SubjectForm parent={formParent} subject={subject} />
