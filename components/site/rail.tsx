@@ -8,7 +8,7 @@ import { HoverGlide } from "@/components/ui/hover-glide";
 import { formatCompact } from "@/components/site/dashboard";
 import { type ExploreFilters, type ExploreWhere, exploreHref } from "@/lib/catalog/explore";
 import { resourceHref, subjectHref, subjectPathOf, termHref } from "@/lib/catalog/paths";
-import { getProgram, getSchoolClass, listResourcePage, type SubjectPath } from "@/lib/catalog/queries";
+import { getProgram, getSchoolClass, listPlaceActivity, type SubjectPath } from "@/lib/catalog/queries";
 import { parseTermSlug, termLabel, termNumbers } from "@/lib/catalog/terms";
 import type { TermSystem } from "@/lib/db/schema";
 import { cn } from "@/lib/utils";
@@ -98,13 +98,14 @@ export async function PlaceActivity({
   place?: string;
   exclude?: string;
 }) {
+  // One extra row each, in case the excluded paper is among them.
   const [popular, recent] = await Promise.all([
-    listResourcePage(filtersFor(where, "views")),
-    listResourcePage(filtersFor(where, "added")),
+    listPlaceActivity(where, "views", 6),
+    listPlaceActivity(where, "added", 5),
   ]);
   const keep = (row: { id: string }) => row.id !== exclude;
-  const topRows = popular.rows.filter(keep).slice(0, 5);
-  const newRows = recent.rows.filter(keep).slice(0, 4);
+  const topRows = popular.filter(keep).slice(0, 5);
+  const newRows = recent.filter(keep).slice(0, 4);
   const suffix = place ? ` in ${place}` : "";
   if (topRows.length === 0 && newRows.length === 0) return null;
 
@@ -191,58 +192,66 @@ export function termLinks(
 
 /**
  * The rail of a subject or paper page: the other subjects of the same term
- * (or class), then what is popular and new in the program or class.
+ * (or class), then what is popular and new in the program or class. The two
+ * load side by side; `place` ("BCA", "Class 10") labels the second.
  */
-export async function SubjectRail({ path, exclude }: { path: SubjectPath; exclude?: string }) {
+export function SubjectRail({ path, place, exclude }: { path: SubjectPath; place: string; exclude?: string }) {
+  const where: ExploreWhere =
+    path.kind === "class"
+      ? { kind: "class", schoolClass: path.schoolClass }
+      : { kind: "program", university: path.university, program: path.program };
+  return (
+    <>
+      <SubjectLinks path={path} />
+      <PlaceActivity where={where} place={place} exclude={exclude} />
+    </>
+  );
+}
+
+/** The other subjects of the same term (or class), the current one marked. */
+async function SubjectLinks({ path }: { path: SubjectPath }) {
   if (path.kind === "class") {
     const schoolClass = await getSchoolClass(path.schoolClass);
     if (!schoolClass) return null;
     return (
-      <>
-        <RailSection title={`${schoolClass.name} subjects`}>
-          <RailLinks
-            links={schoolClass.subjects.map((subject) => ({
-              href: subjectHref({ kind: "class", schoolClass: schoolClass.slug, subject: subject.slug }),
-              label: subject.name,
-              meta: subject.paperCount + subject.noteCount,
-              current: subject.slug === path.subject,
-            }))}
-          />
-        </RailSection>
-        <PlaceActivity
-          where={{ kind: "class", schoolClass: schoolClass.slug }}
-          place={schoolClass.name}
-          exclude={exclude}
+      <RailSection title={`${schoolClass.name} subjects`}>
+        <RailLinks
+          links={schoolClass.subjects.map((subject) => ({
+            href: subjectHref({ kind: "class", schoolClass: schoolClass.slug, subject: subject.slug }),
+            label: subject.name,
+            meta: subject.paperCount + subject.noteCount,
+            current: subject.slug === path.subject,
+          }))}
         />
-      </>
+      </RailSection>
     );
   }
 
   const program = await getProgram(path.university, path.program);
   if (!program) return null;
   const term = parseTermSlug(program.termSystem, program.termCount, path.term);
-  const label = program.shortName ?? program.name;
+  if (term === null) return null;
   return (
-    <>
-      {term !== null ? (
-        <RailSection title={`${termLabel(program.termSystem, term)} subjects`}>
-          <RailLinks
-            links={program.subjects
-              .filter((subject) => subject.term === term)
-              .map((subject) => ({
-                href: subjectHref({ ...path, subject: subject.slug }),
-                label: subject.name,
-                meta: subject.paperCount + subject.noteCount,
-                current: subject.slug === path.subject,
-              }))}
-          />
-        </RailSection>
-      ) : null}
-      <PlaceActivity
-        where={{ kind: "program", university: path.university, program: path.program }}
-        place={label}
-        exclude={exclude}
+    <RailSection title={`${termLabel(program.termSystem, term)} subjects`}>
+      <RailLinks
+        links={program.subjects
+          .filter((subject) => subject.term === term)
+          .map((subject) => ({
+            href: subjectHref({ ...path, subject: subject.slug }),
+            label: subject.name,
+            meta: subject.paperCount + subject.noteCount,
+            current: subject.slug === path.subject,
+          }))}
       />
-    </>
+    </RailSection>
   );
+}
+
+/** How a subject's program or class is named in the rail: "BCA", "Class 10". */
+export function placeOfSubject(subject: {
+  program?: { name: string; shortName: string | null } | null;
+  schoolClass?: { name: string } | null;
+}) {
+  if (subject.program) return subject.program.shortName ?? subject.program.name;
+  return subject.schoolClass?.name ?? "";
 }

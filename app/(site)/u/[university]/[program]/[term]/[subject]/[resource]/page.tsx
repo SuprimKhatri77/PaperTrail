@@ -4,7 +4,7 @@ import { Suspense } from "react";
 
 import { subjectContextLabel } from "@/components/site/resource-meta";
 import { ResourceView, ResourceViewSkeleton } from "@/components/site/resource-view";
-import { getResource, type SubjectPath } from "@/lib/catalog/queries";
+import { getResource, getSubject, type SubjectPath } from "@/lib/catalog/queries";
 import { resourceKindLabel } from "@/lib/catalog/resources";
 
 type Props = PageProps<"/u/[university]/[program]/[term]/[subject]/[resource]">;
@@ -36,7 +36,8 @@ export default function ResourcePage({ params }: Props) {
 
 async function ResourceContent({ params }: { params: Props["params"] }) {
   const { path, slug } = await pathOf(params);
-  const resource = await getResource(path, slug);
+  // Side by side: the subject's listing (for the rail) needs only the path.
+  const [resource, siblings] = await Promise.all([getResource(path, slug), getSubject(path)]);
   if (!resource) notFound();
-  return <ResourceView resource={resource} path={path} />;
+  return <ResourceView resource={resource} siblings={siblings} path={path} />;
 }
