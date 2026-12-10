@@ -53,10 +53,13 @@ export default function SubjectPage({ params, searchParams }: PageProps<"/admin/
           <AdminSection
             {...uploadsSection}
             actions={
-              <ButtonSkeleton>
-                <Plus size={14} aria-hidden />
-                Upload
-              </ButtonSkeleton>
+              <>
+                <ButtonSkeleton variant="secondary">Bulk upload</ButtonSkeleton>
+                <ButtonSkeleton>
+                  <Plus size={14} aria-hidden />
+                  Upload
+                </ButtonSkeleton>
+              </>
             }
           >
             <ToolbarSkeleton placeholder={uploadsSearch} filters={["Status", "Type"]} />
@@ -145,10 +148,15 @@ async function SubjectDetail({
   }
 
   const upload = (
-    <ButtonLink href={`/admin/resources/new?subject=${subject.id}` as Route} size="sm" shortcut="U">
-      <Plus size={14} aria-hidden />
-      Upload
-    </ButtonLink>
+    <>
+      <ButtonLink href={`/admin/resources/bulk?subject=${subject.id}` as Route} size="sm" variant="secondary">
+        Bulk upload
+      </ButtonLink>
+      <ButtonLink href={`/admin/resources/new?subject=${subject.id}` as Route} size="sm" shortcut="U">
+        <Plus size={14} aria-hidden />
+        Upload
+      </ButtonLink>
+    </>
   );
 
   return (
