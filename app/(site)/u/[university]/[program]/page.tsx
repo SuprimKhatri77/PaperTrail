@@ -3,6 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
+import { TreeSubjectsSeed } from "@/components/shell/catalog-tree";
+import { programBranches } from "@/components/shell/tree-seed";
 import { formatCompact } from "@/components/site/dashboard";
 import { PageTitle, SitePage, SitePageSkeleton, StatStrip } from "@/components/site/page";
 import { PlaceActivity, RailLinks, RailSection, termLinks } from "@/components/site/rail";
@@ -95,6 +97,7 @@ async function ProgramDetail({
         </>
       }
     >
+      <TreeSubjectsSeed branches={programBranches(program)} />
       <PageTitle
         title={program.name}
         description={program.description}

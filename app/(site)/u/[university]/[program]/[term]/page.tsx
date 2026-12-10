@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
+import { TreeSubjectsSeed } from "@/components/shell/catalog-tree";
+import { programBranches } from "@/components/shell/tree-seed";
 import { PageTitle, SitePage, SitePageSkeleton } from "@/components/site/page";
 import { PlaceActivity, RailLinks, RailSection, termLinks } from "@/components/site/rail";
 import { SubjectTable, SubjectTableSkeleton } from "@/components/site/subject-list";
@@ -104,6 +106,7 @@ async function TermDetail({
         </span>
       }
     >
+      <TreeSubjectsSeed branches={programBranches(program, term)} />
       <PageTitle
         title={termLabel(termSystem, term)}
         description={program.name}

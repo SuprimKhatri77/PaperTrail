@@ -1,11 +1,11 @@
 "use client";
 
 import { CaretRight, Files, House, MagnifyingGlass } from "@phosphor-icons/react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Route } from "next";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 import {
   classesHref,
@@ -20,7 +20,9 @@ import type { TermSystem } from "@/lib/db/schema";
 import { termLabel, termSlug } from "@/lib/catalog/terms";
 import { cn } from "@/lib/utils";
 
-type TreeSubject = { slug: string; name: string };
+export type TreeSubject = { slug: string; name: string };
+/** A branch whose subjects load when it opens: one term of a program, or a class. */
+export type TreePlace = { programId: string; term: number } | { classId: string };
 export type TreeUniversity = {
   slug: string;
   name: string;
@@ -38,29 +40,65 @@ export type TreeUniversity = {
 };
 export type TreeClass = { id: string; slug: string; name: string; subjectCount: number };
 
-async function fetchSubjects(query: string): Promise<TreeSubject[]> {
-  const response = await fetch(`/api/catalog/subjects?${query}`);
+/** A branch's subjects in React Query: ["tree-subjects", "program=<id>&term=3"] or [..., "class=<id>"]. */
+function treeSubjectsKey(place: TreePlace) {
+  return ["tree-subjects", "classId" in place ? `class=${place.classId}` : `program=${place.programId}&term=${place.term}`];
+}
+
+async function fetchSubjects(place: TreePlace): Promise<TreeSubject[]> {
+  const response = await fetch(`/api/catalog/subjects?${treeSubjectsKey(place)[1]}`);
   if (!response.ok) throw new Error("Could not load subjects");
   return (await response.json()).subjects;
 }
 
 /**
+ * Hands the tree subjects a page already has (a program's terms, a class),
+ * so opening that branch in the sidebar needs no request. Renders nothing.
+ * Lists must be in the API's order: by name.
+ */
+export function TreeSubjectsSeed({ branches }: { branches: { place: TreePlace; subjects: TreeSubject[] }[] }) {
+  const queryClient = useQueryClient();
+  const signature = JSON.stringify(branches);
+  // Branches no open branch is watching yet go in while rendering, so a
+  // branch that mounts in this same render finds them (HydrationBoundary does
+  // the same). Writing to a query a mounted branch watches would update it
+  // mid-render, so those wait for the effect.
+  const later = useMemo(() => {
+    const cache = queryClient.getQueryCache();
+    const rest: typeof branches = [];
+    for (const branch of branches) {
+      const queryKey = treeSubjectsKey(branch.place);
+      if (cache.find({ queryKey, exact: true })?.getObserversCount()) rest.push(branch);
+      else queryClient.setQueryData(queryKey, branch.subjects);
+    }
+    return rest;
+    // `signature` stands in for `branches`, a new array on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [queryClient, signature]);
+  useEffect(() => {
+    for (const branch of later) queryClient.setQueryData(treeSubjectsKey(branch.place), branch.subjects);
+  }, [queryClient, later]);
+  return null;
+}
+
+/**
  * A branch's subjects, fetched when it opens (one request per branch,
- * cached by React Query and by the server). Placeholder rows hold the space
+ * cached by React Query and by the server) unless the page already handed
+ * them over (TreeSubjectsSeed). Placeholder rows hold the space
  * while they load, so the tree doesn't jump.
  */
 function BranchSubjects({
-  query,
+  place,
   expected,
   hrefOf,
   within,
 }: {
-  query: string;
+  place: TreePlace;
   expected: number;
   hrefOf: (subject: string) => string;
   within: (href: string) => boolean;
 }) {
-  const subjects = useQuery({ queryKey: ["tree-subjects", query], queryFn: () => fetchSubjects(query), staleTime: 5 * 60_000 });
+  const subjects = useQuery({ queryKey: treeSubjectsKey(place), queryFn: () => fetchSubjects(place), staleTime: 5 * 60_000 });
   if (subjects.isError) {
     return (
       <li className="flex h-8 items-center px-2 text-[12px] text-ink-muted">
@@ -200,7 +238,7 @@ export function CatalogTreeView({
                             onToggle={() => toggle(termKey, termAuto)}
                           >
                             <BranchSubjects
-                              query={`program=${program.id}&term=${term}`}
+                              place={{ programId: program.id, term }}
                               expected={expected}
                               within={within}
                               hrefOf={(subject) =>
@@ -243,7 +281,7 @@ export function CatalogTreeView({
                 onToggle={() => toggle(key, auto)}
               >
                 <BranchSubjects
-                  query={`class=${schoolClass.id}`}
+                  place={{ classId: schoolClass.id }}
                   expected={schoolClass.subjectCount}
                   within={within}
                   hrefOf={(subject) => subjectHref({ kind: "class", schoolClass: schoolClass.slug, subject })}

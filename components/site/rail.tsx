@@ -4,6 +4,8 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { Mono } from "@/components/landing/frame";
+import { TreeSubjectsSeed } from "@/components/shell/catalog-tree";
+import { classBranches, programBranches } from "@/components/shell/tree-seed";
 import { HoverGlide } from "@/components/ui/hover-glide";
 import { formatCompact } from "@/components/site/dashboard";
 import { type ExploreFilters, type ExploreWhere, exploreHref } from "@/lib/catalog/explore";
@@ -215,6 +217,7 @@ async function SubjectLinks({ path }: { path: SubjectPath }) {
     if (!schoolClass) return null;
     return (
       <RailSection title={`${schoolClass.name} subjects`}>
+        <TreeSubjectsSeed branches={classBranches(schoolClass)} />
         <RailLinks
           links={schoolClass.subjects.map((subject) => ({
             href: subjectHref({ kind: "class", schoolClass: schoolClass.slug, subject: subject.slug }),
@@ -233,6 +236,7 @@ async function SubjectLinks({ path }: { path: SubjectPath }) {
   if (term === null) return null;
   return (
     <RailSection title={`${termLabel(program.termSystem, term)} subjects`}>
+      <TreeSubjectsSeed branches={programBranches(program, term)} />
       <RailLinks
         links={program.subjects
           .filter((subject) => subject.term === term)
