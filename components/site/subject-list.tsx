@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { ListToolbar } from "@/components/ui/list-toolbar";
-import { DataTable, EmptyState, GroupRow, NumTd, NumTh, rowLinkClasses, TableSkeleton, Td, Th, Tr } from "@/components/ui/table";
+import { DataTable, EmptyState, GroupRow, NumTd, NumTh, rowLinkClasses, Td, Th, Tr } from "@/components/ui/table";
 import { matchesWords, param, type SearchParams } from "@/lib/list-params";
 
 export type SubjectListItem = {
@@ -178,8 +178,4 @@ export function GroupedSubjectTable({
       )}
     </>
   );
-}
-
-export function SubjectTableSkeleton({ rows = 5, columns = 4 }: { rows?: number; columns?: number }) {
-  return <TableSkeleton rows={rows} columns={columns} />;
 }

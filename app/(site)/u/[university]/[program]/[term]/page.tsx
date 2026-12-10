@@ -4,10 +4,12 @@ import { Suspense } from "react";
 
 import { TreeSubjectsSeed } from "@/components/shell/catalog-tree";
 import { programBranches } from "@/components/shell/tree-seed";
-import { PageTitle, SitePage, SitePageSkeleton } from "@/components/site/page";
+import { PageTitle, SitePage } from "@/components/site/page";
+import { activityRail, SitePageSkeleton, SubjectTableSkeleton } from "@/components/site/skeletons";
 import { PlaceActivity, RailLinks, RailSection, termLinks } from "@/components/site/rail";
-import { SubjectTable, SubjectTableSkeleton } from "@/components/site/subject-list";
+import { SubjectTable } from "@/components/site/subject-list";
 import { Badge } from "@/components/ui/badge";
+import { Bone } from "@/components/ui/skeletons";
 import { ArrowLink } from "@/components/ui/arrow-link";
 import { EmptyState } from "@/components/ui/table";
 import {
@@ -40,8 +42,14 @@ export default function TermPage({ params, searchParams }: PageProps<"/u/[univer
   return (
     <Suspense
       fallback={
-        <SitePageSkeleton rail>
-          <SubjectTableSkeleton />
+        <SitePageSkeleton
+          crumbs={[{ label: "Universities", href: universitiesHref }, null, null, null]}
+          actions={<Bone className="mr-1 h-2.5 w-24" />}
+          meta={1}
+          description
+          rail={[{ title: "Semesters", kind: "links", rows: 8 }, ...activityRail]}
+        >
+          <SubjectTableSkeleton rows={4} />
         </SitePageSkeleton>
       }
     >

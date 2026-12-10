@@ -5,9 +5,10 @@ import { Suspense } from "react";
 import { TreeSubjectsSeed } from "@/components/shell/catalog-tree";
 import { classBranches } from "@/components/shell/tree-seed";
 import { formatCompact } from "@/components/site/dashboard";
-import { PageTitle, SitePage, SitePageSkeleton, StatStrip } from "@/components/site/page";
+import { PageTitle, SitePage, StatStrip } from "@/components/site/page";
+import { activityRail, SitePageSkeleton, SubjectTableSkeleton } from "@/components/site/skeletons";
 import { PlaceActivity } from "@/components/site/rail";
-import { SubjectTable, SubjectTableSkeleton } from "@/components/site/subject-list";
+import { SubjectTable } from "@/components/site/subject-list";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/table";
 import { classesHref, subjectHref } from "@/lib/catalog/paths";
@@ -30,8 +31,13 @@ export default function ClassPage({ params, searchParams }: PageProps<"/class/[c
   return (
     <Suspense
       fallback={
-        <SitePageSkeleton rail>
-          <SubjectTableSkeleton />
+        <SitePageSkeleton
+          crumbs={[{ label: "School", href: classesHref }, null]}
+          meta={1}
+          stats={["Subjects", "Question papers", "Notes", "Views"]}
+          rail={activityRail}
+        >
+          <SubjectTableSkeleton rows={6} />
         </SitePageSkeleton>
       }
     >

@@ -6,9 +6,10 @@ import { Suspense } from "react";
 import { TreeSubjectsSeed } from "@/components/shell/catalog-tree";
 import { programBranches } from "@/components/shell/tree-seed";
 import { formatCompact } from "@/components/site/dashboard";
-import { PageTitle, SitePage, SitePageSkeleton, StatStrip } from "@/components/site/page";
+import { PageTitle, SitePage, StatStrip } from "@/components/site/page";
 import { PlaceActivity, RailLinks, RailSection, termLinks } from "@/components/site/rail";
-import { GroupedSubjectTable, SubjectTableSkeleton } from "@/components/site/subject-list";
+import { activityRail, SitePageSkeleton, SubjectTableSkeleton } from "@/components/site/skeletons";
+import { GroupedSubjectTable } from "@/components/site/subject-list";
 import { Badge } from "@/components/ui/badge";
 import { subjectHref, termHref, universitiesHref, universityHref } from "@/lib/catalog/paths";
 import { getCatalogCounts, getProgram, noCounts } from "@/lib/catalog/queries";
@@ -38,8 +39,14 @@ export default function ProgramPage({ params, searchParams }: PageProps<"/u/[uni
   return (
     <Suspense
       fallback={
-        <SitePageSkeleton rail>
-          <SubjectTableSkeleton rows={6} columns={3} />
+        <SitePageSkeleton
+          crumbs={[{ label: "Universities", href: universitiesHref }, null, null]}
+          longTitle
+          meta={3}
+          stats={["Subjects", "Question papers", "Notes", "Views", "Semesters covered"]}
+          rail={[{ title: "Semesters", kind: "links", rows: 8 }, ...activityRail]}
+        >
+          <SubjectTableSkeleton rows={6} group="Semester" />
         </SitePageSkeleton>
       }
     >

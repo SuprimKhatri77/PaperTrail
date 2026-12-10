@@ -5,7 +5,8 @@ import { Suspense } from "react";
 
 import { PageBody, PageTitle, Panel, SitePage } from "@/components/site/page";
 import { Badge } from "@/components/ui/badge";
-import { DataTable, EmptyState, NumTd, NumTh, rowLinkClasses, TableSkeleton, Td, Th, Tr } from "@/components/ui/table";
+import { Bone, TableSkeleton, ToolbarSkeleton } from "@/components/ui/skeletons";
+import { DataTable, EmptyState, NumTd, NumTh, rowLinkClasses, Td, Th, Tr } from "@/components/ui/table";
 import { SearchBox } from "@/components/site/search-box";
 import { resourceKindLabel } from "@/lib/catalog/resources";
 import { searchCatalog } from "@/lib/catalog/search";
@@ -30,11 +31,25 @@ export async function generateMetadata({ searchParams }: PageProps<"/search">): 
 export default function SearchPage({ searchParams }: PageProps<"/search">) {
   return (
     <SitePage crumbs={[{ label: "Search" }]}>
+      <PageTitle title="Search" description="Find a subject, past paper or note by name, course code or year." />
       <Suspense
         fallback={
           <>
-            <PageTitle title="Search" />
-            <TableSkeleton rows={4} columns={3} />
+            <ToolbarSkeleton placeholder="Subject, course code or year" count={false} />
+            <PageBody>
+              <Panel title="Subjects" description={<Bone className="h-2.5 w-16" />}>
+                <TableSkeleton
+                  columns={[
+                    { label: "Subject", bar: "w-32" },
+                    { label: "Context", className: "hidden md:table-cell", cellClassName: "hidden md:table-cell", bar: "w-36" },
+                    { label: "Papers", num: true, className: "w-20", bar: "w-5" },
+                    { label: "Notes", num: true, className: "w-20", bar: "w-5" },
+                  ]}
+                  rows={4}
+                  minWidth={560}
+                />
+              </Panel>
+            </PageBody>
           </>
         }
       >
@@ -53,11 +68,6 @@ async function SearchContent({ searchParams }: { searchParams: PageProps<"/searc
 
   return (
     <>
-      <PageTitle
-        title="Search"
-        description="Find a subject, past paper or note by name, course code or year."
-      />
-
       <SearchBox q={q} />
 
       {hits && total > 0 ? (

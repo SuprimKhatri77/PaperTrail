@@ -2,11 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { ListSkeleton } from "@/components/ui/list-skeleton";
 import { PageTitle, SitePage } from "@/components/site/page";
 import { PlaceActivity } from "@/components/site/rail";
 import { Badge } from "@/components/ui/badge";
 import { ListToolbar } from "@/components/ui/list-toolbar";
+import { type ColumnSkeleton, TableSkeleton, ToolbarSkeleton } from "@/components/ui/skeletons";
 import { Pagination } from "@/components/ui/pagination";
 import { DataTable, EmptyState, NumTd, NumTh, rowLinkClasses, Td, Th, Tr } from "@/components/ui/table";
 import { programHref, universitiesHref, universityHref } from "@/lib/catalog/paths";
@@ -21,12 +21,28 @@ export default function UniversitiesPage({ searchParams }: PageProps<"/universit
   return (
     <SitePage crumbs={[{ label: "Universities" }]} rail={<PlaceActivity where={null} />}>
       <PageTitle title="Universities" description={description} />
-      <Suspense fallback={<ListSkeleton rows={4} columns={6} />}>
+      <Suspense
+        fallback={
+          <>
+            <ToolbarSkeleton placeholder="Search by university or program" filters={["Program"]} />
+            <TableSkeleton columns={columns} rows={4} minWidth={720} />
+          </>
+        }
+      >
         <Universities searchParams={searchParams} />
       </Suspense>
     </SitePage>
   );
 }
+
+const columns: ColumnSkeleton[] = [
+  { label: "University", bar: "w-44" },
+  { label: "Location", className: "hidden md:table-cell", cellClassName: "hidden md:table-cell", bar: "w-28" },
+  { label: "Programs", bar: "w-28" },
+  { label: "Subjects", num: true, className: "w-24", bar: "w-5" },
+  { label: "Papers", num: true, className: "w-24", bar: "w-6" },
+  { label: "Notes", num: true, className: "w-24", bar: "w-6" },
+];
 
 /** One page of universities, searched and filtered on the server from the URL. */
 async function Universities({ searchParams }: { searchParams: Promise<SearchParams> }) {

@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { subjectContextLabel } from "@/components/site/resource-meta";
-import { ResourceView, ResourceViewSkeleton } from "@/components/site/resource-view";
+import { ResourceView } from "@/components/site/resource-view";
+import { ResourceViewSkeleton } from "@/components/site/skeletons";
 import { getResource, getSubject, type SubjectPath } from "@/lib/catalog/queries";
 import { resourceKindLabel } from "@/lib/catalog/resources";
 
@@ -28,7 +29,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default function ResourcePage({ params }: Props) {
   return (
-    <Suspense fallback={<ResourceViewSkeleton />}>
+    <Suspense fallback={<ResourceViewSkeleton kind="program" />}>
       <ResourceContent params={params} />
     </Suspense>
   );
