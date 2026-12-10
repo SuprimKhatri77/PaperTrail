@@ -1,8 +1,12 @@
 "use client";
 
 import { MagnifyingGlass } from "@phosphor-icons/react";
+import { useQueryClient } from "@tanstack/react-query";
 import dynamic from "next/dynamic";
+import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+
+import { adminQueryKey, fetchIsAdmin } from "@/components/site/admin-access";
 
 import { Kbd } from "@/components/ui/kbd";
 import { cn } from "@/lib/utils";
@@ -24,36 +28,52 @@ function isTypingTarget(target: EventTarget | null) {
 
 const PaletteContext = createContext<(() => void) | null>(null);
 
+/** How long after G the A of "G then A" (go to the admin) still counts. */
+const SEQUENCE_MS = 1000;
+
 /**
  * Mounts the command palette once for the app and registers the global
- * shortcuts (Cmd/Ctrl+K and "/"). Search buttons inside open it.
+ * shortcuts: Cmd/Ctrl+K and "/" open it, and G then A goes to the admin
+ * (only when signed in as an admin; for anyone else it does nothing).
+ * Search buttons inside open it.
  */
 export function PaletteProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const openPalette = useCallback(() => setOpen(true), []);
+  const router = useRouter();
+  const queryClient = useQueryClient();
 
   useEffect(() => {
+    let pressedG = 0;
     function onKeyDown(event: KeyboardEvent) {
+      const plain = !event.metaKey && !event.ctrlKey && !event.altKey && !event.defaultPrevented && !isTypingTarget(event.target);
+      if (plain && event.key.toLowerCase() === "g" && !event.shiftKey) {
+        pressedG = event.timeStamp;
+        return;
+      }
+      if (plain && event.key.toLowerCase() === "a" && !event.shiftKey && pressedG && event.timeStamp - pressedG < SEQUENCE_MS) {
+        pressedG = 0;
+        event.preventDefault();
+        // Asked only now, so visitors who never press it make no request.
+        void queryClient
+          .fetchQuery({ queryKey: adminQueryKey, queryFn: fetchIsAdmin, staleTime: 60_000 })
+          .then((admin) => admin && router.push("/admin"));
+        return;
+      }
+      pressedG = 0;
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
         setOpen((value) => !value);
         return;
       }
-      if (
-        event.key === "/" &&
-        !event.metaKey &&
-        !event.ctrlKey &&
-        !event.altKey &&
-        !event.defaultPrevented &&
-        !isTypingTarget(event.target)
-      ) {
+      if (event.key === "/" && plain) {
         event.preventDefault();
         setOpen(true);
       }
     }
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [queryClient, router]);
 
   return (
     <PaletteContext.Provider value={openPalette}>
