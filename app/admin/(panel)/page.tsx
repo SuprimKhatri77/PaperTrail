@@ -4,7 +4,8 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { shortDate } from "@/components/admin/list";
-import { AdminPage, AdminPageSkeleton, AdminSection, PageTitle, StatStrip } from "@/components/admin/page";
+import { AdminPage, AdminSection, PageTitle, StatStrip } from "@/components/admin/page";
+import { Bone, PageSkeleton, TableSkeleton } from "@/components/admin/skeletons";
 import { StatusBadge } from "@/components/admin/resources/status-badge";
 import { formatCompact } from "@/components/site/dashboard";
 import { ArrowLink } from "@/components/ui/arrow-link";
@@ -18,9 +19,48 @@ import { requireAdmin } from "@/lib/auth/session";
 
 export const metadata: Metadata = { title: { absolute: "Overview · Admin · PaperTrail" } };
 
+const description = "What students can find on PaperTrail right now, and what still needs doing.";
+const upload = (
+  <ButtonLink href="/admin/resources/new" shortcut="U">
+    <UploadSimple size={14} aria-hidden />
+    Upload
+  </ButtonLink>
+);
+const statLabels = ["Universities", "Programs", "School classes", "Subjects", "Papers", "Notes", "Views", "Downloads"];
+const recentSection = {
+  title: "Recently changed",
+  description: "Uploads and edits, newest first.",
+  actions: <ArrowLink href={"/admin/resources" as Route}>All papers and notes</ArrowLink>,
+  className: "xl:border-r",
+};
+const recentColumns = [{ label: "Title" }, { label: "Where", bar: "w-40" }, { label: "Status", bar: "w-16" }, { label: "Changed", num: true, bar: "w-20" }];
+
 export default function AdminOverviewPage() {
   return (
-    <Suspense fallback={<AdminPageSkeleton stats />}>
+    <Suspense
+      fallback={
+        <PageSkeleton description={description} actions={upload} stats={statLabels}>
+          <div className="grid xl:grid-cols-[minmax(0,1fr)_22rem]">
+            <AdminSection {...recentSection}>
+              <TableSkeleton rows={8} minWidth={620} columns={recentColumns} />
+            </AdminSection>
+            <div className="grid content-start">
+              <AdminSection title="Needs attention" padded>
+                <div aria-hidden className="grid gap-4 py-1">
+                  {[0, 1].map((row) => (
+                    <div key={row} className="grid gap-2">
+                      <Bone className="w-48" />
+                      <Bone className="h-2.5 w-32" />
+                    </div>
+                  ))}
+                </div>
+              </AdminSection>
+              <AddToCatalog />
+            </div>
+          </div>
+        </PageSkeleton>
+      }
+    >
       <Overview />
     </Suspense>
   );
@@ -59,36 +99,22 @@ async function Overview() {
 
   return (
     <AdminPage>
-      <PageTitle
-        title={`Hello, ${firstName}`}
-        description="What students can find on PaperTrail right now, and what still needs doing."
-        actions={
-          <ButtonLink href="/admin/resources/new" shortcut="U">
-            <UploadSimple size={14} aria-hidden />
-            Upload
-          </ButtonLink>
-        }
-      />
+      <PageTitle title={`Hello, ${firstName}`} description={description} actions={upload} />
       <StatStrip
         items={[
-          { label: "Universities", value: stats.universities },
-          { label: "Programs", value: stats.programs },
-          { label: "School classes", value: stats.classes },
-          { label: "Subjects", value: stats.subjects },
-          { label: "Papers", value: stats.papers.toLocaleString("en") },
-          { label: "Notes", value: stats.notes.toLocaleString("en") },
-          { label: "Views", value: formatCompact(stats.views) },
-          { label: "Downloads", value: formatCompact(stats.downloads) },
-        ]}
+          stats.universities,
+          stats.programs,
+          stats.classes,
+          stats.subjects,
+          stats.papers.toLocaleString("en"),
+          stats.notes.toLocaleString("en"),
+          formatCompact(stats.views),
+          formatCompact(stats.downloads),
+        ].map((value, index) => ({ label: statLabels[index], value }))}
       />
 
       <div className="grid xl:grid-cols-[minmax(0,1fr)_22rem]">
-        <AdminSection
-          title="Recently changed"
-          description="Uploads and edits, newest first."
-          actions={<ArrowLink href={"/admin/resources" as Route}>All papers and notes</ArrowLink>}
-          className="xl:border-r"
-        >
+        <AdminSection {...recentSection}>
           {recent.rows.length === 0 ? (
             <p className="px-4 py-10 text-center text-[13px] text-ink-muted">Nothing uploaded yet.</p>
           ) : (
@@ -145,29 +171,36 @@ async function Overview() {
               </HoverGlide>
             )}
           </AdminSection>
-          <AdminSection title="Add to the catalog" padded>
-            <HoverGlide items="a[href]">
-              <ul className="-mx-2 grid gap-1 text-[13px]">
-                {[
-                  { href: "/admin/resources/new", label: "Upload a paper, note or syllabus", Icon: UploadSimple },
-                  { href: "/admin/universities/new", label: "Add a university", Icon: Plus },
-                  { href: "/admin/classes/new", label: "Add a school class", Icon: Plus },
-                ].map(({ href, label, Icon }) => (
-                  <li key={href}>
-                    <Link href={href as Route} className="flex items-center gap-2 px-2 py-1.5 text-ink-soft hover:text-ink">
-                      <Icon size={14} aria-hidden className="text-ink-muted" />
-                      {label}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </HoverGlide>
-            <p className="mt-3 text-xs leading-relaxed text-ink-muted">
-              Programs are added from their university, subjects from their program or class.
-            </p>
-          </AdminSection>
+          <AddToCatalog />
         </div>
       </div>
     </AdminPage>
+  );
+}
+
+/** Links to add things, the same while the page loads. */
+function AddToCatalog() {
+  return (
+    <AdminSection title="Add to the catalog" padded>
+      <HoverGlide items="a[href]">
+        <ul className="-mx-2 grid gap-1 text-[13px]">
+          {[
+            { href: "/admin/resources/new", label: "Upload a paper, note or syllabus", Icon: UploadSimple },
+            { href: "/admin/universities/new", label: "Add a university", Icon: Plus },
+            { href: "/admin/classes/new", label: "Add a school class", Icon: Plus },
+          ].map(({ href, label, Icon }) => (
+            <li key={href}>
+              <Link href={href as Route} className="flex items-center gap-2 px-2 py-1.5 text-ink-soft hover:text-ink">
+                <Icon size={14} aria-hidden className="text-ink-muted" />
+                {label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </HoverGlide>
+      <p className="mt-3 text-xs leading-relaxed text-ink-muted">
+        Programs are added from their university, subjects from their program or class.
+      </p>
+    </AdminSection>
   );
 }

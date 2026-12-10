@@ -4,15 +4,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import {
-  AdminPage,
-  AdminPageSkeleton,
-  AdminSection,
-  DangerZone,
-  FormSkeleton,
-  PageTitle,
-  StatStrip,
-} from "@/components/admin/page";
+import { universityForm } from "@/components/admin/form-skeletons";
+import { AdminPage, AdminSection, DangerZone, detailsSection, PageTitle, StatStrip } from "@/components/admin/page";
+import { ButtonSkeleton, FormSkeleton, LinkSkeleton, PageSkeleton, TableSkeleton } from "@/components/admin/skeletons";
 import { ArrowLink } from "@/components/ui/arrow-link";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
@@ -27,9 +21,44 @@ import { DeleteUniversity } from "./delete-university";
 
 export const metadata: Metadata = { title: "University" };
 
+const programsSection = {
+  id: "programs",
+  title: "Programs",
+  description: "Open a program to add its subjects, semester by semester.",
+};
+const programsMinWidth = 560;
+
 export default function UniversityPage({ params }: PageProps<"/admin/universities/[id]">) {
   return (
-    <Suspense fallback={<AdminPageSkeleton stats><FormSkeleton /></AdminPageSkeleton>}>
+    <Suspense
+      fallback={
+        <PageSkeleton
+          crumbs={[{ label: "Universities", href: "/admin/universities" }, null]}
+          meta={3}
+          actions={<LinkSkeleton />}
+          stats={["Programs", "Subjects"]}
+        >
+          <AdminSection
+            {...programsSection}
+            actions={
+              <ButtonSkeleton>
+                <Plus size={14} aria-hidden />
+                Add program
+              </ButtonSkeleton>
+            }
+          >
+            <TableSkeleton
+              rows={3}
+              minWidth={programsMinWidth}
+              columns={[{ label: "Program", bar: "w-56" }, { label: "Level" }, { label: "Exams" }, { label: "Subjects", num: true }]}
+            />
+          </AdminSection>
+          <AdminSection {...detailsSection}>
+            <FormSkeleton groups={universityForm} aside={["Preview", "Good to know"]} />
+          </AdminSection>
+        </PageSkeleton>
+      }
+    >
       <UniversityDetail params={params} />
     </Suspense>
   );
@@ -75,13 +104,7 @@ async function UniversityDetail({ params }: { params: Promise<{ id: string }> })
         ]}
       />
 
-      <AdminSection
-        id="programs"
-        title="Programs"
-        count={university.programs.length}
-        description="Open a program to add its subjects, semester by semester."
-        actions={addProgram}
-      >
+      <AdminSection {...programsSection} count={university.programs.length} actions={addProgram}>
         {university.programs.length === 0 ? (
           <EmptyState
             title="No programs yet"
@@ -89,7 +112,7 @@ async function UniversityDetail({ params }: { params: Promise<{ id: string }> })
             action={addProgram}
           />
         ) : (
-          <DataTable>
+          <DataTable minWidth={programsMinWidth}>
             <thead>
               <tr>
                 <Th>Program</Th>
@@ -119,7 +142,7 @@ async function UniversityDetail({ params }: { params: Promise<{ id: string }> })
         )}
       </AdminSection>
 
-      <AdminSection id="details" title="Details" description="Edit and save. The preview beside the fields updates as you type.">
+      <AdminSection {...detailsSection}>
         <UniversityForm university={university} />
       </AdminSection>
 

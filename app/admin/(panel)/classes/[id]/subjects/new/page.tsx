@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { AdminPage, AdminPageSkeleton, FormSkeleton, PageTitle } from "@/components/admin/page";
+import { subjectForm } from "@/components/admin/form-skeletons";
+import { AdminPage, PageTitle } from "@/components/admin/page";
+import { FormSkeleton, PageSkeleton } from "@/components/admin/skeletons";
 import { getSchoolClassForAdmin } from "@/lib/admin/queries";
 import { requireAdmin } from "@/lib/auth/session";
 import { isUuid } from "@/lib/list-params";
@@ -12,7 +14,13 @@ export const metadata: Metadata = { title: "Add subject" };
 
 export default function NewClassSubjectPage({ params }: PageProps<"/admin/classes/[id]/subjects/new">) {
   return (
-    <Suspense fallback={<AdminPageSkeleton><FormSkeleton /></AdminPageSkeleton>}>
+    <Suspense
+      fallback={
+        <PageSkeleton crumbs={[{ label: "School classes", href: "/admin/classes" }, null, { label: "New subject" }]} title="Add a subject" description>
+          <FormSkeleton groups={subjectForm(false)} filled={false} submit="Add subject" aside={["Preview", "After this"]} />
+        </PageSkeleton>
+      }
+    >
       <NewClassSubject params={params} />
     </Suspense>
   );

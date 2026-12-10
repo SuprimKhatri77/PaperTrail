@@ -3,7 +3,8 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { ListEmpty } from "@/components/admin/list";
-import { AdminPage, AdminPageSkeleton, PageTitle } from "@/components/admin/page";
+import { AdminPage, PageTitle } from "@/components/admin/page";
+import { PageSkeleton, TableSkeleton, ToolbarSkeleton } from "@/components/admin/skeletons";
 import { ButtonLink } from "@/components/ui/button";
 import { ListToolbar } from "@/components/ui/list-toolbar";
 import { Pagination } from "@/components/ui/pagination";
@@ -17,10 +18,32 @@ import { programLevel } from "@/lib/db/schema";
 export const metadata: Metadata = { title: "Programs" };
 
 const pathname = "/admin/programs";
+const crumbs = [{ label: "Programs" }];
+const head = {
+  title: "Programs",
+  description: "Every program across universities. Add one from its university's page.",
+  actions: (
+    <ButtonLink href="/admin/universities" variant="secondary">
+      Go to universities
+    </ButtonLink>
+  ),
+};
+const search = "Search programs or universities";
 
 export default function ProgramsPage({ searchParams }: PageProps<"/admin/programs">) {
   return (
-    <Suspense fallback={<AdminPageSkeleton />}>
+    <Suspense
+      fallback={
+        <PageSkeleton crumbs={crumbs} {...head}>
+          <ToolbarSkeleton placeholder={search} filters={["University", "Level"]} />
+          <TableSkeleton
+            minWidth={680}
+            rows={12}
+            columns={[{ label: "Program" }, { label: "University" }, { label: "Level" }, { label: "Exams" }, { label: "Subjects", num: true }]}
+          />
+        </PageSkeleton>
+      }
+    >
       <ProgramList searchParams={searchParams} />
     </Suspense>
   );
@@ -39,21 +62,13 @@ async function ProgramList({ searchParams }: { searchParams: Promise<SearchParam
   ]);
 
   return (
-    <AdminPage crumbs={[{ label: "Programs" }]}>
-      <PageTitle
-        title="Programs"
-        description="Every program across universities. Add one from its university's page."
-        actions={
-          <ButtonLink href="/admin/universities" variant="secondary">
-            Go to universities
-          </ButtonLink>
-        }
-      />
+    <AdminPage crumbs={crumbs}>
+      <PageTitle {...head} />
       <ListToolbar
         params={params}
         total={total}
         noun={["program", "programs"]}
-        placeholder="Search programs or universities"
+        placeholder={search}
         filters={[
           {
             key: "university",

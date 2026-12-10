@@ -3,7 +3,8 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { ListEmpty, subjectPlaceLabel } from "@/components/admin/list";
-import { AdminPage, AdminPageSkeleton, PageTitle } from "@/components/admin/page";
+import { AdminPage, PageTitle } from "@/components/admin/page";
+import { PageSkeleton, TableSkeleton, ToolbarSkeleton } from "@/components/admin/skeletons";
 import { ButtonLink } from "@/components/ui/button";
 import { ListToolbar } from "@/components/ui/list-toolbar";
 import { Pagination } from "@/components/ui/pagination";
@@ -15,10 +16,32 @@ import { oneOf, pageParam, param, type SearchParams, uuidParam } from "@/lib/lis
 export const metadata: Metadata = { title: "Subjects" };
 
 const pathname = "/admin/subjects";
+const crumbs = [{ label: "Subjects" }];
+const head = {
+  title: "Subjects",
+  description: "Every subject, in a program's semester or year, or in a school class. Add one from its program or class.",
+  actions: (
+    <ButtonLink href="/admin/resources/new" shortcut="U">
+      Upload
+    </ButtonLink>
+  ),
+};
+const search = "Search, e.g. bca sem 1 micro";
 
 export default function SubjectsPage({ searchParams }: PageProps<"/admin/subjects">) {
   return (
-    <Suspense fallback={<AdminPageSkeleton />}>
+    <Suspense
+      fallback={
+        <PageSkeleton crumbs={crumbs} {...head}>
+          <ToolbarSkeleton placeholder={search} filters={["Program", "Class", "Uploads"]} />
+          <TableSkeleton
+            minWidth={680}
+            rows={12}
+            columns={[{ label: "Subject" }, { label: "Where", bar: "w-44" }, { label: "Papers", num: true }, { label: "Notes", num: true }]}
+          />
+        </PageSkeleton>
+      }
+    >
       <SubjectList searchParams={searchParams} />
     </Suspense>
   );
@@ -39,21 +62,13 @@ async function SubjectList({ searchParams }: { searchParams: Promise<SearchParam
   ]);
 
   return (
-    <AdminPage crumbs={[{ label: "Subjects" }]}>
-      <PageTitle
-        title="Subjects"
-        description="Every subject, in a program's semester or year, or in a school class. Add one from its program or class."
-        actions={
-          <ButtonLink href="/admin/resources/new" shortcut="U">
-            Upload
-          </ButtonLink>
-        }
-      />
+    <AdminPage crumbs={crumbs}>
+      <PageTitle {...head} />
       <ListToolbar
         params={params}
         total={total}
         noun={["subject", "subjects"]}
-        placeholder="Search, e.g. bca sem 1 micro"
+        placeholder={search}
         filters={[
           {
             key: "program",

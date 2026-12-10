@@ -4,7 +4,8 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { ListEmpty } from "@/components/admin/list";
-import { AdminPage, AdminPageSkeleton, PageTitle } from "@/components/admin/page";
+import { AdminPage, PageTitle } from "@/components/admin/page";
+import { PageSkeleton, TableSkeleton, ToolbarSkeleton } from "@/components/admin/skeletons";
 import { ButtonLink } from "@/components/ui/button";
 import { ListToolbar } from "@/components/ui/list-toolbar";
 import { Pagination } from "@/components/ui/pagination";
@@ -16,10 +17,29 @@ import { pageParam, param, type SearchParams } from "@/lib/list-params";
 export const metadata: Metadata = { title: "School classes" };
 
 const pathname = "/admin/classes";
+const crumbs = [{ label: "School classes" }];
+const head = {
+  title: "School classes",
+  description: "School grades (Class 10, Class 12…). Each class has its own subjects, with no semesters.",
+  actions: (
+    <ButtonLink href="/admin/classes/new">
+      <Plus size={14} aria-hidden />
+      Add class
+    </ButtonLink>
+  ),
+};
+const search = "Search classes";
 
 export default function ClassesPage({ searchParams }: PageProps<"/admin/classes">) {
   return (
-    <Suspense fallback={<AdminPageSkeleton />}>
+    <Suspense
+      fallback={
+        <PageSkeleton crumbs={crumbs} {...head}>
+          <ToolbarSkeleton placeholder={search} />
+          <TableSkeleton columns={[{ label: "Class" }, { label: "Grade", num: true }, { label: "Subjects", num: true }]} rows={6} />
+        </PageSkeleton>
+      }
+    >
       <ClassList searchParams={searchParams} />
     </Suspense>
   );
@@ -31,21 +51,11 @@ async function ClassList({ searchParams }: { searchParams: Promise<SearchParams>
   const q = param(params, "q");
   const page = pageParam(params);
   const { rows, total } = await listSchoolClassesForAdmin({ q, page });
-  const add = (
-    <ButtonLink href="/admin/classes/new">
-      <Plus size={14} aria-hidden />
-      Add class
-    </ButtonLink>
-  );
 
   return (
-    <AdminPage crumbs={[{ label: "School classes" }]}>
-      <PageTitle
-        title="School classes"
-        description="School grades (Class 10, Class 12…). Each class has its own subjects, with no semesters."
-        actions={add}
-      />
-      <ListToolbar params={params} total={total} noun={["class", "classes"]} placeholder="Search classes" />
+    <AdminPage crumbs={crumbs}>
+      <PageTitle {...head} />
+      <ListToolbar params={params} total={total} noun={["class", "classes"]} placeholder={search} />
       {rows.length === 0 ? (
         <ListEmpty
           filtered={Boolean(q)}
@@ -53,7 +63,7 @@ async function ClassList({ searchParams }: { searchParams: Promise<SearchParams>
           noun="classes"
           title="No school classes yet"
           description="Add a class such as Class 10, then its subjects."
-          action={add}
+          action={head.actions}
         />
       ) : (
         <DataTable>

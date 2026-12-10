@@ -4,15 +4,15 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
+import { resourceFields } from "@/components/admin/form-skeletons";
+import { AdminPage, AdminSection, DangerZone, detailsSection, PageTitle, StatStrip } from "@/components/admin/page";
 import {
-  AdminPage,
-  AdminPageSkeleton,
-  AdminSection,
-  DangerZone,
+  ButtonSkeleton,
   FormSkeleton,
-  PageTitle,
-  StatStrip,
-} from "@/components/admin/page";
+  LinkSkeleton,
+  PageSkeleton,
+  RowsSkeleton,
+} from "@/components/admin/skeletons";
 import { shortDate } from "@/components/admin/list";
 import { StatusBadge } from "@/components/admin/resources/status-badge";
 import { ArrowLink } from "@/components/ui/arrow-link";
@@ -28,9 +28,34 @@ import { ResourceEditForm } from "./resource-edit-form";
 
 export const metadata: Metadata = { title: "Paper or note" };
 
+const filesSection = { id: "files", title: "Files", description: "To replace files, delete this and upload again." };
+
 export default function ResourcePage({ params }: PageProps<"/admin/resources/[id]">) {
   return (
-    <Suspense fallback={<AdminPageSkeleton stats><FormSkeleton fields={5} /></AdminPageSkeleton>}>
+    <Suspense
+      fallback={
+        <PageSkeleton
+          crumbs={[{ label: "Papers and notes", href: "/admin/resources" }, null, null]}
+          meta={3}
+          actions={
+            <>
+              <span className="mr-3">
+                <LinkSkeleton />
+              </span>
+              <ButtonSkeleton variant="secondary">Move to drafts</ButtonSkeleton>
+            </>
+          }
+          stats={["Views", "Downloads", "Files", "Published"]}
+        >
+          <AdminSection {...filesSection}>
+            <RowsSkeleton rows={1} />
+          </AdminSection>
+          <AdminSection {...detailsSection}>
+            <FormSkeleton groups={resourceFields()} aside={["Preview", "Good to know"]} />
+          </AdminSection>
+        </PageSkeleton>
+      }
+    >
       <ResourceDetail params={params} />
     </Suspense>
   );
@@ -89,12 +114,7 @@ async function ResourceDetail({ params }: { params: Promise<{ id: string }> }) {
         ]}
       />
 
-      <AdminSection
-        id="files"
-        title="Files"
-        count={resource.files.length}
-        description="To replace files, delete this and upload again."
-      >
+      <AdminSection {...filesSection} count={resource.files.length}>
         <ol>
           {resource.files.map((file) => (
             <li key={file.id} className="flex items-center gap-3 border-b border-line px-4 py-3 last:border-b-0">
@@ -122,7 +142,7 @@ async function ResourceDetail({ params }: { params: Promise<{ id: string }> }) {
         </ol>
       </AdminSection>
 
-      <AdminSection id="details" title="Details" description="Edit and save. The preview beside the fields updates as you type.">
+      <AdminSection {...detailsSection}>
         <ResourceEditForm
           resource={{
             id: resource.id,

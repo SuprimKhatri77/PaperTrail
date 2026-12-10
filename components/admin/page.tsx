@@ -2,11 +2,9 @@ import type { ReactNode } from "react";
 
 import { SidebarToggle } from "@/components/shell/sidebar-toggle";
 import { Breadcrumbs, type Crumb } from "@/components/ui/breadcrumbs";
-import { ListSkeleton } from "@/components/ui/list-skeleton";
 import { cn } from "@/lib/utils";
 
 export { PageTitle, StatStrip } from "@/components/site/page";
-export { ListSkeleton } from "@/components/ui/list-skeleton";
 
 /*
  * Every admin page has the same shape, so it reads the same everywhere:
@@ -40,7 +38,8 @@ export function AdminPage({
   );
 }
 
-const barClasses = "sticky top-0 z-30 flex h-12 shrink-0 items-center gap-2 border-b border-line bg-paper/90 px-3 backdrop-blur-md lg:px-4";
+/** The top bar's classes (shared with its loading state in skeletons.tsx). */
+export const barClasses = "sticky top-0 z-30 flex h-12 shrink-0 items-center gap-2 border-b border-line bg-paper/90 px-3 backdrop-blur-md lg:px-4";
 
 function AdminTopBar({ crumbs, actions }: { crumbs: Crumb[]; actions?: ReactNode }) {
   const items: Crumb[] = [{ label: "Admin", href: crumbs.length ? "/admin" : undefined }, ...crumbs];
@@ -98,6 +97,13 @@ export function AdminSection({
   );
 }
 
+/** The edit form's section on a detail page (its props, shared with the loading state). */
+export const detailsSection = {
+  id: "details",
+  title: "Details",
+  description: "Edit and save. The preview beside the fields updates as you type.",
+} as const;
+
 /** Panels side by side (stacked on phones), e.g. Profile beside Password. */
 export function PanelGrid({ children }: { children: ReactNode }) {
   return <div className="grid divide-line border-b border-line lg:grid-cols-2 lg:divide-x">{children}</div>;
@@ -124,68 +130,5 @@ export function DangerZone({ title, description, children }: { title: string; de
       </div>
       <div className="shrink-0">{children}</div>
     </section>
-  );
-}
-
-// ------------------------------------------------------------------ skeletons
-
-/** Loading state of an admin page: the top bar, a title band, then `children` (or a list). */
-export function AdminPageSkeleton({
-  stats = false,
-  children,
-}: {
-  stats?: boolean;
-  children?: ReactNode;
-}) {
-  return (
-    <main className="flex min-w-0 flex-1 flex-col bg-paper" aria-busy>
-      <header className={barClasses}>
-        <SidebarToggle label="Open admin menu" />
-        <span className="skeleton ml-1 block h-3 w-44 lg:ml-0" aria-hidden />
-      </header>
-      <div aria-hidden>
-        <div className="lp-hatch border-b border-line px-4 py-6">
-          <div className="border border-line bg-surface px-5 py-5 sm:px-6">
-            <span className="skeleton block h-3 w-24" />
-            <span className="skeleton mt-4 block h-7 w-64 max-w-full" />
-            <span className="skeleton mt-3 block h-3.5 w-96 max-w-full" />
-          </div>
-        </div>
-        {stats ? (
-          <div className="flex border-b border-line">
-            {[0, 1, 2, 3].map((cell) => (
-              <div key={cell} className="min-w-28 border-r border-line px-4 py-3 sm:min-w-36">
-                <span className="skeleton block h-2.5 w-16" />
-                <span className="skeleton mt-2 block h-4 w-10" />
-              </div>
-            ))}
-          </div>
-        ) : null}
-        {children ?? <ListSkeleton />}
-      </div>
-    </main>
-  );
-}
-
-/** A form that is loading, in the AdminForm layout: field groups on the left, the preview aside on the right. */
-export function FormSkeleton({ fields = 4 }: { fields?: number }) {
-  return (
-    <div aria-hidden className="grid border-b border-line lg:grid-cols-[minmax(0,1fr)_19rem] xl:grid-cols-[minmax(0,1fr)_22rem]">
-      <div className="px-4 pt-5 pb-7">
-        <span className="skeleton block h-3.5 w-40" />
-        <div className="mt-7 grid gap-x-8 gap-y-8 sm:grid-cols-6">
-          {Array.from({ length: fields }, (_, field) => (
-            <div key={field} className={cn("grid gap-3", field % 2 === 0 ? "sm:col-span-4" : "sm:col-span-2")}>
-              <span className="skeleton block h-2.5 w-20" />
-              <span className="block h-px bg-line-strong" />
-            </div>
-          ))}
-        </div>
-      </div>
-      <div className="hidden border-l border-line bg-surface/50 px-5 py-5 lg:block">
-        <span className="skeleton block h-2.5 w-16" />
-        <span className="mt-4 block h-36 border border-line bg-paper" />
-      </div>
-    </div>
   );
 }
