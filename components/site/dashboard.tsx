@@ -2,6 +2,7 @@ import type { Route } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { Bone } from "@/components/ui/skeletons";
 import { cn } from "@/lib/utils";
 
 /*
@@ -67,13 +68,18 @@ export function MetricCard({ label, value, hint }: { label: string; value: numbe
   );
 }
 
-export function MetricCardSkeleton() {
+/** A metric card whose number loads; the label is known. */
+export function MetricCardSkeleton({ label }: { label: string }) {
   return (
-    <div aria-hidden className="rounded-lg border border-line bg-surface-raised px-4 py-3.5">
-      <span className="skeleton block h-3 w-20" />
-      <span className="skeleton mt-2.5 block h-6 w-16" />
-      <span className="skeleton mt-2.5 block h-3 w-32" />
-    </div>
+    <section aria-hidden className="rounded-lg border border-line bg-surface-raised px-4 py-3.5">
+      <h2 className="text-xs font-medium text-ink-muted">{label}</h2>
+      <p className="mt-1.5 flex h-6 items-center">
+        <Bone className="h-5 w-16" />
+      </p>
+      <p className="mt-2 flex h-[1lh] items-center text-xs">
+        <Bone className="h-2.5 w-32" />
+      </p>
+    </section>
   );
 }
 
@@ -256,12 +262,52 @@ export function ColumnChart({
   );
 }
 
-/** Placeholder with the card's shape while data loads. */
-export function DashCardSkeleton({ className, height = 220 }: { className?: string; height?: number }) {
+/** A BarList while it loads: its header, then grey bars of falling length. */
+export function BarListSkeleton({ unit, rows = 6 }: { unit: string; rows?: number }) {
   return (
-    <div aria-hidden className={cn("rounded-lg border border-line bg-surface-raised p-4", className)} style={{ minHeight: height }}>
-      <span className="skeleton block h-3.5 w-32" />
-      <span className="skeleton mt-2 block h-3 w-48 max-w-full" />
+    <div aria-hidden className="min-w-0">
+      <div className="flex justify-between pb-1.5 text-[11px] font-medium text-ink-muted">
+        <span>Name</span>
+        <span>{unit}</span>
+      </div>
+      <ul className="grid grid-cols-1 gap-1">
+        {Array.from({ length: rows }, (_, row) => (
+          <li key={row} className="flex items-center gap-3">
+            <span className="h-7 min-w-0 flex-1">
+              <span className="skeleton block h-full rounded-sm" style={{ width: `${90 - row * 14}%` }} />
+            </span>
+            <span className="flex w-12 shrink-0 justify-end">
+              <Bone className="h-2.5 w-8" />
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** A ColumnChart while it loads: the legend and an empty grid of the same height. */
+export function ColumnChartSkeleton({ series, height = 176 }: { series: Omit<ColumnSeries, "key">[]; height?: number }) {
+  return (
+    <div aria-hidden className="flex flex-1 flex-col">
+      <div className="mb-3 flex flex-wrap gap-x-4 gap-y-1">
+        {series.map((entry) => (
+          <span key={entry.label} className="inline-flex items-center gap-1.5 text-xs text-ink-muted">
+            <span className={cn("size-2 rounded-[2px]", entry.className)} />
+            {entry.label}
+          </span>
+        ))}
+      </div>
+      <div className="flex gap-2">
+        <span className="w-5 shrink-0" />
+        <div className="flex min-w-0 flex-1 flex-col justify-between" style={{ height }}>
+          <span className="block border-t border-dashed border-line" />
+          <span className="block border-t border-dashed border-line" />
+          <span className="block border-t border-line-strong" />
+        </div>
+      </div>
+      {/* The month or year labels under the columns. */}
+      <div className="mt-1.5 font-mono text-[10px]">&nbsp;</div>
     </div>
   );
 }

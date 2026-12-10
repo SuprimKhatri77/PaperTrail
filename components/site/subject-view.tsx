@@ -1,5 +1,5 @@
 import { FeedIndex } from "@/components/site/feed-client";
-import { PageTitle, SitePage, SitePageSkeleton } from "@/components/site/page";
+import { PageTitle, SitePage } from "@/components/site/page";
 import { placeOfSubject, RailSection, SubjectRail } from "@/components/site/rail";
 import { plural, type SubjectData, subjectCrumbs } from "@/components/site/resource-meta";
 import { feedIndex, SubjectFeed } from "@/components/site/subject-feed";
@@ -57,15 +57,4 @@ function contextBadges(subject: SubjectData) {
     program.shortName ?? program.name,
     termLabel(program.termSystem, subject.term ?? 1),
   ];
-}
-
-export function SubjectViewSkeleton() {
-  return (
-    <SitePageSkeleton rail>
-      <div className="grid gap-6 px-4 py-6 sm:px-6">
-        <span className="skeleton block h-6 w-48" />
-        <span className="skeleton block h-[60vh] w-full" />
-      </div>
-    </SitePageSkeleton>
-  );
 }

@@ -7,7 +7,8 @@ import { Suspense } from "react";
 import { PageTitle, SitePage } from "@/components/site/page";
 import { type PapersRow, PapersExplorer, PapersTable } from "@/components/site/papers-explorer";
 import { filesSummary } from "@/components/site/resource-meta";
-import { EmptyState, NumTh, TableSkeleton, Th } from "@/components/ui/table";
+import { Bone, TableSkeleton, ToolbarSkeleton } from "@/components/ui/skeletons";
+import { EmptyState, NumTh, Th } from "@/components/ui/table";
 import {
   EXPLORE_PAGE_SIZE,
   type ExploreFilters,
@@ -248,15 +249,36 @@ function PagerLink({ href, label, children }: { href: Route | null; label: strin
   );
 }
 
+/** The explorer's filters and table while the first page loads. */
 function ExplorerSkeleton() {
   return (
-    <div aria-hidden>
-      <div className="flex items-center gap-2 border-b border-line px-4 py-2">
-        <span className="skeleton block h-8 w-72 max-w-full rounded-md" />
-        <span className="skeleton hidden h-8 w-24 rounded-md sm:block" />
-        <span className="skeleton hidden h-8 w-32 rounded-md sm:block" />
-      </div>
-      <TableSkeleton rows={8} columns={6} />
-    </div>
+    <>
+      <ToolbarSkeleton
+        placeholder="Search title, subject or code"
+        filters={["Kind", "Where", "Year"]}
+        count={false}
+        className="gap-2 py-2"
+      />
+      <TableSkeleton
+        columns={[
+          { label: "Title", bar: "w-28" },
+          { label: "Kind", className: "w-20", bar: "w-12" },
+          { label: "Subject", bar: "w-36" },
+          { label: "Where", className: "hidden lg:table-cell", cellClassName: "hidden lg:table-cell", bar: "w-32" },
+          { label: "Year", num: true, className: "w-20", bar: "w-8" },
+          { label: "Views", num: true, className: "w-20", bar: "w-6" },
+          { label: "Downloads", num: true, className: "w-24", bar: "w-6" },
+          { label: "Added", num: true, className: "w-32", bar: "w-20" },
+        ]}
+        rows={12}
+        minWidth={880}
+        footer={
+          <>
+            <Bone className="h-2.5 w-28" />
+            <Bone className="h-2.5 w-20" />
+          </>
+        }
+      />
+    </>
   );
 }

@@ -6,10 +6,11 @@ import { Suspense } from "react";
 import {
   type BarItem,
   BarList,
+  BarListSkeleton,
   CardLink,
   ColumnChart,
+  ColumnChartSkeleton,
   DashCard,
-  DashCardSkeleton,
   formatCompact,
   MetricCard,
   MetricCardSkeleton,
@@ -17,7 +18,8 @@ import {
 import { PageBody, PageTitle, Panel, SitePage } from "@/components/site/page";
 import { Badge } from "@/components/ui/badge";
 import { ArrowLink } from "@/components/ui/arrow-link";
-import { DataTable, EmptyState, NumTd, NumTh, rowLinkClasses, TableSkeleton, Td, Th, Tr } from "@/components/ui/table";
+import { TableSkeleton } from "@/components/ui/skeletons";
+import { DataTable, EmptyState, NumTd, NumTh, rowLinkClasses, Td, Th, Tr } from "@/components/ui/table";
 import { papersHref } from "@/lib/catalog/explore";
 import { classesHref, classHref, resourceHref, subjectPathOf, universitiesHref, universityHref } from "@/lib/catalog/paths";
 import { getDashboard, listRecentResources } from "@/lib/catalog/queries";
@@ -170,7 +172,7 @@ async function Dashboard() {
           className="lg:col-span-2"
           actions={<CardLink href={papersHref}>View all</CardLink>}
         >
-          <Suspense fallback={<TableSkeleton rows={6} columns={4} />}>
+          <Suspense fallback={<RecentSkeleton />}>
             <Recent />
           </Suspense>
         </Panel>
@@ -192,24 +194,75 @@ async function Dashboard() {
   );
 }
 
+/** The dashboard's cards with their titles, the numbers and charts loading. */
 function DashboardSkeleton() {
   return (
     <>
       <div className={metricsGrid}>
-        {Array.from({ length: 4 }, (_, index) => (
-          <MetricCardSkeleton key={index} />
+        {["Question papers", "Notes", "Subjects", "Views"].map((label) => (
+          <MetricCardSkeleton key={label} label={label} />
         ))}
       </div>
+
       <div className={row}>
-        <DashCardSkeleton className="lg:col-span-2" height={268} />
-        <DashCardSkeleton height={268} />
+        <DashCard
+          title="Added per month"
+          description="Papers and notes published over the last 12 months"
+          className="lg:col-span-2"
+        >
+          <ColumnChartSkeleton
+            series={[
+              { label: "Papers", className: "bg-chart-1" },
+              { label: "Notes", className: "bg-chart-2" },
+            ]}
+          />
+        </DashCard>
+        <DashCard title="Papers by exam year" description="Question papers for each year's exams">
+          <ColumnChartSkeleton series={[{ label: "Papers", className: "bg-chart-1" }]} />
+        </DashCard>
       </div>
+
       <div className={row}>
-        <DashCardSkeleton />
-        <DashCardSkeleton />
-        <DashCardSkeleton />
+        <DashCard title="Most viewed" description="Papers and notes opened most often">
+          <BarListSkeleton unit="Views" />
+        </DashCard>
+        <DashCard title="Most downloaded" description="Saved for offline study">
+          <BarListSkeleton unit="Downloads" />
+        </DashCard>
+        <DashCard title="Universities" description="Papers and notes per university" action={<CardLink href={universitiesHref}>View all</CardLink>}>
+          <BarListSkeleton unit="Items" rows={4} />
+        </DashCard>
+      </div>
+
+      <div className={row}>
+        <Panel
+          title="Recently added"
+          description="The newest papers and notes"
+          className="lg:col-span-2"
+          actions={<CardLink href={papersHref}>View all</CardLink>}
+        >
+          <RecentSkeleton />
+        </Panel>
+        <DashCard title="School" description="Papers and notes per class" action={<CardLink href={classesHref}>View all</CardLink>}>
+          <BarListSkeleton unit="Items" rows={4} />
+        </DashCard>
       </div>
     </>
+  );
+}
+
+function RecentSkeleton() {
+  return (
+    <TableSkeleton
+      columns={[
+        { label: "Title", bar: "w-48" },
+        { label: "Where", className: "hidden md:table-cell", cellClassName: "hidden md:table-cell", bar: "w-28" },
+        { label: "Kind", className: "w-16", bar: "w-10" },
+        { label: "Added", num: true, className: "w-28", bar: "w-20" },
+      ]}
+      rows={8}
+      minWidth={560}
+    />
   );
 }
 
