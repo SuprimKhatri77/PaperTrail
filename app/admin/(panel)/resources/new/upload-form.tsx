@@ -14,6 +14,7 @@ import {
   useResetAfterLeaving,
 } from "@/components/admin/form";
 import { FileDropzone } from "@/components/admin/resources/file-dropzone";
+import { PublishSwitch } from "@/components/admin/resources/publish-switch";
 import {
   resourceInitialValues,
   resourceInputOf,
@@ -29,7 +30,6 @@ import { fieldError, useActionMutation } from "@/lib/admin/use-action";
 import { checkFileSet } from "@/lib/catalog/files";
 import { formatFileSize, resourceKindLabel } from "@/lib/catalog/resources";
 import { useUploadThing } from "@/lib/storage/uploadthing-client";
-import { cn } from "@/lib/utils";
 import { createResource } from "../actions";
 
 function fileId(file: File) {
@@ -198,35 +198,7 @@ function Upload({ initialSubjectId, onSaved }: { initialSubjectId?: string; onSa
               </ul>
             </AsideSection>
             <AsideSection label="Publish">
-              <label className="flex cursor-pointer items-start gap-3">
-                <input
-                  type="checkbox"
-                  role="switch"
-                  checked={publish}
-                  onChange={(event) => setPublish(event.target.checked)}
-                  className="peer sr-only"
-                />
-                <span
-                  aria-hidden
-                  className={cn(
-                    "relative mt-0.5 h-4 w-7 shrink-0 border transition-colors duration-200 peer-focus-visible:ring-3 peer-focus-visible:ring-ink/10",
-                    publish ? "border-ink bg-ink" : "border-line-strong bg-paper",
-                  )}
-                >
-                  <span
-                    className={cn(
-                      "absolute top-[2px] size-2.5 transition-[left,background-color] duration-200 ease-out",
-                      publish ? "left-[14px] bg-paper" : "left-[2px] bg-ink-muted",
-                    )}
-                  />
-                </span>
-                <span className="text-[13px] leading-snug">
-                  <span className="block text-ink">{publish ? "Publish now" : "Save as a draft"}</span>
-                  <span className="mt-0.5 block text-xs text-ink-muted">
-                    {publish ? "Students can see it right away." : "Only admins can see it until you publish."}
-                  </span>
-                </span>
-              </label>
+              <PublishSwitch publish={publish} onChange={setPublish} />
             </AsideSection>
             <div className="grid gap-3 px-5 py-5">
               {problem ? <Alert>{problem}</Alert> : null}

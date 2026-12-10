@@ -144,3 +144,34 @@ export const uploadForm: GroupSkeleton[] = [
     ],
   },
 ];
+
+export const bulkUploadForm: GroupSkeleton[] = [
+  {
+    title: "Subject",
+    step: 1,
+    description: "Every file in this batch goes to this subject.",
+    fields: [{ label: "Find the subject" }, { label: "recently uploaded to", kind: "list" }],
+  },
+  {
+    title: "What they are",
+    step: 2,
+    description: "One type per batch.",
+    fields: [
+      {
+        label: "Type",
+        kind: "choice",
+        options: [
+          { label: "Question papers", hint: "One exam per PDF" },
+          { label: "Notes", hint: "One unit or the whole subject per PDF" },
+          { label: "Syllabi", hint: "One course outline per PDF" },
+        ],
+      },
+    ],
+  },
+  {
+    title: "Files",
+    step: 3,
+    description: "Up to 20 PDFs. Year, exam and unit are guessed from each file name; check them.",
+    fields: [{ label: "Drop PDFs here, or choose files", kind: "drop", hint: "One paper per PDF, up to 32 MB each" }],
+  },
+];

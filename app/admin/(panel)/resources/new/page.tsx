@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { uploadForm } from "@/components/admin/form-skeletons";
 import { AdminPage, PageTitle } from "@/components/admin/page";
 import { FormSkeleton } from "@/components/admin/skeletons";
+import { ButtonLink } from "@/components/ui/button";
 import { uuidParam, type SearchParams } from "@/lib/list-params";
 import { UploadForm } from "./upload-form";
 
@@ -15,6 +16,11 @@ export default function UploadPage({ searchParams }: PageProps<"/admin/resources
       <PageTitle
         title="Upload a paper, note or syllabus"
         description="Pick the subject, say what it is, add the PDF or page images. The summary ticks off each part as you go."
+        actions={
+          <ButtonLink href="/admin/resources/bulk" variant="secondary">
+            Upload several PDFs
+          </ButtonLink>
+        }
       />
       <Suspense fallback={<FormSkeleton groups={uploadForm} filled={false} saveBar={false} aside={["Summary", "Publish"]} />}>
         <UploadFormWithSubject searchParams={searchParams} />

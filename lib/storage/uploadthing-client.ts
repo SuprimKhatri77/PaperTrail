@@ -2,4 +2,4 @@ import { generateReactHelpers } from "@uploadthing/react";
 
 import type { AppFileRouter } from "./file-router";
 
-export const { useUploadThing } = generateReactHelpers<AppFileRouter>();
+export const { useUploadThing, uploadFiles } = generateReactHelpers<AppFileRouter>();

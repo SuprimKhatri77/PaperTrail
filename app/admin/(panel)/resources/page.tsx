@@ -24,9 +24,14 @@ const head = {
   title: "Papers and notes",
   description: "Everything uploaded, drafts included, most recently changed first.",
   actions: (
-    <ButtonLink href="/admin/resources/new" shortcut="U">
-      Upload
-    </ButtonLink>
+    <>
+      <ButtonLink href="/admin/resources/bulk" variant="secondary">
+        Bulk upload
+      </ButtonLink>
+      <ButtonLink href="/admin/resources/new" shortcut="U">
+        Upload
+      </ButtonLink>
+    </>
   ),
 };
 const search = "Search, e.g. micro 2024";

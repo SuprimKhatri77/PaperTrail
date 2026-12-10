@@ -168,6 +168,50 @@ test("scanned pages keep their size, so the page doesn't jump while they load", 
   await expect(image).toHaveAttribute("height", "42");
 });
 
+// Several PDFs at once: details guessed from the file names, one paper each,
+// saved so the newest year ends up on top. A row the guess can't fill (no
+// year) blocks the batch until it's fixed.
+test("an admin uploads several papers at once", async ({ page }) => {
+  const suffix = randomUUID().slice(0, 8);
+  const [subject] = await sql<{ id: string }[]>`
+    insert into subjects (program_id, term, slug, name)
+    select program_id, term, ${`bulk-${suffix}`}, ${`Bulk ${suffix}`} from subjects where slug = 'microprocessor'
+    returning id`;
+  await fakeUploadThing(page);
+
+  await page.goto(`/admin/resources/bulk?subject=${subject.id}`);
+  await expect(page.getByText(`Bulk ${suffix} ·`)).toBeVisible();
+  const file = (name: string) => ({ name, mimeType: "application/pdf", buffer: Buffer.concat([pdf, Buffer.from(name)]) });
+  await page.getByLabel("Choose PDFs").setInputFiles([
+    file("BIT_2022_Spring_back.pdf"),
+    file("2024 Fall regular.pdf"),
+    file("scan.pdf"),
+  ]);
+
+  const table = page.getByRole("table", { name: "Files to upload" });
+  await expect(table.getByLabel("Year for 2024 Fall regular.pdf")).toHaveValue("2024");
+  await expect(table.getByLabel("Exam for BIT_2022_Spring_back.pdf")).toHaveValue("Spring back");
+  await expect(table.getByLabel("Title for 2024 Fall regular.pdf")).toHaveAttribute("placeholder", "2024 Fall regular");
+
+  // No year in "scan.pdf": nothing uploads until it has one.
+  await page.getByRole("button", { name: "Upload 3 and publish" }).click();
+  await expect(page.getByText("Fix the row marked in red first.")).toBeVisible();
+  await table.getByLabel("Year for scan.pdf").fill("2023");
+  await table.getByLabel("Title for scan.pdf").fill(`Scanned 2023 ${suffix}`);
+  await page.getByRole("button", { name: "Upload 3 and publish" }).click();
+
+  await expect(page.getByText("3 question papers published.")).toBeVisible();
+  await expect(table.getByRole("link", { name: "Saved" })).toHaveCount(3);
+
+  const rows = await sql<{ title: string; year: number; exam_label: string | null; status: string }[]>`
+    select title, year, exam_label, status from resources where subject_id = ${subject.id} order by position`;
+  expect(rows).toEqual([
+    { title: "2024 Fall regular", year: 2024, exam_label: "Fall regular", status: "published" },
+    { title: `Scanned 2023 ${suffix}`, year: 2023, exam_label: null, status: "published" },
+    { title: "2022 Spring back", year: 2022, exam_label: "Spring back", status: "published" },
+  ]);
+});
+
 /** Answers UploadThing's presign and upload requests, and serves the "stored" files. */
 async function fakeUploadThing(page: Page) {
   const cors = {
