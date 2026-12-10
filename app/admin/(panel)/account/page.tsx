@@ -1,11 +1,9 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 import { Suspense } from "react";
 
 import { AdminPage, AdminSection, PageTitle, Panel, PanelGrid } from "@/components/admin/page";
 import { ButtonSkeleton, Field, PageSkeleton, RowsSkeleton } from "@/components/admin/skeletons";
-import { auth } from "@/lib/auth/server";
-import { requireAdmin } from "@/lib/auth/session";
+import { listUserSessions, requireAdmin } from "@/lib/auth/session";
 import { describeUserAgent } from "@/lib/user-agent";
 import { PasswordForm } from "./password-form";
 import { ProfileForm } from "./profile-form";
@@ -61,7 +59,7 @@ export default function AccountPage() {
 
 async function AccountSections() {
   const { user, session } = await requireAdmin();
-  const sessions = await auth.api.listSessions({ headers: await headers() });
+  const sessions = await listUserSessions(user.id);
 
   // Only what the list needs; tokens stay on the server.
   const devices = sessions

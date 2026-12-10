@@ -5,7 +5,7 @@ import { headers } from "next/headers";
 import { z } from "zod";
 
 import { auth } from "@/lib/auth/server";
-import { requireAdmin } from "@/lib/auth/session";
+import { listUserSessions, requireAdmin } from "@/lib/auth/session";
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
 
@@ -21,12 +21,11 @@ export async function revokeSession(sessionId: unknown): Promise<ActionResult> {
     return { ok: false, error: "Use Sign out to end the session you are using now." };
   }
 
-  const requestHeaders = await headers();
-  const sessions = await auth.api.listSessions({ headers: requestHeaders });
+  const sessions = await listUserSessions(current.user.id);
   const target = sessions.find((session) => session.id === id.data);
   if (!target) return { ok: false, error: "That session has already ended." };
 
-  await auth.api.revokeSession({ headers: requestHeaders, body: { token: target.token } });
+  await auth.api.revokeSession({ headers: await headers(), body: { token: target.token } });
   refresh();
   return { ok: true };
 }
