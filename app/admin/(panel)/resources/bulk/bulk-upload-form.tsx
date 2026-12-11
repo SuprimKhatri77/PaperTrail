@@ -7,7 +7,7 @@ import { useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { AsideSection, CheckRow, FormGroup, FormLayout, useResetAfterLeaving } from "@/components/admin/form";
-import { bulkDefaultTitle, bulkRowProblem, bulkSaveOrder } from "@/components/admin/resources/bulk-rows";
+import { bulkDefaultTitle, bulkRowProblem } from "@/components/admin/resources/bulk-rows";
 import { PublishSwitch } from "@/components/admin/resources/publish-switch";
 import { resourceInputOf } from "@/components/admin/resources/resource-fields";
 import { placeOf, SubjectPicker, usePresetSubject } from "@/components/admin/resources/subject-picker";
@@ -214,23 +214,22 @@ function BulkUpload({
 
     runningRef.current = true;
     setRunning(true);
-    const ordered = bulkSaveOrder(unsaved, kind);
-
-    // Up to three uploads at a time; saves follow one by one, in order, as
-    // each file is in (the order decides where each lands on the page).
+    // Up to three uploads at a time; saves follow one by one, in the table's
+    // order, as each file is in. Each lands in its place in the subject's
+    // list (by year or unit) whatever the order.
     const keys = new Map<string, Promise<string | null>>();
     const settle = new Map<string, (key: string | null) => void>();
-    for (const row of ordered) {
+    for (const row of unsaved) {
       keys.set(row.id, row.key ? Promise.resolve(row.key) : new Promise((resolve) => settle.set(row.id, resolve)));
     }
-    const queue = ordered.filter((row) => !row.key);
+    const queue = unsaved.filter((row) => !row.key);
     const worker = async () => {
       for (let row = queue.shift(); row; row = queue.shift()) settle.get(row.id)!(await upload(row));
     };
     const uploads = Promise.all(Array.from({ length: Math.min(uploadsAtOnce, queue.length) }, worker));
 
     let savedNow = 0;
-    for (const row of ordered) {
+    for (const row of unsaved) {
       const key = await keys.get(row.id)!;
       if (key && (await save(row, key, subjectId))) savedNow++;
     }
@@ -238,11 +237,11 @@ function BulkUpload({
     runningRef.current = false;
     setRunning(false);
 
-    if (savedNow === ordered.length) {
+    if (savedNow === unsaved.length) {
       toast.success(`${counted(saved.length + savedNow, kind)} ${publish ? "published" : "saved as drafts"}`);
       onDone();
     } else {
-      toast.error(`${ordered.length - savedNow} didn't save. Fix or retry ${ordered.length - savedNow === 1 ? "it" : "them"}.`);
+      toast.error(`${unsaved.length - savedNow} didn't save. Fix or retry ${unsaved.length - savedNow === 1 ? "it" : "them"}.`);
     }
   }
 
@@ -299,7 +298,7 @@ function BulkUpload({
                   {counted(saved.length, kind)} {publish ? "published" : "saved as drafts"}.
                 </p>
                 <p className="mt-1 text-xs text-ink-muted">
-                  {kind === "note" ? "New notes go to the end" : "New ones go to the top"} of the subject&apos;s list.
+                  Each one went to its place in the subject&apos;s list ({kind === "note" ? "by unit" : "newest year first"}).
                   Change the order on the subject&apos;s page.
                 </p>
                 <div className="mt-4 grid gap-2">

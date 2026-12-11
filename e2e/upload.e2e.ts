@@ -169,14 +169,23 @@ test("scanned pages keep their size, so the page doesn't jump while they load", 
 });
 
 // Several PDFs at once: details guessed from the file names, one paper each,
-// saved so the newest year ends up on top. A row the guess can't fill (no
-// year) blocks the batch until it's fixed.
+// each landing in its year's place among the subject's papers. A row the
+// guess can't fill (no year) blocks the batch until it's fixed.
 test("an admin uploads several papers at once", async ({ page }) => {
   const suffix = randomUUID().slice(0, 8);
   const [subject] = await sql<{ id: string }[]>`
     insert into subjects (program_id, term, slug, name)
     select program_id, term, ${`bulk-${suffix}`}, ${`Bulk ${suffix}`} from subjects where slug = 'microprocessor'
     returning id`;
+  // Already there: a newer paper and an older one.
+  for (const [year, position] of [
+    [2025, 0],
+    [2021, 1],
+  ]) {
+    await sql`
+      insert into resources (subject_id, kind, slug, title, year, status, published_at, position)
+      values (${subject.id}, 'question_paper', ${`${year}-fall`}, ${`${year} Fall regular`}, ${year}, 'published', now(), ${position})`;
+  }
   await fakeUploadThing(page);
 
   await page.goto(`/admin/resources/bulk?subject=${subject.id}`);
@@ -202,13 +211,16 @@ test("an admin uploads several papers at once", async ({ page }) => {
 
   await expect(page.getByText("3 question papers published.")).toBeVisible();
   await expect(table.getByRole("link", { name: "Saved" })).toHaveCount(3);
+  await expect(page.getByText("Each one went to its place in the subject's list (newest year first).")).toBeVisible();
 
   const rows = await sql<{ title: string; year: number; exam_label: string | null; status: string }[]>`
     select title, year, exam_label, status from resources where subject_id = ${subject.id} order by position`;
   expect(rows).toEqual([
+    { title: "2025 Fall regular", year: 2025, exam_label: null, status: "published" },
     { title: "2024 Fall regular", year: 2024, exam_label: "Fall regular", status: "published" },
     { title: `Scanned 2023 ${suffix}`, year: 2023, exam_label: null, status: "published" },
     { title: "2022 Spring back", year: 2022, exam_label: "Spring back", status: "published" },
+    { title: "2021 Fall regular", year: 2021, exam_label: null, status: "published" },
   ]);
 });
 
