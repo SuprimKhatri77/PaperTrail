@@ -37,17 +37,3 @@ export function bulkRowProblem(
   if (kind === "note" && unit !== null && !(Number.isInteger(unit) && unit >= 1 && unit <= 99)) return "Unit is 1 to 99";
   return null;
 }
-
-/**
- * The order to save rows in so they land in the subject's default order: a
- * new paper or syllabus goes to the top of its list (so the newest year
- * saves last), a new note to the end (so unit 1 saves first).
- */
-export function bulkSaveOrder<Row extends BulkFields>(rows: Row[], kind: ResourceKind) {
-  const title = (row: Row) => (row.title.trim() || bulkDefaultTitle(row, kind)).toLowerCase();
-  return [...rows].sort((a, b) =>
-    kind === "note"
-      ? (numberOf(a.unitNumber) ?? 0) - (numberOf(b.unitNumber) ?? 0) || title(a).localeCompare(title(b))
-      : (numberOf(a.year) ?? 0) - (numberOf(b.year) ?? 0) || title(b).localeCompare(title(a)),
-  );
-}

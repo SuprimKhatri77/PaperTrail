@@ -6,7 +6,7 @@ import { z } from "zod";
 
 import { ActionError, adminAction } from "@/lib/admin/action";
 import { checkFileSet } from "@/lib/catalog/files";
-import { defaultOrderIds, joiningPosition, writeResourceOrder } from "@/lib/catalog/resource-order";
+import { defaultOrderIds, joiningPosition, lockResourceList, writeResourceOrder } from "@/lib/catalog/resource-order";
 import { dedupeSlug, defaultResourceTitle, resourceSlug } from "@/lib/catalog/resources";
 import { resourceInput, uploadLimits } from "@/lib/catalog/schemas";
 import { db } from "@/lib/db";
@@ -85,7 +85,7 @@ export const createResource = adminAction(
         .values({
           ...columns,
           subjectId: input.subjectId,
-          position: joiningPosition(input.subjectId, columns.kind),
+          position: await joiningPosition(tx, input.subjectId, columns.kind, columns),
           status: input.status,
           publishedAt: published ? new Date() : null,
         })
@@ -139,16 +139,19 @@ export const updateResource = adminAction(
     const publishedNow = input.status === "published";
     // Moved to another subject or kind: it joins that list like a new upload.
     const moved = existing.subjectId !== input.subjectId || existing.kind !== columns.kind;
-    await db
-      .update(resources)
-      .set({
-        ...columns,
-        subjectId: input.subjectId,
-        ...(moved ? { position: joiningPosition(input.subjectId, columns.kind) } : {}),
-        status: input.status,
-        publishedAt: publishedNow ? (existing.publishedAt ?? new Date()) : null,
-      })
-      .where(eq(resources.id, input.id));
+    await db.transaction(async (tx) => {
+      const position = moved ? await joiningPosition(tx, input.subjectId, columns.kind, columns) : undefined;
+      await tx
+        .update(resources)
+        .set({
+          ...columns,
+          subjectId: input.subjectId,
+          ...(position === undefined ? {} : { position }),
+          status: input.status,
+          publishedAt: publishedNow ? (existing.publishedAt ?? new Date()) : null,
+        })
+        .where(eq(resources.id, input.id));
+    });
     return { id: input.id };
   },
 );
@@ -169,7 +172,8 @@ export const setResourceStatus = adminAction(
 const orderList = z.object({ subjectId: z.uuid(), kind: z.enum(resourceKind.enumValues) });
 
 /** The ids in one subject's list of a kind, locked until the transaction ends. */
-async function lockList(tx: Pick<typeof db, "select">, { subjectId, kind }: z.output<typeof orderList>) {
+async function lockList(tx: Pick<typeof db, "select" | "execute">, { subjectId, kind }: z.output<typeof orderList>) {
+  await lockResourceList(tx, subjectId, kind);
   const rows = await tx
     .select({ id: resources.id })
     .from(resources)
