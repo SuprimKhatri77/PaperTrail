@@ -405,8 +405,8 @@ function pageNumberFooter() {
   };
 }
 
-/** Bullets go three levels deep (•, o, ▪), like Word's own. */
-const bulletLevels = 3;
+/** Word's nine list levels, cycling •, o, ▪ like Word's own bullets. */
+const bulletLevels = 9;
 
 const bulletNumbering = {
   config: [
@@ -415,7 +415,7 @@ const bulletNumbering = {
       levels: Array.from({ length: bulletLevels }, (_, level) => ({
         level,
         format: LevelFormat.BULLET,
-        text: ["•", "o", "▪"][level],
+        text: ["•", "o", "▪"][level % 3],
         alignment: AlignmentType.LEFT,
         style: { paragraph: { indent: { left: listIndent(level), hanging: 360 } } },
       })),

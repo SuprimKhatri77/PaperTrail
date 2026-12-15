@@ -97,6 +97,15 @@ describe("buildProposalDocument", () => {
     expect(files.some((f) => f.startsWith("word/media/"))).toBe(true);
   });
 
+  test("bullets nested past three levels keep indenting, like the preview", async () => {
+    const doc = newProposal("guidelines");
+    doc.sections[0].blocks = [textBlock("- one\n  - two\n    - three\n      - four\n        - five")];
+    const files = unzip(new Uint8Array(await Packer.toBuffer(buildProposalDocument(doc, new Map()))));
+    const levels = [...files["word/document.xml"].matchAll(/<w:ilvl w:val="(\d)"\/>/g)].map((match) => match[1]);
+    expect(levels).toEqual(["0", "1", "2", "3", "4"]);
+    expect(files["word/numbering.xml"]).toMatch(/<w:lvl w:ilvl="4"[\s\S]*?<w:lvlText w:val="o"\/>[\s\S]*?<w:ind w:left="2448"/);
+  });
+
   test("numbers body pages from 1 and styles headings in Times New Roman 16pt", async () => {
     const { document, styles } = await build();
     expect(document).toMatch(/<w:pgNumType[^>]*w:start="1"/);
