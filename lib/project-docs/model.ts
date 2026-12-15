@@ -1,8 +1,10 @@
 import { z } from "zod";
 
 /*
- * A project document (for now, the BCA project proposal) as the editor keeps
- * it: the cover details, the abstract and an outline of numbered sections.
+ * A project document (the BCA project proposal or the final project report)
+ * as the editor keeps it: the cover details, the front matter the student
+ * writes (abstract; for the report also the acknowledgement and the
+ * abbreviations) and an outline of numbered sections.
  * Body text is plain text with two marks (see markup.ts): **bold** and
  * *italic*; one line is one paragraph, and lines starting with "- " or "1. "
  * are list items. Figures and tables sit between text blocks. Images live
@@ -62,6 +64,11 @@ export type Section = {
   title: string;
   /** What the guidelines expect here, shown under the heading in the editor (not printed). */
   hint?: string;
+  /**
+   * Printed without a number, like the report's REFERENCES and APPENDIX
+   * (top-level sections only; their sub-sections are unnumbered too).
+   */
+  unnumbered?: boolean;
   blocks: Block[];
   children: Section[];
 };
@@ -71,6 +78,7 @@ export const sectionSchema: z.ZodType<Section> = z.lazy(() =>
     id: idSchema,
     title: z.string(),
     hint: z.string().optional(),
+    unnumbered: z.boolean().optional(),
     blocks: z.array(blockSchema),
     children: z.array(sectionSchema),
   }),
@@ -94,13 +102,33 @@ export const detailsSchema = z.object({
   /** Key of the cover logo in storage. */
   logoId: idSchema.nullable(),
   students: z.array(studentSchema),
+  /*
+   * The report's own fields (the proposal leaves them out). Defaults let
+   * drafts saved before the report existed still open.
+   */
+  /** The line under the university, e.g. "Faculty of Science and Technology". */
+  faculty: z.string().default(""),
+  supervisor: z.string().default(""),
+  /** The supervisor's department, e.g. "Department of Computer Science". */
+  supervisorDepartment: z.string().default(""),
+  /** Head of Department, who signs the letter of approval. */
+  hod: z.string().default(""),
+  /** Key of the college letterhead (top of the letter of approval) in storage. */
+  letterheadId: idSchema.nullable().default(null),
 });
+
+export const docKinds = ["proposal", "report"] as const;
+export type DocKind = (typeof docKinds)[number];
 
 export const projectDocSchema = z.object({
   version: z.literal(1),
-  kind: z.literal("proposal"),
+  kind: z.enum(docKinds),
   details: detailsSchema,
   abstract: z.string(),
+  /** Report only, on its own page before the abstract. */
+  acknowledgement: z.string().default(""),
+  /** Report only: one per line, "API: Application Programming Interface". */
+  abbreviations: z.string().default(""),
   sections: z.array(sectionSchema),
   updatedAt: z.string(),
 });
@@ -149,10 +177,11 @@ export function studentNumbers(regNo: string, rollNo: string) {
   return parts.length ? `[${parts.join(", ")}]` : "";
 }
 
-/** Image ids the document uses (cover logo and figures). */
+/** Image ids the document uses (cover logo, letterhead and figures). */
 export function imageIdsOf(doc: ProjectDoc): string[] {
   const ids = new Set<string>();
   if (doc.details.logoId) ids.add(doc.details.logoId);
+  if (doc.details.letterheadId) ids.add(doc.details.letterheadId);
   const walk = (sections: Section[]) => {
     for (const section of sections) {
       for (const block of section.blocks) if (block.type === "figure" && block.imageId) ids.add(block.imageId);

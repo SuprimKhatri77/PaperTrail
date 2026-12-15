@@ -1,14 +1,17 @@
 import { plainText } from "./markup";
-import type { Section } from "./model";
+import type { DocKind, Section } from "./model";
 
 /*
- * Numbers for headings ("4.", "4.1", "4.1.1") and captions ("Figure 4.1",
- * "Table 6.2"). Figures and tables count separately within each top-level
- * section, the way the approved proposals number them.
+ * Numbers for headings ("4.", "4.1", "4.1.1"; in the report "Chapter 4",
+ * "4.1", "4.1.1") and captions ("Figure 4.1", "Table 6.2"). Figures and
+ * tables count separately within each top-level section, the way the
+ * approved proposal and report number them. Unnumbered sections (the
+ * report's REFERENCES and APPENDIX) skip the count; their figures and tables
+ * are numbered A.1, A.2, … so they don't pass for the last chapter's.
  */
 
 export type NumberedSection = Omit<Section, "children"> & {
-  /** "4" for a top-level section, "4.1", "4.1.1" below it. */
+  /** "4" for a top-level section, "4.1", "4.1.1" below it; "" when unnumbered. */
   number: string;
   depth: 1 | 2 | 3;
   children: NumberedSection[];
@@ -20,35 +23,45 @@ export type Numbering = {
   captions: Map<string, string>;
 };
 
+type Counters = { figure: number; table: number };
+
 export function numberSections(sections: Section[]): Numbering {
   const captions = new Map<string, string>();
+  const appendix: Counters = { figure: 0, table: 0 };
 
-  function walk(list: Section[], prefix: string, depth: number, counters: { figure: number; table: number }): NumberedSection[] {
-    return list.map((section, index) => {
-      const number = prefix ? `${prefix}.${index + 1}` : `${index + 1}`;
-      // Each top-level section starts its own figure and table count.
-      const count = depth === 1 ? { figure: 0, table: 0 } : counters;
-      const top = number.split(".")[0];
+  function walk(list: Section[], prefix: string | null, depth: number, counters: Counters, top: string): NumberedSection[] {
+    let index = 0;
+    return list.map((section) => {
+      const unnumbered = prefix === null || (depth === 1 && Boolean(section.unnumbered));
+      const number = unnumbered ? "" : prefix ? `${prefix}.${++index}` : `${++index}`;
+      // Each top-level section starts its own figure and table count; unnumbered ones share the appendix's.
+      const count = depth > 1 ? counters : unnumbered ? appendix : { figure: 0, table: 0 };
+      const label = depth > 1 ? top : unnumbered ? "A" : number;
       for (const block of section.blocks) {
-        if (block.type === "figure") captions.set(block.id, `Figure ${top}.${++count.figure}`);
-        if (block.type === "table") captions.set(block.id, `Table ${top}.${++count.table}`);
+        if (block.type === "figure") captions.set(block.id, `Figure ${label}.${++count.figure}`);
+        if (block.type === "table") captions.set(block.id, `Table ${label}.${++count.table}`);
       }
       return {
         ...section,
         number,
         depth: Math.min(depth, 3) as 1 | 2 | 3,
-        children: walk(section.children, number, depth + 1, count),
+        children: walk(section.children, unnumbered ? null : number, depth + 1, count, label),
       };
     });
   }
 
-  return { sections: walk(sections, "", 1, { figure: 0, table: 0 }), captions };
+  return { sections: walk(sections, "", 1, { figure: 0, table: 0 }, ""), captions };
 }
 
-/** The heading as printed: "1. Introduction", "1.1 Context and Importance". */
-export function headingLabel(section: Pick<NumberedSection, "number" | "depth" | "title">) {
+/**
+ * The heading as printed: "1. Introduction", "1.1 Context and Importance";
+ * in the report "Chapter 1 Introduction". Unnumbered sections print the title alone.
+ */
+export function headingLabel(section: Pick<NumberedSection, "number" | "depth" | "title">, kind: DocKind = "proposal") {
   const title = plainText(section.title).trim() || "Untitled section";
-  return `${section.number}${section.depth === 1 ? "." : ""} ${title}`;
+  if (!section.number) return title;
+  if (section.depth === 1) return kind === "report" ? `Chapter ${section.number} ${title}` : `${section.number}. ${title}`;
+  return `${section.number} ${title}`;
 }
 
 /** Every heading in reading order, for the table of contents. */
@@ -56,8 +69,22 @@ export function flattenSections(sections: NumberedSection[]): NumberedSection[] 
   return sections.flatMap((section) => [section, ...flattenSections(section.children)]);
 }
 
-/** "Figure 4.1: Use Case Diagram"; just the label while the caption is empty. */
-export function captionText(label: string, caption: string) {
+/**
+ * "Figure 4.1: Use Case Diagram" in the proposal, "Figure 4.1 Use Case
+ * Diagram" in the report (as each approved document prints them); just the
+ * label while the caption is empty.
+ */
+export function captionText(label: string, caption: string, kind: DocKind = "proposal") {
   const text = plainText(caption).trim();
-  return text ? `${label}: ${text}` : label;
+  if (!text) return label;
+  return kind === "report" ? `${label} ${text}` : `${label}: ${text}`;
+}
+
+/** Figures or tables in reading order with their full captions, for the report's lists. */
+export function captionList(sections: NumberedSection[], captions: Map<string, string>, type: "figure" | "table", kind: DocKind) {
+  return flattenSections(sections).flatMap((section) =>
+    section.blocks.flatMap((block) =>
+      block.type === type ? [{ id: block.id, text: captionText(captions.get(block.id) ?? "", block.caption, kind) }] : [],
+    ),
+  );
 }

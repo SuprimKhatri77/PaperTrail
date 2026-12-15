@@ -22,7 +22,7 @@ export function newSection(title = ""): Section {
   return { id: newId(), title, blocks: [textBlock()], children: [] };
 }
 
-export function updateSection(sections: Section[], id: string, patch: Partial<Pick<Section, "title" | "blocks">>) {
+export function updateSection(sections: Section[], id: string, patch: Partial<Pick<Section, "title" | "blocks" | "unnumbered">>) {
   return mapTree(sections, id, (section) => ({ ...section, ...patch }));
 }
 

@@ -138,7 +138,7 @@ export function SidebarLinksView({ pathname }: { pathname: string | null }) {
     { href: "/overview", label: "Overview", Icon: House, active: pathname === "/overview" },
     { href: "/papers", label: "Papers and notes", Icon: Files, active: pathname === "/papers" },
     { href: "/search", label: "Search", Icon: MagnifyingGlass, active: pathname === "/search" },
-    { href: "/tools/project-docs", label: "Project proposal", Icon: PencilLine, active: pathname === "/tools/project-docs" },
+    { href: "/tools/project-docs", label: "Proposal & report", Icon: PencilLine, active: pathname === "/tools/project-docs" },
   ];
   return (
     <ul className="grid gap-px">

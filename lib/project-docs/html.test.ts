@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 
-import { proposalHtml } from "./html";
+import { proposalHtml, reportHtml, roman } from "./html";
 import { figureBlock, newStudent, studentNumbers, tableBlock, textBlock } from "./model";
-import { newProposal } from "./outlines";
+import { newDoc, newProposal } from "./outlines";
 
 describe("proposalHtml", () => {
   test("escapes what students type", () => {
@@ -50,4 +50,58 @@ describe("proposalHtml", () => {
 test("studentNumbers", () => {
   expect(studentNumbers(" 2024-1-53-0101 ", "24530301")).toBe("[PU Reg.No- 2024-1-53-0101, Exam Roll No. 24530301]");
   expect(studentNumbers("", "")).toBe("");
+});
+
+describe("reportHtml", () => {
+  function report() {
+    const doc = newDoc("report", "guidelines");
+    doc.details = { ...doc.details, title: "QueueUp", college: "Sample College", supervisor: "Ram Sharma", hod: "Sita Karki" };
+    doc.details.students = [{ ...newStudent(), name: "Asha Rai", regNo: "2024-1-53-0101", rollNo: "24530301" }];
+    return doc;
+  }
+
+  test("front pages in order, lists left out when empty", () => {
+    const doc = report();
+    const html = reportHtml(doc, new Map());
+    const order = [...html.matchAll(/id="f-(\w+)"/g)].map((match) => match[1]);
+    // The guidelines outline has figures and tables; no abbreviations yet.
+    expect(order).toEqual(["declaration", "acceptance", "approval", "acknowledgement", "abstract", "figures", "tables", "contents"]);
+    doc.abbreviations = "API: Application Programming Interface";
+    expect(reportHtml(doc, new Map())).toContain('<span>•</span><strong>API</strong><span>Application Programming Interface</span>');
+  });
+
+  test("the contents lists the front pages, then chapters; lists link to captions", () => {
+    const html = reportHtml(report(), new Map());
+    expect(html).toContain('href="#f-declaration"><span>Student Declaration</span>');
+    expect(html).not.toContain('href="#f-contents"');
+    expect(html).toMatch(/<h2 id="s-[\w-]+" class="pd-chapter">Chapter 1 Introduction<\/h2>/);
+    expect(html).toMatch(/<h2 id="s-[\w-]+" class="pd-chapter">REFERENCES<\/h2>/);
+    expect(html).toContain("<figcaption>Figure 3.1 Gantt Chart</figcaption>");
+    const caption = /<figure class="pd-figure" id="b-([\w-]+)">[^]*?Figure 3\.1 Gantt Chart/.exec(html);
+    expect(caption).not.toBeNull();
+    expect(html).toContain(`href="#b-${caption![1]}"><span>Figure 3.1 Gantt Chart</span>`);
+  });
+
+  test("escapes what students type on the fixed pages", () => {
+    const doc = report();
+    doc.details.supervisor = '<img src=x onerror=alert(1)>';
+    doc.details.students[0].name = "<b>Asha</b>";
+    const html = reportHtml(doc, new Map());
+    expect(html).not.toContain("<img src=x");
+    expect(html).not.toContain("<b>Asha");
+    expect(html).toContain("&lt;img src=x onerror=alert(1)&gt;");
+  });
+
+  test("placeholders for missing details", () => {
+    const doc = report();
+    doc.details.supervisor = "";
+    const html = reportHtml(doc, new Map());
+    expect(html).toContain(`<span class="pd-blank">[Supervisor&#39;s name]</span>`);
+    // The cover leaves the supervision lines out until there's a supervisor.
+    expect(html).not.toContain("Under the Supervision of");
+  });
+});
+
+test("roman", () => {
+  expect([1, 4, 9, 10, 14, 40].map(roman)).toEqual(["i", "iv", "ix", "x", "xiv", "xl"]);
 });

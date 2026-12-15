@@ -1,16 +1,19 @@
 "use client";
 
 import type { ImageType, StoredImage } from "./images";
-import { type ProjectDoc, projectDocSchema } from "./model";
+import { type DocKind, docKinds, imageIdsOf, type ProjectDoc, projectDocSchema } from "./model";
 
 /*
- * Where a draft lives between visits: IndexedDB in the student's browser (no
- * account needed). One current draft, plus the images it uses, which are too
- * big for localStorage. Nothing here reaches the server.
+ * Where drafts live between visits: IndexedDB in the student's browser (no
+ * account needed). One draft per kind (the proposal and the report), which
+ * kind was open last, and the images the drafts use, which are too big for
+ * localStorage. Nothing here reaches the server.
  */
 
 const dbName = "papertrail-project-docs";
-const draftKey = "current";
+/** The proposal keeps the key it had before reports existed, so earlier drafts still open. */
+const draftKeys: Record<DocKind, string> = { proposal: "current", report: "report" };
+const lastKindKey = "last-kind";
 
 function open(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -46,15 +49,43 @@ async function run<T>(store: "drafts" | "images", mode: IDBTransactionMode, work
   }
 }
 
-/** The saved draft, or null when there is none (or it no longer reads as a document). */
-export async function loadDraft(): Promise<ProjectDoc | null> {
-  const value = await run("drafts", "readonly", (store) => store.get(draftKey));
+/** The saved draft of `kind`, or null when there is none (or it no longer reads as one). */
+export async function loadDraft(kind: DocKind): Promise<ProjectDoc | null> {
+  const value = await run("drafts", "readonly", (store) => store.get(draftKeys[kind]));
   const parsed = projectDocSchema.safeParse(value);
-  return parsed.success ? parsed.data : null;
+  return parsed.success && parsed.data.kind === kind ? parsed.data : null;
 }
 
+/** Saves the draft in its kind's place. (Which kind is open is saved apart, by saveLastKind.) */
 export async function saveDraft(doc: ProjectDoc) {
-  await run("drafts", "readwrite", (store) => store.put(doc, draftKey));
+  await run("drafts", "readwrite", (store) => store.put(doc, draftKeys[doc.kind]));
+}
+
+/** The kind the student had open last (the proposal for a first visit). */
+export async function loadLastKind(): Promise<DocKind> {
+  const value = await run("drafts", "readonly", (store) => store.get(lastKindKey));
+  return docKinds.includes(value) ? value : "proposal";
+}
+
+export async function saveLastKind(kind: DocKind) {
+  await run("drafts", "readwrite", (store) => store.put(kind, lastKindKey));
+}
+
+/**
+ * Image ids the saved drafts use, so pruning one kind's images never drops
+ * the other's. Null when a saved draft doesn't read as one (from a newer
+ * version, say): then nobody can tell which images it needs, so keep them all.
+ */
+export async function imagesInDrafts(): Promise<Set<string> | null> {
+  const ids = new Set<string>();
+  for (const kind of docKinds) {
+    const value = await run("drafts", "readonly", (store) => store.get(draftKeys[kind]));
+    if (value === undefined) continue;
+    const parsed = projectDocSchema.safeParse(value);
+    if (!parsed.success) return null;
+    for (const id of imageIdsOf(parsed.data)) ids.add(id);
+  }
+  return ids;
 }
 
 export async function loadImages(): Promise<Map<string, StoredImage>> {
@@ -66,7 +97,11 @@ export async function putImage(image: StoredImage) {
   await run("images", "readwrite", (store) => store.put(image));
 }
 
-/** Drops images the document no longer uses (a removed figure, a replaced logo). */
+/**
+ * Drops images no document uses any more (a removed figure, a replaced
+ * logo). `keep` must include every draft's images (imagesInDrafts), plus
+ * those of a document not saved yet.
+ */
 export async function pruneImages(keep: ReadonlySet<string>) {
   const keys = await run<IDBValidKey[]>("images", "readonly", (store) => store.getAllKeys());
   for (const key of keys) {
