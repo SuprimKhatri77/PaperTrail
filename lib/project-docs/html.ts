@@ -189,7 +189,7 @@ export function proposalHtml(doc: ProjectDoc, images: PreviewImages) {
   const { sections, captions } = numberSections(doc.sections);
   return `<div class="pd-doc">
     ${coverHtml(doc.details, images)}
-    <section class="pd-front"><p class="pd-front-title">Abstract</p>${paragraphsHtml(parseText(doc.abstract))}</section>
+    <section class="pd-front" id="f-abstract"><p class="pd-front-title">Abstract</p>${paragraphsHtml(parseText(doc.abstract))}</section>
     ${tocHtml(sections, "proposal")}
     <section class="pd-body">${sections.map((section) => sectionHtml(section, captions, images, "proposal")).join("")}</section>
   </div>`;

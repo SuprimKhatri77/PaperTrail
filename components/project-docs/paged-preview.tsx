@@ -4,6 +4,7 @@ import { type Ref, useEffect, useImperativeHandle, useRef, useState } from "reac
 
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
+import { scrollToTarget } from "./scroll";
 
 /*
  * The document as real A4 pages, split by pagedjs (page breaks, page numbers,
@@ -24,6 +25,11 @@ export type PagedPreviewHandle = {
    * "busy" when it didn't finish in time.
    */
   print: () => Promise<PrintResult>;
+  /**
+   * Scrolls the page holding the element with this id into view ("cover" for
+   * the first page). Does nothing when the pages don't have it (yet).
+   */
+  reveal: (id: string) => void;
 };
 
 type Previewer = import("pagedjs").Previewer;
@@ -78,6 +84,13 @@ export function PagedPreview({
   const busy = !upToDate && failed !== key;
 
   useImperativeHandle(ref, () => ({
+    reveal(id) {
+      const host = pagesHost.current;
+      const target = id === "cover" ? host?.querySelector(".pagedjs_page") : host?.querySelector(`[id="${CSS.escape(id)}"]`);
+      const page = target?.closest(".pagedjs_page") ?? target;
+      // Below the sticky status bar (h-9), with a little air.
+      if (page) scrollToTarget(page, 48);
+    },
     async print() {
       // Skip the typing pause and wait for the pages to catch up with the text.
       window.clearTimeout(timer.current);
@@ -196,7 +209,7 @@ export function PagedPreview({
 
   return (
     <div ref={frame} className={cn("relative min-w-0", className)}>
-      <div className="flex h-9 items-center justify-between gap-3 border-b border-line px-4 font-mono text-[11px] text-ink-muted">
+      <div className="sticky top-0 z-10 flex h-9 items-center justify-between gap-3 border-b border-line bg-paper/90 px-4 font-mono text-[11px] text-ink-muted backdrop-blur-md">
         <span>{pages ? `${pages} ${pages === 1 ? "page" : "pages"} · A4` : "A4"}</span>
         <span className="flex items-center gap-1.5" aria-live="polite">
           {busy ? (

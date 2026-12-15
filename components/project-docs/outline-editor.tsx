@@ -110,7 +110,7 @@ function SectionEditor({
     <section
       id={`edit-${section.id}`}
       aria-label={`${section.number} ${section.title}`.trim()}
-      className={cn("min-w-0 scroll-mt-28", section.depth === 1 ? "border-b border-line" : "")}
+      className={cn("min-w-0 scroll-mt-2", section.depth === 1 ? "border-b border-line" : "")}
     >
       <div className={cn("px-4 pt-5 pb-4", section.depth > 1 && "pl-0")}>
         <div className="group/head flex items-center gap-2">
