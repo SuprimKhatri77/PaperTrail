@@ -152,14 +152,33 @@ export type Abbreviation = { short: string; full: string };
  * pasted Word table or list gives). A line without any of these splits at
  * its first space.
  */
+/** "UI", "IoT", "SaaS", "3NF", "/" or "&": what a short form is made of. */
+function isAbbreviationToken(token: string) {
+  return token === "/" || token === "&" || (token.match(/[A-Z]/g)?.length ?? 0) >= 2 || /^\d+[A-Z]/.test(token);
+}
+
+/** Without a separator, the short form is the leading run of abbreviation-like words ("UI / UX User Interface"). */
+function splitAtAbbreviationRun(line: string): [string, string] | null {
+  const tokens = line.split(/\s+/);
+  let count = 0;
+  // The first word can be mixed case (IoT, SaaS); after it only capitals, digits, "/" or "&" go on ("UI / UX"), so the
+  // meaning's own capitals ("HTML HyperText …") stay with the meaning.
+  while (count < tokens.length - 1 && (count === 0 ? isAbbreviationToken(tokens[0]) : /^(?:[/&]|[A-Z0-9]*[A-Z][A-Z0-9]*)$/.test(tokens[count])))
+    count++;
+  if (count === 0) return null;
+  return [tokens.slice(0, count).join(" "), tokens.slice(count).join(" ")];
+}
+
 export function parseAbbreviations(text: string): Abbreviation[] {
   return text
     .split(/\r?\n/)
     .map((line) => line.replace(/^\s*(?:[-*•●▪◦]\s+)?/u, "").trim())
     .filter(Boolean)
     .map((line) => {
-      const match = /^(.+?)\s*(?:\t|:|\s[-–—=]\s)\s*(.+)$/.exec(line) ?? /^(\S+)\s+(.+)$/.exec(line);
-      return match ? { short: match[1].trim(), full: match[2].trim() } : { short: line, full: "" };
+      const match = /^(.+?)\s*(?:\t|:|\s[-–—=]\s)\s*(.+)$/.exec(line);
+      if (match) return { short: match[1].trim(), full: match[2].trim() };
+      const split = splitAtAbbreviationRun(line) ?? /^(\S+)\s+(.+)$/.exec(line)?.slice(1, 3);
+      return split ? { short: split[0].trim(), full: split[1].trim() } : { short: line, full: "" };
     });
 }
 

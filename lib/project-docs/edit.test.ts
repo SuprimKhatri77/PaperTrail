@@ -91,6 +91,32 @@ describe("table edits", () => {
     ]);
   });
 
+  test("paste into the first cell makes the table the pasted size when only empty cells go", () => {
+    const rows = [
+      ["Test Case", "Description", "Expected Result", "Actual Result", "Status"],
+      ["", "", "", "", ""],
+      ["", "", "", "", ""],
+      ["", "", "", "", ""],
+    ];
+    expect(tableEdits.paste(rows, 0, 0, "ID\tCase\tExpected\tActual\nT1\tLogin\tOk\tOk\n")).toEqual([
+      ["ID", "Case", "Expected", "Actual"],
+      ["T1", "Login", "Ok", "Ok"],
+    ]);
+  });
+
+  test("paste into the first cell never drops cells that have text", () => {
+    const rows = [
+      ["Test Case", "Description", "Status"],
+      ["", "", "Passed by Asha Rai"],
+      ["", "", ""],
+    ];
+    expect(tableEdits.paste(rows, 0, 0, "ID\tCase\n")).toEqual([
+      ["ID", "Case", "Status"],
+      ["", "", "Passed by Asha Rai"],
+      ["", "", ""],
+    ]);
+  });
+
   test("the last row and column stay", () => {
     expect(tableEdits.removeRow([["a"]], 0)).toEqual([["a"]]);
     expect(tableEdits.removeColumn([["a"], ["b"]], 0)).toEqual([["a"], ["b"]]);

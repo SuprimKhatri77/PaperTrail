@@ -50,14 +50,19 @@ function runsHtml(runs: FixedRun[]) {
     .join("");
 }
 
-function paragraphsHtml(paragraphs: Paragraph[]) {
+function paragraphsHtml(paragraphs: Paragraph[]): string {
   return paragraphs
     .map((paragraph) => {
       if (paragraph.kind === "paragraph") return `<p>${runsHtml(paragraph.runs)}</p>`;
-      if (paragraph.kind === "bullets") return `<ul>${paragraph.items.map((item) => `<li>${runsHtml(item)}</li>`).join("")}</ul>`;
-      return paragraph.items
-        .map((item) => `<div class="pd-item"><span>${escapeHtml(item.marker)}</span><span>${runsHtml(item.runs)}</span></div>`)
-        .join("");
+      // Numbered items print the student's own marker; both kinds hang the marker in the margin,
+      // so an item split across two pages goes on at the same indent.
+      const tag = paragraph.kind === "bullets" ? "ul" : "ol";
+      const items = paragraph.items.map((item) => {
+        const marker = item.marker === null ? "" : ` data-marker="${escapeHtml(item.marker)}"`;
+        const rest = item.children.length ? paragraphsHtml(item.children) : "";
+        return `<li${marker}><p class="pd-li">${runsHtml(item.runs)}</p>${rest}</li>`;
+      });
+      return `<${tag}>${items.join("")}</${tag}>`;
     })
     .join("");
 }
@@ -100,11 +105,15 @@ function sectionHtml(section: NumberedSection, captions: Map<string, string>, im
   const tag = `h${section.depth + 1}`;
   // The report starts each chapter (and REFERENCES, APPENDIX) on a new page, its title centred.
   const chapter = kind === "report" && section.depth === 1 ? ` class="pd-chapter"` : "";
-  return (
-    `<${tag} id="s-${escapeHtml(section.id)}"${chapter}>${escapeHtml(headingLabel(section, kind))}</${tag}>` +
-    section.blocks.map((block) => blockHtml(block, captions.get(block.id), images, kind)).join("") +
-    section.children.map((child) => sectionHtml(child, captions, images, kind)).join("")
-  );
+  const heading = `<${tag} id="s-${escapeHtml(section.id)}"${chapter}>${escapeHtml(headingLabel(section, kind))}</${tag}>`;
+  const blocks = section.blocks.map((block) => ({ block, html: blockHtml(block, captions.get(block.id), images, kind) })).filter((entry) => entry.html);
+  const children = section.children.map((child) => sectionHtml(child, captions, images, kind)).join("");
+  // A heading followed straight away by a figure or a table (up to about a page) moves to the next page with it, rather
+  // than staying alone at the bottom of this one. Chapters start a page anyway.
+  const first = blocks[0]?.block;
+  const keep = !chapter && first && (first.type === "figure" || (first.type === "table" && first.rows.length <= 15));
+  const head = keep ? `<div class="pd-keep">${heading}${blocks[0].html}</div>` : heading + (blocks[0]?.html ?? "");
+  return head + blocks.slice(1).map((entry) => entry.html).join("") + children;
 }
 
 function coverHtml(details: Details, images: PreviewImages) {
@@ -335,9 +344,8 @@ export const proposalCss = `
 .pd-doc { font-family: ${serif}; font-size: 12pt; line-height: 1.725; color: #000; text-align: left; hyphens: manual; }
 /* Justify only paragraphs: pagedjs justifies the last line of any element it splits across pages when that
    element is justified, and the root is split on every page. */
-.pd-doc p:not([class]), .pd-doc .pd-ref, .pd-doc li, .pd-doc .pd-item > span:last-child { text-align: justify; }
+.pd-doc p:not([class]), .pd-doc .pd-ref, .pd-doc .pd-li { text-align: justify; }
 .pd-doc p, .pd-doc figure, .pd-doc table { margin: 0 0 8pt; }
-.pd-doc ul { margin: 0; }
 .pd-doc strong { font-weight: 700; }
 .pd-doc em { font-style: italic; }
 
@@ -365,19 +373,24 @@ export const proposalCss = `
 .pd-doc h3 { font-size: 14pt; margin: 10pt 0 5pt; }
 .pd-doc h4 { font-size: 12pt; margin: 8pt 0 4pt; }
 
-.pd-doc ul { list-style: none; padding: 0 0 0 0.5in; }
-.pd-doc ul li { position: relative; margin-bottom: 8pt; }
-.pd-doc ul li::before { content: "•"; position: absolute; left: -0.25in; }
-.pd-doc .pd-item { display: grid; grid-template-columns: 0.25in 1fr; margin: 0 0 8pt 0.25in; }
+/* Text at 0.5in with the marker hanging 0.25in before it; a sub-list moves in another 0.3in. */
+.pd-doc ul, .pd-doc ol { list-style: none; margin: 0; padding: 0 0 0 0.5in; }
+.pd-doc li ul, .pd-doc li ol { padding-left: 0.3in; }
+.pd-doc li { position: relative; margin-bottom: 8pt; }
+.pd-doc li > p { margin: 0; }
+.pd-doc li > p + p, .pd-doc li > p + ul, .pd-doc li > p + ol, .pd-doc li > ul, .pd-doc li > ol { margin-top: 6pt; }
+.pd-doc ul > li::before { content: "•"; position: absolute; left: -0.25in; }
+.pd-doc ol > li::before { content: attr(data-marker); position: absolute; left: -0.3in; width: 0.27in; text-align: left; }
 
 .pd-doc .pd-figure { text-align: center; break-inside: avoid; margin: 6pt 0 12pt; }
+.pd-doc .pd-keep { break-inside: avoid; }
 .pd-doc .pd-figure img { display: block; margin: 0 auto 4pt; }
 .pd-doc figcaption, .pd-doc .pd-caption { font-weight: 700; text-align: center; line-height: 1.3; }
 .pd-doc .pd-table-caption { margin: 6pt 0 6pt; break-after: avoid; }
 .pd-doc .pd-missing { color: #808080; font-style: italic; text-align: center; border: 1px dashed #aaa; padding: 24pt 0; }
 
 .pd-doc table { width: 100%; border-collapse: collapse; line-height: 1.15; text-align: left; margin-bottom: 12pt; }
-.pd-doc th, .pd-doc td { border: 0.5pt solid #000; padding: 3pt 5pt; vertical-align: top; }
+.pd-doc th, .pd-doc td { border: 0.5pt solid #000; padding: 3pt 5pt; vertical-align: top; height: 20pt; }
 .pd-doc th { font-weight: 700; }
 .pd-doc tr { break-inside: avoid; }
 

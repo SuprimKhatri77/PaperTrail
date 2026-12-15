@@ -4,6 +4,7 @@ import {
   Document,
   Footer,
   HeadingLevel,
+  HeightRule,
   ImageRun,
   LevelFormat,
   LineRuleType,
@@ -21,7 +22,7 @@ import {
   TextRun,
   WidthType,
 } from "docx";
-import { parseInline, parseReferences, parseText, plainText, type Run } from "./markup";
+import { type Paragraph as ParsedParagraph, parseInline, parseReferences, parseText, plainText, type Run } from "./markup";
 import { type Block, type Details, type DocKind, type ProjectDoc, studentNumbers } from "./model";
 import { captionList, captionText, headingLabel, numberSections, type NumberedSection } from "./numbering";
 import {
@@ -204,40 +205,37 @@ function coverChildren(details: Details, images: ImageMap) {
   return spreadCover(groups, logo, logoHeight);
 }
 
-function bodyParagraphs(text: string) {
-  const out: Paragraph[] = [];
-  for (const paragraph of parseText(text)) {
+/** Where a list's text starts, in twips: 0.5" at the first level, 0.3" more for each level below. */
+const listIndent = (depth: number) => 720 + depth * 432;
+
+function listParagraphs(paragraphs: ParsedParagraph[], depth: number): Paragraph[] {
+  return paragraphs.flatMap((paragraph) => {
     if (paragraph.kind === "paragraph") {
-      out.push(
-        new Paragraph({
-          alignment: AlignmentType.JUSTIFIED,
-          children: runs(paragraph.runs),
-        }),
-      );
-    } else if (paragraph.kind === "bullets") {
-      for (const item of paragraph.items) {
-        out.push(
-          new Paragraph({
-            alignment: AlignmentType.JUSTIFIED,
-            numbering: { reference: "pd-bullets", level: 0 },
-            children: runs(item),
-          }),
-        );
-      }
-    } else {
-      for (const item of paragraph.items) {
-        out.push(
-          new Paragraph({
-            alignment: AlignmentType.JUSTIFIED,
-            indent: { left: 720, hanging: 360 },
-            tabStops: [{ type: TabStopType.LEFT, position: 720 }],
-            children: [new TextRun({ children: [item.marker, new Tab()] }), ...runs(item.runs)],
-          }),
-        );
-      }
+      // Inside a list item: under the item's text, no marker.
+      const indent = depth > 0 ? { left: listIndent(depth - 1) } : undefined;
+      return [new Paragraph({ alignment: AlignmentType.JUSTIFIED, indent, children: runs(paragraph.runs) })];
     }
-  }
-  return out;
+    return paragraph.items.flatMap((item) => {
+      const first =
+        item.marker === null
+          ? new Paragraph({
+              alignment: AlignmentType.JUSTIFIED,
+              numbering: { reference: "pd-bullets", level: Math.min(depth, bulletLevels - 1) },
+              children: runs(item.runs),
+            })
+          : new Paragraph({
+              alignment: AlignmentType.JUSTIFIED,
+              indent: { left: listIndent(depth), hanging: 432 },
+              tabStops: [{ type: TabStopType.LEFT, position: listIndent(depth) }],
+              children: [new TextRun({ children: [item.marker, new Tab()] }), ...runs(item.runs)],
+            });
+      return [first, ...listParagraphs(item.children, depth + 1)];
+    });
+  });
+}
+
+function bodyParagraphs(text: string) {
+  return listParagraphs(parseText(text), 0);
 }
 
 /** The proposal has one caption style; the report keeps figure and table captions apart so the two lists can pick each up. */
@@ -275,6 +273,8 @@ function tableBlock(rows: string[][], captionLabel: string, captionStyle: string
           new TableRow({
             tableHeader: index === 0,
             cantSplit: true,
+            // Empty rows (a log filled in by hand) keep a normal line height.
+            height: { value: 400, rule: HeightRule.ATLEAST },
             children: Array.from({ length: columns }, (_, column) => {
               const text = row[column] ?? "";
               return new TableCell({
@@ -403,19 +403,20 @@ function pageNumberFooter() {
   };
 }
 
+/** Bullets go three levels deep (•, o, ▪), like Word's own. */
+const bulletLevels = 3;
+
 const bulletNumbering = {
   config: [
     {
       reference: "pd-bullets",
-      levels: [
-        {
-          level: 0,
-          format: LevelFormat.BULLET,
-          text: "•",
-          alignment: AlignmentType.LEFT,
-          style: { paragraph: { indent: { left: 720, hanging: 360 } } },
-        },
-      ],
+      levels: Array.from({ length: bulletLevels }, (_, level) => ({
+        level,
+        format: LevelFormat.BULLET,
+        text: ["•", "o", "▪"][level],
+        alignment: AlignmentType.LEFT,
+        style: { paragraph: { indent: { left: listIndent(level), hanging: 360 } } },
+      })),
     },
   ],
 };
