@@ -41,6 +41,7 @@ import {
   type Signature,
 } from "./report-pages";
 import { figureSize, type ImageMap } from "./images";
+import { coverLogoId } from "./logos";
 
 /*
  * Builds the proposal as a Word file the way the Pokhara University BCA
@@ -175,7 +176,8 @@ function spreadCover(groups: (CoverLine[] | "logo")[], logo: CoverImage | undefi
 function coverChildren(details: Details, images: ImageMap) {
   const lines = coverLines;
   type Line = CoverLine;
-  const logo = details.logoId ? images.get(details.logoId) : undefined;
+  const logoId = coverLogoId(details);
+  const logo = logoId ? images.get(logoId) : undefined;
   const logoHeight = Math.round(1.6 * 96);
 
   const students = details.students
@@ -531,7 +533,8 @@ const noBorders = {
 
 /** The report's cover: the groups of the preview, spread down the page. */
 function reportCoverChildren(details: Details, images: ImageMap) {
-  const logo = details.logoId ? images.get(details.logoId) : undefined;
+  const logoId = coverLogoId(details);
+  const logo = logoId ? images.get(logoId) : undefined;
   const title = plainText(details.title).trim();
   const students = details.students
     .filter((student) => student.name.trim() || student.regNo.trim() || student.rollNo.trim())

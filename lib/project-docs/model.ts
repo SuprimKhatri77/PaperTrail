@@ -99,8 +99,13 @@ export const detailsSchema = z.object({
   degree: z.string(),
   /** Printed as written, e.g. "July, 2026". */
   date: z.string(),
-  /** Key of the cover logo in storage. */
+  /** Key of the college's own cover logo in storage. */
   logoId: idSchema.nullable(),
+  /**
+   * Which logo the cover prints: a built-in university emblem, the college's own
+   * image (logoId) or none. Missing in older drafts (logos.ts reads those).
+   */
+  logoSource: z.enum(["pu", "tu", "ku", "own", "none"]).optional(),
   students: z.array(studentSchema),
   /*
    * The report's own fields (the proposal leaves them out). Defaults let

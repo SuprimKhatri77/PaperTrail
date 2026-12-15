@@ -11,6 +11,7 @@ import {
   type Block,
   newStudent,
 } from "./model";
+import { isUniversityLogo } from "./logos";
 
 /*
  * Starting outlines. Students can rename, add and remove sections
@@ -378,6 +379,8 @@ export function defaultDetails(kind: DocKind = "proposal"): Details {
     ...kindDetails[kind],
     date: coverDate(),
     logoId: null,
+    // The report's cover has the university's emblem; the proposal's, the college's own logo.
+    logoSource: kind === "report" ? "pu" : "own",
     students: [newStudent()],
     faculty: "Faculty of Science and Technology",
     supervisor: "",
@@ -399,6 +402,9 @@ export function carryDetails(from: Details, kind: DocKind): Details {
     ...from,
     ...kindDetails[kind],
     date: fresh.date,
+    // A report keeps the university emblem picked for the proposal, else starts on Pokhara's; a proposal goes back to
+    // the college's logo.
+    logoSource: kind === "report" ? (isUniversityLogo(from.logoSource) ? from.logoSource : "pu") : "own",
     faculty: from.faculty || fresh.faculty,
     supervisorDepartment: from.supervisorDepartment || fresh.supervisorDepartment,
   };

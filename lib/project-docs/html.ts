@@ -2,6 +2,7 @@ import { type Paragraph, parseInline, parseReferences, parseText, plainText } fr
 import { type Block, type Details, type DocKind, type ProjectDoc, studentNumbers } from "./model";
 import { captionList, captionText, flattenSections, headingLabel, type NumberedSection, numberSections } from "./numbering";
 import { figureSize } from "./images";
+import { coverLogoId } from "./logos";
 import {
   acceptanceRuns,
   approvalRuns,
@@ -118,7 +119,8 @@ function sectionHtml(section: NumberedSection, captions: Map<string, string>, im
 
 function coverHtml(details: Details, images: PreviewImages) {
   const line = (text: string, className = "") => (text.trim() ? `<p class="${className}">${escapeHtml(text.trim())}</p>` : "");
-  const logo = details.logoId ? images.get(details.logoId) : undefined;
+  const logoId = coverLogoId(details);
+  const logo = logoId ? images.get(logoId) : undefined;
   // About 1.6 in tall, like the approved cover.
   const logoHtml = logo
     ? `<img class="pd-logo" src="${escapeHtml(logo.url)}" height="154" width="${Math.round((154 * logo.width) / Math.max(logo.height, 1))}" alt="">`
@@ -207,7 +209,8 @@ export function proposalHtml(doc: ProjectDoc, images: PreviewImages) {
 /** The report's cover, laid out like the approved report's. */
 function reportCoverHtml(details: Details, images: PreviewImages) {
   const line = (text: string, className = "") => (text.trim() ? `<p class="${className}">${escapeHtml(text.trim())}</p>` : "");
-  const logo = details.logoId ? images.get(details.logoId) : undefined;
+  const logoId = coverLogoId(details);
+  const logo = logoId ? images.get(logoId) : undefined;
   // About 1.05 in tall, like the approved report's.
   const logoHtml = logo
     ? `<img class="pd-logo" src="${escapeHtml(logo.url)}" height="101" width="${Math.round((101 * logo.width) / Math.max(logo.height, 1))}" alt="">`

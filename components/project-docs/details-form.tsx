@@ -1,13 +1,14 @@
 "use client";
 
 import { ImageSquare, Plus, Trash } from "@phosphor-icons/react";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { FormGroup } from "@/components/admin/form";
 import { Button } from "@/components/ui/button";
 import { Field, useFieldIds } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import type { PreviewImages } from "@/lib/project-docs/html";
+import { isUniversityLogo, type LogoSource, logoSourceOf, type UniversityLogo, universityLogos } from "@/lib/project-docs/logos";
 import { type DocKind, type Details, newStudent, type Student } from "@/lib/project-docs/model";
 import { cn } from "@/lib/utils";
 
@@ -43,7 +44,7 @@ export function DetailsForm({
   const logo = details.logoId ? images.get(details.logoId) : undefined;
   const letterhead = details.letterheadId ? images.get(details.letterheadId) : undefined;
 
-  const text = (key: Exclude<keyof Details, "students" | "logoId" | "letterheadId">, label: string, span: string, hint?: string) => (
+  const text = (key: Exclude<keyof Details, "students" | "logoId" | "logoSource" | "letterheadId">, label: string, span: string, hint?: string) => (
     <Field label={label} htmlFor={ids(key)} hint={hint} className={span}>
       <Input id={ids(key)} value={details[key]} onChange={(event) => set(key, event.target.value)} autoComplete="off" />
     </Field>
@@ -75,14 +76,30 @@ export function DetailsForm({
         )}
         {text("fulfillment", "Fulfilment line", "sm:col-span-4")}
         {text("degree", "Degree", "sm:col-span-2", report ? "Also in the Supervisor Acceptance" : undefined)}
-        <ImagePicker
-          label="College logo"
-          hint="Shown in the middle of the cover. A PNG with a clear background looks best."
-          removeLabel="Remove logo"
-          image={logo}
-          onPick={onPickLogo}
-          onRemove={() => set("logoId", null)}
+        <LogoChoice
+          source={logoSourceOf(details)}
+          ownLogo={logo}
+          onChange={(logoSource) =>
+            onChange({
+              ...details,
+              logoSource,
+              // Picking another university's emblem renames the university too, unless the student typed their own.
+              ...(isUniversityLogo(logoSource) && universityNames.has(details.university.trim().toLowerCase())
+                ? { university: universityLogos[logoSource].name }
+                : {}),
+            })
+          }
         />
+        {logoSourceOf(details) === "own" ? (
+          <ImagePicker
+            label="College logo"
+            hint="Shown in the middle of the cover. A PNG with a clear background looks best."
+            removeLabel="Remove logo"
+            image={logo}
+            onPick={onPickLogo}
+            onRemove={() => set("logoId", null)}
+          />
+        ) : null}
       </FormGroup>
 
       {report ? (
@@ -157,6 +174,48 @@ export function DetailsForm({
 }
 
 /** A square drop-in picker for an image kept with the document (logo, letterhead). */
+const universityNames = new Set(Object.values(universityLogos).map((logo) => logo.name.toLowerCase()));
+
+/** Which logo the cover prints: a university's emblem (built in), the college's own image, or none. */
+function LogoChoice({ source, ownLogo, onChange }: { source: LogoSource; ownLogo: { url: string } | undefined; onChange: (source: LogoSource) => void }) {
+  const name = useId();
+  const options: { value: LogoSource; label: string; image?: string }[] = [
+    ...(Object.entries(universityLogos) as [UniversityLogo, (typeof universityLogos)[UniversityLogo]][]).map(([value, logo]) => ({
+      value,
+      label: logo.name,
+      image: logo.url,
+    })),
+    { value: "own", label: "Your own", image: ownLogo?.url },
+    { value: "none", label: "No logo" },
+  ];
+  return (
+    <fieldset className="grid gap-2 sm:col-span-6">
+      <legend className="mb-2 text-[13px] font-medium text-ink">Logo on the cover</legend>
+      <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+        {options.map((option) => (
+          <label
+            key={option.value}
+            className="group/logo relative grid cursor-pointer justify-items-center gap-1.5 border border-line bg-paper px-2 py-2.5 text-center text-xs text-ink-muted transition-colors hover:border-ink/40 has-checked:border-ink has-checked:text-ink has-focus-visible:ring-2 has-focus-visible:ring-ink/30"
+          >
+            <input type="radio" name={name} value={option.value} checked={source === option.value} onChange={() => onChange(option.value)} className="sr-only" />
+            <span className="grid size-12 place-items-center">
+              {option.image ? (
+                // eslint-disable-next-line @next/next/no-img-element -- a small static file or a local object URL
+                <img src={option.image} alt="" className="max-h-12 max-w-12 object-contain" />
+              ) : option.value === "own" ? (
+                <ImageSquare size={22} aria-hidden />
+              ) : (
+                <span aria-hidden className="h-px w-6 bg-line-strong" />
+              )}
+            </span>
+            <span className="leading-tight">{option.label}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
 function ImagePicker({
   label,
   hint,
