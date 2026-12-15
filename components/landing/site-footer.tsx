@@ -27,6 +27,7 @@ export async function SiteFooter({ className }: { className?: string }) {
         { href: "/universities" as Route, label: "Universities" },
         { href: "/classes" as Route, label: "School classes" },
         { href: "/search" as Route, label: "Search" },
+        { href: "/tools/project-docs" as Route, label: "Project proposal writer" },
       ],
     },
     {

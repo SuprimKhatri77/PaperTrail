@@ -27,6 +27,13 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   typedRoutes: true,
   turbopack: {
+    // pagedjs's package entry is its raw source, whose es5-ext dependency
+    // breaks once bundled ("contains.call is not a function"); its prebuilt
+    // ES module is self-contained. Only the browser loads it (the project
+    // docs preview), so only that condition is mapped.
+    resolveAlias: {
+      pagedjs: { browser: "./node_modules/pagedjs/dist/paged.esm.js" },
+    },
     rules: {
       "*.css": {
         loaders: ["@tailwindcss/turbopack"],

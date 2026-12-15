@@ -1,0 +1,164 @@
+import { z } from "zod";
+
+/*
+ * A project document (for now, the BCA project proposal) as the editor keeps
+ * it: the cover details, the abstract and an outline of numbered sections.
+ * Body text is plain text with two marks (see markup.ts): **bold** and
+ * *italic*; one line is one paragraph, and lines starting with "- " or "1. "
+ * are list items. Figures and tables sit between text blocks. Images live
+ * next to the document (storage.ts), referenced by id.
+ */
+
+/** Deepest heading level: 1 "4.", 2 "4.1", 3 "4.1.1". */
+export const maxDepth = 3;
+
+/**
+ * Ids (sections, blocks, students, images) end up in the preview's HTML and
+ * in IndexedDB keys; a draft file could carry anything, so only plain ids
+ * (what newId makes) are accepted.
+ */
+const idSchema = z.string().regex(/^[\w-]{1,64}$/);
+
+export const studentSchema = z.object({
+  id: idSchema,
+  name: z.string(),
+  regNo: z.string(),
+  rollNo: z.string(),
+});
+
+const textBlockSchema = z.object({ id: idSchema, type: z.literal("text"), text: z.string() });
+const figureBlockSchema = z.object({
+  id: idSchema,
+  type: z.literal("figure"),
+  /** Key of the image in storage; null until one is picked. */
+  imageId: idSchema.nullable(),
+  caption: z.string(),
+  /** Share of the text width the image takes, 20–100. */
+  width: z.number().int().min(20).max(100),
+});
+const tableBlockSchema = z.object({
+  id: idSchema,
+  type: z.literal("table"),
+  caption: z.string(),
+  /** Cells by row; the first row is the bold header row. */
+  rows: z.array(z.array(z.string())).min(1),
+});
+const referencesBlockSchema = z.object({
+  id: idSchema,
+  type: z.literal("references"),
+  /** One reference per line, numbered [1], [2], … in the document. */
+  text: z.string(),
+});
+
+export const blockSchema = z.discriminatedUnion("type", [
+  textBlockSchema,
+  figureBlockSchema,
+  tableBlockSchema,
+  referencesBlockSchema,
+]);
+
+export type Section = {
+  id: string;
+  title: string;
+  /** What the guidelines expect here, shown under the heading in the editor (not printed). */
+  hint?: string;
+  blocks: Block[];
+  children: Section[];
+};
+
+export const sectionSchema: z.ZodType<Section> = z.lazy(() =>
+  z.object({
+    id: idSchema,
+    title: z.string(),
+    hint: z.string().optional(),
+    blocks: z.array(blockSchema),
+    children: z.array(sectionSchema),
+  }),
+);
+
+export const detailsSchema = z.object({
+  /** Project title, printed in quotes on the cover. */
+  title: z.string(),
+  college: z.string(),
+  collegeAddress: z.string(),
+  university: z.string(),
+  department: z.string(),
+  /** The line above the title, e.g. "A MINOR PROJECT PROPOSAL ON". */
+  documentLabel: z.string(),
+  submittedTo: z.string(),
+  /** The italic line, e.g. "In Partial Fulfillment of the Requirement for the Bachelor's Degree of". */
+  fulfillment: z.string(),
+  degree: z.string(),
+  /** Printed as written, e.g. "July, 2026". */
+  date: z.string(),
+  /** Key of the cover logo in storage. */
+  logoId: idSchema.nullable(),
+  students: z.array(studentSchema),
+});
+
+export const projectDocSchema = z.object({
+  version: z.literal(1),
+  kind: z.literal("proposal"),
+  details: detailsSchema,
+  abstract: z.string(),
+  sections: z.array(sectionSchema),
+  updatedAt: z.string(),
+});
+
+export type Student = z.infer<typeof studentSchema>;
+export type TextBlock = z.infer<typeof textBlockSchema>;
+export type FigureBlock = z.infer<typeof figureBlockSchema>;
+export type TableBlock = z.infer<typeof tableBlockSchema>;
+export type ReferencesBlock = z.infer<typeof referencesBlockSchema>;
+export type Block = z.infer<typeof blockSchema>;
+export type Details = z.infer<typeof detailsSchema>;
+export type ProjectDoc = z.infer<typeof projectDocSchema>;
+
+export function newId() {
+  return crypto.randomUUID();
+}
+
+export function textBlock(text = ""): TextBlock {
+  return { id: newId(), type: "text", text };
+}
+
+export function figureBlock(caption = ""): FigureBlock {
+  return { id: newId(), type: "figure", imageId: null, caption, width: 70 };
+}
+
+export function tableBlock(caption = "", columns = 3, rows = 3): TableBlock {
+  return {
+    id: newId(),
+    type: "table",
+    caption,
+    rows: Array.from({ length: rows }, () => Array.from({ length: columns }, () => "")),
+  };
+}
+
+export function referencesBlock(text = ""): ReferencesBlock {
+  return { id: newId(), type: "references", text };
+}
+
+export function newStudent(): Student {
+  return { id: newId(), name: "", regNo: "", rollNo: "" };
+}
+
+/** "[PU Reg.No- 2024-1-53-0112, Exam Roll No. 24530398]" under a student's name, or the half that's filled. */
+export function studentNumbers(regNo: string, rollNo: string) {
+  const parts = [regNo.trim() && `PU Reg.No- ${regNo.trim()}`, rollNo.trim() && `Exam Roll No. ${rollNo.trim()}`].filter(Boolean);
+  return parts.length ? `[${parts.join(", ")}]` : "";
+}
+
+/** Image ids the document uses (cover logo and figures). */
+export function imageIdsOf(doc: ProjectDoc): string[] {
+  const ids = new Set<string>();
+  if (doc.details.logoId) ids.add(doc.details.logoId);
+  const walk = (sections: Section[]) => {
+    for (const section of sections) {
+      for (const block of section.blocks) if (block.type === "figure" && block.imageId) ids.add(block.imageId);
+      walk(section.children);
+    }
+  };
+  walk(doc.sections);
+  return [...ids];
+}
