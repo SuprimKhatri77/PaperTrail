@@ -308,3 +308,20 @@ test("the text boxes keep what Word pastes and join what a PDF broke", async ({ 
   await pagesShow(page, "Build the queue");
   await expect(preview(page).locator("li strong", { hasText: "Build the queue" })).toBeVisible();
 });
+
+test("a report's cover starts with Pokhara University's emblem; another university's renames it too", async ({ page }) => {
+  await page.goto("/tools/project-docs");
+  await page.getByText("Final project report").click();
+  await page.getByRole("button", { name: "Start writing" }).click();
+  const cover = preview(page).locator(".pagedjs_page").first();
+  await expect(cover.locator("img.pd-logo")).toHaveAttribute("src", "/project-docs/logos/pu.png", { timeout: 20_000 });
+  await expect(page.getByRole("radio", { name: "Pokhara University" })).toBeChecked();
+
+  await page.getByRole("group", { name: "Logo on the cover" }).getByText("Tribhuvan University").click();
+  await expect(cover.locator("img.pd-logo")).toHaveAttribute("src", "/project-docs/logos/tu.png", { timeout: 20_000 });
+  await expect(page.getByLabel("University", { exact: true })).toHaveValue("Tribhuvan University");
+  await expect(cover).toContainText("TRIBHUVAN UNIVERSITY");
+
+  await page.getByRole("group", { name: "Logo on the cover" }).getByText("No logo").click();
+  await expect(cover.locator("img.pd-logo")).toHaveCount(0, { timeout: 20_000 });
+});

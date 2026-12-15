@@ -22,6 +22,7 @@ import { mimeOf, type StoredImage } from "@/lib/project-docs/images";
 import { patchBlock } from "@/lib/project-docs/edit";
 import { type Details, type DocKind, newId, type ProjectDoc } from "@/lib/project-docs/model";
 import { type NumberedSection, numberSections } from "@/lib/project-docs/numbering";
+import { isUniversityLogo, logoSourceOf, type UniversityLogo, universityLogoId, universityLogos } from "@/lib/project-docs/logos";
 import { carryDetails, newDoc, type OutlineKey, outlineChoices } from "@/lib/project-docs/outlines";
 import { plainText } from "@/lib/project-docs/markup";
 import { parseAbbreviations } from "@/lib/project-docs/report-pages";
@@ -71,6 +72,18 @@ function download(blob: Blob, name: string) {
 
 /** A stored image plus the object URL the preview shows it with. */
 type LoadedImage = StoredImage & { url: string };
+
+/** The images for the Word file: the document's own, plus the built-in university logo its cover uses (fetched now). */
+async function withUniversityLogo(doc: ProjectDoc, images: ReadonlyMap<string, StoredImage>): Promise<ReadonlyMap<string, StoredImage>> {
+  const source = logoSourceOf(doc.details);
+  if (!isUniversityLogo(source)) return images;
+  const logo = universityLogos[source];
+  const response = await fetch(logo.url);
+  if (!response.ok) throw new Error(`Couldn't load the ${logo.name} logo (${response.status}).`);
+  const id = universityLogoId(source);
+  const data = new Uint8Array(await response.arrayBuffer());
+  return new Map(images).set(id, { id, type: "png", width: logo.width, height: logo.height, data });
+}
 
 function withUrl(image: StoredImage): LoadedImage {
   const blob = new Blob([image.data as Uint8Array<ArrayBuffer>], { type: mimeOf(image.type) });
@@ -197,7 +210,12 @@ export function ProjectDocsEditor({ fontClassName }: { fontClassName?: string })
   }, [doc, stale]);
 
   const previewImages = useMemo(
-    () => new Map<string, PreviewImage>([...images].map(([id, image]) => [id, { url: image.url, width: image.width, height: image.height }])),
+    () =>
+      new Map<string, PreviewImage>([
+        ...[...images].map(([id, image]): [string, PreviewImage] => [id, { url: image.url, width: image.width, height: image.height }]),
+        // The built-in university logos, served with the site.
+        ...Object.entries(universityLogos).map(([key, logo]): [string, PreviewImage] => [universityLogoId(key as UniversityLogo), logo]),
+      ]),
     [images],
   );
   const numbering = useMemo(() => (doc ? numberSections(doc.sections) : null), [doc]);
@@ -363,7 +381,7 @@ export function ProjectDocsEditor({ fontClassName }: { fontClassName?: string })
     setExporting(true);
     try {
       const { documentDocxBlob } = await import("@/lib/project-docs/docx");
-      download(await documentDocxBlob(doc, images), draftFileName(doc, "docx"));
+      download(await documentDocxBlob(doc, await withUniversityLogo(doc, images)), draftFileName(doc, "docx"));
       toast.success("Word file downloaded", {
         description:
           doc.kind === "report"
