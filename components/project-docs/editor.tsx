@@ -1,23 +1,27 @@
 "use client";
 
 import { ArrowCounterClockwise, CheckCircle, DownloadSimple, FilePdf, FileText, FolderOpen, Warning } from "@phosphor-icons/react";
+import type { Route } from "next";
+import Link from "next/link";
 import { AlertDialog } from "radix-ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { FormGroup } from "@/components/admin/form";
 import { Corners } from "@/components/landing/frame";
+import { LogoMark } from "@/components/logo";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ChoiceGroup } from "@/components/ui/choice-group";
 import { Textarea } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
-import { findGaps } from "@/lib/project-docs/checks";
+import { findGaps, type Gap } from "@/lib/project-docs/checks";
 import { type DecodedDraft, decodeDraft, draftFileName, encodeDraft } from "@/lib/project-docs/draft-file";
 import { documentCss, documentHtml, numberContents, pageCounterCss, type PreviewImage } from "@/lib/project-docs/html";
 import { mimeOf, type StoredImage } from "@/lib/project-docs/images";
 import { patchBlock } from "@/lib/project-docs/edit";
 import { type Details, type DocKind, newId, type ProjectDoc } from "@/lib/project-docs/model";
-import { numberSections } from "@/lib/project-docs/numbering";
+import { type NumberedSection, numberSections } from "@/lib/project-docs/numbering";
 import { carryDetails, newDoc, type OutlineKey, outlineChoices } from "@/lib/project-docs/outlines";
 import { plainText } from "@/lib/project-docs/markup";
 import { parseAbbreviations } from "@/lib/project-docs/report-pages";
@@ -35,13 +39,18 @@ import {
 import { cn } from "@/lib/utils";
 import { TextEditor } from "./block-editors";
 import { DetailsForm } from "./details-form";
+import { type NavGroup, type NavItem, Navigator } from "./navigator";
+import { scrollToTarget } from "./scroll";
 import { OutlineEditor } from "./outline-editor";
 import { PagedPreview, type PagedPreviewHandle, pagedPreviewGlobalCss } from "./paged-preview";
 
 /*
- * The proposal and report editor: the form on the left, the A4 pages on the right (a
- * tab of their own on small screens). The draft saves itself in this
- * browser; a draft file carries it to another device.
+ * The proposal and report editor, filling the window: a top bar (home, the
+ * kind, saving, downloads), then the document's parts on the left, the form
+ * in the middle and the A4 pages on the right, each scrolling on its own.
+ * Narrower screens drop the parts list and show the form or the pages (tabs).
+ * The draft saves itself in this browser; a draft file carries it to another
+ * device.
  */
 
 type SaveState = "idle" | "saving" | "saved" | "error";
@@ -195,6 +204,16 @@ export function ProjectDocsEditor({ fontClassName }: { fontClassName?: string })
   const html = useMemo(() => (doc ? documentHtml(doc, previewImages) : ""), [doc, previewImages]);
   const gaps = useMemo(() => (doc ? findGaps(doc) : []), [doc]);
   const abbreviationCount = useMemo(() => (doc ? parseAbbreviations(doc.abbreviations).length : 0), [doc]);
+  const navGroups = useMemo(() => (doc && numbering ? navigatorGroups(doc, numbering.sections, gaps) : []), [doc, numbering, gaps]);
+  const editPane = useRef<HTMLDivElement>(null);
+
+  /** Scrolls the form (when it's showing) and the pages to a part picked in the navigator. */
+  function reveal(item: NavItem) {
+    const pane = editPane.current;
+    const anchor = pane?.querySelector(`[id="edit-${CSS.escape(item.id)}"]`);
+    if (pane && anchor && pane.offsetParent !== null) scrollToTarget(anchor);
+    preview.current?.reveal(item.preview);
+  }
 
   /** Applies a change to the document as it is now, so slow work (an image) can't undo newer typing. */
   function update(change: (doc: ProjectDoc) => ProjectDoc) {
@@ -354,8 +373,11 @@ export function ProjectDocsEditor({ fontClassName }: { fontClassName?: string })
 
   if (!loaded) {
     return (
-      <div className="flex flex-1 items-center justify-center gap-2 py-24 text-sm text-ink-muted">
-        <Spinner /> Opening your draft…
+      <div className="flex min-h-0 flex-1 flex-col">
+        <TopBar />
+        <div className="flex flex-1 items-center justify-center gap-2 text-sm text-ink-muted">
+          <Spinner /> Opening your draft…
+        </div>
       </div>
     );
   }
@@ -399,65 +421,92 @@ export function ProjectDocsEditor({ fontClassName }: { fontClassName?: string })
   }
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col">
+    <div className="flex min-h-0 flex-1 flex-col">
       <style>{pagedPreviewGlobalCss + pageCounterCss}</style>
       {fileInput}
 
-      <div className="sticky top-[6.25rem] z-20 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-paper/90 px-4 py-2.5 backdrop-blur-md">
+      <TopBar>
         <KindSwitch kind={kind} disabled={switching} onChange={switchKind} />
-        <div className="flex xl:hidden" role="tablist" aria-label="View">
-          {(["edit", "preview"] as const).map((item) => (
-            <button
-              key={item}
-              type="button"
-              role="tab"
-              aria-selected={view === item}
-              onClick={() => setView(item)}
-              className={cn(
-                "relative h-8 px-3 text-sm capitalize text-ink-muted transition-colors hover:text-ink",
-                view === item && "text-ink after:absolute after:inset-x-3 after:-bottom-[11px] after:h-0.5 after:bg-ink",
-              )}
-            >
-              {item}
-            </button>
-          ))}
-        </div>
-        {stale ? (
-          <p role="alert" className="flex items-center gap-2 text-xs text-danger">
-            Changed in another tab; this tab no longer saves.
-            <button type="button" onClick={() => window.location.reload()} className="font-medium underline underline-offset-4">
-              Reload
-            </button>
-          </p>
-        ) : (
-          <SaveStatus state={saveState} />
-        )}
-        <div className="ml-auto flex flex-wrap items-center gap-1.5">
-          <Button variant="ghost" size="sm" onClick={() => opener.current?.click()} title="Open a draft file">
-            <FolderOpen size={14} aria-hidden /> Open
+        {stale ? null : <SaveStatus state={saveState} />}
+        <div className="ml-auto flex shrink-0 items-center gap-1">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => opener.current?.click()}
+            title="Open a draft file"
+            aria-label="Open"
+            className={iconBelowLg}
+          >
+            <FolderOpen size={14} aria-hidden /> <span className="hidden lg:inline">Open</span>
           </Button>
           <Button
             variant="ghost"
             size="sm"
             onClick={() => download(new Blob([encodeDraft(doc, images)], { type: "application/json" }), draftFileName(doc, "json"))}
             title="Download a draft file to continue on another device"
+            aria-label="Draft file"
+            className={iconBelowLg}
           >
-            <DownloadSimple size={14} aria-hidden /> Draft file
+            <DownloadSimple size={14} aria-hidden /> <span className="hidden lg:inline">Draft file</span>
           </Button>
           <StartOver kind={kind} onConfirm={(key) => start(key)} />
-          <Button variant="secondary" size="sm" onClick={exportWord} pending={exporting}>
-            <FileText size={14} aria-hidden /> Word
+          <span aria-hidden className="mx-1 hidden h-5 w-px bg-line sm:block" />
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={exportWord}
+            pending={exporting}
+            title="Download as a Word file"
+            aria-label="Word"
+            className="max-sm:w-7 max-sm:px-0"
+          >
+            <FileText size={14} aria-hidden /> <span className="hidden sm:inline">Word</span>
           </Button>
-          <Button size="sm" onClick={exportPdf} pending={printing}>
-            <FilePdf size={14} aria-hidden /> Save as PDF
+          <Button size="sm" onClick={exportPdf} pending={printing} aria-label="Save as PDF">
+            <FilePdf size={14} aria-hidden /> <span className="sm:hidden">PDF</span>
+            <span className="hidden sm:inline">Save as PDF</span>
           </Button>
         </div>
+      </TopBar>
+
+      {stale ? (
+        <p role="alert" className="flex shrink-0 items-center gap-2 border-b border-line bg-danger-soft px-4 py-2 text-xs text-danger">
+          Changed in another tab; this tab no longer saves.
+          <button type="button" onClick={() => window.location.reload()} className="font-medium underline underline-offset-4">
+            Reload
+          </button>
+        </p>
+      ) : null}
+
+      <div className="flex h-10 shrink-0 items-stretch border-b border-line px-1 xl:hidden" role="tablist" aria-label="View">
+        {(["edit", "preview"] as const).map((item) => (
+          <button
+            key={item}
+            type="button"
+            role="tab"
+            aria-selected={view === item}
+            onClick={() => setView(item)}
+            className={cn(
+              "relative px-3 text-sm capitalize text-ink-muted transition-colors hover:text-ink",
+              view === item && "text-ink after:absolute after:inset-x-3 after:-bottom-px after:h-0.5 after:bg-ink",
+            )}
+          >
+            {item}
+          </button>
+        ))}
       </div>
 
-      <div className="grid min-w-0 flex-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <div className={cn("min-w-0 xl:border-r xl:border-line", view === "preview" && "hidden xl:block")}>
+      <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] lg:grid-cols-[14rem_minmax(0,1fr)] xl:grid-cols-[14rem_minmax(0,1fr)_minmax(0,1fr)]">
+        <Navigator groups={navGroups} pane={editPane} onSelect={reveal} className="hidden border-r border-line lg:block" />
+        <div
+          ref={editPane}
+          className={cn(
+            "min-h-0 min-w-0 overflow-y-auto overscroll-contain xl:border-r xl:border-line",
+            view === "preview" && "hidden xl:block",
+          )}
+        >
           <Gaps gaps={gaps} />
-          <div id="edit-details" className="scroll-mt-28">
+          <div id="edit-details" className="scroll-mt-2">
             <DetailsForm
               kind={doc.kind}
               details={doc.details}
@@ -468,8 +517,12 @@ export function ProjectDocsEditor({ fontClassName }: { fontClassName?: string })
             />
           </div>
           {doc.kind === "report" ? (
-            <FormGroup title="Acknowledgement" description="Thanks to the people who helped, on its own page before the abstract." className="scroll-mt-28">
-              <div id="edit-acknowledgement" className="scroll-mt-28 sm:col-span-6">
+            <FormGroup
+              title="Acknowledgement"
+              description="Thanks to the people who helped, on its own page before the abstract."
+              className="scroll-mt-2"
+            >
+              <div id="edit-acknowledgement" className="scroll-mt-2 sm:col-span-6">
                 <TextEditor
                   block={{ text: doc.acknowledgement }}
                   label="Acknowledgement"
@@ -486,9 +539,9 @@ export function ProjectDocsEditor({ fontClassName }: { fontClassName?: string })
                 ? "A short summary of the project and its results, on its own page."
                 : "A short summary on its own page, before the contents."
             }
-            className="scroll-mt-28"
+            className="scroll-mt-2"
           >
-            <div id="edit-abstract" className="scroll-mt-28 sm:col-span-6">
+            <div id="edit-abstract" className="scroll-mt-2 sm:col-span-6">
               <TextEditor
                 block={{ text: doc.abstract }}
                 label="Abstract"
@@ -505,9 +558,9 @@ export function ProjectDocsEditor({ fontClassName }: { fontClassName?: string })
             <FormGroup
               title="List of Abbreviations"
               description="One per line, e.g. API: Application Programming Interface. A tab or ' - ' between the two works too."
-              className="scroll-mt-28"
+              className="scroll-mt-2"
             >
-              <div id="edit-abbreviations" className="scroll-mt-28 grid gap-1 sm:col-span-6">
+              <div id="edit-abbreviations" className="scroll-mt-2 grid gap-1 sm:col-span-6">
                 <Textarea
                   aria-label="List of Abbreviations"
                   value={doc.abbreviations}
@@ -538,34 +591,87 @@ export function ProjectDocsEditor({ fontClassName }: { fontClassName?: string })
             onPickImage={pickFigureImage}
           />
         </div>
-        <div className={cn("min-w-0", view === "edit" && "hidden xl:block")}>
-          <div className="xl:sticky xl:top-[9.5rem] xl:max-h-[calc(100dvh-9.5rem)] xl:overflow-y-auto">
-            <PagedPreview ref={preview} html={html} css={documentCss(doc.kind)} fontClassName={fontClassName} onRendered={numberContents} />
-          </div>
+        <div className={cn("min-h-0 min-w-0 overflow-y-auto overscroll-contain", view === "edit" && "hidden xl:block")}>
+          <PagedPreview ref={preview} html={html} css={documentCss(doc.kind)} fontClassName={fontClassName} onRendered={numberContents} />
         </div>
       </div>
     </div>
   );
 }
 
+/** Saving, in the top bar; below md only the icon (and a short note when saving fails). */
 function SaveStatus({ state }: { state: SaveState }) {
   return (
-    <p role="status" className="flex items-center gap-1.5 text-xs text-ink-muted">
+    <p role="status" className="flex min-w-0 items-center gap-1.5 text-xs text-ink-muted">
       {state === "saving" ? (
         <>
-          <Spinner className="size-3" /> Saving…
+          <Spinner className="size-3" /> <span className="hidden md:inline">Saving…</span>
         </>
       ) : state === "error" ? (
-        <span className="text-danger">Couldn&apos;t save in this browser. Download a draft file to keep your work.</span>
+        <span className="truncate text-danger" title="Couldn't save in this browser. Download a draft file to keep your work.">
+          <span className="md:hidden">Not saved</span>
+          <span className="hidden md:inline">Couldn&apos;t save in this browser. Download a draft file to keep your work.</span>
+        </span>
       ) : state === "saved" ? (
         <>
-          <CheckCircle size={13} aria-hidden /> Saved in this browser
+          <CheckCircle size={13} aria-hidden className="shrink-0" />{" "}
+          <span className="sr-only truncate md:not-sr-only">Saved in this browser</span>
         </>
       ) : (
-        "Saves in this browser as you type"
+        <span className="hidden truncate md:inline">Saves in this browser as you type</span>
       )}
     </p>
   );
+}
+
+/** The writer's top bar: home, the page's name, then whatever the screen adds (the kind, saving, downloads). */
+function TopBar({ children }: { children?: React.ReactNode }) {
+  return (
+    <header className="flex h-12 shrink-0 items-center gap-1.5 border-b border-line bg-paper px-3 sm:gap-3 sm:px-4">
+      <Link
+        href={"/" as Route}
+        aria-label="PaperTrail, home"
+        title="Back to PaperTrail"
+        className="inline-flex shrink-0 items-center text-ink"
+      >
+        <LogoMark className="h-5" />
+      </Link>
+      <span aria-hidden className="hidden h-5 w-px shrink-0 bg-line sm:block" />
+      <h1 className="sr-only text-sm font-medium whitespace-nowrap text-ink xl:not-sr-only">Proposal &amp; report writer</h1>
+      {children}
+    </header>
+  );
+}
+
+/** The navigator's parts: the cover and the front pages the student writes, then the sections two levels deep. */
+function navigatorGroups(doc: ProjectDoc, sections: NumberedSection[], gaps: Gap[]): NavGroup[] {
+  const targets = new Set(gaps.map((gap) => gap.target));
+  const report = doc.kind === "report";
+  const front = (id: string, label: string, preview: string): NavItem => ({ id, label, depth: 1, gap: targets.has(id), preview });
+  const hasGap = (section: NumberedSection): boolean => targets.has(section.id) || section.children.some(hasGap);
+  const part = (section: NumberedSection, depth: 1 | 2): NavItem => ({
+    id: section.id,
+    label: plainText(section.title).trim() || "Untitled section",
+    number: section.number || undefined,
+    depth,
+    gap: hasGap(section),
+    preview: `s-${section.id}`,
+  });
+  return [
+    {
+      title: report ? "Cover and front pages" : "Cover and abstract",
+      items: [
+        front("details", "Cover details", "cover"),
+        ...(report ? [front("acknowledgement", "Acknowledgement", "f-acknowledgement")] : []),
+        front("abstract", "Abstract", "f-abstract"),
+        ...(report ? [front("abbreviations", "List of Abbreviations", "f-abbreviations")] : []),
+      ],
+    },
+    {
+      title: report ? "Chapters" : "Sections",
+      items: sections.flatMap((section) => [part(section, 1), ...section.children.map((child) => part(child, 2))]),
+    },
+  ];
 }
 
 function Gaps({ gaps }: { gaps: ReturnType<typeof findGaps> }) {
@@ -605,12 +711,15 @@ function Gaps({ gaps }: { gaps: ReturnType<typeof findGaps> }) {
   );
 }
 
+/** Top-bar buttons that show only their icon below lg: square, like the icon size. */
+const iconBelowLg = "max-lg:w-7 max-lg:px-0";
+
 const kindLabels: Record<DocKind, string> = { proposal: "Proposal", report: "Report" };
 
 /** Proposal and report each keep their own draft; this switches between them. */
 function KindSwitch({ kind, disabled, onChange }: { kind: DocKind; disabled: boolean; onChange: (kind: DocKind) => void }) {
   return (
-    <div className="flex" role="tablist" aria-label="Document">
+    <div className="flex self-stretch" role="tablist" aria-label="Document">
       {(["proposal", "report"] as const).map((item) => (
         <button
           key={item}
@@ -620,8 +729,8 @@ function KindSwitch({ kind, disabled, onChange }: { kind: DocKind; disabled: boo
           disabled={disabled}
           onClick={() => onChange(item)}
           className={cn(
-            "relative h-8 px-3 text-sm text-ink-muted transition-colors hover:text-ink disabled:opacity-60",
-            kind === item && "text-ink after:absolute after:inset-x-3 after:-bottom-[11px] after:h-0.5 after:bg-ink",
+            "relative px-2 text-sm text-ink-muted transition-colors hover:text-ink disabled:opacity-60 sm:px-3",
+            kind === item && "text-ink after:absolute after:inset-x-2 after:-bottom-px after:h-0.5 after:bg-ink sm:after:inset-x-3",
           )}
         >
           {kindLabels[item]}
@@ -649,37 +758,46 @@ function StartPanel({
 }) {
   const [key, setKey] = useState<OutlineKey>("guidelines");
   return (
-    <div className="px-4 py-8 sm:px-6">
+    <div className="flex min-h-0 flex-1 flex-col">
       {fileInput}
-      <div className="mb-6 border-b border-line pb-2.5">{switcher}</div>
-      <div className="relative max-w-2xl border border-line bg-surface p-6">
-        <Corners />
-        <h2 className="text-lg font-medium tracking-[-0.01em] text-ink">Start a project {kind}</h2>
-        <p className="mt-1 text-sm leading-relaxed text-ink-soft">
-          {kind === "report"
-            ? "Fill in the cover once and write each chapter; the pages come out in the university's format: A4, Times New Roman, 1.5\" binding margin, the declaration and approval pages, front pages numbered i, ii, …, and lists of figures and tables."
-            : "Fill in the cover once and write each section; the pages come out in the university's format (A4, Times New Roman, 1.5\" binding margin, numbered headings and captions)."}{" "}
-          Your draft stays in this browser.
-        </p>
-        {carriesFrom ? (
-          <p className="mt-2 text-sm leading-relaxed text-ink-soft">
-            The cover details (college, students, supervisor, title) carry over from the {carriesFrom}.
+      <TopBar>{switcher}</TopBar>
+      <div className="lp-hatch min-h-0 flex-1 overflow-y-auto">
+        <div className="mx-auto w-full max-w-2xl px-4 py-10 sm:py-16">
+          <p className="flex flex-wrap gap-1.5">
+            <Badge>Pokhara University · BCA</Badge>
+            <Badge>PDF and Word</Badge>
+            <Badge>No sign-up</Badge>
           </p>
-        ) : null}
-        <ChoiceGroup<OutlineKey>
-          key={kind}
-          name="outline"
-          legend="Start from"
-          options={outlineChoices[kind]}
-          value={key}
-          onChange={setKey}
-          className="mt-6"
-        />
-        <div className="mt-6 flex flex-wrap items-center gap-2">
-          <Button onClick={() => onStart(key)}>Start writing</Button>
-          <Button variant="ghost" onClick={onOpen}>
-            <FolderOpen size={14} aria-hidden /> Open a draft file
-          </Button>
+          <div className="relative mt-4 border border-line bg-surface p-6">
+            <Corners />
+            <h2 className="text-lg font-medium tracking-[-0.01em] text-ink">Start a project {kind}</h2>
+            <p className="mt-1 text-sm leading-relaxed text-ink-soft">
+              {kind === "report"
+                ? "Fill in the cover once and write each chapter; the pages come out in the university's format: A4, Times New Roman, 1.5\" binding margin, the declaration and approval pages, front pages numbered i, ii, …, and lists of figures and tables."
+                : "Fill in the cover once and write each section; the pages come out in the university's format (A4, Times New Roman, 1.5\" binding margin, numbered headings and captions)."}{" "}
+              Your draft stays in this browser.
+            </p>
+            {carriesFrom ? (
+              <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+                The cover details (college, students, supervisor, title) carry over from the {carriesFrom}.
+              </p>
+            ) : null}
+            <ChoiceGroup<OutlineKey>
+              key={kind}
+              name="outline"
+              legend="Start from"
+              options={outlineChoices[kind]}
+              value={key}
+              onChange={setKey}
+              className="mt-6"
+            />
+            <div className="mt-6 flex flex-wrap items-center gap-2">
+              <Button onClick={() => onStart(key)}>Start writing</Button>
+              <Button variant="ghost" onClick={onOpen}>
+                <FolderOpen size={14} aria-hidden /> Open a draft file
+              </Button>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -691,8 +809,8 @@ function StartOver({ kind, onConfirm }: { kind: DocKind; onConfirm: (key: Outlin
   return (
     <AlertDialog.Root>
       <AlertDialog.Trigger asChild>
-        <Button variant="ghost" size="sm" title={`Start a new ${kind}`}>
-          <ArrowCounterClockwise size={14} aria-hidden /> New
+        <Button variant="ghost" size="sm" title={`Start a new ${kind}`} aria-label="New" className={iconBelowLg}>
+          <ArrowCounterClockwise size={14} aria-hidden /> <span className="hidden lg:inline">New</span>
         </Button>
       </AlertDialog.Trigger>
       <AlertDialog.Portal>

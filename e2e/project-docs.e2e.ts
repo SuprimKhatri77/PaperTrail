@@ -220,3 +220,38 @@ test("opening a draft file of the other kind asks before replacing that draft", 
   await page.reload();
   await expect(page.getByLabel("Project title")).toHaveValue("Report One");
 });
+
+test("the writer fills the window, and the parts list moves the form and the pages", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/tools/project-docs");
+  // No site navigation, sidebar or footer: just the writer's own bar, with a way home.
+  await expect(page.getByRole("complementary", { name: "Library" })).toHaveCount(0);
+  await expect(page.getByRole("contentinfo")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "PaperTrail, home" })).toHaveAttribute("href", "/");
+
+  await page.getByRole("button", { name: "Start writing" }).click();
+  await pagesShow(page, "Table of Contents");
+  // The page itself never scrolls; the form and the pages scroll on their own.
+  expect(await page.evaluate(() => document.scrollingElement!.scrollHeight <= window.innerHeight)).toBe(true);
+
+  const parts = page.getByRole("navigation", { name: "Document parts" });
+  const target = page.getByRole("region", { name: /^8 Budget/ });
+  await parts.getByRole("button", { name: /^8\s*Budget/ }).click();
+  // The section lands at the top of the form, and the list marks it.
+  await expect
+    .poll(async () => target.evaluate((element) => Math.round(element.getBoundingClientRect().top)), { timeout: 5_000 })
+    .toBeLessThan(80);
+  await expect(parts.locator('[aria-current="location"]')).toContainText("Budget");
+  // The pages show its heading.
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const heading = [...document.querySelectorAll(".pd-preview h2")].find((h) => h.textContent?.includes("Budget"));
+          const top = heading?.getBoundingClientRect().top ?? -1;
+          return top > 0 && top < window.innerHeight;
+        }),
+      { timeout: 5_000 },
+    )
+    .toBe(true);
+});
