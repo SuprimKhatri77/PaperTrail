@@ -1,8 +1,10 @@
 import { describe, expect, test } from "bun:test";
 
-import { joinBrokenLines, parseInline, parseReferences, parseText, plainText, toggleMark } from "./markup";
+import { boldLeadIns, joinBrokenLines, type ListItem, type Paragraph, parseInline, parseReferences, parseText, plainText } from "./markup";
 
 const plain = (text: string) => ({ text, bold: false, italic: false });
+const bullet = (text: string, children: Paragraph[] = []): ListItem => ({ marker: null, runs: [plain(text)], children });
+const item = (marker: string, text: string, children: Paragraph[] = []): ListItem => ({ marker, runs: [plain(text)], children });
 
 describe("parseInline", () => {
   test("bold and italic marks", () => {
@@ -35,7 +37,7 @@ describe("parseText", () => {
     const parsed = parseText("Key points:\n- one\n•\ttwo\n three\nAfter.");
     expect(parsed).toEqual([
       { kind: "paragraph", runs: [plain("Key points:")] },
-      { kind: "bullets", items: [[plain("one")], [plain("two")], [plain("three")]] },
+      { kind: "bullets", items: [bullet("one"), bullet("two"), bullet("three")] },
       { kind: "paragraph", runs: [plain("After.")] },
     ]);
   });
@@ -45,8 +47,8 @@ describe("parseText", () => {
       {
         kind: "numbered",
         items: [
-          { marker: "i.", runs: [{ text: "Build", bold: true, italic: false }, plain(" it")] },
-          { marker: "ii.", runs: [plain("Ship it")] },
+          { marker: "i.", runs: [{ text: "Build", bold: true, italic: false }, plain(" it")], children: [] },
+          { marker: "ii.", runs: [plain("Ship it")], children: [] },
         ],
       },
     ]);
@@ -65,6 +67,57 @@ describe("parseText", () => {
 
   test("an empty bullet (the starter \"- \") prints nothing", () => {
     expect(parseText("- ")).toEqual([]);
+  });
+
+  test("indented list lines are a sub-list of the item above", () => {
+    const text = "1. Functional Requirements:\n\ti. Authentication\n\t\t- Sign in\n\t\t- Sign out\n\tii. Shops\n2. Non-Functional Requirements:";
+    expect(parseText(text)).toEqual([
+      {
+        kind: "numbered",
+        items: [
+          item("1.", "Functional Requirements:", [
+            { kind: "numbered", items: [item("i.", "Authentication", [{ kind: "bullets", items: [bullet("Sign in"), bullet("Sign out")] }]), item("ii.", "Shops")] },
+          ]),
+          item("2.", "Non-Functional Requirements:"),
+        ],
+      },
+    ]);
+  });
+
+  test("an indented line without a marker goes on inside the item; one at the edge ends the list", () => {
+    expect(parseText("1. Build it:\n  To develop a web app.\n2. Ship it\nAfter the list.")).toEqual([
+      { kind: "numbered", items: [item("1.", "Build it:", [{ kind: "paragraph", runs: [plain("To develop a web app.")] }]), item("2.", "Ship it")] },
+      { kind: "paragraph", runs: [plain("After the list.")] },
+    ]);
+  });
+
+  test("a paragraph between item 1 and item 2 explains item 1 (the numbering goes on after it)", () => {
+    expect(parseText("1. Build it:\nTo develop a web app.\nFor shops.\n2. Ship it\nAfter the list.")).toEqual([
+      {
+        kind: "numbered",
+        items: [
+          item("1.", "Build it:", [
+            { kind: "paragraph", runs: [plain("To develop a web app.")] },
+            { kind: "paragraph", runs: [plain("For shops.")] },
+          ]),
+          item("2.", "Ship it"),
+        ],
+      },
+      { kind: "paragraph", runs: [plain("After the list.")] },
+    ]);
+    // Numbering that starts again is a new list, and the paragraph stays between them.
+    expect(parseText("1. a\nBetween.\n1. b").map((paragraph) => paragraph.kind)).toEqual(["numbered", "paragraph", "numbered"]);
+  });
+
+  test("a bullet list then a numbered one at the same depth are two lists", () => {
+    expect(parseText("- a\n- b\n1. one").map((paragraph) => paragraph.kind)).toEqual(["bullets", "numbered"]);
+  });
+
+  test("an indented first line is still a list, and drafts without indents read as before", () => {
+    expect(parseText("  - a\n- b")).toEqual([
+      { kind: "bullets", items: [bullet("a")] },
+      { kind: "bullets", items: [bullet("b")] },
+    ]);
   });
 
   test("non-breaking spaces from Word become spaces", () => {
@@ -90,24 +143,40 @@ describe("joinBrokenLines", () => {
     );
   });
 
+  test("a full-width line runs on even before a capital; a short line without a stop is a heading", () => {
+    const pasted = [
+      "We thank the faculty members and the administrative staff of the",
+      "Sample College of Technology for their support during the project and",
+      "the many weeks of testing that followed.",
+      "Hardware Requirements",
+      "The development machine needs a modern processor and at least eight",
+      "gigabytes of memory.",
+    ].join("\n");
+    expect(joinBrokenLines(pasted)).toBe(
+      "We thank the faculty members and the administrative staff of the Sample College of Technology for their support during the project and the many weeks of testing that followed.\nHardware Requirements\nThe development machine needs a modern processor and at least eight gigabytes of memory.",
+    );
+  });
+
+  test("the width rule doesn't join onto a list item, or text whose lines aren't a PDF's", () => {
+    const typed = [
+      "2. Students submit a request for a course they would like to take next term",
+      "The admin approves each request after checking the timetable for any clashes",
+      "and the seats that are left in the course this term (Figure 3.1)",
+      "Owners see the queue on any device they have at hand, from phones to laptops",
+    ].join("\n");
+    expect(joinBrokenLines(typed).split("\n")[0]).toBe("2. Students submit a request for a course they would like to take next term");
+  });
+
   test("a hyphen at the break joins the word", () => {
     expect(joinBrokenLines("multi-ten-\nant platform")).toBe("multi-tenant platform");
   });
 });
 
-describe("toggleMark", () => {
-  test("wraps a selection, keeping a double-click's trailing space outside", () => {
-    expect(toggleMark("make this bold", 5, 10, "**")).toEqual({ text: "make **this** bold", start: 7, end: 11 });
-  });
-
-  test("takes the mark off again", () => {
-    expect(toggleMark("make **this** bold", 7, 11, "**")).toEqual({ text: "make this bold", start: 5, end: 9 });
-  });
-
-  test("italic inside bold makes both, and each comes off on its own", () => {
-    expect(toggleMark("**word**", 2, 6, "*").text).toBe("***word***");
-    expect(parseInline("***word***")).toEqual([{ text: "word", bold: true, italic: true }]);
-    expect(toggleMark("***word***", 3, 7, "*").text).toBe("**word**");
-    expect(toggleMark("***word***", 3, 7, "**").text).toBe("*word*");
+describe("boldLeadIns", () => {
+  test("bolds the words before a colon and short heading lines", () => {
+    const text = "Hardware Requirements\n- Development Machine: Dual-Core CPU.\nF1. User Login: owners sign in.\n1. **Done:** already\nA sentence with a colon later on: not a lead.\nSee https://example.com: link";
+    expect(boldLeadIns(text)).toBe(
+      "**Hardware Requirements**\n- **Development Machine:** Dual-Core CPU.\n**F1. User Login:** owners sign in.\n1. **Done:** already\nA sentence with a colon later on: not a lead.\nSee https://example.com: link",
+    );
   });
 });

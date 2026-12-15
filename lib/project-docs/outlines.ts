@@ -85,7 +85,7 @@ function guidelines(): Draft[] {
     },
     {
       title: "Objectives",
-      hint: "Specific, measurable goals, one per line starting with \"- \".",
+      hint: "Specific, measurable goals, one bullet each.",
       blocks: [textBlock("- ")],
     },
     {
@@ -227,7 +227,7 @@ function reportGuidelines(): Draft[] {
   return [
     leadIn("A short lead-in to the chapter; the writing goes in the parts below.", [
       { title: "Background of the Project", hint: "The domain, the problem today and why this project." },
-      { title: "Project Objectives", hint: "What the project set out to do, one per line starting with \"- \".", blocks: [textBlock("- ")] },
+      { title: "Project Objectives", hint: "What the project set out to do, one bullet each.", blocks: [textBlock("- ")] },
       leadIn("", [
         { title: "Purpose", hint: "Why the system exists and who it is for." },
         { title: "Scope", hint: "What the system covers and what it leaves out." },

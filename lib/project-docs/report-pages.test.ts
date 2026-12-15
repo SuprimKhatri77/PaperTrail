@@ -83,6 +83,17 @@ test("parseAbbreviations takes colons, tabs, dashes and plain spaces", () => {
   ]);
 });
 
+test("parseAbbreviations takes a PDF list's leading abbreviation words as the short form", () => {
+  expect(
+    parseAbbreviations("• UI / UX User Interface / User Experience\n• IoT Internet of Things\n• SaaS Software-as-a-Service\n• 3NF Third Normal Form"),
+  ).toEqual([
+    { short: "UI / UX", full: "User Interface / User Experience" },
+    { short: "IoT", full: "Internet of Things" },
+    { short: "SaaS", full: "Software-as-a-Service" },
+    { short: "3NF", full: "Third Normal Form" },
+  ]);
+});
+
 test("fulfillmentLines breaks before a closing 'for the Degree of'", () => {
   expect(fulfillmentLines("A Project Report Submitted in Partial Fulfillment of the Requirements for the Degree of")).toEqual([
     "A Project Report Submitted in Partial Fulfillment of the Requirements",
@@ -90,4 +101,11 @@ test("fulfillmentLines breaks before a closing 'for the Degree of'", () => {
   ]);
   expect(fulfillmentLines("In partial fulfilment of the BCA")).toEqual(["In partial fulfilment of the BCA"]);
   expect(fulfillmentLines("  ")).toEqual([]);
+});
+
+test("a meaning that starts with capitals stays whole", () => {
+  expect(parseAbbreviations("HTML HyperText Markup Language\nOOP Object-Oriented Programming")).toEqual([
+    { short: "HTML", full: "HyperText Markup Language" },
+    { short: "OOP", full: "Object-Oriented Programming" },
+  ]);
 });

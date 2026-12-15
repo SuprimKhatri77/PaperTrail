@@ -615,3 +615,28 @@ input[list]::-webkit-calendar-picker-indicator {
   opacity: 0.35;
   cursor: pointer;
 }
+
+/* The writer's rich text boxes (components/project-docs/rich-text.tsx): lists as they will print. */
+.pd-rich p { margin: 0 0 0.45em; }
+.pd-rich > :last-child, .pd-rich li > :last-child { margin-bottom: 0; }
+.pd-rich ul, .pd-rich ol { margin: 0 0 0.45em; padding-left: 1.5rem; }
+.pd-rich ul { list-style: disc; }
+.pd-rich ul ul { list-style: circle; }
+.pd-rich ul ul ul { list-style: square; }
+.pd-rich ol { list-style: decimal; }
+.pd-rich ol[type="i"] { list-style: lower-roman; }
+.pd-rich ol[type="a"] { list-style: lower-alpha; }
+.pd-rich ol[data-suffix=")"] > li::marker { content: counter(list-item) ") "; }
+.pd-rich ol[type="i"][data-suffix=")"] > li::marker { content: counter(list-item, lower-roman) ") "; }
+.pd-rich ol[type="a"][data-suffix=")"] > li::marker { content: counter(list-item, lower-alpha) ") "; }
+.pd-rich li { margin: 0.15em 0; }
+.pd-rich li > p { margin: 0; }
+.pd-rich li::marker { color: var(--color-ink-muted); }
+.pd-rich strong { font-weight: 600; }
+.pd-rich[data-empty="true"]::before {
+  content: attr(data-placeholder);
+  position: absolute;
+  inset: 0.625rem 0.75rem auto;
+  color: var(--color-ink-faint);
+  pointer-events: none;
+}

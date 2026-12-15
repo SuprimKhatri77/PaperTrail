@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 
 /*
  * The project proposal writer (/tools/project-docs): start a draft, fill the
@@ -10,6 +10,20 @@ import { expect, type Page, test } from "@playwright/test";
  */
 
 const preview = (page: Page) => page.locator(".pd-preview .pagedjs_pages");
+
+/** Pastes into a text box the way the clipboard hands it over: plain text, and the HTML Word or Google Docs adds. */
+async function paste(box: Locator, text: string, html?: string) {
+  await box.click();
+  await box.evaluate(
+    (element, [plain, rich]) => {
+      const data = new DataTransfer();
+      data.setData("text/plain", plain);
+      if (rich) data.setData("text/html", rich);
+      element.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+    },
+    [text, html ?? ""],
+  );
+}
 
 /** Waits until the pages show `text` and the preview says it's up to date. */
 async function pagesShow(page: Page, text: string) {
@@ -29,7 +43,8 @@ test("write a proposal, preview its pages, keep and reopen the draft", async ({ 
   await page.getByLabel("Exam Roll No.").fill("24530301");
 
   const intro = page.getByLabel("Context and Importance text");
-  await intro.fill("**Context:** students lose things on campus.\n- Phones\n- ID cards");
+  await paste(intro, "**Context:** students lose things on campus.\n- Phones\n- ID cards");
+  await expect(intro.locator("strong")).toHaveText("Context:");
 
   // Cover, contents and body, laid out as A4 pages.
   await pagesShow(page, '"Campus Lost and Found"');
@@ -65,7 +80,7 @@ test("write a proposal, preview its pages, keep and reopen the draft", async ({ 
 
   await page.locator('input[type=file][accept*="json"]').setInputFiles(draftPath);
   await expect(page.getByLabel("Project title")).toHaveValue("Campus Lost and Found");
-  await expect(page.getByLabel("Context and Importance text")).toHaveValue(/students lose things/);
+  await expect(page.getByLabel("Context and Importance text")).toContainText("students lose things");
 });
 
 test("removing a section with writing in it asks first", async ({ page }) => {
@@ -254,4 +269,42 @@ test("the writer fills the window, and the parts list moves the form and the pag
       { timeout: 5_000 },
     )
     .toBe(true);
+});
+
+test("the text boxes keep what Word pastes and join what a PDF broke", async ({ page }) => {
+  await page.goto("/tools/project-docs");
+  await page.getByText("Approved minor project").click();
+  await page.getByRole("button", { name: "Start writing" }).click();
+
+  // Word's desktop app pastes lists as paragraphs with "mso-list" levels and the marker as text.
+  const word = `<p class=MsoNormal><b>Functional Requirements</b></p>
+<p class=MsoListParagraph style='mso-list:l0 level1 lfo1'><span style='mso-list:Ignore'>i.<span>&nbsp;</span></span><b>Login:</b> owners sign in</p>
+<p class=MsoListParagraph style='mso-list:l0 level2 lfo1'><span style='mso-list:Ignore'>·<span>&nbsp;</span></span>with <i>email</i></p>
+<p class=MsoListParagraph style='mso-list:l0 level1 lfo1'><span style='mso-list:Ignore'>ii.<span>&nbsp;</span></span>Queues</p>`;
+  const analysis = page.getByLabel("Requirement Analysis text");
+  await paste(analysis, "ignored when there is HTML", word);
+  await expect(analysis.locator("ol[type=i] > li").first()).toContainText("Login: owners sign in");
+  await pagesShow(page, "owners sign in");
+  await expect(preview(page).locator('li[data-marker="i."] > p strong')).toHaveText("Login:");
+  await expect(preview(page).locator('li[data-marker="i."] ul li')).toHaveText("with email");
+  await expect(preview(page).locator("strong", { hasText: "Functional Requirements" })).toBeVisible();
+
+  // A PDF breaks every printed line; the paste is joined back into one paragraph, with a way back.
+  const background = page.getByLabel("Problem Statement text");
+  await paste(background, "Many shops still rely on paper tokens and\nverbal calls, which leads to crowded waiting\nrooms and long idle times for everyone in the\nqueue.");
+  await expect(page.getByText("Joined the lines the PDF broke")).toBeVisible();
+  await expect(background.locator("p")).toHaveCount(1);
+  await page.getByRole("button", { name: "Keep as pasted" }).click();
+  await expect(background.locator("p")).toHaveCount(4);
+
+  // Bold from the toolbar, and the outline's "- " starter is a real bullet to type into.
+  const objectives = page.getByLabel("Objectives text");
+  await objectives.click();
+  await page.keyboard.type("Build the queue");
+  await expect(objectives.locator("ul > li")).toHaveText("Build the queue");
+  await page.keyboard.press("Shift+Home");
+  await objectives.locator("xpath=ancestor::div[contains(@class,'grid')][1]").getByRole("button", { name: "Bold" }).click();
+  await expect(objectives.locator("li strong")).toHaveText("Build the queue");
+  await pagesShow(page, "Build the queue");
+  await expect(preview(page).locator("li strong", { hasText: "Build the queue" })).toBeVisible();
 });

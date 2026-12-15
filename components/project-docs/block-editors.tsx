@@ -1,15 +1,17 @@
 "use client";
 
-import { ImageSquare, Minus, Plus, TextB, TextItalic, Wrench } from "@phosphor-icons/react";
-import { type ClipboardEvent, type KeyboardEvent, useId, useRef, useState } from "react";
+import { ImageSquare, Minus, Plus } from "@phosphor-icons/react";
+import { type ClipboardEvent, useEffect, useId, useRef, useState } from "react";
+import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { inputClasses, Textarea } from "@/components/ui/input";
 import { tableEdits } from "@/lib/project-docs/edit";
 import type { PreviewImages } from "@/lib/project-docs/html";
-import { joinBrokenLines, toggleMark } from "@/lib/project-docs/markup";
 import type { FigureBlock, ReferencesBlock, TableBlock, TextBlock } from "@/lib/project-docs/model";
+import { joinWrappedReferences } from "@/lib/project-docs/rich";
 import { cn } from "@/lib/utils";
+import { RichText } from "./rich-text";
 
 /*
  * Editors for the blocks inside a section. Each one gets its block and
@@ -17,9 +19,25 @@ import { cn } from "@/lib/utils";
  * moving and removing them.
  */
 
+/** The latest value of something, for a toast's action that runs after later edits. */
+function useLatest<T>(value: T) {
+  const ref = useRef(value);
+  useEffect(() => {
+    ref.current = value;
+  }, [value]);
+  return ref;
+}
+
+const sameRows = (a: string[][], b: string[][]) => JSON.stringify(a) === JSON.stringify(b);
+
+/** A toast's undo after more editing would throw that editing away, so it says so instead. */
+function changedSince() {
+  toast("It has changed since", { description: "Undo only works straight after." });
+}
+
 const smallButton = "h-7 gap-1 px-2 text-xs";
 
-/** Text with paragraphs, lists, **bold** and *italic* (lib/project-docs/markup.ts). */
+/** Text with paragraphs, lists, **bold** and *italic* (lib/project-docs/markup.ts), edited as it will print. */
 export function TextEditor({
   block,
   onChange,
@@ -32,69 +50,43 @@ export function TextEditor({
   /** Accessible name of the text box. */
   label: string;
 }) {
-  const area = useRef<HTMLTextAreaElement>(null);
-
-  function mark(kind: "**" | "*") {
-    const element = area.current;
-    if (!element) return;
-    const next = toggleMark(element.value, element.selectionStart, element.selectionEnd, kind);
-    onChange(next.text);
-    // After React writes the new value, keep the same words selected.
-    requestAnimationFrame(() => {
-      element.focus();
-      element.setSelectionRange(next.start, next.end);
-    });
-  }
-
-  function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
-    if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
-    const key = event.key.toLowerCase();
-    if (key === "b" || key === "i") {
-      event.preventDefault();
-      mark(key === "b" ? "**" : "*");
-    }
-  }
-
   return (
-    <div className="group/text grid gap-1">
-      <Textarea
-        ref={area}
-        aria-label={label}
-        value={block.text}
-        onChange={(event) => onChange(event.target.value)}
-        onKeyDown={onKeyDown}
-        placeholder={placeholder ?? "Type or paste. One line is one paragraph; start a line with \"- \" for a bullet."}
-        rows={3}
-        className="min-h-20 resize-y text-[13.5px] [field-sizing:content] placeholder:text-ink-faint"
-      />
-      <div className="flex flex-wrap items-center gap-1 text-ink-muted">
-        <Button variant="ghost" className={smallButton} onClick={() => mark("**")} title="Bold (⌘B)" aria-label="Bold">
-          <TextB size={14} weight="bold" aria-hidden />
-        </Button>
-        <Button variant="ghost" className={smallButton} onClick={() => mark("*")} title="Italic (⌘I)" aria-label="Italic">
-          <TextItalic size={14} aria-hidden />
-        </Button>
-        <Button
-          variant="ghost"
-          className={smallButton}
-          onClick={() => onChange(joinBrokenLines(block.text))}
-          title="Joins lines that a copy from a PDF broke in the middle of a sentence"
-        >
-          <Wrench size={14} aria-hidden />
-          Fix PDF line breaks
-        </Button>
-      </div>
-    </div>
+    <RichText
+      value={block.text}
+      onChange={onChange}
+      label={label}
+      placeholder={placeholder ?? "Type, or paste from Word, Google Docs or a PDF. Start a line with “- ” or “1. ” for a list."}
+    />
   );
 }
 
 export function ReferencesEditor({ block, onChange }: { block: ReferencesBlock; onChange: (patch: Partial<ReferencesBlock>) => void }) {
+  const current = useLatest(block.text);
+  // A list copied from a PDF wraps each reference over several lines: join them, and let the student keep the raw paste.
+  function onPaste(event: ClipboardEvent<HTMLTextAreaElement>) {
+    const text = event.clipboardData.getData("text/plain");
+    const joined = joinWrappedReferences(text);
+    if (joined === text) return;
+    event.preventDefault();
+    const field = event.currentTarget;
+    const before = block.text.slice(0, field.selectionStart);
+    const after = block.text.slice(field.selectionEnd);
+    onChange({ text: before + joined + after });
+    toast("Joined each reference's lines", {
+      action: {
+        label: "Keep as pasted",
+        onClick: () => (current.current === before + joined + after ? onChange({ text: before + text + after }) : changedSince()),
+      },
+    });
+  }
+
   return (
     <Textarea
       aria-label="References"
       value={block.text}
       onChange={(event) => onChange({ text: event.target.value })}
-      placeholder={'One source per line, e.g. I. Sommerville, *Software Engineering*, 10th ed. Pearson, 2016.\nThey are numbered [1], [2], … for you.'}
+      onPaste={onPaste}
+      placeholder={'One source per line, e.g. I. Sommerville, *Software Engineering*, 10th ed. Pearson, 2016.\nThey are numbered [1], [2], … for you. Pasting a list from a PDF or Word is fine.'}
       rows={4}
       className="min-h-24 resize-y text-[13.5px] [field-sizing:content]"
     />
@@ -207,6 +199,16 @@ export function TableEditor({ block, label, onChange }: { block: TableBlock; lab
   const rows = block.rows;
   const columns = Math.max(...rows.map((row) => row.length), 1);
   const setRows = (next: string[][]) => onChange({ rows: next });
+  const current = useLatest(rows);
+
+  /** Removing something with text in it can be undone (until the table changes again); an empty row or column just goes. */
+  function removeWithUndo(next: string[][], removed: string[], name: string) {
+    setRows(next);
+    if (!removed.some((cell) => cell.trim())) return;
+    toast(`${name} removed`, {
+      action: { label: "Undo", onClick: () => (sameRows(current.current, next) ? setRows(rows) : changedSince()) },
+    });
+  }
 
   function onPaste(event: ClipboardEvent<HTMLInputElement>, row: number, column: number) {
     const text = event.clipboardData.getData("text/plain");
@@ -232,6 +234,29 @@ export function TableEditor({ block, label, onChange }: { block: TableBlock; lab
       </div>
       <div className="overflow-x-auto">
         <table className="w-full border-collapse text-[13px]">
+          <thead>
+            <tr>
+              {Array.from({ length: columns }, (_, column) => (
+                <th key={column} className="group/column p-0 text-center font-normal">
+                  <button
+                    type="button"
+                    aria-label={`Remove column ${column + 1}`}
+                    disabled={columns === 1}
+                    onClick={() =>
+                      removeWithUndo(
+                        tableEdits.removeColumn(rows, column),
+                        rows.map((row) => row[column] ?? ""),
+                        `Column ${column + 1}`,
+                      )
+                    }
+                    className="mx-auto grid size-6 place-items-center text-ink-muted opacity-0 transition-opacity group-hover/column:opacity-100 hover:text-danger focus-visible:opacity-100 pointer-coarse:opacity-100 disabled:hidden"
+                  >
+                    <Minus size={12} aria-hidden />
+                  </button>
+                </th>
+              ))}
+            </tr>
+          </thead>
           <tbody>
             {rows.map((row, rowIndex) => (
               <tr key={rowIndex} className="group/row">
@@ -254,7 +279,7 @@ export function TableEditor({ block, label, onChange }: { block: TableBlock; lab
                     type="button"
                     aria-label={`Remove row ${rowIndex + 1}`}
                     disabled={rows.length === 1}
-                    onClick={() => setRows(tableEdits.removeRow(rows, rowIndex))}
+                    onClick={() => removeWithUndo(tableEdits.removeRow(rows, rowIndex), row, `Row ${rowIndex + 1}`)}
                     className="grid size-6 place-items-center text-ink-muted opacity-0 transition-opacity group-hover/row:opacity-100 hover:text-danger focus-visible:opacity-100 pointer-coarse:opacity-100 disabled:hidden"
                   >
                     <Minus size={12} aria-hidden />
@@ -271,14 +296,6 @@ export function TableEditor({ block, label, onChange }: { block: TableBlock; lab
         </Button>
         <Button variant="ghost" className={smallButton} onClick={() => setRows(tableEdits.addColumn(rows))}>
           <Plus size={12} aria-hidden /> Column
-        </Button>
-        <Button
-          variant="ghost"
-          className={smallButton}
-          disabled={columns === 1}
-          onClick={() => setRows(tableEdits.removeColumn(rows, columns - 1))}
-        >
-          <Minus size={12} aria-hidden /> Last column
         </Button>
         <span className="ml-auto text-[11px] text-ink-muted">The first row is the heading. Paste cells from Excel or Word into any cell.</span>
       </div>

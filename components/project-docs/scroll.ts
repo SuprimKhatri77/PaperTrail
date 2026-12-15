@@ -19,3 +19,12 @@ function scrollParent(element: Element): HTMLElement | null {
   }
   return null;
 }
+
+/** Whether `target`'s top is in sight in its scrolling ancestor (below its sticky bar, above its bottom edge). */
+export function inView(target: Element, top = 48) {
+  const container = scrollParent(target);
+  if (!container) return true;
+  const box = container.getBoundingClientRect();
+  const at = target.getBoundingClientRect().top;
+  return at >= box.top + top && at <= box.bottom - 48;
+}

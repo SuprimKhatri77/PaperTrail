@@ -4,7 +4,7 @@ import { type Ref, useEffect, useImperativeHandle, useRef, useState } from "reac
 
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
-import { scrollToTarget } from "./scroll";
+import { inView, scrollToTarget } from "./scroll";
 
 /*
  * The document as real A4 pages, split by pagedjs (page breaks, page numbers,
@@ -30,6 +30,11 @@ export type PagedPreviewHandle = {
    * the first page). Does nothing when the pages don't have it (yet).
    */
   reveal: (id: string) => void;
+  /**
+   * Brings the part being written into sight, unless it already is: the
+   * heading itself (a part can start mid-page), or the page for a whole-page part.
+   */
+  follow: (id: string) => void;
 };
 
 type Previewer = import("pagedjs").Previewer;
@@ -90,6 +95,14 @@ export function PagedPreview({
       const page = target?.closest(".pagedjs_page") ?? target;
       // Below the sticky status bar (h-9), with a little air.
       if (page) scrollToTarget(page, 48);
+    },
+    follow(id) {
+      const host = pagesHost.current;
+      const target = id === "cover" ? host?.querySelector(".pagedjs_page") : host?.querySelector(`[id="${CSS.escape(id)}"]`);
+      if (!target || inView(target)) return;
+      // A heading: a little of the page above it shows too. A front page or the cover: its page.
+      if (/^H[2-4]$/.test(target.tagName)) scrollToTarget(target, 96);
+      else scrollToTarget(target.closest(".pagedjs_page") ?? target, 48);
     },
     async print() {
       // Skip the typing pause and wait for the pages to catch up with the text.

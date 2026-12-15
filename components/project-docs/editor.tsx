@@ -12,7 +12,7 @@ import { Corners } from "@/components/landing/frame";
 import { LogoMark } from "@/components/logo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ChoiceGroup } from "@/components/ui/choice-group";
+import { type Choice, ChoiceGroup } from "@/components/ui/choice-group";
 import { Textarea } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { findGaps, type Gap } from "@/lib/project-docs/checks";
@@ -206,6 +206,9 @@ export function ProjectDocsEditor({ fontClassName }: { fontClassName?: string })
   const abbreviationCount = useMemo(() => (doc ? parseAbbreviations(doc.abbreviations).length : 0), [doc]);
   const navGroups = useMemo(() => (doc && numbering ? navigatorGroups(doc, numbering.sections, gaps) : []), [doc, numbering, gaps]);
   const editPane = useRef<HTMLDivElement>(null);
+  // Counts drafts opened in this tab (started, switched to, opened from a file). The abstract and acknowledgement boxes
+  // start afresh with each one, so their undo history can't bring back another draft's text.
+  const [opened, setOpened] = useState(0);
 
   /** Scrolls the form (when it's showing) and the pages to a part picked in the navigator. */
   function reveal(item: NavItem) {
@@ -213,6 +216,19 @@ export function ProjectDocsEditor({ fontClassName }: { fontClassName?: string })
     const anchor = pane?.querySelector(`[id="edit-${CSS.escape(item.id)}"]`);
     if (pane && anchor && pane.offsetParent !== null) scrollToTarget(anchor);
     preview.current?.reveal(item.preview);
+  }
+
+  // The part last brought into sight in the pages because the student started writing in it.
+  const followed = useRef<string | null>(null);
+  /** Writing in a part of the form shows that part in the pages (unless it's already in sight). */
+  function follow(target: EventTarget) {
+    const holder = target instanceof Element ? target.closest('[id^="edit-"]') : null;
+    const id = holder?.id.slice("edit-".length);
+    if (!id || id === followed.current) return;
+    followed.current = id;
+    const item = navGroups.flatMap((group) => group.items).find((entry) => entry.id === id);
+    // Parts three levels deep aren't in the navigator; their heading is s-<id> like the others'.
+    preview.current?.follow(item?.preview ?? `s-${id}`);
   }
 
   /** Applies a change to the document as it is now, so slow work (an image) can't undo newer typing. */
@@ -256,6 +272,7 @@ export function ProjectDocsEditor({ fontClassName }: { fontClassName?: string })
   function start(key: OutlineKey) {
     skipSave.current = false;
     generation.current += 1;
+    setOpened((count) => count + 1);
     const details = doc ? { ...doc.details, title: "" } : carryFrom ? carryDetails(carryFrom, kind) : undefined;
     setDoc(newDoc(kind, key, details));
   }
@@ -280,6 +297,7 @@ export function ProjectDocsEditor({ fontClassName }: { fontClassName?: string })
       skipSave.current = Boolean(target);
       savedDoc.current = target;
       generation.current += 1;
+      setOpened((count) => count + 1);
       // Just read from this browser's storage, so it's current, whatever another tab did to the other kind.
       setStale(false);
       setKind(next);
@@ -327,6 +345,7 @@ export function ProjectDocsEditor({ fontClassName }: { fontClassName?: string })
       });
       skipSave.current = true;
       generation.current += 1;
+      setOpened((count) => count + 1);
       setStale(false);
       setKind(opened);
       setCarryFrom(null);
@@ -413,6 +432,7 @@ export function ProjectDocsEditor({ fontClassName }: { fontClassName?: string })
         kind={kind}
         carriesFrom={carryFrom ? otherKind(kind) : null}
         onStart={start}
+        onKind={switchKind}
         onOpen={() => opener.current?.click()}
         fileInput={fileInput}
         switcher={<KindSwitch kind={kind} disabled={switching} onChange={switchKind} />}
@@ -500,6 +520,7 @@ export function ProjectDocsEditor({ fontClassName }: { fontClassName?: string })
         <Navigator groups={navGroups} pane={editPane} onSelect={reveal} className="hidden border-r border-line lg:block" />
         <div
           ref={editPane}
+          onFocus={(event) => follow(event.target)}
           className={cn(
             "min-h-0 min-w-0 overflow-y-auto overscroll-contain xl:border-r xl:border-line",
             view === "preview" && "hidden xl:block",
@@ -524,6 +545,7 @@ export function ProjectDocsEditor({ fontClassName }: { fontClassName?: string })
             >
               <div id="edit-acknowledgement" className="scroll-mt-2 sm:col-span-6">
                 <TextEditor
+                  key={opened}
                   block={{ text: doc.acknowledgement }}
                   label="Acknowledgement"
                   onChange={(acknowledgement) => update((current) => ({ ...current, acknowledgement }))}
@@ -543,6 +565,7 @@ export function ProjectDocsEditor({ fontClassName }: { fontClassName?: string })
           >
             <div id="edit-abstract" className="scroll-mt-2 sm:col-span-6">
               <TextEditor
+                key={opened}
                 block={{ text: doc.abstract }}
                 label="Abstract"
                 onChange={(abstract) => update((current) => ({ ...current, abstract }))}
@@ -740,15 +763,26 @@ function KindSwitch({ kind, disabled, onChange }: { kind: DocKind; disabled: boo
   );
 }
 
+const kindChoices: Choice<DocKind>[] = [
+  { value: "proposal", label: "Project proposal", hint: "Before you build: the minor project proposal you hand in for approval." },
+  {
+    value: "report",
+    label: "Final project report",
+    hint: "After you build: the report with the declaration and approval pages, testing and results.",
+  },
+];
+
 function StartPanel({
   kind,
   carriesFrom,
   onStart,
+  onKind,
   onOpen,
   fileInput,
   switcher,
 }: {
   kind: DocKind;
+  onKind: (kind: DocKind) => void;
   /** The other kind whose cover details this one starts from, when it has a draft. */
   carriesFrom: DocKind | null;
   onStart: (key: OutlineKey) => void;
@@ -782,6 +816,14 @@ function StartPanel({
                 The cover details (college, students, supervisor, title) carry over from the {carriesFrom}.
               </p>
             ) : null}
+            <ChoiceGroup<DocKind>
+              name="kind"
+              legend="What are you writing?"
+              options={kindChoices}
+              value={kind}
+              onChange={onKind}
+              className="mt-6"
+            />
             <ChoiceGroup<OutlineKey>
               key={kind}
               name="outline"

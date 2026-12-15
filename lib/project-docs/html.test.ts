@@ -24,6 +24,15 @@ describe("proposalHtml", () => {
     expect(html).toContain('id="s-x&quot;&gt;&lt;img src=x onerror=alert(1)&gt;"');
   });
 
+  test("a heading that opens on a figure or table stays with it; nested lists print inside their item", () => {
+    const doc = newProposal("classic");
+    const sub = doc.sections[0].children[0];
+    sub.blocks = [textBlock(""), tableBlock("Test Cases", 2, 2), textBlock("1. Functional:\n  i. Login\n  Owners sign in.")];
+    const html = proposalHtml(doc, new Map());
+    expect(html).toMatch(new RegExp(`<div class="pd-keep"><h3 id="s-${sub.id}">[^<]*</h3><p class="pd-caption pd-table-caption"`));
+    expect(html).toContain('<ol><li data-marker="1."><p class="pd-li">Functional:</p><ol><li data-marker="i."><p class="pd-li">Login</p></li></ol><p>Owners sign in.</p></li></ol>');
+  });
+
   test("cover lines, skipping empty students and fields", () => {
     const doc = newProposal("classic");
     doc.details.collegeAddress = "";
