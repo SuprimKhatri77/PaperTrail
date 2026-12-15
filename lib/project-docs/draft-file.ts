@@ -85,12 +85,12 @@ export function decodeDraft(text: string): DecodedDraft {
   }
 }
 
-/** "queueup-proposal.json" from the title. */
+/** "queueup-proposal.json" or "queueup-report.docx" from the title. */
 export function draftFileName(doc: ProjectDoc, extension: string) {
   const slug = doc.details.title
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 60);
-  return `${slug || "project"}-proposal.${extension}`;
+  return `${slug || "project"}-${doc.kind}.${extension}`;
 }

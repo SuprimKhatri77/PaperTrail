@@ -1,14 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import { Packer } from "docx";
-import { buildProposalDocument } from "./docx";
+import { buildProposalDocument, buildReportDocument, documentDocxBlob } from "./docx";
 import type { ImageMap } from "./images";
 import { textBlock, tableBlock, figureBlock, newStudent, type ProjectDoc, type Section } from "./model";
-import { newProposal } from "./outlines";
+import { newDoc, newProposal } from "./outlines";
 
 // A 1x1 transparent PNG.
-const png = Uint8Array.from(
-  atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="),
-  (c) => c.charCodeAt(0),
+const png = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="), (c) =>
+  c.charCodeAt(0),
 );
 
 function find(sections: Section[], title: string): Section | undefined {
@@ -49,22 +48,28 @@ async function build() {
   doc.details.title = "QueueUp";
   doc.details.college = "Test College";
   doc.details.students = [
-    { ...newStudent(), name: "Asha Rai", regNo: "2022-1-1", rollNo: "24530398" },
+    {
+      ...newStudent(),
+      name: "Asha Rai",
+      regNo: "2022-1-1",
+      rollNo: "24530398",
+    },
     { ...newStudent(), name: "Bikash Thapa", regNo: "", rollNo: "24530399" },
   ];
   doc.abstract = "An abstract.";
   const intro = doc.sections[0];
-  intro.blocks = [
-    textBlock("**Bold** intro\n- item one\ni. first"),
-    { ...tableBlock("Team", 2, 2), rows: [["Name", "Role"], ["*Asha*"]] },
-  ];
+  intro.blocks = [textBlock("**Bold** intro\n- item one\ni. first"), { ...tableBlock("Team", 2, 2), rows: [["Name", "Role"], ["*Asha*"]] }];
   const er = figureBlock("Entity Relationship Diagram");
   er.imageId = "er";
   find(doc.sections, "ER Diagram")!.blocks = [er];
   const images: ImageMap = new Map([["er", { id: "er", type: "png", width: 1, height: 1, data: png }]]);
 
   const files = unzip(new Uint8Array(await Packer.toBuffer(buildProposalDocument(doc, images))));
-  return { document: files["word/document.xml"], styles: files["word/styles.xml"], files: Object.keys(files) };
+  return {
+    document: files["word/document.xml"],
+    styles: files["word/styles.xml"],
+    files: Object.keys(files),
+  };
 }
 
 describe("buildProposalDocument", () => {
@@ -98,5 +103,118 @@ describe("buildProposalDocument", () => {
     const heading = styles.match(/<w:style[^>]*w:styleId="Heading1"[\s\S]*?<\/w:style>/)?.[0] ?? "";
     expect(heading).toContain('<w:sz w:val="32"/>');
     expect(heading).toContain("Times New Roman");
+  });
+});
+
+async function buildReport(withTable = false) {
+  const doc: ProjectDoc = newDoc("report", "guidelines");
+  doc.details.title = "QueueUp";
+  doc.details.college = "Sample College";
+  doc.details.supervisor = "Mr. Sample Supervisor";
+  doc.details.supervisorDepartment = "Department of Computer Science";
+  doc.details.hod = "Mr. Sample Head";
+  doc.details.students = [
+    {
+      ...newStudent(),
+      name: "Asha Rai",
+      regNo: "2022-1-1",
+      rollNo: "24530398",
+    },
+  ];
+  doc.abstract = "An abstract.";
+  doc.acknowledgement = "Thanks to everyone.";
+  doc.abbreviations = "API: Application Programming Interface";
+  // The outline brings its own tables and figures; start from none.
+  const clear = (list: Section[]) => list.forEach((section) => ((section.blocks = []), clear(section.children)));
+  clear(doc.sections);
+  const intro = doc.sections[0];
+  intro.blocks = withTable
+    ? [
+        {
+          ...tableBlock("Team", 2, 2),
+          rows: [
+            ["Name", "Role"],
+            ["Asha", "Dev"],
+          ],
+        },
+      ]
+    : [];
+  const er = figureBlock("Entity Relationship Diagram");
+  er.imageId = "er";
+  doc.sections[1].blocks = [er];
+  const images: ImageMap = new Map([["er", { id: "er", type: "png", width: 1, height: 1, data: png }]]);
+  const files = unzip(new Uint8Array(await Packer.toBuffer(buildReportDocument(doc, images))));
+  return {
+    document: files["word/document.xml"],
+    styles: files["word/styles.xml"],
+  };
+}
+
+describe("buildReportDocument", () => {
+  test("numbers front pages in roman and the body in decimal from 1", async () => {
+    const { document } = await buildReport();
+    expect(document).toContain('w:fmt="lowerRoman"');
+    expect(document).toMatch(/<w:pgNumType[^>]*w:fmt="decimal"[^>]*w:start="1"|<w:pgNumType[^>]*w:start="1"[^>]*w:fmt="decimal"/);
+  });
+
+  test("prints chapter headings, the declaration and the front pages", async () => {
+    const { document } = await buildReport();
+    expect(document).toContain("Chapter 1 Introduction");
+    expect(document).toContain("hereby declare");
+    for (const title of [
+      "Student Declaration",
+      "Supervisor Acceptance",
+      "Letter of Approval",
+      "Acknowledgement",
+      "List of Abbreviations",
+    ]) {
+      expect(document).toContain(title);
+    }
+    expect(document).toContain("Ref. No");
+    expect(document).toContain("Table of Contents");
+  });
+
+  test("the letter of approval has 1 inch margins and the numbering carries on", async () => {
+    const { document } = await buildReport();
+    const approval = document.split("<w:sectPr").find((part) => part.includes('w:left="1440"')) ?? "";
+    expect(approval).toContain('w:left="1440"');
+    expect(approval).not.toContain("w:start=");
+    expect(approval).toContain("lowerRoman");
+    // The letterhead and "Ref. No" sit above the title on the same page: the section break starts the page.
+    const title = document.split("<w:p>").find((paragraph) => paragraph.includes("Letter of Approval")) ?? "";
+    expect(title).toContain("FrontTitle");
+    expect(title).not.toContain("pageBreakBefore");
+  });
+
+  test("the lists of figures and tables pick up the caption styles; the contents lists front titles", async () => {
+    const { document } = await buildReport(true);
+    expect(document).toMatch(/TOC [^<]*\\t &quot;Figure Caption,1&quot;/);
+    expect(document).toMatch(/TOC [^<]*\\t &quot;Table Caption,1&quot;/);
+    expect(document).toMatch(/TOC [^<]*\\o &quot;1-3&quot;[^<]*Front Title,1/);
+  });
+
+  test("report captions are italic, not bold, with no colon", async () => {
+    const { document, styles } = await buildReport(true);
+    expect(document).toContain("Figure 2.1 Entity Relationship Diagram");
+    expect(document).not.toContain("Figure 2.1: ");
+    expect(document).toContain("Table 1.1 Team");
+    const style = styles.match(/<w:style[^>]*w:styleId="FigureCaption"[\s\S]*?<\/w:style>/)?.[0] ?? "";
+    expect(style).toContain("<w:i/>");
+    expect(style).not.toContain("<w:b/>");
+  });
+
+  test("a report without tables has no List of Tables", async () => {
+    const without = await buildReport(false);
+    expect(without.document).not.toContain("List of Tables");
+    const withTable = await buildReport(true);
+    expect(withTable.document).toContain("List of Tables");
+  });
+
+  test("documentDocxBlob picks the builder by kind", async () => {
+    const report = newDoc("report", "guidelines");
+    const files = unzip(new Uint8Array(await (await documentDocxBlob(report, new Map())).arrayBuffer()));
+    expect(files["word/document.xml"]).toContain("Student Declaration");
+    const proposal = unzip(new Uint8Array(await (await documentDocxBlob(newProposal("guidelines"), new Map())).arrayBuffer()));
+    expect(proposal["word/document.xml"]).not.toContain("Student Declaration");
   });
 });

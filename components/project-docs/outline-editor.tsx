@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowUp, ImageSquare, ListNumbers, Paragraph, Plus, Table, Trash, TreeStructure } from "@phosphor-icons/react";
+import { ArrowDown, ArrowUp, Hash, ImageSquare, ListNumbers, Paragraph, Plus, Table, Trash, TreeStructure } from "@phosphor-icons/react";
 import { AlertDialog } from "radix-ui";
 import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
@@ -21,7 +21,7 @@ import {
   updateSection,
 } from "@/lib/project-docs/edit";
 import type { PreviewImages } from "@/lib/project-docs/html";
-import { type Block, figureBlock, maxDepth, referencesBlock, type Section, tableBlock, textBlock } from "@/lib/project-docs/model";
+import { type Block, type DocKind, figureBlock, maxDepth, referencesBlock, type Section, tableBlock, textBlock } from "@/lib/project-docs/model";
 import type { NumberedSection } from "@/lib/project-docs/numbering";
 import { cn } from "@/lib/utils";
 import { FigureEditor, ReferencesEditor, TableEditor, TextEditor } from "./block-editors";
@@ -33,6 +33,7 @@ import { FigureEditor, ReferencesEditor, TableEditor, TextEditor } from "./block
  */
 
 type Props = {
+  kind: DocKind;
   numbered: NumberedSection[];
   captions: Map<string, string>;
   images: PreviewImages;
@@ -67,7 +68,11 @@ function SectionEditor({
   last,
   ...props
 }: Props & { section: NumberedSection; first: boolean; last: boolean }) {
-  const { captions, images, update, onPickImage } = props;
+  const { kind, captions, images, update, onPickImage } = props;
+  // The report prints "Chapter 1" before a numbered top-level title; that is wider than "1.".
+  const chapter = kind === "report" && section.depth === 1 && Boolean(section.number);
+  const indent = chapter ? "pl-[5.5rem]" : "pl-12";
+  const name = section.number || "unnumbered";
 
   function blockEditor(block: Block) {
     const change = (patch: Partial<Block>) => update((sections) => patchBlock(sections, section.id, block.id, patch));
@@ -104,17 +109,16 @@ function SectionEditor({
   return (
     <section
       id={`edit-${section.id}`}
-      aria-label={`${section.number} ${section.title}`}
+      aria-label={`${section.number} ${section.title}`.trim()}
       className={cn("min-w-0 scroll-mt-28", section.depth === 1 ? "border-b border-line" : "")}
     >
       <div className={cn("px-4 pt-5 pb-4", section.depth > 1 && "pl-0")}>
         <div className="group/head flex items-center gap-2">
-          <span className="tabular w-10 shrink-0 font-mono text-xs text-ink-muted">
-            {section.number}
-            {section.depth === 1 ? "." : ""}
+          <span className={cn("tabular shrink-0 font-mono text-xs text-ink-muted", chapter ? "w-[5rem]" : "w-10")}>
+            {chapter ? `Chapter ${section.number}` : section.number ? `${section.number}${section.depth === 1 ? "." : ""}` : ""}
           </span>
           <input
-            aria-label={`Title of section ${section.number}`}
+            aria-label={`Title of ${section.number ? "section " : ""}${name}${section.number ? "" : " section"}`}
             value={section.title}
             onChange={(event) => {
               const title = event.target.value;
@@ -133,13 +137,25 @@ function SectionEditor({
             <button type="button" className={iconButton} disabled={last} onClick={() => update((sections) => moveSection(sections, section.id, 1))} aria-label="Move section down" title="Move down">
               <ArrowDown size={14} aria-hidden />
             </button>
+            {section.depth === 1 ? (
+              <button
+                type="button"
+                className={cn(iconButton, section.unnumbered && "bg-sunken text-ink")}
+                aria-pressed={Boolean(section.unnumbered)}
+                onClick={() => update((sections) => updateSection(sections, section.id, { unnumbered: !section.unnumbered }))}
+                aria-label="No number"
+                title="Print without a number (like REFERENCES)"
+              >
+                <Hash size={14} aria-hidden />
+              </button>
+            ) : null}
             {section.depth < maxDepth ? (
               <button
                 type="button"
                 className={iconButton}
                 onClick={() => update((sections) => addSubsection(sections, section.id, newSection("New sub-section")))}
                 aria-label="Add a sub-section"
-                title={`Add ${section.number}.${section.children.length + 1}`}
+                title={section.number ? `Add ${section.number}.${section.children.length + 1}` : "Add a sub-section"}
               >
                 <TreeStructure size={14} aria-hidden />
               </button>
@@ -147,9 +163,9 @@ function SectionEditor({
             <RemoveSection section={section} onConfirm={() => update((sections) => removeSection(sections, section.id))} />
           </div>
         </div>
-        {section.hint ? <p className="mt-1 pl-12 text-[12.5px] leading-snug text-ink-muted">{section.hint}</p> : null}
+        {section.hint ? <p className={cn("mt-1 text-[12.5px] leading-snug text-ink-muted", indent)}>{section.hint}</p> : null}
 
-        <div className="mt-3 grid gap-4 pl-12">
+        <div className={cn("mt-3 grid gap-4", indent)}>
           {section.blocks.map((block, index) => (
             <div key={block.id} className="group/block relative grid gap-1">
               <div className="flex items-center justify-between gap-2">
@@ -202,13 +218,13 @@ function SectionEditor({
       ) : null}
 
       {section.depth === 1 ? (
-        <div className="px-4 pb-4 pl-16">
+        <div className={cn("px-4 pb-4", chapter ? "pl-[6.5rem]" : "pl-16")}>
           <button
             type="button"
             onClick={() => update((sections) => addSectionAfter(sections, section.id, newSection("New section")))}
             className="inline-flex items-center gap-1 text-xs text-ink-muted transition-colors hover:text-ink"
           >
-            <Plus size={12} aria-hidden /> Section after {section.number}
+            <Plus size={12} aria-hidden /> Section after {section.number || section.title || "this one"}
           </button>
         </div>
       ) : null}
@@ -270,7 +286,7 @@ function RemoveSection({ section, onConfirm }: { section: NumberedSection; onCon
         <AlertDialog.Content className="fixed top-1/2 left-1/2 z-50 w-[min(92vw,420px)] -translate-x-1/2 -translate-y-1/2 border border-line-strong bg-surface p-6 shadow-float animate-fade">
           <Corners />
           <AlertDialog.Title className="text-lg font-medium tracking-[-0.01em]">
-            Remove {section.number} {section.title || "this section"}?
+            Remove {section.number ? `${section.number} ` : ""}{section.title || "this section"}?
           </AlertDialog.Title>
           <AlertDialog.Description className="mt-2 text-sm leading-relaxed text-ink-soft">
             Its text, figures and tables{section.children.length ? ", and its sub-sections," : ""} go with it. This can&apos;t be undone.

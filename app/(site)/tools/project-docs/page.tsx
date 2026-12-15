@@ -10,17 +10,17 @@ import { Badge } from "@/components/ui/badge";
 const tinos = Tinos({ variable: "--font-tinos", subsets: ["latin"], weight: ["400", "700"], style: ["normal", "italic"] });
 
 export const metadata: Metadata = {
-  title: "Project proposal writer",
+  title: "Project proposal and report writer",
   description:
-    "Write your BCA project proposal and download it in Pokhara University's format: A4, Times New Roman, 1.5\" binding margin, numbered headings, captions and contents page. As a PDF or a Word file.",
+    "Write your BCA project proposal or final report and download it in Pokhara University's format: A4, Times New Roman, 1.5\" binding margin, numbered headings, captions, contents page and, for the report, the declaration and approval pages. As a PDF or a Word file.",
 };
 
 export default function ProjectDocsPage() {
   return (
-    <SitePage crumbs={[{ label: "Tools" }, { label: "Project proposal" }]}>
+    <SitePage crumbs={[{ label: "Tools" }, { label: "Project docs" }]}>
       <PageTitle
-        title="Project proposal writer"
-        description="Type or paste your text; the cover, numbering, contents page and formatting follow the university's project guidelines. Download it as a PDF or a Word file."
+        title="Project proposal and report writer"
+        description="Write your proposal or your final report: type or paste your text, and the cover, numbering, contents page and formatting follow the university's project guidelines. The report adds the declaration and approval pages, front pages numbered i, ii, … and the lists of figures and tables. Download it as a PDF or a Word file."
         meta={
           <>
             <Badge>Pokhara University · BCA</Badge>

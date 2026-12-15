@@ -121,3 +121,102 @@ test("a second tab that saves makes the first one stop saving", async ({ context
   await second.reload();
   await expect(second.getByLabel("Project title")).toHaveValue("From the second tab");
 });
+
+test("write a report next to the proposal: each kind keeps its own draft", async ({ page }) => {
+  await page.goto("/tools/project-docs");
+  // A fresh browser opens the proposal.
+  await expect(page.getByRole("heading", { name: "Start a project proposal" })).toBeVisible();
+
+  await page.getByRole("tab", { name: "Report" }).click();
+  await expect(page.getByRole("heading", { name: "Start a project report" })).toBeVisible();
+  await page.getByRole("button", { name: "Start writing" }).click();
+
+  await page.getByLabel("Project title").fill("Campus Lost and Found");
+  await page.getByLabel("Student 1 name").fill("Asha Rai");
+  await page.getByLabel("Supervisor", { exact: true }).fill("Mr. Ram Sharma");
+
+  await pagesShow(page, "Student Declaration");
+  await expect(preview(page)).toContainText("Letter of Approval");
+  await expect(preview(page)).toContainText("Asha Rai");
+  // Front pages count in roman numerals (i, ii, …). The footer number is generated content that the DOM can't
+  // show, so check that the footer's counter is the roman one.
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        [...document.querySelectorAll(".pd-preview .pagedjs_margin-bottom-center > .pagedjs_margin-content")].map(
+          (element) => getComputedStyle(element, "::after").content,
+        ),
+      ),
+    )
+    .toContain("counter(pd-front-page, lower-roman)");
+  await expect(preview(page)).toContainText("Chapter 1 Introduction");
+
+  // The proposal has no draft: start one, then come back to the report.
+  await page.getByRole("tab", { name: "Proposal" }).click();
+  await expect(page.getByRole("heading", { name: "Start a project proposal" })).toBeVisible();
+  await expect(page.getByText("carry over from the report")).toBeVisible();
+  await page.getByRole("button", { name: "Start writing" }).click();
+  await expect(page.getByLabel("Student 1 name")).toHaveValue("Asha Rai");
+  await expect(page.getByLabel("Project title")).toHaveValue("Campus Lost and Found");
+
+  await page.getByRole("tab", { name: "Report" }).click();
+  await expect(page.getByLabel("Project title")).toHaveValue("Campus Lost and Found");
+  await expect(page.getByLabel("Acknowledgement")).toBeVisible();
+
+  // The kind that was open last opens again after a reload.
+  await page.reload();
+  await expect(page.getByLabel("Acknowledgement")).toBeVisible();
+  await expect(page.getByLabel("Project title")).toHaveValue("Campus Lost and Found");
+});
+
+test("a tab writing the report doesn't stop another tab saving the proposal", async ({ context }) => {
+  const proposal = await context.newPage();
+  await proposal.goto("/tools/project-docs");
+  await proposal.getByRole("button", { name: "Start writing" }).click();
+  await proposal.getByLabel("Project title").fill("Proposal v1");
+  await expect(proposal.getByText("Saved in this browser")).toBeVisible();
+
+  const report = await context.newPage();
+  await report.goto("/tools/project-docs");
+  await report.getByRole("tab", { name: "Report" }).click();
+  await report.getByRole("button", { name: "Start writing" }).click();
+  await report.getByLabel("Project title").fill("Report v1");
+  await expect(report.getByText("Saved in this browser")).toBeVisible();
+
+  await proposal.getByLabel("Project title").fill("Proposal v2");
+  await expect(proposal.getByText("Saved in this browser")).toBeVisible();
+  await expect(proposal.getByText("Changed in another tab")).toHaveCount(0);
+
+  await report.getByRole("tab", { name: "Proposal" }).click();
+  await expect(report.getByLabel("Project title")).toHaveValue("Proposal v2");
+});
+
+test("opening a draft file of the other kind asks before replacing that draft", async ({ page }) => {
+  await page.goto("/tools/project-docs");
+  await page.getByRole("tab", { name: "Report" }).click();
+  await page.getByRole("button", { name: "Start writing" }).click();
+  await page.getByLabel("Project title").fill("Report One");
+  await expect(page.getByText("Saved in this browser")).toBeVisible();
+  const [draft] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Draft file" }).click()]);
+  const draftPath = (await draft.path())!;
+  await page.getByLabel("Project title").fill("Report Two");
+  await expect(page.getByText("Saved in this browser")).toBeVisible();
+
+  await page.getByRole("tab", { name: "Proposal" }).click();
+  await page.getByRole("button", { name: "Start writing" }).click();
+  const fileInput = page.locator('input[type=file][accept*="json"]');
+
+  await fileInput.setInputFiles(draftPath);
+  const dialog = page.getByRole("alertdialog");
+  await expect(dialog).toContainText('Replace your saved report?');
+  await expect(dialog).toContainText('"Report Two"');
+  await dialog.getByRole("button", { name: "Keep my report" }).click();
+  await expect(page.getByRole("tab", { name: "Proposal", selected: true })).toBeVisible();
+
+  await fileInput.setInputFiles(draftPath);
+  await page.getByRole("alertdialog").getByRole("button", { name: "Replace it" }).click();
+  await expect(page.getByRole("tab", { name: "Report", selected: true })).toBeVisible();
+  await expect(page.getByLabel("Project title")).toHaveValue("Report One");
+  await page.reload();
+  await expect(page.getByLabel("Project title")).toHaveValue("Report One");
+});

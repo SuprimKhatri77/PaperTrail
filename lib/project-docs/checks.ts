@@ -3,9 +3,10 @@ import type { ProjectDoc } from "./model";
 import { headingLabel, type NumberedSection, numberSections } from "./numbering";
 
 /*
- * What's still missing before the proposal can be submitted, in reading
- * order, each pointing at where to fix it (a section id, or "details" /
- * "abstract"). Shown as a short to-do list next to the download buttons.
+ * What's still missing before the proposal or report can be submitted, in
+ * reading order, each pointing at where to fix it (a section id, or
+ * "details", "acknowledgement", "abstract", "abbreviations"). Shown as a
+ * short to-do list next to the download buttons.
  */
 
 export type Gap = { id: string; target: string; message: string };
@@ -18,14 +19,28 @@ export function findGaps(doc: ProjectDoc): Gap[] {
   if (!details.students.some((student) => student.name.trim())) {
     gaps.push({ id: "students", target: "details", message: "Add the students' names" });
   }
+  if (doc.kind === "report") {
+    if (!details.supervisor.trim()) gaps.push({ id: "supervisor", target: "details", message: "Add the supervisor's name" });
+    if (!details.hod.trim()) gaps.push({ id: "hod", target: "details", message: "Add the Head of Department's name" });
+    // The declaration prints each student's roll number under their signature.
+    if (details.students.some((student) => student.name.trim() && !student.rollNo.trim())) {
+      gaps.push({ id: "roll", target: "details", message: "Add every student's Exam Roll No." });
+    }
+    if (!doc.acknowledgement.trim()) {
+      gaps.push({ id: "acknowledgement", target: "acknowledgement", message: "Write the acknowledgement" });
+    }
+  }
   if (!doc.abstract.trim()) gaps.push({ id: "abstract", target: "abstract", message: "Write the abstract" });
+  if (doc.kind === "report" && !doc.abbreviations.trim()) {
+    gaps.push({ id: "abbreviations", target: "abbreviations", message: "List the abbreviations" });
+  }
 
   const { sections, captions } = numberSections(doc.sections);
   const walk = (list: NumberedSection[]) => {
     for (const section of list) {
       // A parent whose sub-sections carry the writing doesn't need its own.
       if (!hasContent(section)) {
-        gaps.push({ id: `empty-${section.id}`, target: section.id, message: `${headingLabel(section)} is empty` });
+        gaps.push({ id: `empty-${section.id}`, target: section.id, message: `${headingLabel(section, doc.kind)} is empty` });
       }
       for (const block of section.blocks) {
         if (block.type === "figure" && !block.imageId) {

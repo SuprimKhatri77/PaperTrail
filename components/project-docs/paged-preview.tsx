@@ -28,6 +28,13 @@ export type PagedPreviewHandle = {
 
 type Previewer = import("pagedjs").Previewer;
 
+type Job = { html: string; css: string; key: string };
+
+/** One string for "these pages, laid out with these rules" (the css is a handful of fixed strings). */
+function jobKey(html: string, css: string) {
+  return `${css}\u0000${html}`;
+}
+
 /** A4 width in CSS pixels (210 mm). */
 const pageWidth = 794;
 
@@ -51,12 +58,14 @@ export function PagedPreview({
   const frame = useRef<HTMLDivElement>(null);
   const pagesHost = useRef<HTMLDivElement>(null);
   const current = useRef<{ previewer: Previewer; node: HTMLElement } | null>(null);
-  const queue = useRef<{ running: boolean; next: string | null }>({ running: false, next: null });
+  // A render is the html with the css it's laid out with: switching between the proposal and the report changes both.
+  const queue = useRef<{ running: boolean; next: Job | null }>({ running: false, next: null });
   const alive = useRef(true);
   const timer = useRef<number | undefined>(undefined);
   const startNow = useRef<() => void>(() => {});
-  // What the pages show and what failed, for print() to wait on.
-  const latest = useRef(html);
+  // What the pages show and what failed, for print() to wait on (as job keys: css and html together).
+  const key = jobKey(html, css);
+  const latest = useRef(key);
   const renderedRef = useRef<string | null>(null);
   const failedRef = useRef<string | null>(null);
   const [rendered, setRendered] = useState<string | null>(null);
@@ -65,8 +74,8 @@ export function PagedPreview({
   const [pages, setPages] = useState(0);
   const [scale, setScale] = useState(0.5);
 
-  const upToDate = !running && rendered === html;
-  const busy = !upToDate && failed !== html;
+  const upToDate = !running && rendered === key;
+  const busy = !upToDate && failed !== key;
 
   useImperativeHandle(ref, () => ({
     async print() {
@@ -110,31 +119,32 @@ export function PagedPreview({
 
   useEffect(() => {
     const state = queue.current;
-    latest.current = html;
-    state.next = html;
+    const job = { html, css, key: jobKey(html, css) };
+    latest.current = job.key;
+    state.next = job;
 
     async function drain() {
       if (state.running) return;
       state.running = true;
       setRunning(true);
       while (state.next !== null && alive.current) {
-        const content = state.next;
+        const next = state.next;
         state.next = null;
         try {
-          await render(content);
-          renderedRef.current = content;
-          setRendered(content);
+          await render(next);
+          renderedRef.current = next.key;
+          setRendered(next.key);
         } catch (error) {
           console.error(error);
-          failedRef.current = content;
-          setFailed(content);
+          failedRef.current = next.key;
+          setFailed(next.key);
         }
       }
       state.running = false;
       setRunning(false);
     }
 
-    async function render(content: string) {
+    async function render({ html: content, css: styles }: Job) {
       const { Previewer } = await import("pagedjs");
       // Off-screen but laid out: pagedjs measures as it splits.
       const stage = document.createElement("div");
@@ -145,7 +155,7 @@ export function PagedPreview({
       try {
         const template = document.createElement("template");
         template.innerHTML = content;
-        const flow = await previewer.preview(template.content, [{ [window.location.href]: css }], stage);
+        const flow = await previewer.preview(template.content, [{ [window.location.href]: styles }], stage);
         // Left the page meanwhile: take this renderer's styles out of <head> again.
         if (!alive.current) {
           previewer.polisher.destroy();
@@ -193,7 +203,7 @@ export function PagedPreview({
             <>
               <Spinner className="size-3" /> Laying out pages…
             </>
-          ) : failed === html ? (
+          ) : failed === key ? (
             <span className="text-danger">Couldn&apos;t lay out the pages. Keep editing; it retries.</span>
           ) : (
             "Up to date"

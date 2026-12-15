@@ -1,13 +1,28 @@
-import { type Paragraph, parseInline, parseReferences, parseText, plainText, type Run } from "./markup";
-import { type Block, type Details, type ProjectDoc, studentNumbers } from "./model";
-import { captionText, flattenSections, headingLabel, type NumberedSection, numberSections } from "./numbering";
+import { type Paragraph, parseInline, parseReferences, parseText, plainText } from "./markup";
+import { type Block, type Details, type DocKind, type ProjectDoc, studentNumbers } from "./model";
+import { captionList, captionText, flattenSections, headingLabel, type NumberedSection, numberSections } from "./numbering";
 import { figureSize } from "./images";
+import {
+  acceptanceRuns,
+  approvalRuns,
+  declarationRuns,
+  declarationSignatures,
+  type FixedRun,
+  frontTitles,
+  fulfillmentLines,
+  hodSignature,
+  parseAbbreviations,
+  reportFrontPages,
+  type Signature,
+  supervisorSignature,
+} from "./report-pages";
 
 /*
- * The proposal as HTML + CSS for the paged preview (pagedjs splits it into A4
- * pages; the browser's "Save as PDF" prints them). Same rules as the Word
- * file (docx.ts): A4, margins 1" with 1.5" on the left, Times New Roman,
- * titles 16pt, sub-titles 14pt, body 12pt justified at 1.5 lines.
+ * The proposal and the report as HTML + CSS for the paged preview (pagedjs
+ * splits it into A4 pages; the browser's "Save as PDF" prints them). Same
+ * rules as the Word file (docx.ts): A4, margins 1" with 1.5" on the left,
+ * Times New Roman, titles 16pt, sub-titles 14pt, body 12pt justified at 1.5
+ * lines.
  *
  * pagedjs adds this CSS to the whole page, so every rule is scoped under
  * .pd-doc; @page rules only reach the pages pagedjs draws.
@@ -23,12 +38,13 @@ export function escapeHtml(text: string) {
   return text.replace(/[&<>"']/g, (char) => escapeMap[char]);
 }
 
-function runsHtml(runs: Run[]) {
+function runsHtml(runs: FixedRun[]) {
   return runs
     .map((run) => {
       let html = escapeHtml(run.text);
       if (run.italic) html = `<em>${html}</em>`;
       if (run.bold) html = `<strong>${html}</strong>`;
+      if (run.blank) html = `<span class="pd-blank">${html}</span>`;
       return html;
     })
     .join("");
@@ -46,7 +62,7 @@ function paragraphsHtml(paragraphs: Paragraph[]) {
     .join("");
 }
 
-function blockHtml(block: Block, label: string | undefined, images: PreviewImages) {
+function blockHtml(block: Block, label: string | undefined, images: PreviewImages, kind: DocKind) {
   switch (block.type) {
     case "text":
       return paragraphsHtml(parseText(block.text));
@@ -55,13 +71,14 @@ function blockHtml(block: Block, label: string | undefined, images: PreviewImage
         .map((runs, index) => `<p class="pd-ref">[${index + 1}] ${runsHtml(runs)}</p>`)
         .join("");
     case "figure": {
-      const caption = `<figcaption>${escapeHtml(captionText(label ?? "Figure", block.caption))}</figcaption>`;
+      const caption = `<figcaption>${escapeHtml(captionText(label ?? "Figure", block.caption, kind))}</figcaption>`;
       const image = block.imageId ? images.get(block.imageId) : undefined;
+      const id = `id="b-${escapeHtml(block.id)}"`;
       if (!image) {
-        return `<figure class="pd-figure"><p class="pd-missing">[Image for ${escapeHtml(label ?? "this figure")} goes here]</p>${caption}</figure>`;
+        return `<figure class="pd-figure" ${id}><p class="pd-missing">[Image for ${escapeHtml(label ?? "this figure")} goes here]</p>${caption}</figure>`;
       }
       const size = figureSize(image, block.width);
-      return `<figure class="pd-figure"><img src="${escapeHtml(image.url)}" width="${size.width}" height="${size.height}" alt="">${caption}</figure>`;
+      return `<figure class="pd-figure" ${id}><img src="${escapeHtml(image.url)}" width="${size.width}" height="${size.height}" alt="">${caption}</figure>`;
     }
     case "table": {
       const columns = Math.max(...block.rows.map((row) => row.length));
@@ -72,19 +89,21 @@ function blockHtml(block: Block, label: string | undefined, images: PreviewImage
           .map((cell) => `<${tag}>${runsHtml(parseInline(cell.replace(/\s*\n\s*/g, " ")))}</${tag}>`)
           .join("")}</tr>`;
       return (
-        `<p class="pd-caption pd-table-caption">${escapeHtml(captionText(label ?? "Table", block.caption))}</p>` +
+        `<p class="pd-caption pd-table-caption" id="b-${escapeHtml(block.id)}">${escapeHtml(captionText(label ?? "Table", block.caption, kind))}</p>` +
         `<table><thead>${cells(head, "th")}</thead><tbody>${body.map((row) => cells(row, "td")).join("")}</tbody></table>`
       );
     }
   }
 }
 
-function sectionHtml(section: NumberedSection, captions: Map<string, string>, images: PreviewImages): string {
+function sectionHtml(section: NumberedSection, captions: Map<string, string>, images: PreviewImages, kind: DocKind): string {
   const tag = `h${section.depth + 1}`;
+  // The report starts each chapter (and REFERENCES, APPENDIX) on a new page, its title centred.
+  const chapter = kind === "report" && section.depth === 1 ? ` class="pd-chapter"` : "";
   return (
-    `<${tag} id="s-${escapeHtml(section.id)}">${escapeHtml(headingLabel(section))}</${tag}>` +
-    section.blocks.map((block) => blockHtml(block, captions.get(block.id), images)).join("") +
-    section.children.map((child) => sectionHtml(child, captions, images)).join("")
+    `<${tag} id="s-${escapeHtml(section.id)}"${chapter}>${escapeHtml(headingLabel(section, kind))}</${tag}>` +
+    section.blocks.map((block) => blockHtml(block, captions.get(block.id), images, kind)).join("") +
+    section.children.map((child) => sectionHtml(child, captions, images, kind)).join("")
   );
 }
 
@@ -116,28 +135,53 @@ function coverHtml(details: Details, images: PreviewImages) {
     .join("")}</section>`;
 }
 
-function tocHtml(sections: NumberedSection[]) {
-  return `<section class="pd-front pd-toc"><p class="pd-front-title pd-center">Table of Contents</p>
+/** A contents entry: the text, dot leaders, and the page number numberContents fills in. */
+function tocEntry(href: string, text: string, className: string) {
+  return `<a class="${className}" href="#${escapeHtml(href)}"><span>${escapeHtml(text)}</span><span class="pd-dots"></span></a>`;
+}
+
+function tocHtml(sections: NumberedSection[], kind: DocKind, front: { id: string; title: string }[] = []) {
+  return `<section class="pd-front pd-toc" id="f-contents"><p class="pd-front-title pd-center">${frontTitles.contents}</p>
+    ${front.map((page) => tocEntry(page.id, page.title, "pd-toc-1")).join("")}
     ${flattenSections(sections)
-      .map(
-        (section) =>
-          `<a class="pd-toc-${section.depth}" href="#s-${escapeHtml(section.id)}"><span>${escapeHtml(headingLabel(section))}</span><span class="pd-dots"></span></a>`,
-      )
+      .map((section) => tocEntry(`s-${section.id}`, headingLabel(section, kind), `pd-toc-${section.depth}`))
       .join("")}
   </section>`;
 }
 
+const romanDigits: [number, string][] = [
+  [1000, "m"], [900, "cm"], [500, "d"], [400, "cd"], [100, "c"], [90, "xc"],
+  [50, "l"], [40, "xl"], [10, "x"], [9, "ix"], [5, "v"], [4, "iv"], [1, "i"],
+];
+
+/** 4 → "iv", the way the report numbers its front pages. */
+export function roman(number: number) {
+  let rest = number;
+  let out = "";
+  for (const [value, digits] of romanDigits) {
+    while (rest >= value) {
+      out += digits;
+      rest -= value;
+    }
+  }
+  return out;
+}
+
 /**
- * Writes each contents entry's page number once pagedjs has laid out the
- * pages: the body page (1, 2, …) its heading landed on. The numbers are short
- * and right-aligned, so filling them in doesn't move anything.
+ * Writes each contents (and list of figures/tables) entry's page number
+ * once pagedjs has laid out the pages, as the page prints it: body pages
+ * 1, 2, …; the report's front pages i, ii, … The numbers are short and
+ * right-aligned, so filling them in doesn't move anything.
  */
 export function numberContents(pages: HTMLElement) {
   const bodyPages = [...pages.querySelectorAll(".pagedjs_body_page")];
-  for (const link of pages.querySelectorAll<HTMLAnchorElement>(".pd-toc a[href^='#s-']")) {
+  const frontPages = [...pages.querySelectorAll(".pagedjs_front_page, .pagedjs_approval_page")];
+  for (const link of pages.querySelectorAll<HTMLAnchorElement>(".pd-toc a[href^='#']")) {
     const target = pages.querySelector(`[id="${CSS.escape(link.getAttribute("href")!.slice(1))}"]`);
-    const index = target ? bodyPages.indexOf(target.closest(".pagedjs_page")!) : -1;
-    link.dataset.page = index >= 0 ? String(index + 1) : "";
+    const page = target?.closest(".pagedjs_page");
+    const body = page ? bodyPages.indexOf(page) : -1;
+    const front = page ? frontPages.indexOf(page) : -1;
+    link.dataset.page = body >= 0 ? String(body + 1) : front >= 0 ? roman(front + 1) : "";
   }
 }
 
@@ -146,19 +190,136 @@ export function proposalHtml(doc: ProjectDoc, images: PreviewImages) {
   return `<div class="pd-doc">
     ${coverHtml(doc.details, images)}
     <section class="pd-front"><p class="pd-front-title">Abstract</p>${paragraphsHtml(parseText(doc.abstract))}</section>
-    ${tocHtml(sections)}
-    <section class="pd-body">${sections.map((section) => sectionHtml(section, captions, images)).join("")}</section>
+    ${tocHtml(sections, "proposal")}
+    <section class="pd-body">${sections.map((section) => sectionHtml(section, captions, images, "proposal")).join("")}</section>
   </div>`;
+}
+
+/** The report's cover, laid out like the approved report's. */
+function reportCoverHtml(details: Details, images: PreviewImages) {
+  const line = (text: string, className = "") => (text.trim() ? `<p class="${className}">${escapeHtml(text.trim())}</p>` : "");
+  const logo = details.logoId ? images.get(details.logoId) : undefined;
+  // About 1.05 in tall, like the approved report's.
+  const logoHtml = logo
+    ? `<img class="pd-logo" src="${escapeHtml(logo.url)}" height="101" width="${Math.round((101 * logo.width) / Math.max(logo.height, 1))}" alt="">`
+    : "";
+  const students = details.students
+    .filter((student) => student.name.trim() || student.regNo.trim() || student.rollNo.trim())
+    .map((student) => line(student.name.toUpperCase(), "pd-bold") + line(studentNumbers(student.regNo, student.rollNo)))
+    .join("");
+  const title = plainText(details.title).trim();
+  const groups = [
+    line(details.university.toUpperCase(), "pd-big") + line(details.faculty, "pd-medium") + line(details.college, "pd-medium"),
+    logoHtml,
+    (title ? `<p class="pd-bold pd-italic">"${escapeHtml(title)}"</p>` : "") +
+      fulfillmentLines(details.fulfillment)
+        .map((text) => line(text))
+        .join("") +
+      line(details.degree, "pd-bold pd-gap"),
+    `${line("Submitted By:")}${students}`,
+    details.supervisor.trim()
+      ? `${line("Under the Supervision of")}${line(details.supervisor, "pd-bold")}${line(details.supervisorDepartment)}`
+      : "",
+    line(details.date),
+  ];
+  return `<section class="pd-cover pd-report-cover">${groups
+    .filter(Boolean)
+    .map((group) => `<div>${group}</div>`)
+    .join("")}</section>`;
+}
+
+function signatureHtml(lines: Signature, className = "pd-sign") {
+  return `<div class="${className}">${lines.map((run) => `<p class="pd-sign-line">${runsHtml([run])}</p>`).join("")}</div>`;
+}
+
+function frontPage(id: string, title: string, body: string, page: "front" | "approval" = "front") {
+  return `<section class="pd-${page}" id="f-${id}"><p class="pd-front-title pd-center">${escapeHtml(title)}</p>${body}</section>`;
+}
+
+/** A list of figures or tables, with the page each one is on. */
+function captionListHtml(id: string, title: string, entries: { id: string; text: string }[]) {
+  return `<section class="pd-front pd-toc" id="f-${id}"><p class="pd-front-title pd-center">${escapeHtml(title)}</p>${entries
+    .map((entry) => tocEntry(`b-${entry.id}`, entry.text, "pd-toc-entry"))
+    .join("")}</section>`;
+}
+
+export function reportHtml(doc: ProjectDoc, images: PreviewImages) {
+  const { details } = doc;
+  const { sections, captions } = numberSections(doc.sections);
+  const figures = captionList(sections, captions, "figure", "report");
+  const tables = captionList(sections, captions, "table", "report");
+  const pages = reportFrontPages(doc, { figures: figures.length > 0, tables: tables.length > 0 });
+  const letterhead = details.letterheadId ? images.get(details.letterheadId) : undefined;
+  // The letterhead spans the approval page's text width (1" margins on A4: 6.27 in).
+  const letterheadWidth = Math.round(6.27 * 96);
+
+  const html: Record<(typeof pages)[number], () => string> = {
+    declaration: () =>
+      frontPage(
+        "declaration",
+        frontTitles.declaration,
+        `<p>${runsHtml(declarationRuns(details))}</p>${declarationSignatures(details)
+          .map((lines) => signatureHtml(lines))
+          .join("")}`,
+      ),
+    acceptance: () =>
+      frontPage(
+        "acceptance",
+        frontTitles.acceptance,
+        acceptanceRuns(details)
+          .map((runs) => `<p>${runsHtml(runs)}</p>`)
+          .join("") + signatureHtml(supervisorSignature(details, false), "pd-sign pd-sign-wide pd-sign-far"),
+      ),
+    approval: () =>
+      `<section class="pd-approval" id="f-approval">${
+        letterhead
+          ? `<img class="pd-letterhead" src="${escapeHtml(letterhead.url)}" width="${letterheadWidth}" height="${Math.round((letterheadWidth * letterhead.height) / Math.max(letterhead.width, 1))}" alt="">`
+          : ""
+      }<p class="pd-ref-no">Ref. No ……………………</p><p class="pd-front-title pd-center">${frontTitles.approval}</p><p>${runsHtml(approvalRuns(details))}</p><div class="pd-sign-row">${signatureHtml(supervisorSignature(details, true), "pd-sign pd-sign-wide")}${signatureHtml(hodSignature(details), "pd-sign pd-sign-wide")}</div>${signatureHtml([{ text: "External Examiner", bold: false, italic: false }], "pd-sign pd-sign-wide pd-sign-center")}</section>`,
+    acknowledgement: () => frontPage("acknowledgement", frontTitles.acknowledgement, paragraphsHtml(parseText(doc.acknowledgement))),
+    abstract: () => frontPage("abstract", frontTitles.abstract, paragraphsHtml(parseText(doc.abstract))),
+    abbreviations: () =>
+      frontPage(
+        "abbreviations",
+        frontTitles.abbreviations,
+        `<div class="pd-abbr">${parseAbbreviations(doc.abbreviations)
+          .map((item) => `<span>•</span><strong>${escapeHtml(item.short)}</strong><span>${escapeHtml(item.full)}</span>`)
+          .join("")}</div>`,
+      ),
+    figures: () => captionListHtml("figures", frontTitles.figures, figures),
+    tables: () => captionListHtml("tables", frontTitles.tables, tables),
+    contents: () =>
+      tocHtml(
+        sections,
+        "report",
+        pages.filter((page) => page !== "contents").map((page) => ({ id: `f-${page}`, title: frontTitles[page] })),
+      ),
+  };
+
+  return `<div class="pd-doc pd-report">
+    ${reportCoverHtml(details, images)}
+    ${pages.map((page) => html[page]()).join("")}
+    <section class="pd-body">${sections.map((section) => sectionHtml(section, captions, images, "report")).join("")}</section>
+  </div>`;
+}
+
+/** The document's pages as HTML, in the layout its kind calls for. */
+export function documentHtml(doc: ProjectDoc, images: PreviewImages) {
+  return doc.kind === "report" ? reportHtml(doc, images) : proposalHtml(doc, images);
 }
 
 const serif = `"Times New Roman", var(--font-tinos, Tinos), Times, serif`;
 
 /**
- * The other half of the body page counter (see proposalCss), added to the
- * page as a plain style: pagedjs drops counter-increment rules from the CSS
- * it handles, so this one must not go through it.
+ * The other half of the page counters (see proposalCss), added to the page
+ * as a plain style: pagedjs drops counter-increment rules from the CSS it
+ * handles, so this one must not go through it. Body pages count 1, 2, …;
+ * the report's front pages (the approval page among them) i, ii, …
  */
-export const bodyPageCounterCss = `.pagedjs_body_page > .pagedjs_sheet { counter-increment: pd-body-page; }`;
+export const pageCounterCss = `.pagedjs_body_page > .pagedjs_sheet { counter-increment: pd-body-page; }
+.pagedjs_front_page > .pagedjs_sheet, .pagedjs_approval_page > .pagedjs_sheet { counter-increment: pd-front-page; }`;
+
+const footerCss = `font-family: ${serif}; font-size: 12pt; line-height: 1.725; vertical-align: bottom; padding-bottom: 40pt;`;
 
 /** Word's "1.5 lines" for Times New Roman 12pt is 20.7pt from line to line. */
 export const proposalCss = `
@@ -166,10 +327,10 @@ export const proposalCss = `
 /* Body pages count on their own counter, so the cover and front matter stay unnumbered and the body starts at 1.
    (pagedjs ignores counter rules in @page, and a counter-reset on the body's first page doesn't reach the pages
    after it in Chrome.) pagedjs merges this reset into its own; the increment is bodyPageCounterCss. */
-.pagedjs_pages { counter-reset: pd-body-page; }
+.pagedjs_pages { counter-reset: pd-body-page pd-front-page; }
 @page body {
   /* Where Word puts it with the footer 0.5" from the edge: the number's top about 61pt above the page's bottom. */
-  @bottom-center { content: counter(pd-body-page); font-family: ${serif}; font-size: 12pt; line-height: 1.725; vertical-align: bottom; padding-bottom: 40pt; }
+  @bottom-center { content: counter(pd-body-page); ${footerCss} }
 }
 .pd-doc { font-family: ${serif}; font-size: 12pt; line-height: 1.725; color: #000; text-align: left; hyphens: manual; }
 /* Justify only paragraphs: pagedjs justifies the last line of any element it splits across pages when that
@@ -222,3 +383,44 @@ export const proposalCss = `
 
 .pd-doc .pd-ref { margin-bottom: 6pt; }
 `;
+
+/**
+ * The report on top of the proposal's rules: front pages numbered i, ii, …
+ * (the Letter of Approval with 1" margins all round, for the letterhead),
+ * chapters on new pages with centred titles, italic captions without a
+ * colon, and the signature blocks.
+ */
+export const reportCss = `${proposalCss}
+@page front { @bottom-center { content: counter(pd-front-page, lower-roman); ${footerCss} } }
+@page approval { margin: 1in; @bottom-center { content: counter(pd-front-page, lower-roman); ${footerCss} } }
+
+.pd-doc .pd-report-cover { height: 9.3in; }
+.pd-doc .pd-medium { font-size: 14pt; font-weight: 700; }
+.pd-doc .pd-gap { margin-top: 6pt; }
+/* Measured on the approved report: the title's top at the margin, the first line of text 35pt below it. */
+.pd-doc.pd-report .pd-front-title { text-align: center; line-height: 1.3; margin-bottom: 11.5pt; }
+.pd-doc .pd-approval { page: approval; break-after: page; }
+.pd-doc .pd-letterhead { display: block; margin: 0 0 24pt; }
+.pd-doc .pd-ref-no { margin: 0 0 18pt; }
+
+.pd-doc .pd-sign { margin-top: 54pt; text-align: left; }
+.pd-doc .pd-sign::before { content: ""; display: block; width: 1.05in; border-top: 0.75pt solid #000; margin-bottom: 10pt; }
+.pd-doc .pd-sign-wide::before { width: 1.8in; }
+.pd-doc .pd-sign-far { margin-top: 157pt; }
+.pd-doc .pd-sign-line { margin: 0 0 3pt; }
+.pd-doc .pd-sign-row { display: grid; grid-template-columns: 1fr 1fr; column-gap: 0.4in; margin-top: 80pt; }
+.pd-doc .pd-sign-row .pd-sign { margin-top: 0; }
+.pd-doc .pd-sign-center { width: 1.8in; margin: 104pt auto 0; text-align: center; }
+.pd-doc .pd-blank { color: #8a8a8a; }
+
+.pd-doc .pd-abbr { display: grid; grid-template-columns: 0.25in max-content 1fr; column-gap: 0.15in; row-gap: 2pt; margin-left: 0.25in; }
+
+.pd-doc .pd-toc-entry { font-weight: 400; }
+.pd-doc.pd-report h2.pd-chapter { break-before: page; text-align: center; margin: 0 0 11.5pt; }
+.pd-doc.pd-report figcaption, .pd-doc.pd-report .pd-caption { font-weight: 400; font-style: italic; }
+`;
+
+/** The CSS for a document of `kind`. */
+export function documentCss(kind: DocKind) {
+  return kind === "report" ? reportCss : proposalCss;
+}

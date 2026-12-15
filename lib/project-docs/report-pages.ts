@@ -1,0 +1,174 @@
+import { plainText, type Run } from "./markup";
+import type { Details, ProjectDoc } from "./model";
+
+/*
+ * The report's fixed front pages (Student Declaration, Supervisor
+ * Acceptance, Letter of Approval) worded as in the approved report, filled
+ * from the cover details. Both the preview (html.ts) and the Word file
+ * (docx.ts) print these runs, so the two say the same thing. A detail that
+ * is still empty prints as a grey "[Supervisor's name]" so a half-filled
+ * sentence is easy to spot, and the gaps list asks for it too.
+ */
+
+/** A run of fixed text; `blank` marks a placeholder for a detail not filled in yet. */
+export type FixedRun = Run & { blank?: boolean };
+
+const plain = (text: string): FixedRun => ({ text, bold: false, italic: false });
+const bold = (text: string, italic = false): FixedRun => ({ text, bold: true, italic });
+const blank = (label: string): FixedRun => ({ text: `[${label}]`, bold: false, italic: false, blank: true });
+
+/** A detail as a run, or its placeholder while it's empty. */
+function value(text: string, label: string, style: (text: string) => FixedRun = plain) {
+  const trimmed = text.trim();
+  return trimmed ? style(trimmed) : blank(label);
+}
+
+/** Titles of the report's front pages, in order; the contents lists them too. */
+export const frontTitles = {
+  declaration: "Student Declaration",
+  acceptance: "Supervisor Acceptance",
+  approval: "Letter of Approval",
+  acknowledgement: "Acknowledgement",
+  abstract: "Abstract",
+  abbreviations: "List of Abbreviations",
+  figures: "Table of Figures",
+  tables: "List of Tables",
+  contents: "Table of Contents",
+} as const;
+
+export type FrontPage = keyof typeof frontTitles;
+
+/** Students with a name, in cover order. */
+export function namedStudents(details: Details) {
+  return details.students.filter((student) => student.name.trim());
+}
+
+function titleRun(details: Details, italic: boolean) {
+  const title = plainText(details.title).trim();
+  return title ? bold(`"${title}"`, italic) : blank("Project title");
+}
+
+/** "A", "A and B", "A, B and C", with each name bold. */
+function namesRuns(names: string[]): FixedRun[] {
+  if (names.length === 0) return [blank("Students' names")];
+  return names.flatMap((name, index) => {
+    const separator = index === 0 ? [] : [plain(index === names.length - 1 ? " and " : ", ")];
+    return [...separator, bold(name)];
+  });
+}
+
+export function declarationRuns(details: Details): FixedRun[] {
+  const single = namedStudents(details).length === 1;
+  const college = details.college.trim();
+  return [
+    plain(`${single ? "I" : "We"} hereby declare that the project entitled `),
+    titleRun(details, true),
+    plain(" submitted to the "),
+    value(details.supervisorDepartment, "Department"),
+    plain(college ? `, ${college}, ` : ", "),
+    ...(college ? [] : [blank("College"), plain(", ")]),
+    plain(`is an original work carried out by ${single ? "me" : "us"} under the supervision of `),
+    value(details.supervisor, "Supervisor's name", (text) => bold(text)),
+    plain(", and has not been submitted elsewhere for the award of any other degree."),
+  ];
+}
+
+/** Two paragraphs. */
+export function acceptanceRuns(details: Details): FixedRun[][] {
+  const names = namedStudents(details).map((student) => student.name.trim());
+  return [
+    [
+      plain("This is to certify that the project report entitled "),
+      titleRun(details, true),
+      plain(" submitted by "),
+      ...namesRuns(names),
+      plain(" has been carried out under my supervision."),
+    ],
+    [
+      plain(
+        `The work embodies the results of the ${names.length === 1 ? "candidate's" : "candidates'"} own research and is satisfactory for submission towards the partial fulfilment of the requirements for the degree of `,
+      ),
+      value(details.degree, "Degree"),
+      plain("."),
+    ],
+  ];
+}
+
+export function approvalRuns(details: Details): FixedRun[] {
+  const students = namedStudents(details).map((student) => {
+    const numbers = [
+      student.regNo.trim() && `PU Reg. No.: ${student.regNo.trim()}`,
+      student.rollNo.trim() && `Exam Roll No.: ${student.rollNo.trim()}`,
+    ].filter(Boolean);
+    return `${student.name.trim().toUpperCase()}${numbers.length ? `: ${numbers.join(", ")}` : ""}`;
+  });
+  return [
+    plain("Certified that this project report "),
+    titleRun(details, false),
+    plain(" is the bonafide work of "),
+    ...(students.length ? [plain(`"${students.join(", ")}"`)] : [blank("Students' names and numbers")]),
+    plain(" who carried out the project work under my supervision."),
+  ];
+}
+
+/**
+ * The cover's fulfilment line, broken before a closing "for the Degree of"
+ * the way the approved report's cover prints it (otherwise "of" ends up
+ * alone on the second line). Any other wording stays one line.
+ */
+export function fulfillmentLines(text: string): string[] {
+  const trimmed = text.trim();
+  const match = /^(.+?)\s+(for the degree of:?)$/i.exec(trimmed);
+  return match ? [match[1], match[2]] : trimmed ? [trimmed] : [];
+}
+
+/** A signature: the line, then the lines under it (name, role, department). */
+export type Signature = FixedRun[];
+
+/** One per named student under the declaration: name, then "Roll No: …". */
+export function declarationSignatures(details: Details): Signature[] {
+  const students = namedStudents(details);
+  if (students.length === 0) return [[blank("Student's name"), plain("Roll No: ")]];
+  return students.map((student) => [plain(student.name.trim()), plain(`Roll No: ${student.rollNo.trim()}`)]);
+}
+
+export function supervisorSignature(details: Details, withRole: boolean): Signature {
+  return [
+    value(details.supervisor, "Supervisor's name"),
+    ...(withRole ? [plain("Supervisor")] : []),
+    value(details.supervisorDepartment, "Department"),
+  ];
+}
+
+export function hodSignature(details: Details): Signature {
+  return [value(details.hod, "Head of Department's name"), plain("Head of Department"), value(details.supervisorDepartment, "Department")];
+}
+
+export type Abbreviation = { short: string; full: string };
+
+/**
+ * The list of abbreviations, one per line: "API: Application Programming
+ * Interface", or with a tab, " - ", " – " or " = " between the two (what a
+ * pasted Word table or list gives). A line without any of these splits at
+ * its first space.
+ */
+export function parseAbbreviations(text: string): Abbreviation[] {
+  return text
+    .split(/\r?\n/)
+    .map((line) => line.replace(/^\s*(?:[-*•●▪◦]\s+)?/u, "").trim())
+    .filter(Boolean)
+    .map((line) => {
+      const match = /^(.+?)\s*(?:\t|:|\s[-–—=]\s)\s*(.+)$/.exec(line) ?? /^(\S+)\s+(.+)$/.exec(line);
+      return match ? { short: match[1].trim(), full: match[2].trim() } : { short: line, full: "" };
+    });
+}
+
+/** Front pages the report prints, in order: a list with nothing in it is left out. */
+export function reportFrontPages(doc: ProjectDoc, has: { figures: boolean; tables: boolean }): FrontPage[] {
+  return (Object.keys(frontTitles) as FrontPage[]).filter((page) => {
+    if (page === "abbreviations") return parseAbbreviations(doc.abbreviations).length > 0;
+    if (page === "figures") return has.figures;
+    if (page === "tables") return has.tables;
+    return true;
+  });
+}
