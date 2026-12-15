@@ -2,6 +2,7 @@ import "server-only";
 
 import { and, asc, count, desc, eq, ilike, inArray, or, type SQL, sql } from "drizzle-orm";
 import { cacheLife, cacheTag } from "next/cache";
+import { alias, union } from "drizzle-orm/pg-core";
 
 import { db } from "@/lib/db";
 import {
@@ -615,18 +616,34 @@ function exploreWhere(filters: Pick<ExploreFilters, "q" | "kind" | "year" | "whe
   }
   if (where?.kind === "class") conditions.push(eq(schoolClasses.slug, where.schoolClass));
   // Every word has to appear in the title, exam label, subject name or code.
-  for (const word of filters.q.toLowerCase().split(/\s+/).filter(Boolean).slice(0, 8)) {
-    const pattern = containsPattern(word);
-    conditions.push(
-      or(
-        ilike(resources.title, pattern),
-        ilike(resources.examLabel, pattern),
-        ilike(subjects.name, pattern),
-        ilike(subjects.code, pattern),
-      ),
-    );
-  }
+  for (const word of searchWords(filters.q)) conditions.push(inArray(resources.id, resourcesMatching(word)));
   return and(...conditions);
+}
+
+export function searchWords(q: string) {
+  return q.toLowerCase().split(/\s+/).filter(Boolean).slice(0, 8);
+}
+
+/**
+ * Ids of the resources whose title or exam label, or whose subject's name or
+ * code, contains `word`. Two lists unioned, not one OR across both tables:
+ * Postgres can't use either table's trigram index for an OR that spans a join,
+ * so the OR scanned every resource (50 ms at 64k rows against 6 ms).
+ */
+export function resourcesMatching(word: string) {
+  const pattern = containsPattern(word);
+  const matched = alias(resources, "matched");
+  return union(
+    db
+      .select({ id: matched.id })
+      .from(matched)
+      .where(or(ilike(matched.title, pattern), ilike(matched.examLabel, pattern))),
+    db
+      .select({ id: matched.id })
+      .from(matched)
+      .innerJoin(subjects, eq(matched.subjectId, subjects.id))
+      .where(or(ilike(subjects.name, pattern), ilike(subjects.code, pattern))),
+  );
 }
 
 /** Sort orders; the id after the key keeps the order stable between pages. */
@@ -668,7 +685,9 @@ const exploreRow = {
  */
 export async function listResourcePage(filters: ExploreFilters) {
   "use cache: remote";
-  cacheLife("catalog");
+  // Every distinct search is its own cache entry; they needn't live 30 days.
+  if (filters.q) cacheLife("search");
+  else cacheLife("catalog");
   cacheTag(CATALOG_TAG);
 
   const matches = exploreWhere(filters);

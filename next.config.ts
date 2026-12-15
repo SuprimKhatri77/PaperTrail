@@ -22,6 +22,13 @@ const nextConfig: NextConfig = {
       revalidate: 60 * 60,
       expire: 30 * 24 * 60 * 60,
     },
+    // Explorer searches: the catalog's freshness, but each typed query is its
+    // own Redis entry, so unpopular ones drop out after a day.
+    search: {
+      stale: 5 * 60,
+      revalidate: 60 * 60,
+      expire: 24 * 60 * 60,
+    },
   },
   partialPrefetching: true,
   poweredByHeader: false,

@@ -152,6 +152,9 @@ export const subjects = pgTable(
     uniqueIndex("subjects_class_slug_key")
       .on(t.classId, t.slug)
       .where(sql`${t.classId} is not null`),
+    // The /papers explorer's `%word%` search (pg_trgm).
+    index("subjects_name_trgm_idx").using("gin", t.name.op("gin_trgm_ops")),
+    index("subjects_code_trgm_idx").using("gin", t.code.op("gin_trgm_ops")),
   ],
 );
 
@@ -200,9 +203,21 @@ export const resources = pgTable(
       t.kind,
       t.status,
     ),
+    // Nulls first, as a plain `order by ... desc` sorts them: Postgres won't
+    // use a NULLS LAST index for it, even on a column that's never null.
     index("resources_published_recent_idx")
-      .on(t.publishedAt.desc())
+      .on(t.publishedAt.desc().nullsFirst())
       .where(sql`${t.status} = 'published'`),
+    // "Most viewed" / "Most downloaded" and the explorer's sorts by them.
+    index("resources_published_views_idx")
+      .on(t.viewCount.desc().nullsFirst(), t.publishedAt.desc().nullsFirst())
+      .where(sql`${t.status} = 'published'`),
+    index("resources_published_downloads_idx")
+      .on(t.downloadCount.desc().nullsFirst(), t.publishedAt.desc().nullsFirst())
+      .where(sql`${t.status} = 'published'`),
+    // The /papers explorer's `%word%` search (pg_trgm).
+    index("resources_title_trgm_idx").using("gin", t.title.op("gin_trgm_ops")),
+    index("resources_exam_label_trgm_idx").using("gin", t.examLabel.op("gin_trgm_ops")),
     check(
       "resources_paper_has_year",
       sql`${t.kind} <> 'question_paper' or ${t.year} is not null`,
