@@ -30,6 +30,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     url(universitiesHref),
     url(classesHref),
     url(papersHref),
+    url("/tools/project-docs"),
     ...entries.universities.map((row) => url(universityHref(row.slug), row.updatedAt)),
     ...entries.programs.flatMap((row) => [
       url(programHref(row.university.slug, row.program.slug), row.updatedAt),
