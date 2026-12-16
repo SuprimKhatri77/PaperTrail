@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { defaultGantt, ganttEdits, ganttFigure, ganttRows } from "./gantt";
+import { defaultGantt, ganttEdits, ganttFigure, ganttRows, hasGanttChart } from "./gantt";
 import { proposalHtml } from "./html";
 import { type Gantt, projectDocSchema } from "./model";
 import { newDoc, newProposal } from "./outlines";
@@ -94,6 +94,15 @@ describe("Gantt chart figures", () => {
       expect(figures).toContain('"gantt":');
     }
     expect(defaultGantt().tasks.length).toBeGreaterThan(5);
+    const doc = newProposal();
+    expect(hasGanttChart(doc.sections)).toBe(true);
+    const strip = (sections: typeof doc.sections): typeof doc.sections =>
+      sections.map((section) => ({
+        ...section,
+        blocks: section.blocks.map((block) => (block.type === "figure" ? { ...block, gantt: undefined } : block)),
+        children: strip(section.children),
+      }));
+    expect(hasGanttChart(strip(doc.sections))).toBe(false);
   });
 
   test("the pages draw the chart as a table with its caption, the bars shaded", () => {

@@ -595,8 +595,18 @@ test("the Gantt chart is a figure the student edits: tasks, steps and weeks, dra
     .click();
   await expect(preview(page).locator(".pd-gantt-figure").first()).toContainText("Scope review", { timeout: 20_000 });
 
-  // An empty figure can become one too.
-  const figures = await preview(page).locator(".pd-gantt-figure").count();
-  await page.getByRole("button", { name: "Make a Gantt chart" }).first().click();
-  await expect(preview(page).locator(".pd-gantt-figure")).toHaveCount(figures + 1, { timeout: 20_000 });
+  // With a chart in the document, other figures and "Add" don't offer one.
+  const makeChart = page.getByRole("button", { name: "Make a Gantt chart" });
+  const addChart = page.getByRole("button", { name: "Gantt chart", exact: true });
+  await expect(makeChart).toHaveCount(0);
+  await expect(addChart).toHaveCount(0);
+
+  // Without one, the empty "Gantt Chart" figure offers it again, and so does "Add".
+  await page.getByRole("button", { name: "Use a picture instead" }).first().click();
+  await expect(preview(page).locator(".pd-gantt-figure")).toHaveCount(0, { timeout: 20_000 });
+  await expect(makeChart).toHaveCount(1);
+  await expect(addChart.first()).toBeVisible();
+  await makeChart.click();
+  await expect(preview(page).locator(".pd-gantt-figure")).toHaveCount(1, { timeout: 20_000 });
+  await expect(addChart).toHaveCount(0);
 });

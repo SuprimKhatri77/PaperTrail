@@ -32,7 +32,7 @@ import {
   removeSection,
   updateSection,
 } from "@/lib/project-docs/edit";
-import { ganttFigure } from "@/lib/project-docs/gantt";
+import { ganttFigure, hasGanttChart } from "@/lib/project-docs/gantt";
 import type { PreviewImages } from "@/lib/project-docs/html";
 import {
   type Block,
@@ -75,12 +75,15 @@ const iconButton =
 
 export function OutlineEditor(props: Props) {
   const { numbered, update } = props;
+  // A document has one Gantt chart; "Add" offers it only to bring one back.
+  const hasGantt = hasGanttChart(numbered);
   return (
     <div className="grid">
       {numbered.map((section, index) => (
         <SectionEditor
           key={section.id}
           {...props}
+          hasGantt={hasGantt}
           section={section}
           first={index === 0}
           last={index === numbered.length - 1}
@@ -103,8 +106,9 @@ function SectionEditor({
   section,
   first,
   last,
+  hasGantt,
   ...props
-}: Props & { section: NumberedSection; first: boolean; last: boolean }) {
+}: Props & { section: NumberedSection; first: boolean; last: boolean; hasGantt: boolean }) {
   const { kind, captions, images, update, onPickImage, onRemoveImage, lists } = props;
   // The report prints "Chapter 1" before a numbered top-level title; that is wider than "1.".
   const chapter = kind === "report" && section.depth === 1 && Boolean(section.number);
@@ -281,6 +285,7 @@ function SectionEditor({
             </div>
           ))}
           <AddBlock
+            gantt={!hasGantt}
             onAdd={(block) => update((sections) => insertBlock(sections, section.id, Number.MAX_SAFE_INTEGER, block))}
           />
         </div>
@@ -293,6 +298,7 @@ function SectionEditor({
             <SectionEditor
               key={child.id}
               {...props}
+              hasGantt={hasGantt}
               section={child}
               first={index === 0}
               last={index === section.children.length - 1}
@@ -322,12 +328,12 @@ function blockName(block: Block, captions: Map<string, string>) {
   return captions.get(block.id) ?? (block.type === "figure" ? "Figure" : "Table");
 }
 
-function AddBlock({ onAdd }: { onAdd: (block: Block) => void }) {
+function AddBlock({ onAdd, gantt }: { onAdd: (block: Block) => void; gantt: boolean }) {
   const options: { label: string; icon: ReactNode; make: () => Block }[] = [
     { label: "Text", icon: <Paragraph size={13} aria-hidden />, make: () => textBlock() },
     { label: "Figure", icon: <ImageSquare size={13} aria-hidden />, make: () => figureBlock() },
     { label: "Table", icon: <Table size={13} aria-hidden />, make: () => tableBlock() },
-    { label: "Gantt chart", icon: <ChartBar size={13} aria-hidden />, make: () => ganttFigure() },
+    ...(gantt ? [{ label: "Gantt chart", icon: <ChartBar size={13} aria-hidden />, make: () => ganttFigure() }] : []),
     { label: "References", icon: <ListNumbers size={13} aria-hidden />, make: () => referencesBlock() },
   ];
   return (
