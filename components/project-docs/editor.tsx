@@ -8,6 +8,7 @@ import {
   FileText,
   FolderOpen,
   Warning,
+  SidebarSimple,
 } from "@phosphor-icons/react";
 import type { Route } from "next";
 import Link from "next/link";
@@ -59,6 +60,7 @@ import { cn } from "@/lib/utils";
 import { TextEditor } from "./block-editors";
 import { DetailsForm } from "./details-form";
 import { type NavGroup, type NavItem, Navigator } from "./navigator";
+import { usePartsList } from "./use-parts-list";
 import { scrollToTarget } from "./scroll";
 import { OutlineEditor } from "./outline-editor";
 import { PagedPreview, type PagedPreviewHandle, pagedPreviewGlobalCss } from "./paged-preview";
@@ -124,6 +126,7 @@ export function ProjectDocsEditor({ fontClassName }: { fontClassName?: string })
   const [images, setImages] = useState(new Map<string, LoadedImage>());
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [view, setView] = useState<"edit" | "preview">("edit");
+  const [partsOpen, setPartsOpen] = usePartsList();
   const [exporting, setExporting] = useState(false);
   const [printing, setPrinting] = useState(false);
   const preview = useRef<PagedPreviewHandle>(null);
@@ -569,6 +572,18 @@ export function ProjectDocsEditor({ fontClassName }: { fontClassName?: string })
       {fileInput}
 
       <TopBar>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => setPartsOpen(!partsOpen)}
+          aria-label={partsOpen ? "Hide the parts list" : "Show the parts list"}
+          aria-expanded={partsOpen}
+          aria-controls="pd-parts"
+          title={partsOpen ? "Hide the parts list" : "Show the parts list"}
+          className="hidden w-7 px-0 lg:inline-flex"
+        >
+          <SidebarSimple size={16} aria-hidden />
+        </Button>
         <KindSwitch kind={kind} disabled={switching} onChange={switchKind} />
         {stale ? null : <SaveStatus state={saveState} />}
         <div className="ml-auto flex shrink-0 items-center gap-1">
@@ -652,13 +667,20 @@ export function ProjectDocsEditor({ fontClassName }: { fontClassName?: string })
         ))}
       </div>
 
-      <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] lg:grid-cols-[14rem_minmax(0,1fr)] xl:grid-cols-[14rem_minmax(0,1fr)_minmax(0,1fr)]">
-        <div className="hidden min-h-0 flex-col border-r border-line lg:flex">
-          <Navigator groups={navGroups} pane={editPane} onSelect={reveal} className="flex-1" />
-          {/* The writer has no site footer, so its theme switcher sits here (D flips it too). */}
-          <div className="flex items-center justify-between gap-2 border-t border-line px-4 py-2.5">
-            <span className="font-mono text-[11px] text-ink-muted">Theme</span>
-            <ThemeSwitcher />
+      {/* The parts list slides shut to give the form and the pages its room: its column narrows to nothing. */}
+      <div
+        style={{ ["--pd-parts" as string]: partsOpen ? "14rem" : "0rem" }}
+        className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] motion-safe:transition-[grid-template-columns] motion-safe:duration-300 motion-safe:ease-out lg:grid-cols-[var(--pd-parts)_minmax(0,1fr)] xl:grid-cols-[var(--pd-parts)_minmax(0,1fr)_minmax(0,1fr)]"
+      >
+        <div id="pd-parts" inert={!partsOpen} className="hidden min-h-0 overflow-hidden lg:block">
+          {/* Its full width throughout, so nothing re-wraps while it slides. */}
+          <div className="flex h-full w-56 flex-col border-r border-line">
+            <Navigator groups={navGroups} pane={editPane} onSelect={reveal} className="flex-1" />
+            {/* The writer has no site footer, so its theme switcher sits here (D flips it too). */}
+            <div className="flex items-center justify-between gap-2 border-t border-line px-4 py-2.5">
+              <span className="font-mono text-[11px] text-ink-muted">Theme</span>
+              <ThemeSwitcher />
+            </div>
           </div>
         </div>
         <div

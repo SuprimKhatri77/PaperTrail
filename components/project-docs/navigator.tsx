@@ -2,6 +2,8 @@
 
 import { type RefObject, useEffect, useRef, useState } from "react";
 
+import { ActiveMarker } from "@/components/ui/active-marker";
+import { HoverGlide } from "@/components/ui/hover-glide";
 import { cn } from "@/lib/utils";
 
 /*
@@ -104,8 +106,7 @@ export function Navigator({
     const nav = list.current;
     const button = nav?.querySelector<HTMLElement>('[aria-current="location"]');
     if (!nav || !button) return;
-    // The nav is positioned, so offsetTop is measured from its top.
-    const top = button.offsetTop;
+    const top = button.getBoundingClientRect().top - nav.getBoundingClientRect().top + nav.scrollTop;
     if (top < nav.scrollTop + 48) nav.scrollTop = Math.max(0, top - 48);
     else if (top + button.offsetHeight > nav.scrollTop + nav.clientHeight - 48)
       nav.scrollTop = top + button.offsetHeight - nav.clientHeight + 48;
@@ -113,55 +114,58 @@ export function Navigator({
 
   return (
     <nav ref={list} aria-label="Document parts" className={cn("relative min-h-0 overflow-y-auto py-3", className)}>
-      {groups.map((group) => (
-        <div key={group.title} className="mb-3">
-          <p className="px-4 pt-1 pb-1.5 font-mono text-[11px] text-ink-muted">{group.title}</p>
-          <ul>
-            {group.items.map((item) => (
-              <li key={item.id}>
-                <button
-                  type="button"
-                  title={item.number ? `${item.number} ${item.label}` : item.label}
-                  onClick={() => {
-                    pinned.current = Date.now() + 2500;
-                    setActive(item.id);
-                    onSelect(item);
-                  }}
-                  aria-current={active === item.id ? "location" : undefined}
-                  className={cn(
-                    "relative flex w-full items-baseline gap-2 py-1 pr-3 text-left text-[13px] leading-snug text-ink-muted transition-colors hover:bg-sunken hover:text-ink",
-                    item.depth === 1 ? "pl-4" : "pl-9",
-                    active === item.id &&
-                      "bg-sunken text-ink before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-ink",
-                  )}
-                >
-                  {item.depth === 2 ? (
-                    <span aria-hidden className="absolute inset-y-0 left-[1.4rem] w-px bg-line" />
-                  ) : null}
-                  {item.number ? (
-                    <span className="tabular shrink-0 font-mono text-[11px] text-ink-faint">{item.number}</span>
-                  ) : null}
-                  <span
+      {/* Like the site's other lists: the hover glides from part to part, and the marker slides to the current one. */}
+      <HoverGlide items="button">
+        <ActiveMarker selector='[aria-current="location"]' />
+        {groups.map((group) => (
+          <div key={group.title} className="mb-3">
+            <p className="px-4 pt-1 pb-1.5 font-mono text-[11px] text-ink-muted">{group.title}</p>
+            <ul>
+              {group.items.map((item) => (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    title={item.number ? `${item.number} ${item.label}` : item.label}
+                    onClick={() => {
+                      pinned.current = Date.now() + 2500;
+                      setActive(item.id);
+                      onSelect(item);
+                    }}
+                    aria-current={active === item.id ? "location" : undefined}
                     className={cn(
-                      "min-w-0 flex-1 truncate",
-                      item.depth === 1 && "text-ink-soft",
+                      "relative flex w-full items-baseline gap-2 py-1 pr-3 text-left text-[13px] leading-snug text-ink-muted transition-colors duration-200 hover:text-ink",
+                      item.depth === 1 ? "pl-4" : "pl-9",
                       active === item.id && "text-ink",
                     )}
                   >
-                    {item.label}
-                  </span>
-                  {item.gap ? (
-                    <span className="shrink-0 self-center">
-                      <span aria-hidden className="block size-1.5 rounded-full border border-ink-faint" />
-                      <span className="sr-only">(still to fill in)</span>
+                    {item.depth === 2 ? (
+                      <span aria-hidden className="absolute inset-y-0 left-[1.4rem] w-px bg-line" />
+                    ) : null}
+                    {item.number ? (
+                      <span className="tabular shrink-0 font-mono text-[11px] text-ink-faint">{item.number}</span>
+                    ) : null}
+                    <span
+                      className={cn(
+                        "min-w-0 flex-1 truncate",
+                        item.depth === 1 && "text-ink-soft",
+                        active === item.id && "text-ink",
+                      )}
+                    >
+                      {item.label}
                     </span>
-                  ) : null}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
+                    {item.gap ? (
+                      <span className="shrink-0 self-center">
+                        <span aria-hidden className="block size-1.5 rounded-full border border-ink-faint" />
+                        <span className="sr-only">(still to fill in)</span>
+                      </span>
+                    ) : null}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </HoverGlide>
     </nav>
   );
 }

@@ -650,3 +650,40 @@ test("a Gantt chart's names can be renamed right in the pages, and its bars reco
   await expect.poll(() => fills("Unit testing")).toEqual(["rgb(169, 209, 142)"]);
   await expect(page.getByRole("button", { name: "All bars blue" })).toHaveAttribute("aria-pressed", "false");
 });
+
+test("the parts list slides shut and open, remembers it, and its marker follows the part picked", async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.goto("/tools/project-docs");
+  await page.getByText("Approved minor project").click();
+  await page.getByRole("button", { name: "Start writing" }).click();
+  const parts = page.locator("#pd-parts");
+  const nav = page.getByRole("navigation", { name: "Document parts" });
+  await expect(nav).toBeVisible();
+
+  // The marker sits on the part picked.
+  const picked = nav.getByRole("button").nth(5);
+  await picked.click();
+  await expect(picked).toHaveAttribute("aria-current", "location");
+  await expect
+    .poll(() =>
+      nav.evaluate((element) => {
+        const marker = element.querySelector<HTMLElement>("span.pointer-events-none.absolute");
+        const current = element.querySelector<HTMLElement>('[aria-current="location"]');
+        return marker && current
+          ? Math.round(marker.getBoundingClientRect().top - current.getBoundingClientRect().top)
+          : null;
+      }),
+    )
+    .toBe(0);
+
+  await page.getByRole("button", { name: "Hide the parts list" }).click();
+  await expect.poll(async () => Math.round((await parts.boundingBox())?.width ?? -1)).toBe(0);
+  await expect(parts).toHaveJSProperty("inert", true);
+
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Show the parts list" })).toBeVisible({ timeout: 20_000 });
+  await expect.poll(async () => Math.round((await parts.boundingBox())?.width ?? -1)).toBe(0);
+  await page.getByRole("button", { name: "Show the parts list" }).click();
+  await expect.poll(async () => Math.round((await parts.boundingBox())?.width ?? -1)).toBe(224);
+  await expect(parts).toHaveJSProperty("inert", false);
+});
