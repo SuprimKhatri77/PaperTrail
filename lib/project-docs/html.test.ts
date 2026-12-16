@@ -193,7 +193,10 @@ describe("reportHtml", () => {
     const html = reportHtml(doc, new Map());
     expect(html).toContain(`<span class="pd-blank">[Supervisor&#39;s name]</span>`);
     // The cover shows the supervision block with placeholders until there's a supervisor.
-    expect(html).toContain('<p class="">Under the Supervision of</p><p class="pd-placeholder pd-bold">[Supervisor]</p>');
+    // Every line of it is a placeholder, so nothing of it prints.
+    expect(html).toContain('<p class="pd-placeholder">Under the Supervision of</p><p class="pd-placeholder pd-bold">[Supervisor]</p>');
+    doc.details.supervisorDepartment = "Department of Computing";
+    expect(reportHtml(doc, new Map())).toContain('[Supervisor]</p><p class="pd-placeholder">Department of Computing</p>');
   });
 });
 

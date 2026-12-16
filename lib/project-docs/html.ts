@@ -261,7 +261,12 @@ function reportCoverHtml(details: Details, images: PreviewImages) {
     `${line("Submitted By:")}${students}`,
     details.supervisor.trim()
       ? `${line("Under the Supervision of")}${line(details.supervisor, "pd-bold")}${coverLine(details.supervisorDepartment, "Supervisor's department")}`
-      : `${line("Under the Supervision of")}${placeholder("Supervisor", "pd-bold")}${placeholder("Supervisor's department")}`,
+      : // No supervisor yet: the whole block is a placeholder, so the printed cover doesn't keep a lone "Under the Supervision of".
+        `<p class="pd-placeholder">Under the Supervision of</p>${placeholder("Supervisor", "pd-bold")}${
+          details.supervisorDepartment.trim()
+            ? `<p class="pd-placeholder">${escapeHtml(details.supervisorDepartment.trim())}</p>`
+            : placeholder("Supervisor's department")
+        }`,
     coverLine(details.date, "Date"),
   ];
   return `<section class="pd-cover pd-report-cover">${groups
