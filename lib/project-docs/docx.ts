@@ -24,7 +24,7 @@ import {
 } from "docx";
 import { type Paragraph as ParsedParagraph, parseInline, parseReferences, parseText, plainText, type Run } from "./markup";
 import { type Block, type Details, type DocKind, type ProjectDoc, studentNumbers, studentsInOrder } from "./model";
-import { captionList, captionText, headingLabel, numberSections, type NumberedSection } from "./numbering";
+import { captionList, captionText, headingLabel, numberSections, type NumberedSection, startsPage } from "./numbering";
 import {
   acceptanceRuns,
   approvalRuns,
@@ -377,8 +377,7 @@ function sectionChildren(
   return sections.flatMap((section) => [
     new Paragraph({
       heading: headingLevels[section.depth - 1],
-      // The report starts each chapter (and REFERENCES, APPENDIX) on a new page.
-      pageBreakBefore: kind === "report" && section.depth === 1,
+      pageBreakBefore: startsPage(section, kind),
       children: [new TextRun(headingLabel(section, kind))],
     }),
     ...section.blocks.flatMap((block) => blockChildren(block, captions, images, kind)),

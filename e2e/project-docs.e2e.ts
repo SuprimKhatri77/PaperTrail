@@ -337,10 +337,14 @@ test("a heading never ends a page on its own; it moves over with its text", asyn
   await pagesShow(page, "Study of Previous Systems");
 
   const lonely = await preview(page).evaluate((pages) => {
+    const printed = (sheet: Element) =>
+      [...sheet.querySelectorAll(".pagedjs_page_content :is(h2, h3, h4, p, li, figure, table)")].filter((element) => element.textContent?.trim());
     const all = [...pages.querySelectorAll(".pagedjs_page")];
     return all.slice(0, -1).flatMap((sheet, index) => {
-      const printed = [...sheet.querySelectorAll(".pagedjs_page_content :is(h2, h3, h4, p, li, figure, table)")].filter((element) => element.textContent?.trim());
-      const last = printed.at(-1);
+      const last = printed(sheet).at(-1);
+      // An empty section's heading before a part that starts its own page (References) has no text to keep.
+      const next = printed(all[index + 1])[0];
+      if (next?.matches(".pd-new-page, .pd-chapter")) return [];
       return last && /^H[2-4]$/.test(last.tagName) ? [`page ${index + 1}: ${last.textContent?.trim()}`] : [];
     });
   });

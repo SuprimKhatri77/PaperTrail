@@ -90,6 +90,12 @@ describe("buildProposalDocument", () => {
     expect(document).toMatch(/TOC [^<]*\\o &quot;1-3&quot;/);
   });
 
+  test("the References heading starts a new page; other sections run on", async () => {
+    const { document } = await build();
+    const breaks = [...document.matchAll(/<w:p>(?:(?!<\/w:p>)[\s\S])*?<w:pageBreakBefore\/>(?:(?!<\/w:p>)[\s\S])*?<w:t[^>]*>([^<]*)<\/w:t>/g)].map((match) => match[1]);
+    expect(breaks.filter((text) => /^\d+\. /.test(text))).toEqual([expect.stringMatching(/^\d+\. References$/)]);
+  });
+
   test("the Abstract title is centred", async () => {
     const { document } = await build();
     expect(document).toMatch(/<w:jc w:val="center"\/>(?:(?!<\/w:p>)[\s\S])*>Abstract</);

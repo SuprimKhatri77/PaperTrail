@@ -22,6 +22,16 @@ describe("proposalHtml", () => {
     expect(html).toContain('<p class="pd-front-title pd-center">Table of Contents</p>');
   });
 
+  test("the References start a new page; the numbered sections before them run on", () => {
+    for (const outline of ["classic", "guidelines"] as const) {
+      const html = proposalHtml(newProposal(outline), new Map());
+      const newPages = [...html.matchAll(/<h2 id="[^"]*" class="pd-new-page">([^<]*)<\/h2>/g)].map((match) => match[1]);
+      expect(newPages).toHaveLength(1);
+      expect(newPages[0]).toMatch(/^\d+\. References$/);
+      expect(html).toMatch(/<h2 id="[^"]*">1\. Introduction<\/h2>/);
+    }
+  });
+
   test("escapes section ids too (they reach the HTML as id and href)", () => {
     const doc = newProposal("classic");
     doc.sections[0].id = 'x"><img src=x onerror=alert(1)>';

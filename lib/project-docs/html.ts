@@ -1,6 +1,6 @@
 import { type Paragraph, parseInline, parseReferences, parseText, plainText } from "./markup";
 import { type Block, type Details, type DocKind, type ProjectDoc, studentNumbers, studentsInOrder } from "./model";
-import { captionList, captionText, flattenSections, headingLabel, type NumberedSection, numberSections } from "./numbering";
+import { captionList, captionText, flattenSections, headingLabel, type NumberedSection, numberSections, startsPage } from "./numbering";
 import { figureSize } from "./images";
 import { coverLogoId, logoSourceOf } from "./logos";
 import {
@@ -104,8 +104,9 @@ function blockHtml(block: Block, label: string | undefined, images: PreviewImage
 
 function sectionHtml(section: NumberedSection, captions: Map<string, string>, images: PreviewImages, kind: DocKind): string {
   const tag = `h${section.depth + 1}`;
-  // The report starts each chapter (and REFERENCES, APPENDIX) on a new page, its title centred.
-  const chapter = kind === "report" && section.depth === 1 ? ` class="pd-chapter"` : "";
+  // The report's chapters (and REFERENCES, APPENDIX) start a new page with the title centred; the proposal's References
+  // starts a new page as it is.
+  const chapter = startsPage(section, kind) ? (kind === "report" ? ` class="pd-chapter"` : ` class="pd-new-page"`) : "";
   const heading = `<${tag} id="s-${escapeHtml(section.id)}"${chapter}>${escapeHtml(headingLabel(section, kind))}</${tag}>`;
   const blocks = section.blocks.map((block) => ({ block, html: blockHtml(block, captions.get(block.id), images, kind) })).filter((entry) => entry.html);
   const children = section.children.map((child) => sectionHtml(child, captions, images, kind)).join("");
@@ -409,6 +410,7 @@ export const proposalCss = `
 .pd-doc .pd-toc-3 { padding-left: 24pt; }
 
 .pd-doc .pd-body { page: body; }
+.pd-doc h2.pd-new-page { break-before: page; margin-top: 0; }
 .pd-doc h2, .pd-doc h3, .pd-doc h4 { font-weight: 700; text-align: left; break-after: avoid; line-height: 1.3; }
 .pd-doc h2 { font-size: 16pt; margin: 12pt 0 6pt; }
 .pd-doc h3 { font-size: 14pt; margin: 10pt 0 5pt; }
