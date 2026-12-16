@@ -572,20 +572,7 @@ export function ProjectDocsEditor({ fontClassName }: { fontClassName?: string })
       <style>{pagedPreviewGlobalCss + pageCounterCss}</style>
       {fileInput}
 
-      <TopBar>
-        <Tip label={partsOpen ? "Hide the parts list" : "Show the parts list"} side="bottom">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setPartsOpen(!partsOpen)}
-            aria-label={partsOpen ? "Hide the parts list" : "Show the parts list"}
-            aria-expanded={partsOpen}
-            aria-controls="pd-parts"
-            className="hidden w-7 px-0 lg:inline-flex"
-          >
-            <SidebarSimple size={16} aria-hidden />
-          </Button>
-        </Tip>
+      <TopBar parts={{ open: partsOpen, onToggle: () => setPartsOpen(!partsOpen) }}>
         <KindSwitch kind={kind} disabled={switching} onChange={switchKind} />
         {stale ? null : <SaveStatus state={saveState} />}
         <div className="ml-auto flex shrink-0 items-center gap-1">
@@ -674,12 +661,12 @@ export function ProjectDocsEditor({ fontClassName }: { fontClassName?: string })
 
       {/* The parts list slides shut to give the form and the pages its room: its column narrows to nothing. */}
       <div
-        style={{ ["--pd-parts" as string]: partsOpen ? "14rem" : "0rem" }}
+        style={{ ["--pd-parts" as string]: partsOpen ? partsWidth : "0rem" }}
         className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] motion-safe:transition-[grid-template-columns] motion-safe:duration-300 motion-safe:ease-out lg:grid-cols-[var(--pd-parts)_minmax(0,1fr)] xl:grid-cols-[var(--pd-parts)_minmax(0,1fr)_minmax(0,1fr)]"
       >
         <div id="pd-parts" inert={!partsOpen} className="hidden min-h-0 overflow-hidden lg:block">
           {/* Its full width throughout, so nothing re-wraps while it slides. */}
-          <div className="flex h-full w-56 flex-col border-r border-line">
+          <div className="flex h-full w-60 flex-col border-r border-line">
             <Navigator groups={navGroups} pane={editPane} onSelect={reveal} className="flex-1" />
             {/* The writer has no site footer, so its theme switcher sits here (D flips it too). */}
             <div className="flex items-center justify-between gap-2 border-t border-line px-4 py-2.5">
@@ -835,19 +822,64 @@ function SaveStatus({ state }: { state: SaveState }) {
 }
 
 /** The writer's top bar: home, the page's name, then whatever the screen adds (the kind, saving, downloads). */
-function TopBar({ children }: { children?: React.ReactNode }) {
+/** The parts list's width (w-60); the top of the bar above it matches. */
+const partsWidth = "15rem";
+
+/**
+ * The writer's top bar: home and the page's name, then whatever the screen adds (the kind, saving, downloads).
+ * With `parts` (from lg up), home and the name head the parts list: as wide as it, its border running up
+ * through the bar, and the button that opens and closes it. Closed, only the logo and the button stay.
+ */
+function TopBar({ children, parts }: { children?: React.ReactNode; parts?: { open: boolean; onToggle: () => void } }) {
+  const label = parts?.open ? "Hide the parts list" : "Show the parts list";
   return (
-    <header className="flex h-12 shrink-0 items-center gap-1.5 border-b border-line bg-paper px-3 sm:gap-3 sm:px-4">
-      <Tip label="Back to PaperTrail" side="bottom">
-        <Link href={"/" as Route} aria-label="PaperTrail, home" className="inline-flex shrink-0 items-center text-ink">
-          <LogoMark className="h-5" />
-        </Link>
-      </Tip>
-      <span aria-hidden className="hidden h-5 w-px shrink-0 bg-line sm:block" />
-      <h1 className="sr-only text-sm font-medium whitespace-nowrap text-ink xl:not-sr-only">
-        Proposal &amp; report writer
-      </h1>
-      {children}
+    <header className="flex h-12 shrink-0 items-stretch border-b border-line bg-paper">
+      <div
+        style={parts ? { ["--pd-head" as string]: parts.open ? partsWidth : "6.5rem" } : undefined}
+        className={cn(
+          "flex shrink-0 items-center gap-1.5 pl-3 sm:gap-2.5 sm:pl-4",
+          parts &&
+            "overflow-hidden lg:w-[var(--pd-head)] lg:border-r lg:border-line lg:pr-2 motion-safe:transition-[width] motion-safe:duration-300 motion-safe:ease-out",
+        )}
+      >
+        <Tip label="Back to PaperTrail" side="bottom">
+          <Link
+            href={"/" as Route}
+            aria-label="PaperTrail, home"
+            className="inline-flex shrink-0 items-center text-ink"
+          >
+            <LogoMark className="h-5" />
+          </Link>
+        </Tip>
+        <span aria-hidden className="hidden h-5 w-px shrink-0 bg-line sm:block" />
+        <h1
+          className={cn(
+            "sr-only text-sm font-medium whitespace-nowrap text-ink xl:not-sr-only",
+            // not-sr-only resets white-space and overflow: the name stays on one line, cut short while the bar narrows.
+            parts &&
+              "min-w-0 truncate transition-opacity duration-200 lg:not-sr-only lg:overflow-hidden! lg:whitespace-nowrap!",
+            parts && !parts.open && "pointer-events-none lg:opacity-0",
+          )}
+        >
+          Proposal &amp; report writer
+        </h1>
+        {parts ? (
+          <Tip label={label} side="bottom">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={parts.onToggle}
+              aria-label={label}
+              aria-expanded={parts.open}
+              aria-controls="pd-parts"
+              className="ml-auto hidden w-7 shrink-0 px-0 lg:inline-flex"
+            >
+              <SidebarSimple size={16} aria-hidden />
+            </Button>
+          </Tip>
+        ) : null}
+      </div>
+      <div className="flex min-w-0 flex-1 items-center gap-1.5 px-3 sm:gap-3 sm:px-4">{children}</div>
     </header>
   );
 }
