@@ -42,6 +42,23 @@ describe("proposalHtml", () => {
     expect(html).not.toContain('class="pd-bold"></p>');
   });
 
+  test("the cover lists students A to Z by name, each with their own numbers; unnamed ones last", () => {
+    const doc = newProposal("classic");
+    doc.details.students = [
+      { ...newStudent(), name: "Nima Lama", rollNo: "3" },
+      { ...newStudent(), name: "", rollNo: "9" },
+      { ...newStudent(), name: "asha Rai", rollNo: "1" },
+      { ...newStudent(), name: "Bikash Thapa", rollNo: "2" },
+    ];
+    for (const html of [proposalHtml(doc, new Map()), reportHtml({ ...doc, kind: "report" }, new Map())]) {
+      const order = ["ASHA RAI", "[Exam Roll No. 1]", "BIKASH THAPA", "[Exam Roll No. 2]", "NIMA LAMA", "[Exam Roll No. 3]", "[Exam Roll No. 9]"].map((text) =>
+        html.indexOf(`>${text}</p>`),
+      );
+      expect(order.every((at) => at > 0)).toBe(true);
+      expect([...order].sort((a, b) => a - b)).toEqual(order);
+    }
+  });
+
   test("figures without an image say so; tables print the heading row and captions", () => {
     const doc = newProposal("classic");
     const table = tableBlock("Team", 2, 2);

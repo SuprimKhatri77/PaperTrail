@@ -1,5 +1,5 @@
 import { plainText, type Run } from "./markup";
-import type { Details, ProjectDoc } from "./model";
+import { type Details, type ProjectDoc, studentsInOrder } from "./model";
 
 /*
  * The report's fixed front pages (Student Declaration, Supervisor
@@ -38,9 +38,9 @@ export const frontTitles = {
 
 export type FrontPage = keyof typeof frontTitles;
 
-/** Students with a name, in cover order. */
+/** Students with a name, A to Z (the cover's order). */
 export function namedStudents(details: Details) {
-  return details.students.filter((student) => student.name.trim());
+  return studentsInOrder(details.students).filter((student) => student.name.trim());
 }
 
 function titleRun(details: Details, italic: boolean) {

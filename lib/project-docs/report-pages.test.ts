@@ -52,6 +52,13 @@ describe("fixed report pages", () => {
     expect(runs.filter((run) => run.bold).map((run) => run.text)).toEqual(['"QueueUp"', "Asha Rai", "Bikash Thapa", "Chandra Gurung"]);
   });
 
+  test("students print A to Z, whatever order they were added in", () => {
+    const shuffled = { ...details(), students: [{ ...newStudent(), name: "chandra Gurung", rollNo: "3" }, ...details().students.reverse()] };
+    expect(text(acceptanceRuns(shuffled)[0])).toContain("submitted by Asha Rai, Bikash Thapa and chandra Gurung has been");
+    expect(declarationSignatures(shuffled).map((lines) => lines[0].text)).toEqual(["Asha Rai", "Bikash Thapa", "chandra Gurung"]);
+    expect(text(approvalRuns(shuffled))).toContain('"ASHA RAI: PU Reg. No.: 2024-1-53-0101, Exam Roll No.: 24530301, BIKASH THAPA');
+  });
+
   test("the approval lists each student with the numbers they have", () => {
     expect(text(approvalRuns(details()))).toContain(
       '"ASHA RAI: PU Reg. No.: 2024-1-53-0101, Exam Roll No.: 24530301, BIKASH THAPA: Exam Roll No.: 24530302"',

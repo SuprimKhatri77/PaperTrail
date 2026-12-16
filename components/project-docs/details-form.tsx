@@ -121,7 +121,7 @@ export function DetailsForm({
 
       <FormGroup
         title="Students"
-        description={`Up to ${maxStudents}, in the order they're printed.${report ? " The Exam Roll No. is printed under each signature on the declaration." : ""}`}
+        description={`Up to ${maxStudents}, in any order: the pages list them A to Z by name.${report ? " The Exam Roll No. is printed under each signature on the declaration." : ""}`}
       >
         {details.students.map((student, index) => (
           <div key={student.id} className="grid gap-x-6 gap-y-5 sm:col-span-6 sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)_minmax(0,2fr)_auto]">

@@ -176,6 +176,18 @@ export function newStudent(): Student {
   return { id: newId(), name: "", regNo: "", rollNo: "" };
 }
 
+/**
+ * The students as the pages list them: A to Z by name (ignoring case and
+ * accents), students without a name last in the order they were added. The
+ * form keeps the order they were typed in.
+ */
+export function studentsInOrder<T extends { name: string }>(students: readonly T[]): T[] {
+  const named = students.filter((student) => student.name.trim());
+  const unnamed = students.filter((student) => !student.name.trim());
+  const collator = new Intl.Collator("en", { sensitivity: "base", numeric: true });
+  return [...named.sort((a, b) => collator.compare(a.name.trim(), b.name.trim())), ...unnamed];
+}
+
 /** "[PU Reg.No- 2024-1-53-0112, Exam Roll No. 24530398]" under a student's name, or the half that's filled. */
 export function studentNumbers(regNo: string, rollNo: string) {
   const parts = [regNo.trim() && `PU Reg.No- ${regNo.trim()}`, rollNo.trim() && `Exam Roll No. ${rollNo.trim()}`].filter(Boolean);
