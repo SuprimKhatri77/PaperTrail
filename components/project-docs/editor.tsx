@@ -29,6 +29,7 @@ import { type DecodedDraft, decodeDraft, draftFileName, encodeDraft } from "@/li
 import { documentCss, documentHtml, numberContents, pageCounterCss, type PreviewImage } from "@/lib/project-docs/html";
 import { mimeOf, type StoredImage } from "@/lib/project-docs/images";
 import { findBlock, patchBlock, sectionIdOfBlock } from "@/lib/project-docs/edit";
+import { ganttEdits } from "@/lib/project-docs/gantt";
 import { listStylesOf } from "@/lib/project-docs/list-style";
 import { type Details, type DocKind, type ListStyle, newId, type ProjectDoc } from "@/lib/project-docs/model";
 import { type NumberedSection, numberSections } from "@/lib/project-docs/numbering";
@@ -334,6 +335,15 @@ export function ProjectDocsEditor({ fontClassName }: { fontClassName?: string })
       ...current,
       sections: patchBlock(current.sections, sectionId, blockId, { imageId }),
     }));
+  /** A Gantt chart task or step renamed in the preview. */
+  const renameGanttTask = (blockId: string, taskId: string, name: string) =>
+    update((current) => {
+      const sectionId = sectionIdOfBlock(current.sections, blockId);
+      const block = findBlock(current.sections, blockId);
+      if (!sectionId || block?.type !== "figure" || !block.gantt) return current;
+      const gantt = ganttEdits.setTask(block.gantt, taskId, { name });
+      return { ...current, sections: patchBlock(current.sections, sectionId, blockId, { gantt }) };
+    });
   /** A figure dragged to a new size in the preview. */
   const resizeFigure = (blockId: string, width: number) =>
     update((current) => {
@@ -760,6 +770,7 @@ export function ProjectDocsEditor({ fontClassName }: { fontClassName?: string })
             onRendered={numberContents}
             onResizeFigure={resizeFigure}
             onRemoveFigureImage={removeFigureImage}
+            onRenameGanttTask={renameGanttTask}
           />
         </div>
       </div>

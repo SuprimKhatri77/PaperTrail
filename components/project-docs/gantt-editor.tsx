@@ -1,12 +1,13 @@
 "use client";
 
 import { ArrowDown, ArrowUp, Minus, Plus, TextIndent, TextOutdent } from "@phosphor-icons/react";
-import type { ReactNode } from "react";
+import { Popover } from "radix-ui";
+import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { ganttEdits, ganttRows, ganttUnitNames } from "@/lib/project-docs/gantt";
-import { type Gantt, ganttUnits, maxGanttPeriods } from "@/lib/project-docs/model";
+import { chartColor, ganttEdits, ganttPalette, ganttRows, ganttUnitNames } from "@/lib/project-docs/gantt";
+import { type Gantt, type GanttColor, ganttColors, ganttUnits, maxGanttPeriods } from "@/lib/project-docs/model";
 import { cn } from "@/lib/utils";
 import { changedSince, useLatest } from "./undo";
 
@@ -43,6 +44,70 @@ function Action({
     >
       {children}
     </button>
+  );
+}
+
+/** The colours as squares to pick from; `value` null when tasks differ (none is marked). */
+function Swatches({
+  value,
+  label,
+  onPick,
+}: {
+  value: GanttColor | null;
+  label: (name: string) => string;
+  onPick: (color: GanttColor) => void;
+}) {
+  return (
+    <div className="flex gap-1">
+      {ganttColors.map((color) => (
+        <button
+          key={color}
+          type="button"
+          aria-label={label(ganttPalette[color].name)}
+          aria-pressed={value === color}
+          title={ganttPalette[color].name}
+          onClick={() => onPick(color)}
+          className={cn(
+            "size-5 border border-black/10 outline-offset-2 transition-transform hover:scale-110 focus-visible:outline-2 focus-visible:outline-ink",
+            value === color && "outline-2 outline-ink",
+          )}
+          style={{ background: `#${ganttPalette[color].task}` }}
+        />
+      ))}
+    </div>
+  );
+}
+
+/** A task's colour: its square, opening the colours to pick from. */
+function TaskColor({ name, value, onPick }: { name: string; value: GanttColor; onPick: (color: GanttColor) => void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Popover.Root open={open} onOpenChange={setOpen}>
+      <Popover.Trigger
+        aria-label={`Colour of ${name}: ${ganttPalette[value].name}`}
+        title="Bar colour"
+        className="grid size-6 place-items-center"
+      >
+        <span className="size-3 border border-black/10" style={{ background: `#${ganttPalette[value].task}` }} />
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content
+          align="end"
+          sideOffset={4}
+          collisionPadding={12}
+          className="z-50 border border-line bg-surface p-2 shadow-float"
+        >
+          <Swatches
+            value={value}
+            label={(color) => `${color} for ${name}`}
+            onPick={(color) => {
+              onPick(color);
+              setOpen(false);
+            }}
+          />
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
   );
 }
 
@@ -128,6 +193,14 @@ export function GanttEditor({ gantt, onChange }: { gantt: Gantt; onChange: (gant
             ))}
           </select>
         </label>
+        <div className="grid gap-1">
+          <span>Colour (all tasks)</span>
+          <Swatches
+            value={chartColor(gantt)}
+            label={(color) => `All bars ${color.toLowerCase()}`}
+            onPick={(color) => onChange(ganttEdits.setAllColors(gantt, color))}
+          />
+        </div>
       </div>
 
       <div className="overflow-x-auto">
@@ -187,16 +260,27 @@ export function GanttEditor({ gantt, onChange }: { gantt: Gantt; onChange: (gant
                       {Array.from({ length: gantt.periods }, (_, period) => (
                         <span
                           key={period}
-                          className={cn(
-                            "bg-sunken",
-                            period + 1 >= row.start && period + 1 <= row.end && (row.step ? "bg-ink/35" : "bg-ink/75"),
-                          )}
+                          className="bg-sunken"
+                          style={
+                            period + 1 >= row.start && period + 1 <= row.end
+                              ? { background: `#${row.fill}` }
+                              : undefined
+                          }
                         />
                       ))}
                     </div>
                   </td>
                   <td className="pl-1">
                     <div className="flex">
+                      {row.step ? (
+                        <span className="size-6" />
+                      ) : (
+                        <TaskColor
+                          name={name}
+                          value={row.color}
+                          onPick={(color) => onChange(ganttEdits.setColor(gantt, row.task.id, color))}
+                        />
+                      )}
                       {row.step ? (
                         <Action
                           label={`Make ${name} a task of its own`}

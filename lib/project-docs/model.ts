@@ -39,6 +39,9 @@ export const maxGanttPeriods = 30;
 
 export const ganttUnits = ["week", "month", "day"] as const;
 
+/** The bar colours on offer (lib/project-docs/gantt.ts has the shades). */
+export const ganttColors = ["grey", "blue", "green", "orange", "red", "purple"] as const;
+
 /** One row of a Gantt chart: a task, or a step under the task above it (lib/project-docs/gantt.ts). */
 const ganttTaskSchema = z.object({
   id: idSchema,
@@ -48,6 +51,8 @@ const ganttTaskSchema = z.object({
   /** The first and last column (week, month or day) it runs in, from 1. */
   start: z.number().int().min(1).max(maxGanttPeriods),
   end: z.number().int().min(1).max(maxGanttPeriods),
+  /** A task's bar colour, grey when unset; its steps take a lighter shade of it (their own is ignored). */
+  color: z.enum(ganttColors).optional(),
 });
 
 export const ganttSchema = z.object({
@@ -187,6 +192,7 @@ export type FigureBlock = z.infer<typeof figureBlockSchema>;
 export type Gantt = z.infer<typeof ganttSchema>;
 export type GanttTask = Gantt["tasks"][number];
 export type GanttUnit = Gantt["unit"];
+export type GanttColor = NonNullable<GanttTask["color"]>;
 export type TableBlock = z.infer<typeof tableBlockSchema>;
 export type ReferencesBlock = z.infer<typeof referencesBlockSchema>;
 export type Block = z.infer<typeof blockSchema>;

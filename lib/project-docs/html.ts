@@ -105,9 +105,13 @@ function ganttHtml(gantt: Gantt) {
   const rows = ganttRows(gantt)
     .map((row) => {
       const cells = periods
-        .map((period) => (period >= row.start && period <= row.end ? `<td class="pd-bar"></td>` : "<td></td>"))
+        .map((period) =>
+          period >= row.start && period <= row.end
+            ? `<td class="pd-bar" style="background:#${row.fill}"></td>`
+            : "<td></td>",
+        )
         .join("");
-      return `<tr class="${row.step ? "pd-gantt-step" : "pd-gantt-task"}"><td class="pd-gantt-name">${escapeHtml(row.task.name)}</td>${cells}</tr>`;
+      return `<tr class="${row.step ? "pd-gantt-step" : "pd-gantt-task"}"><td class="pd-gantt-name" data-gantt-task="${escapeHtml(row.task.id)}">${escapeHtml(row.task.name)}</td>${cells}</tr>`;
     })
     .join("");
   return (
@@ -550,8 +554,8 @@ export const proposalCss = `
 .pd-doc .pd-gantt .pd-gantt-name { text-align: left; padding: 2pt 4pt; overflow-wrap: anywhere; }
 .pd-doc .pd-gantt .pd-gantt-task .pd-gantt-name { font-weight: 700; }
 .pd-doc .pd-gantt .pd-gantt-step .pd-gantt-name { padding-left: 14pt; }
-.pd-doc .pd-gantt .pd-bar { background: #595959; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-.pd-doc .pd-gantt .pd-gantt-step .pd-bar { background: #a6a6a6; }
+/* The bar's colour is on each cell (lib/project-docs/gantt.ts). */
+.pd-doc .pd-gantt .pd-bar { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 `;
 
 /**

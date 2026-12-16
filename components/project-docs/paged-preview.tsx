@@ -79,6 +79,7 @@ export function PagedPreview({
   onRendered,
   onResizeFigure,
   onRemoveFigureImage,
+  onRenameGanttTask,
   ref,
   className,
 }: {
@@ -92,6 +93,8 @@ export function PagedPreview({
   onResizeFigure?: (blockId: string, width: number) => void;
   /** Delete or Backspace on a selected figure takes its image out. */
   onRemoveFigureImage?: (blockId: string) => void;
+  /** Turns on renaming a Gantt chart's tasks by clicking them in the pages; gets the figure, the task and its new name. */
+  onRenameGanttTask?: (blockId: string, taskId: string, name: string) => void;
   ref?: Ref<PagedPreviewHandle>;
   className?: string;
 }) {
@@ -119,6 +122,18 @@ export function PagedPreview({
   const [box, setBox] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
   const [percent, setPercent] = useState<number | null>(null);
   const dragging = useRef(false);
+  // A Gantt chart name being renamed in place: an input over its cell, styled like it.
+  const [naming, setNaming] = useState<{
+    cell: HTMLElement;
+    blockId: string;
+    taskId: string;
+    value: string;
+    box: { left: number; top: number; width: number; height: number };
+    font: { family: string; size: number; weight: string; paddingLeft: number };
+    /** The zoom it was placed at: a new zoom moves the cell from under the input, which then goes. */
+    scale: number;
+  } | null>(null);
+  const namingDone = useRef(false);
 
   function selectedImage(id: string | null) {
     if (!id) return null;
@@ -313,6 +328,43 @@ export function PagedPreview({
     };
   }, [selected]);
 
+  /** Opens the input over a Gantt chart's name cell. getComputedStyle is in page pixels; the pages are zoomed by `scale`. */
+  function startNaming(cell: HTMLElement) {
+    const figure = cell.closest(".pd-figure");
+    const frameRect = preview.current?.getBoundingClientRect();
+    if (!figure?.id.startsWith("b-") || !frameRect || !cell.dataset.ganttTask) return;
+    setSelected(null);
+    const rect = cell.getBoundingClientRect();
+    const style = getComputedStyle(cell);
+    namingDone.current = false;
+    setNaming({
+      cell,
+      blockId: figure.id.slice(2),
+      taskId: cell.dataset.ganttTask,
+      value: cell.textContent ?? "",
+      box: { left: rect.left - frameRect.left, top: rect.top - frameRect.top, width: rect.width, height: rect.height },
+      font: {
+        family: style.fontFamily,
+        size: parseFloat(style.fontSize) * scale,
+        weight: style.fontWeight,
+        paddingLeft: parseFloat(style.paddingLeft) * scale,
+      },
+      scale,
+    });
+  }
+
+  /** Enter or a click away keeps the name, Esc drops it. Shows it in the cell at once, before the pages catch up. */
+  function finishNaming(keep: boolean) {
+    if (!naming || namingDone.current) return;
+    namingDone.current = true;
+    const name = naming.value;
+    if (keep && name !== (naming.cell.textContent ?? "")) {
+      naming.cell.textContent = name;
+      onRenameGanttTask?.(naming.blockId, naming.taskId, name);
+    }
+    setNaming(null);
+  }
+
   function drag(event: ReactPointerEvent<HTMLElement>, side: -1 | 1) {
     const image = selectedImage(selected);
     if (!image || !selected || !onResizeFigure) return;
@@ -388,13 +440,39 @@ export function PagedPreview({
         className="pd-preview relative overflow-hidden bg-sunken/60 px-4 py-4"
         data-resizable={onResizeFigure ? "" : undefined}
         style={{ ["--pd-scale" as string]: scale }}
+        data-gantt-editable={onRenameGanttTask ? "" : undefined}
         onClick={(event) => {
           const target = event.target as Element;
+          const name = onRenameGanttTask ? target.closest<HTMLElement>(".pd-gantt-name[data-gantt-task]") : null;
+          if (name) return startNaming(name);
           const figure = onResizeFigure ? target.closest(".pd-figure") : null;
           if (figure && target.tagName === "IMG" && figure.id.startsWith("b-")) setSelected(figure.id.slice(2));
         }}
       >
         <div ref={pagesHost} className={cn("transition-opacity duration-200", busy && pages > 0 && "opacity-70")} />
+        {naming && naming.scale === scale ? (
+          <input
+            data-gantt-rename
+            aria-label="Task name"
+            autoFocus
+            value={naming.value}
+            onFocus={(event) => event.currentTarget.select()}
+            onChange={(event) => setNaming({ ...naming, value: event.target.value })}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") finishNaming(true);
+              if (event.key === "Escape") finishNaming(false);
+            }}
+            onBlur={() => finishNaming(true)}
+            className="absolute z-[2] bg-white text-black outline-2 outline-ink"
+            style={{
+              ...naming.box,
+              fontFamily: naming.font.family,
+              fontSize: naming.font.size,
+              fontWeight: naming.font.weight,
+              paddingLeft: naming.font.paddingLeft,
+            }}
+          />
+        ) : null}
         {selected && box ? (
           <div
             data-figure-resize
@@ -438,6 +516,8 @@ export const pagedPreviewGlobalCss = `
 @media screen {
   .pd-preview[data-resizable] .pd-figure img { cursor: pointer; }
   .pd-preview[data-resizable] .pd-figure img:hover { outline: 1px solid rgb(0 0 0 / 0.35); outline-offset: 2px; }
+  .pd-preview[data-gantt-editable] .pd-gantt-name[data-gantt-task] { cursor: text; }
+  .pd-preview[data-gantt-editable] .pd-gantt-name[data-gantt-task]:hover { outline: 1px dashed rgb(0 0 0 / 0.45); outline-offset: -2px; }
 }
 #pd-print-host { display: none; }
 @media print {

@@ -310,5 +310,11 @@ describe("Gantt charts in Word", () => {
     const chart = xml.slice(xml.indexOf(">Months<"), xml.indexOf("Figure 1.1: Gantt Chart"));
     expect(chart).toContain(">Design<");
     expect(chart.match(/w:fill="595959"/g)).toHaveLength(2);
+
+    figure.gantt.tasks[0].color = "purple";
+    const purple = unzip(new Uint8Array(await Packer.toBuffer(buildProposalDocument(doc, new Map()))))[
+      "word/document.xml"
+    ];
+    expect(purple.match(/w:fill="7030A0"/g)).toHaveLength(2);
   });
 });

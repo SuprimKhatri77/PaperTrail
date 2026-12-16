@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { defaultGantt, ganttEdits, ganttFigure, ganttRows, hasGanttChart } from "./gantt";
+import { chartColor, defaultGantt, ganttEdits, ganttFigure, ganttPalette, ganttRows, hasGanttChart } from "./gantt";
 import { proposalHtml } from "./html";
 import { type Gantt, projectDocSchema } from "./model";
 import { newDoc, newProposal } from "./outlines";
@@ -81,6 +81,32 @@ describe("Gantt chart edits", () => {
   });
 });
 
+describe("Gantt chart colours", () => {
+  const sample = () => chart(["A", 1, 2], ["a1", 1, 1, true], ["B", 3, 4]);
+
+  test("bars are grey until picked; a step takes a lighter shade of its task's colour", () => {
+    expect(ganttRows(sample()).map((row) => row.fill)).toEqual([
+      ganttPalette.grey.task,
+      ganttPalette.grey.step,
+      ganttPalette.grey.task,
+    ]);
+    const green = ganttEdits.setColor(sample(), "A", "green");
+    expect(ganttRows(green).map((row) => row.fill)).toEqual([
+      ganttPalette.green.task,
+      ganttPalette.green.step,
+      ganttPalette.grey.task,
+    ]);
+    expect(chartColor(green)).toBeNull();
+  });
+
+  test("one colour for all, and a new task takes it", () => {
+    const blue = ganttEdits.setAllColors(sample(), "blue");
+    expect(chartColor(blue)).toBe("blue");
+    expect(ganttRows(ganttEdits.addTask(blue)).at(-1)?.color).toBe("blue");
+    expect(chartColor(sample())).toBe("grey");
+  });
+});
+
 describe("Gantt chart figures", () => {
   test("new documents start their Gantt chart slots as charts", () => {
     for (const doc of [
@@ -114,10 +140,12 @@ describe("Gantt chart figures", () => {
     expect(html).toContain('<figure class="pd-figure pd-gantt-figure"');
     expect(html).toContain('<th colspan="10">Weeks</th>');
     expect(html).toContain("Database &lt;db&gt;");
+    expect(html).toContain(`<td class="pd-bar" style="background:#${ganttPalette.grey.task}"></td>`);
+    expect(html).toContain('<td class="pd-gantt-name" data-gantt-task="Design">Design</td>');
     expect(html).toContain(": Gantt Chart</figcaption>");
     // Design spans its one step: week 2 only.
     const bars = (row: string) =>
-      [...row.matchAll(/<td( class="pd-bar")?><\/td>/g)].map((match) => (match[1] ? 1 : 0)).join("");
+      [...row.matchAll(/<td( class="pd-bar"[^>]*)?><\/td>/g)].map((match) => (match[1] ? 1 : 0)).join("");
     expect(bars(html.match(/<tr class="pd-gantt-task">.*?<\/tr>/)![0])).toBe("0100000000");
     expect(bars(html.match(/<tr class="pd-gantt-step">.*?<\/tr>/)![0])).toBe("0100000000");
   });
