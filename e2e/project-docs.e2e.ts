@@ -676,6 +676,14 @@ test("the parts list slides shut and open, remembers it, and its marker follows 
     )
     .toBe(0);
 
+  // The logo and the name head the list: their part of the top bar ends where the list does.
+  const head = page.getByRole("heading", { name: "Proposal & report writer" }).locator("..");
+  const right = async (locator: Locator) => {
+    const box = (await locator.boundingBox())!;
+    return Math.round(box.x + box.width);
+  };
+  await expect.poll(() => right(head)).toBe(await right(parts));
+
   await page.getByRole("button", { name: "Hide the parts list" }).click();
   await expect.poll(async () => Math.round((await parts.boundingBox())?.width ?? -1)).toBe(0);
   await expect(parts).toHaveJSProperty("inert", true);
@@ -684,7 +692,7 @@ test("the parts list slides shut and open, remembers it, and its marker follows 
   await expect(page.getByRole("button", { name: "Show the parts list" })).toBeVisible({ timeout: 20_000 });
   await expect.poll(async () => Math.round((await parts.boundingBox())?.width ?? -1)).toBe(0);
   await page.getByRole("button", { name: "Show the parts list" }).click();
-  await expect.poll(async () => Math.round((await parts.boundingBox())?.width ?? -1)).toBe(224);
+  await expect.poll(async () => Math.round((await parts.boundingBox())?.width ?? -1)).toBe(240);
   await expect(parts).toHaveJSProperty("inert", false);
 });
 
