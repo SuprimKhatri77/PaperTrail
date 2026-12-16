@@ -1,8 +1,9 @@
 "use client";
 
-import { type Ref, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { type PointerEvent as ReactPointerEvent, type Ref, useEffect, useImperativeHandle, useRef, useState } from "react";
 
 import { Spinner } from "@/components/ui/spinner";
+import { figureSize, resizedPercent } from "@/lib/project-docs/images";
 import { cn } from "@/lib/utils";
 import { registerKeepHeadings } from "./keep-headings";
 import { inView, scrollToTarget } from "./scroll";
@@ -12,6 +13,10 @@ import { inView, scrollToTarget } from "./scroll";
  * contents page numbers). Each render happens off-screen at full size, then
  * the finished pages replace the old ones, scaled to the column's width.
  * Renders run one at a time; while one runs, only the newest html waits.
+ *
+ * With onResizeFigure, clicking a figure's image selects it: a box with corner
+ * handles sits over it (outside the pages, so it never prints) and dragging a
+ * handle resizes the image live, saving the width on release.
  *
  * Printing moves the pages under <body> and hides everything else, so the
  * browser's "Save as PDF" gets exactly the pages.
@@ -55,6 +60,7 @@ export function PagedPreview({
   css,
   fontClassName,
   onRendered,
+  onResizeFigure,
   ref,
   className,
 }: {
@@ -64,6 +70,8 @@ export function PagedPreview({
   onRendered?: (pages: HTMLElement) => void;
   /** Class that defines the fallback serif font's CSS variable. */
   fontClassName?: string;
+  /** Turns on resizing figures by dragging; gets the block id and the new width (20-100, % of the text width). */
+  onResizeFigure?: (blockId: string, width: number) => void;
   ref?: Ref<PagedPreviewHandle>;
   className?: string;
 }) {
@@ -85,6 +93,30 @@ export function PagedPreview({
   const [running, setRunning] = useState(false);
   const [pages, setPages] = useState(0);
   const [scale, setScale] = useState(0.5);
+  const preview = useRef<HTMLDivElement>(null);
+  const [selected, setSelected] = useState<string | null>(null);
+  // Where the selected image is, in the preview's own pixels, and its percent while dragging.
+  const [box, setBox] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
+  const [percent, setPercent] = useState<number | null>(null);
+  const dragging = useRef(false);
+
+  function selectedImage(id: string | null) {
+    if (!id) return null;
+    return pagesHost.current?.querySelector<HTMLImageElement>(`[id="b-${CSS.escape(id)}"] img`) ?? null;
+  }
+
+  /** Puts the box over the image. getBoundingClientRect is in screen pixels, zoom included. */
+  function place(id: string | null) {
+    const image = selectedImage(id);
+    const frameRect = preview.current?.getBoundingClientRect();
+    if (!image || !frameRect) return setBox(null);
+    const rect = image.getBoundingClientRect();
+    setBox({ left: rect.left - frameRect.left, top: rect.top - frameRect.top, width: rect.width, height: rect.height });
+  }
+  const placeRef = useRef(place);
+  useEffect(() => {
+    placeRef.current = place;
+  });
 
   const upToDate = !running && rendered === key;
   const busy = !upToDate && failed !== key;
@@ -214,6 +246,85 @@ export function PagedPreview({
     return () => window.clearTimeout(timer.current);
   }, [html, css, fontClassName, onRendered]);
 
+  // Keep the box on its image when the scale changes or new pages replace the old ones.
+  useEffect(() => {
+    if (!selected) return;
+    placeRef.current(selected);
+    const host = pagesHost.current;
+    if (!host) return;
+    const observer = new MutationObserver(() => {
+      if (dragging.current) return;
+      if (selectedImage(selected)) placeRef.current(selected);
+      else setSelected(null);
+    });
+    observer.observe(host, { childList: true });
+    return () => observer.disconnect();
+  }, [selected, scale, rendered]);
+
+  // Esc, or a press anywhere else, lets go of the figure.
+  useEffect(() => {
+    if (!selected) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !dragging.current) setSelected(null);
+    };
+    const onPress = (event: PointerEvent) => {
+      const target = event.target as Element | null;
+      if (target?.closest("[data-figure-resize]") || target?.closest(".pd-figure img")) return;
+      setSelected(null);
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onPress);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onPress);
+    };
+  }, [selected]);
+
+  function drag(event: ReactPointerEvent<HTMLElement>, side: -1 | 1) {
+    const image = selectedImage(selected);
+    if (!image || !selected || !onResizeFigure) return;
+    event.preventDefault();
+    const handle = event.currentTarget;
+    handle.setPointerCapture(event.pointerId);
+    dragging.current = true;
+    const startX = event.clientX;
+    const startWidth = image.width;
+    const startHeight = image.height;
+    const startPercent = Number(image.dataset.width) || 100;
+    let latest = startPercent;
+    setPercent(startPercent);
+
+    const move = (next: PointerEvent) => {
+      // Screen pixels to page pixels. The image is centred, so both its edges move: twice the pointer's way.
+      const wide = startWidth + (2 * side * (next.clientX - startX)) / scale;
+      latest = resizedPercent(startPercent, startWidth, wide);
+      const size = figureSize({ width: image.naturalWidth, height: image.naturalHeight }, latest);
+      image.width = size.width;
+      image.height = size.height;
+      setPercent(latest);
+      place(selected);
+    };
+    const end = (done: PointerEvent) => {
+      handle.removeEventListener("pointermove", move);
+      handle.removeEventListener("pointerup", end);
+      handle.removeEventListener("pointercancel", end);
+      dragging.current = false;
+      setPercent(null);
+      if (done.type === "pointercancel" || latest === startPercent) {
+        image.width = startWidth;
+        image.height = startHeight;
+        place(selected);
+        return;
+      }
+      // Keep the new size on the image so a new render doesn't flash the old one; the next pages carry it.
+      image.dataset.width = String(latest);
+      onResizeFigure(selected, latest);
+    };
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", end);
+    handle.addEventListener("pointercancel", end);
+  }
+
   useEffect(() => {
     alive.current = true;
     return () => {
@@ -239,8 +350,44 @@ export function PagedPreview({
           )}
         </span>
       </div>
-      <div className="pd-preview overflow-hidden bg-sunken/60 px-4 py-4" style={{ ["--pd-scale" as string]: scale }}>
+      <div
+        ref={preview}
+        className="pd-preview relative overflow-hidden bg-sunken/60 px-4 py-4"
+        data-resizable={onResizeFigure ? "" : undefined}
+        style={{ ["--pd-scale" as string]: scale }}
+        onClick={(event) => {
+          const target = event.target as Element;
+          const figure = onResizeFigure ? target.closest(".pd-figure") : null;
+          if (figure && target.tagName === "IMG" && figure.id.startsWith("b-")) setSelected(figure.id.slice(2));
+        }}
+      >
         <div ref={pagesHost} className={cn("transition-opacity duration-200", busy && pages > 0 && "opacity-70")} />
+        {selected && box ? (
+          <div
+            data-figure-resize
+            className="pointer-events-none absolute z-[1] border border-ink"
+            style={{ left: box.left, top: box.top, width: box.width, height: box.height }}
+          >
+            <span className="absolute top-1 left-1 bg-ink px-1.5 py-0.5 font-mono text-[10px] text-paper">
+              {percent ?? (Number(selectedImage(selected)?.dataset.width) || 100)}%
+            </span>
+            {(
+              [
+                ["-left-1.5 -top-1.5 cursor-nwse-resize", -1],
+                ["-right-1.5 -top-1.5 cursor-nesw-resize", 1],
+                ["-left-1.5 -bottom-1.5 cursor-nesw-resize", -1],
+                ["-right-1.5 -bottom-1.5 cursor-nwse-resize", 1],
+              ] as const
+            ).map(([position, side]) => (
+              <span
+                key={position}
+                data-handle={position.includes("-bottom") ? (side === 1 ? "se" : "sw") : side === 1 ? "ne" : "nw"}
+                className={cn("pointer-events-auto absolute size-3 touch-none border border-ink bg-paper", position)}
+                onPointerDown={(event) => drag(event, side)}
+              />
+            ))}
+          </div>
+        ) : null}
         {!pages ? <div className="mx-auto aspect-[210/297] w-full max-w-[794px] animate-pulse bg-surface" /> : null}
       </div>
     </div>
@@ -255,6 +402,10 @@ export const pagedPreviewGlobalCss = `
 .pd-stage { position: absolute; left: -10000px; top: 0; width: ${pageWidth}px; visibility: hidden; pointer-events: none; }
 .pd-preview .pagedjs_pages { zoom: var(--pd-scale); display: flex; flex-direction: column; align-items: center; gap: 16px; }
 .pd-preview .pagedjs_page { background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 0.12), 0 0 0 1px rgb(0 0 0 / 0.06); }
+@media screen {
+  .pd-preview[data-resizable] .pd-figure img { cursor: pointer; }
+  .pd-preview[data-resizable] .pd-figure img:hover { outline: 1px solid rgb(0 0 0 / 0.35); outline-offset: 2px; }
+}
 #pd-print-host { display: none; }
 @media print {
   html.pd-printing body > *:not(#pd-print-host) { display: none !important; }

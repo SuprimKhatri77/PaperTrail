@@ -84,7 +84,7 @@ function blockHtml(block: Block, label: string | undefined, images: PreviewImage
         return `<figure class="pd-figure" ${id}><p class="pd-missing">[Image for ${escapeHtml(label ?? "this figure")} goes here]</p>${caption}</figure>`;
       }
       const size = figureSize(image, block.width);
-      return `<figure class="pd-figure" ${id}><img src="${escapeHtml(image.url)}" width="${size.width}" height="${size.height}" alt="">${caption}</figure>`;
+      return `<figure class="pd-figure" ${id}><img src="${escapeHtml(image.url)}" width="${size.width}" height="${size.height}" data-width="${block.width}" alt="">${caption}</figure>`;
     }
     case "table": {
       const columns = Math.max(...block.rows.map((row) => row.length));

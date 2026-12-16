@@ -81,6 +81,16 @@ export function patchBlock<Type extends Block>(sections: Section[], sectionId: s
   );
 }
 
+/** The id of the section that holds this block, wherever it is in the tree. */
+export function sectionIdOfBlock(sections: Section[], blockId: string): string | undefined {
+  for (const section of sections) {
+    if (section.blocks.some((block) => block.id === blockId)) return section.id;
+    const inner = sectionIdOfBlock(section.children, blockId);
+    if (inner) return inner;
+  }
+  return undefined;
+}
+
 export function removeBlock(sections: Section[], sectionId: string, blockId: string) {
   return updateBlocks(sections, sectionId, (blocks) => blocks.filter((item) => item.id !== blockId));
 }

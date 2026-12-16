@@ -19,7 +19,7 @@ import { findGaps, type Gap } from "@/lib/project-docs/checks";
 import { type DecodedDraft, decodeDraft, draftFileName, encodeDraft } from "@/lib/project-docs/draft-file";
 import { documentCss, documentHtml, numberContents, pageCounterCss, type PreviewImage } from "@/lib/project-docs/html";
 import { mimeOf, type StoredImage } from "@/lib/project-docs/images";
-import { patchBlock } from "@/lib/project-docs/edit";
+import { patchBlock, sectionIdOfBlock } from "@/lib/project-docs/edit";
 import { type Details, type DocKind, newId, type ProjectDoc } from "@/lib/project-docs/model";
 import { type NumberedSection, numberSections } from "@/lib/project-docs/numbering";
 import { isUniversityLogo, logoSourceOf, type UniversityLogo, universityLogoId, universityLogos } from "@/lib/project-docs/logos";
@@ -278,6 +278,12 @@ export function ProjectDocsEditor({ fontClassName }: { fontClassName?: string })
 
   const pickFigureImage = (sectionId: string, blockId: string, file: File) =>
     placeImage(file, (current, imageId) => ({ ...current, sections: patchBlock(current.sections, sectionId, blockId, { imageId }) }));
+  /** A figure dragged to a new size in the preview. */
+  const resizeFigure = (blockId: string, width: number) =>
+    update((current) => {
+      const sectionId = sectionIdOfBlock(current.sections, blockId);
+      return sectionId ? { ...current, sections: patchBlock(current.sections, sectionId, blockId, { width }) } : current;
+    });
   const pickLogo = (file: File) =>
     placeImage(file, (current, logoId) => ({ ...current, details: { ...current.details, logoId } }));
   const pickLetterhead = (file: File) =>
@@ -633,7 +639,7 @@ export function ProjectDocsEditor({ fontClassName }: { fontClassName?: string })
           />
         </div>
         <div className={cn("min-h-0 min-w-0 overflow-y-auto overscroll-contain", view === "edit" && "hidden xl:block")}>
-          <PagedPreview ref={preview} html={html} css={documentCss(doc.kind)} fontClassName={fontClassName} onRendered={numberContents} />
+          <PagedPreview ref={preview} html={html} css={documentCss(doc.kind)} fontClassName={fontClassName} onRendered={numberContents} onResizeFigure={resizeFigure} />
         </div>
       </div>
     </div>
