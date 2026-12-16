@@ -133,6 +133,25 @@ export function declarationSignatures(details: Details): Signature[] {
   return students.map((student) => [plain(student.name.trim()), plain(`Roll No: ${student.rollNo.trim()}`)]);
 }
 
+/** The supervisor log's lines above its table: the supervisor's name, then the project's in quotes. */
+export function supervisorLogNames(details: Details): FixedRun[][] {
+  const title = plainText(details.title).trim();
+  return [
+    [bold("Name of supervisor: "), value(details.supervisor, "Supervisor's name")],
+    [bold("Name of Project: "), title ? plain(`"${title}"`) : blank("Project title")],
+  ];
+}
+
+/** Under the supervisor log, one per named student: name, then "Roll No: (…)". */
+export function supervisorLogSignatures(details: Details): Signature[] {
+  const students = namedStudents(details);
+  if (students.length === 0) return [[blank("Student's name"), plain("Roll No: ")]];
+  return students.map((student) => {
+    const roll = student.rollNo.trim();
+    return [plain(student.name.trim()), plain(`Roll No: ${roll ? `(${roll})` : ""}`)];
+  });
+}
+
 export function supervisorSignature(details: Details, withRole: boolean): Signature {
   return [
     value(details.supervisor, "Supervisor's name"),

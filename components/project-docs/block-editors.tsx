@@ -16,7 +16,14 @@ import { canvasOfUseCases } from "@/lib/project-docs/use-case-canvas";
 import { canvasOfDataFlow } from "@/lib/project-docs/data-flow-canvas";
 import { canvasOfClasses, canvasOfTables } from "@/lib/project-docs/structure-canvas";
 import type { PreviewImages } from "@/lib/project-docs/html";
-import type { CanvasDiagramKind, FigureBlock, ReferencesBlock, TableBlock, TextBlock } from "@/lib/project-docs/model";
+import type {
+  CanvasDiagramKind,
+  FigureBlock,
+  ReferencesBlock,
+  SupervisorLogBlock,
+  TableBlock,
+  TextBlock,
+} from "@/lib/project-docs/model";
 import { joinWrappedReferences } from "@/lib/project-docs/rich";
 import { cn } from "@/lib/utils";
 import { GanttEditor } from "./gantt-editor";
@@ -491,14 +498,41 @@ export function FigureEditor({
   );
 }
 
+/**
+ * The report's supervisor log: the meetings table to fill in. The names above
+ * it and the students' signatures under it come from the details.
+ */
+export function SupervisorLogEditor({
+  block,
+  onChange,
+}: {
+  block: SupervisorLogBlock;
+  onChange: (patch: Partial<SupervisorLogBlock>) => void;
+}) {
+  return (
+    <div className="grid gap-3">
+      <p className="text-xs text-ink-muted">
+        One row per meeting; your supervisor signs the last column by hand. The supervisor&apos;s and project&apos;s
+        names above it and a signature for each student under it come from the cover details.
+      </p>
+      <TableEditor
+        block={{ rows: block.rows }}
+        label="Supervisor log"
+        onChange={(patch) => onChange({ rows: patch.rows })}
+      />
+    </div>
+  );
+}
+
 export function TableEditor({
   block,
   label,
   onChange,
 }: {
-  block: TableBlock;
+  /** A table, or the supervisor log's (no caption). */
+  block: Pick<TableBlock, "rows"> & { caption?: string };
   label: string;
-  onChange: (patch: Partial<TableBlock>) => void;
+  onChange: (patch: Partial<Pick<TableBlock, "rows" | "caption">>) => void;
 }) {
   const id = useId();
   const rows = block.rows;
@@ -528,18 +562,20 @@ export function TableEditor({
 
   return (
     <div className="grid gap-3">
-      <div className="field">
-        <input
-          id={`${id}-caption`}
-          className={inputClasses}
-          placeholder=" "
-          value={block.caption}
-          onChange={(event) => onChange({ caption: event.target.value })}
-        />
-        <label htmlFor={`${id}-caption`} className="field-label">
-          Caption ({label})
-        </label>
-      </div>
+      {block.caption === undefined ? null : (
+        <div className="field">
+          <input
+            id={`${id}-caption`}
+            className={inputClasses}
+            placeholder=" "
+            value={block.caption}
+            onChange={(event) => onChange({ caption: event.target.value })}
+          />
+          <label htmlFor={`${id}-caption`} className="field-label">
+            Caption ({label})
+          </label>
+        </div>
+      )}
       <div className="overflow-x-auto">
         <table className="w-full border-collapse text-[13px]" onMouseLeave={() => setHoverColumn(null)}>
           <thead>

@@ -209,11 +209,25 @@ const referencesBlockSchema = z.object({
   text: z.string(),
 });
 
+/**
+ * The report's supervisor log, as the approved report prints it: the
+ * supervisor's and the project's names (from the details), the table of
+ * meetings (no caption), then a signature for each student. Its section
+ * starts a page, with the title centred.
+ */
+const supervisorLogBlockSchema = z.object({
+  id: idSchema,
+  type: z.literal("supervisorLog"),
+  /** The table's cells by row; the first row is the bold header row. */
+  rows: z.array(z.array(z.string())).min(1),
+});
+
 export const blockSchema = z.discriminatedUnion("type", [
   textBlockSchema,
   figureBlockSchema,
   tableBlockSchema,
   referencesBlockSchema,
+  supervisorLogBlockSchema,
 ]);
 
 export type Section = {
@@ -291,18 +305,20 @@ export const detailsSchema = z.object({
 export const docKinds = ["proposal", "report"] as const;
 export type DocKind = (typeof docKinds)[number];
 
-export const projectDocSchema = z.object({
-  version: z.literal(1),
-  kind: z.enum(docKinds),
-  details: detailsSchema,
-  abstract: z.string(),
-  /** Report only, on its own page before the abstract. */
-  acknowledgement: z.string().default(""),
-  /** Report only: one per line, "API: Application Programming Interface". */
-  abbreviations: z.string().default(""),
-  sections: z.array(sectionSchema),
-  updatedAt: z.string(),
-});
+export const projectDocSchema = z
+  .object({
+    version: z.literal(1),
+    kind: z.enum(docKinds),
+    details: detailsSchema,
+    abstract: z.string(),
+    /** Report only, on its own page before the abstract. */
+    acknowledgement: z.string().default(""),
+    /** Report only: one per line, "API: Application Programming Interface". */
+    abbreviations: z.string().default(""),
+    sections: z.array(sectionSchema),
+    updatedAt: z.string(),
+  })
+  .transform((doc) => withSupervisorLog(doc));
 
 export type Student = z.infer<typeof studentSchema>;
 export type TextBlock = z.infer<typeof textBlockSchema>;
@@ -322,6 +338,7 @@ export type UseCaseRelation = UseCaseDiagram["relations"][number];
 export type UseCaseSide = UseCaseActor["side"];
 export type TableBlock = z.infer<typeof tableBlockSchema>;
 export type ReferencesBlock = z.infer<typeof referencesBlockSchema>;
+export type SupervisorLogBlock = z.infer<typeof supervisorLogBlockSchema>;
 export type Block = z.infer<typeof blockSchema>;
 export type Details = z.infer<typeof detailsSchema>;
 export type ProjectDoc = z.infer<typeof projectDocSchema>;
@@ -349,6 +366,67 @@ export function tableBlock(caption = "", columns = 3, rows = 3): TableBlock {
 
 export function referencesBlock(text = ""): ReferencesBlock {
   return { id: newId(), type: "references", text };
+}
+
+/** The supervisor log's columns, as the approved report heads them. */
+export const supervisorLogColumns = [
+  "Date (B.S.)",
+  "Length of Session",
+  "Method of Supervision",
+  "Feedback from Supervisor",
+  "Signature of Supervisor",
+];
+
+export function supervisorLogBlock(rows = 6): SupervisorLogBlock {
+  return {
+    id: newId(),
+    type: "supervisorLog",
+    rows: [[...supervisorLogColumns], ...Array.from({ length: rows }, () => supervisorLogColumns.map(() => ""))],
+  };
+}
+
+/** The value after "Name of <label>:" on one of the text's lines, without its bold marks. */
+function namedIn(text: string, label: string) {
+  const line = text.split("\n").find((item) => new RegExp(`^[\\s*]*name of ${label}\\s*:`, "i").test(item));
+  return line
+    ? line
+        .slice(line.indexOf(":") + 1)
+        .replace(/\*/g, "")
+        .trim()
+    : "";
+}
+
+/**
+ * A report from before the supervisor log was a block of its own, with it as
+ * the first outlines had it: a text block with only the supervisor's and the
+ * project's names, then a table captioned "Supervisor Log File". The two
+ * become the log block (the table's rows kept), and names typed there fill
+ * the details still empty. A log written any other way is left as it is.
+ */
+function withSupervisorLog<T extends { kind: DocKind; details: Details; sections: Section[] }>(doc: T): T {
+  if (doc.kind !== "report") return doc;
+  let details = doc.details;
+  const upgrade = (sections: Section[]): Section[] =>
+    sections.map((section) => {
+      const blocks: Block[] = [];
+      for (let index = 0; index < section.blocks.length; index++) {
+        const block = section.blocks[index];
+        const next = section.blocks[index + 1];
+        const lines = block.type === "text" ? block.text.split("\n").filter((line) => line.trim()) : [];
+        const names = lines.length > 0 && lines.every((line) => /^[\s*]*name of (supervisor|project)\s*:/i.test(line));
+        if (block.type === "text" && names && next?.type === "table" && /supervisor log/i.test(next.caption)) {
+          const supervisor = namedIn(block.text, "supervisor");
+          const project = namedIn(block.text, "project");
+          if (supervisor && !details.supervisor.trim()) details = { ...details, supervisor };
+          if (project && !details.title.trim()) details = { ...details, title: project };
+          blocks.push({ id: next.id, type: "supervisorLog", rows: next.rows });
+          index++;
+        } else blocks.push(block);
+      }
+      return { ...section, blocks, children: upgrade(section.children) };
+    });
+  const sections = upgrade(doc.sections);
+  return { ...doc, details, sections };
 }
 
 export function newStudent(): Student {

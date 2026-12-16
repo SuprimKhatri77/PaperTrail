@@ -384,3 +384,23 @@ describe("Canvas drawings in Word", () => {
     expect(Object.keys(files).some((name) => name.startsWith("word/media/"))).toBe(false);
   });
 });
+
+describe("the supervisor log in Word", () => {
+  test("a new page, the title centred, no caption, and a signature for each student", async () => {
+    const doc = newDoc("report", "guidelines");
+    doc.details.title = "Queue Manager";
+    doc.details.supervisor = "Mr. Sample Supervisor";
+    doc.details.students = [{ ...newStudent(), name: "Sita Rai", rollNo: "11" }];
+    const xml = unzip(new Uint8Array(await Packer.toBuffer(buildReportDocument(doc, new Map()))))["word/document.xml"];
+    const at = xml.lastIndexOf(">Supervisor Log File<");
+    const heading = xml.slice(xml.lastIndexOf("<w:p>", at), at);
+    expect(heading).toContain("<w:pageBreakBefore/>");
+    expect(heading).toContain('<w:jc w:val="center"/>');
+    const log = xml.slice(at);
+    expect(log).toContain("Name of supervisor: ");
+    expect(log).toContain("Mr. Sample Supervisor");
+    expect(log).toContain("Roll No: (11)");
+    expect(log).toContain("Date (B.S.)");
+    expect(xml).not.toContain("Table A.1");
+  });
+});

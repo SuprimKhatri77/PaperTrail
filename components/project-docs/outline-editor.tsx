@@ -43,13 +43,14 @@ import {
   figureBlock,
   maxDepth,
   referencesBlock,
+  supervisorLogBlock,
   type Section,
   tableBlock,
   textBlock,
 } from "@/lib/project-docs/model";
 import type { NumberedSection } from "@/lib/project-docs/numbering";
 import { cn } from "@/lib/utils";
-import { FigureEditor, ReferencesEditor, TableEditor, TextEditor } from "./block-editors";
+import { FigureEditor, ReferencesEditor, SupervisorLogEditor, TableEditor, TextEditor } from "./block-editors";
 import type { ListsChoice } from "./rich-text";
 
 /*
@@ -82,6 +83,8 @@ export function OutlineEditor(props: Props) {
   const { numbered, update } = props;
   // A document has one Gantt chart; "Add" offers it only to bring one back.
   const hasGantt = hasGanttChart(numbered);
+  // Likewise one supervisor log, in a report.
+  const hasLog = props.kind !== "report" || hasBlock(numbered, "supervisorLog");
   const actors = actorsInDiagrams(numbered);
   return (
     <div className="grid">
@@ -90,6 +93,7 @@ export function OutlineEditor(props: Props) {
           key={section.id}
           {...props}
           hasGantt={hasGantt}
+          hasLog={hasLog}
           actors={actors}
           section={section}
           first={index === 0}
@@ -114,9 +118,17 @@ function SectionEditor({
   first,
   last,
   hasGantt,
+  hasLog,
   actors,
   ...props
-}: Props & { section: NumberedSection; first: boolean; last: boolean; hasGantt: boolean; actors: DiagramActor[] }) {
+}: Props & {
+  section: NumberedSection;
+  first: boolean;
+  last: boolean;
+  hasGantt: boolean;
+  hasLog: boolean;
+  actors: DiagramActor[];
+}) {
   const { kind, captions, images, update, onPickImage, onRemoveImage, lists, projectTitle } = props;
   // The report prints "Chapter 1" before a numbered top-level title; that is wider than "1.".
   const chapter = kind === "report" && section.depth === 1 && Boolean(section.number);
@@ -152,6 +164,8 @@ function SectionEditor({
         return <TableEditor block={block} label={captions.get(block.id) ?? "Table"} onChange={change} />;
       case "references":
         return <ReferencesEditor block={block} onChange={change} />;
+      case "supervisorLog":
+        return <SupervisorLogEditor block={block} onChange={change} />;
     }
   }
 
@@ -317,6 +331,7 @@ function SectionEditor({
           ))}
           <AddBlock
             gantt={!hasGantt}
+            log={!hasLog}
             onAdd={(block) => update((sections) => insertBlock(sections, section.id, Number.MAX_SAFE_INTEGER, block))}
           />
         </div>
@@ -330,6 +345,7 @@ function SectionEditor({
               key={child.id}
               {...props}
               hasGantt={hasGantt}
+              hasLog={hasLog}
               actors={actors}
               section={child}
               first={index === 0}
@@ -354,13 +370,21 @@ function SectionEditor({
   );
 }
 
+/** Whether a block of `type` is anywhere in the sections. */
+function hasBlock(sections: Section[], type: Block["type"]): boolean {
+  return sections.some(
+    (section) => section.blocks.some((block) => block.type === type) || hasBlock(section.children, type),
+  );
+}
+
 function blockName(block: Block, captions: Map<string, string>) {
   if (block.type === "text") return "Text";
   if (block.type === "references") return "References";
+  if (block.type === "supervisorLog") return "Supervisor log";
   return captions.get(block.id) ?? (block.type === "figure" ? "Figure" : "Table");
 }
 
-function AddBlock({ onAdd, gantt }: { onAdd: (block: Block) => void; gantt: boolean }) {
+function AddBlock({ onAdd, gantt, log }: { onAdd: (block: Block) => void; gantt: boolean; log: boolean }) {
   const options: { label: string; icon: ReactNode; make: () => Block }[] = [
     { label: "Text", icon: <Paragraph size={13} aria-hidden />, make: () => textBlock() },
     { label: "Figure", icon: <ImageSquare size={13} aria-hidden />, make: () => figureBlock() },
@@ -368,6 +392,10 @@ function AddBlock({ onAdd, gantt }: { onAdd: (block: Block) => void; gantt: bool
     ...(gantt ? [{ label: "Gantt chart", icon: <ChartBar size={13} aria-hidden />, make: () => ganttFigure() }] : []),
     { label: "Use case diagram", icon: <UsersThree size={13} aria-hidden />, make: () => figureOfUseCases() },
     { label: "References", icon: <ListNumbers size={13} aria-hidden />, make: () => referencesBlock() },
+    // The report's supervisor log, to bring it back if removed.
+    ...(log
+      ? [{ label: "Supervisor log", icon: <Table size={13} aria-hidden />, make: () => supervisorLogBlock() }]
+      : []),
   ];
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-muted">

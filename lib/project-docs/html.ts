@@ -45,6 +45,8 @@ import {
   parseAbbreviations,
   reportFrontPages,
   type Signature,
+  supervisorLogNames,
+  supervisorLogSignatures,
   supervisorSignature,
 } from "./report-pages";
 
@@ -123,15 +125,28 @@ function ganttHtml(gantt: Gantt) {
   );
 }
 
-/** `title` is the project's, naming a use case diagram's system when the diagram doesn't. */
+/** Cells by row, the first row the bold header. */
+function tableHtml(rows: string[][]) {
+  const columns = Math.max(...rows.map((row) => row.length));
+  const pad = (row: string[]) => [...row, ...Array.from({ length: columns - row.length }, () => "")];
+  const [head, ...body] = rows;
+  const cells = (row: string[], tag: "th" | "td") =>
+    `<tr>${pad(row)
+      .map((cell) => `<${tag}>${runsHtml(parseInline(cell.replace(/\s*\n\s*/g, " ")))}</${tag}>`)
+      .join("")}</tr>`;
+  return `<table><thead>${cells(head, "th")}</thead><tbody>${body.map((row) => cells(row, "td")).join("")}</tbody></table>`;
+}
+
+/** `details` give a use case diagram's system its name when the diagram doesn't, and the supervisor log its names. */
 function blockHtml(
   block: Block,
   label: string | undefined,
   images: PreviewImages,
   kind: DocKind,
   style: ListStyle,
-  title: string,
+  details: Details,
 ) {
+  const { title } = details;
   switch (block.type) {
     case "text":
       return paragraphsHtml(parseText(block.text), style);
@@ -159,19 +174,21 @@ function blockHtml(
       const size = figureSize(image, block.width);
       return `<figure class="pd-figure" ${id}><img src="${escapeHtml(image.url)}" width="${size.width}" height="${size.height}" data-width="${block.width}" alt="">${caption}</figure>`;
     }
-    case "table": {
-      const columns = Math.max(...block.rows.map((row) => row.length));
-      const pad = (row: string[]) => [...row, ...Array.from({ length: columns - row.length }, () => "")];
-      const [head, ...body] = block.rows;
-      const cells = (row: string[], tag: "th" | "td") =>
-        `<tr>${pad(row)
-          .map((cell) => `<${tag}>${runsHtml(parseInline(cell.replace(/\s*\n\s*/g, " ")))}</${tag}>`)
-          .join("")}</tr>`;
+    case "table":
       return (
         `<p class="pd-caption pd-table-caption" id="b-${escapeHtml(block.id)}">${escapeHtml(captionText(label ?? "Table", block.caption, kind))}</p>` +
-        `<table><thead>${cells(head, "th")}</thead><tbody>${body.map((row) => cells(row, "td")).join("")}</tbody></table>`
+        tableHtml(block.rows)
       );
-    }
+    case "supervisorLog":
+      return (
+        supervisorLogNames(details)
+          .map((runs) => `<p class="pd-log-name">${runsHtml(runs)}</p>`)
+          .join("") +
+        tableHtml(block.rows) +
+        `<div class="pd-log-signs">${supervisorLogSignatures(details)
+          .map((lines) => signatureHtml(lines, "pd-sign pd-sign-wide"))
+          .join("")}</div>`
+      );
   }
 }
 
@@ -181,7 +198,7 @@ function sectionHtml(
   images: PreviewImages,
   kind: DocKind,
   lists: DocListStyles,
-  title: string,
+  details: Details,
 ): string {
   const tag = `h${section.depth + 1}`;
   // The report's chapters (and REFERENCES, APPENDIX) start a new page with the title centred; the proposal's References
@@ -190,9 +207,9 @@ function sectionHtml(
   const heading = `<${tag} id="s-${escapeHtml(section.id)}"${chapter}>${escapeHtml(headingLabel(section, kind))}</${tag}>`;
   const style = lists.objectivesIds.has(section.id) ? lists.objectives : lists.document;
   const blocks = section.blocks
-    .map((block) => ({ block, html: blockHtml(block, captions.get(block.id), images, kind, style, title) }))
+    .map((block) => ({ block, html: blockHtml(block, captions.get(block.id), images, kind, style, details) }))
     .filter((entry) => entry.html);
-  const children = section.children.map((child) => sectionHtml(child, captions, images, kind, lists, title)).join("");
+  const children = section.children.map((child) => sectionHtml(child, captions, images, kind, lists, details)).join("");
   // A heading followed straight away by a figure or a table (up to about a page) moves to the next page with it, rather
   // than staying alone at the bottom of this one. Chapters start a page anyway.
   const first = blocks[0]?.block;
@@ -344,7 +361,7 @@ export function proposalHtml(doc: ProjectDoc, images: PreviewImages) {
     ${coverHtml(doc.details, images)}
     <section class="pd-front" id="f-abstract"><p class="pd-front-title pd-center">Abstract</p>${paragraphsHtml(parseText(doc.abstract), lists.document) || placeholder("Abstract: write it in the Abstract box")}</section>
     ${tocHtml(sections, "proposal")}
-    <section class="pd-body">${sections.map((section) => sectionHtml(section, captions, images, "proposal", lists, doc.details.title)).join("")}</section>
+    <section class="pd-body">${sections.map((section) => sectionHtml(section, captions, images, "proposal", lists, doc.details)).join("")}</section>
   </div>`;
 }
 
@@ -474,7 +491,7 @@ export function reportHtml(doc: ProjectDoc, images: PreviewImages) {
   return `<div class="pd-doc pd-report">
     ${reportCoverHtml(details, images)}
     ${pages.map((page) => html[page]()).join("")}
-    <section class="pd-body">${sections.map((section) => sectionHtml(section, captions, images, "report", lists, doc.details.title)).join("")}</section>
+    <section class="pd-body">${sections.map((section) => sectionHtml(section, captions, images, "report", lists, doc.details)).join("")}</section>
   </div>`;
 }
 
@@ -537,7 +554,7 @@ export const proposalCss = `
 .pd-doc .pd-toc-3 { padding-left: 24pt; }
 
 .pd-doc .pd-body { page: body; }
-.pd-doc h2.pd-new-page { break-before: page; margin-top: 0; }
+.pd-doc .pd-new-page { break-before: page; margin-top: 0; }
 .pd-doc h2, .pd-doc h3, .pd-doc h4 { font-weight: 700; text-align: left; break-after: avoid; line-height: 1.3; }
 .pd-doc h2 { font-size: 16pt; margin: 12pt 0 6pt; }
 .pd-doc h3 { font-size: 14pt; margin: 10pt 0 5pt; }
@@ -608,10 +625,15 @@ export const reportCss = `${proposalCss}
 .pd-doc .pd-sign-center { width: 1.8in; margin: 104pt auto 0; text-align: center; }
 .pd-doc .pd-blank { color: #8a8a8a; }
 
+/* The supervisor log: its names above the table, the students' signatures two to a row under it. */
+.pd-doc .pd-log-name { margin: 0 0 6pt; }
+.pd-doc .pd-log-signs { display: grid; grid-template-columns: 1fr 1fr; column-gap: 0.4in; }
+.pd-doc .pd-log-signs .pd-sign { margin-top: 40pt; break-inside: avoid; }
+
 .pd-doc .pd-abbr { display: grid; grid-template-columns: 0.25in max-content 1fr; column-gap: 0.15in; row-gap: 2pt; margin-left: 0.25in; }
 
 .pd-doc .pd-toc-entry { font-weight: 400; }
-.pd-doc.pd-report h2.pd-chapter { break-before: page; text-align: center; margin: 0 0 11.5pt; }
+.pd-doc.pd-report .pd-chapter { break-before: page; text-align: center; margin: 0 0 11.5pt; }
 .pd-doc.pd-report figcaption, .pd-doc.pd-report .pd-caption { font-weight: 400; font-style: italic; }
 `;
 

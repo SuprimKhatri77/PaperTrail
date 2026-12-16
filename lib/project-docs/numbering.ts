@@ -70,6 +70,8 @@ export function numberSections(sections: Section[]): Numbering {
  * the approved proposal.
  */
 export function startsPage(section: Pick<NumberedSection, "depth" | "blocks">, kind: DocKind) {
+  // The supervisor log is a page of its own, at any depth (the report's is under the APPENDIX).
+  if (section.blocks.some((block) => block.type === "supervisorLog")) return true;
   if (section.depth !== 1) return false;
   return kind === "report" || section.blocks.some((block) => block.type === "references");
 }
