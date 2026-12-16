@@ -338,8 +338,9 @@ function SectionEditor({
       </div>
 
       {section.children.length ? (
-        // Sub-sections hang off a tree line, like the catalog's.
-        <div className="ml-[2.1rem] border-l border-line pl-4">
+        // Sub-sections hang off a tree line, like the catalog's. From lg it runs on from the line beside the top bar's
+        // button while the parts list is closed (3.25rem wide, its border the last pixel: editor.tsx TopBar).
+        <div className="ml-[2.1rem] border-l border-line pl-4 lg:ml-[calc(3.25rem-1px)]">
           {section.children.map((child, index) => (
             <SectionEditor
               key={child.id}
