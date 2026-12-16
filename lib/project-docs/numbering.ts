@@ -57,6 +57,17 @@ export function numberSections(sections: Section[]): Numbering {
  * The heading as printed: "1. Introduction", "1.1 Context and Importance";
  * in the report "Chapter 1 Introduction". Unnumbered sections print the title alone.
  */
+/**
+ * Whether the section opens a new page: every chapter of the report (and its
+ * REFERENCES, APPENDIX), and the proposal's References (the top-level section
+ * holding the reference list). The proposal's numbered sections run on, like
+ * the approved proposal.
+ */
+export function startsPage(section: Pick<NumberedSection, "depth" | "blocks">, kind: DocKind) {
+  if (section.depth !== 1) return false;
+  return kind === "report" || section.blocks.some((block) => block.type === "references");
+}
+
 export function headingLabel(section: Pick<NumberedSection, "number" | "depth" | "title">, kind: DocKind = "proposal") {
   const title = plainText(section.title).trim() || "Untitled section";
   if (!section.number) return title;
