@@ -1,6 +1,6 @@
 import type { ExcalidrawElementSkeleton } from "@excalidraw/excalidraw/data/transform";
 
-import { canvasFont, canvasFontSize, starterStyle } from "./canvas";
+import { bumped, canvasFont, canvasFontSize, type CanvasShape, starterStyle } from "./canvas";
 import type { DiagramActor } from "./use-case";
 
 /*
@@ -142,33 +142,15 @@ export function canvasOfClasses(actors: DiagramActor[]): ExcalidrawElementSkelet
   );
 }
 
-/** What restacked needs of a canvas element. */
-type Shape = {
-  id: string;
-  type: string;
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  isDeleted: boolean;
-  groupIds: readonly string[];
-  containerId?: string | null;
-  customData?: Record<string, unknown>;
-  version: number;
-  versionNonce: number;
-  updated: number;
-};
-
 /**
  * The canvas's shapes with each box's parts stacked again, or null when
  * they are: a part that grew with its text into the one under it pushes that
  * one (and its text, and the parts under it) down. A box's parts are the
  * rectangles of a group marked with their place (`stackPart`); a box copied
- * on the canvas is a new group, so a box of its own. Lines fastened to a
- * part pushed down stay where they were, for the canvas to move them when
- * the part is next moved by hand.
+ * on the canvas is a new group, so a box of its own. A line fastened to a
+ * part pushed down has that end moved down with it; its other points stay.
  */
-export function restacked<T extends Shape>(elements: readonly T[]): T[] | null {
+export function restacked<T extends CanvasShape>(elements: readonly T[]): T[] | null {
   const stacks = new Map<string, T[]>();
   for (const element of elements) {
     const place = element.customData?.stackPart;
@@ -195,14 +177,19 @@ export function restacked<T extends Shape>(elements: readonly T[]): T[] | null {
   if (down.size === 0) return null;
   return elements.map((element) => {
     const by = down.get(element.id) ?? (element.containerId ? down.get(element.containerId) : undefined);
-    return by === undefined
-      ? element
-      : {
-          ...element,
-          y: element.y + by,
-          version: element.version + 1,
-          versionNonce: Math.floor(Math.random() * 2 ** 31),
-          updated: Date.now(),
-        };
+    if (by !== undefined) return bumped(element, { y: element.y + by });
+    const { points } = element;
+    // An elbow arrow keeps its right angles by its own routing, which moving one end here would break: left as it was.
+    if (!points || points.length < 2 || element.isDeleted || element.elbowed) return element;
+    const start = (element.startBinding && down.get(element.startBinding.elementId)) ?? 0;
+    const end = (element.endBinding && down.get(element.endBinding.elementId)) ?? 0;
+    if (start === 0 && end === 0) return element;
+    // The line starts `start` lower, so its other points go up by as much to stay put, and its last by `end`.
+    const last = points.length - 1;
+    const moved = points.map(
+      ([x, y], index) => [x, index === 0 ? y : y - start + (index === last ? end : 0)] as [number, number],
+    );
+    const ys = moved.map(([, y]) => y);
+    return bumped(element, { y: element.y + start, points: moved, height: Math.max(...ys) - Math.min(...ys) });
   });
 }

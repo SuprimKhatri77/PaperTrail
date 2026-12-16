@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { canvasPrintSize, canvasScale, drawingOf, svgDataUrl } from "./canvas";
+import { type CanvasShape, canvasPrintSize, canvasScale, drawingOf, followed, svgDataUrl } from "./canvas";
 import { canvasOfDataFlow, maxDataFlowEntities } from "./data-flow-canvas";
 import { findGaps } from "./checks";
 import { hasContent } from "./edit";
@@ -17,7 +17,7 @@ import { newProposal } from "./outlines";
 import { diagramWidth, figureOfUseCases, layOutUseCases, maxDiagramHeight } from "./use-case";
 import { canvasOfUseCases } from "./use-case-canvas";
 import { canvasOfEntities, erAttributes, erRelationship, maxErEntities } from "./er-canvas";
-import { canvasOfClasses, className, maxClassMethods, maxClasses, methodName } from "./class-canvas";
+import { canvasOfClasses, className, maxClassMethods, maxClasses, methodName, restacked } from "./class-canvas";
 
 const drawing = (svg = '<svg xmlns="http://www.w3.org/2000/svg"><text>Drawn</text></svg>') => ({
   elements: [{ id: "a", type: "rectangle" as const, x: 0, y: 0 }],
@@ -420,5 +420,113 @@ describe("an ER diagram's starter, in Chen notation", () => {
       .filter((oval) => oval.id!.startsWith("entity-3-"));
     for (const oval of fourth) expect(oval.y).toBeGreaterThan(entities[3].y + entities[3].height);
     expect(ofType(canvasOfEntities(actors(" ")), "rectangle").map(labelOf)).toEqual(["User", "Admin"]);
+  });
+});
+
+describe("the canvas's own rules", () => {
+  const shape = (id: string, change: Partial<CanvasShape>): CanvasShape => ({
+    id,
+    type: "rectangle",
+    x: 0,
+    y: 0,
+    width: 100,
+    height: 40,
+    isDeleted: false,
+    groupIds: [],
+    version: 1,
+    versionNonce: 1,
+    updated: 1,
+    ...change,
+  });
+  const line = (id: string, change: Partial<CanvasShape>) =>
+    shape(id, { type: "arrow", width: 0, height: 0, ...change });
+  const absolute = (element: CanvasShape) => element.points!.map(([x, y]) => [element.x + x, element.y + y]);
+
+  test("a class part pushed down takes the end of a line fastened to it, the line's other points staying", () => {
+    const groupIds = ["class-0-group"];
+    const title = shape("title", { groupIds, customData: { stackPart: 0 }, height: 60 }); // grew from 40 to 60
+    const part = shape("part", { groupIds, customData: { stackPart: 1 }, y: 40 });
+    const other = shape("other", { x: 300, y: 40 });
+    const toPart = line("to-part", {
+      x: 300,
+      y: 60,
+      points: [
+        [0, 0],
+        [-100, 20],
+        [-200, 0],
+      ],
+      startBinding: { elementId: "other" },
+      endBinding: { elementId: "part" },
+    });
+    const fromPart = line("from-part", {
+      x: 100,
+      y: 60,
+      points: [
+        [0, 0],
+        [200, 0],
+      ],
+      startBinding: { elementId: "part" },
+      endBinding: { elementId: "other" },
+    });
+    const elbow = line("elbow", { ...fromPart, id: "elbow", elbowed: true });
+    const result = restacked([title, part, other, toPart, fromPart, elbow])!;
+    const byId = (id: string) => result.find((element) => element.id === id)!;
+    expect(byId("part").y).toBe(60);
+    expect(absolute(byId("to-part"))).toEqual([
+      [300, 60],
+      [200, 80],
+      [100, 80],
+    ]);
+    expect(absolute(byId("from-part"))).toEqual([
+      [100, 80],
+      [300, 60],
+    ]);
+    expect(byId("from-part").height).toBe(20);
+    expect(byId("elbow")).toBe(elbow);
+    expect(byId("other")).toBe(other);
+  });
+
+  test("text by a line's end follows that end, and stays where it was put by hand", () => {
+    const one = line("l1", {
+      x: 70,
+      y: 10,
+      points: [
+        [0, 0],
+        [100, 0],
+      ],
+      customData: { line: "r-one" },
+    });
+    const text = shape("t1", {
+      type: "text",
+      x: 76,
+      y: -12,
+      customData: { byLine: { line: "r-one", end: "start", at: [70, 10] } },
+    });
+    expect(followed([one, text])).toBeNull();
+    // The entity moved 30 right and 50 down: the line's start with it.
+    const moved = { ...one, x: 100, y: 60, points: [[0, 0] as const, [70, -50] as const] };
+    const after = followed([moved, text])!;
+    expect(after[1]).toMatchObject({ x: 106, y: 38, customData: { byLine: { at: [100, 60] } } });
+    expect(followed([moved, after[1]])).toBeNull();
+    // Moved by hand: the line didn't move, so it stays.
+    expect(followed([moved, { ...after[1], x: 0, y: 0 }])).toBeNull();
+    // Its line deleted, or copied so two share the name: it stays.
+    expect(followed([{ ...moved, isDeleted: true }, text])).toBeNull();
+    expect(followed([moved, { ...moved, id: "copy" }, text])).toBeNull();
+  });
+
+  test("the ER starter's 1 and N follow the lines they sit by", () => {
+    const shapes = canvasOfEntities([
+      { name: "Member", cases: [] },
+      { name: "Book", cases: [] },
+    ]);
+    const lines = shapes.filter((element) => element.customData?.line);
+    expect(lines.map((element) => element.customData?.line)).toEqual(["relationship-0-one", "relationship-0-many"]);
+    for (const text of shapes.filter((element) => element.type === "text")) {
+      const by = text.customData!.byLine as { line: string; end: "start" | "end"; at: number[] };
+      const owner = lines.find((element) => element.customData?.line === by.line) as unknown as CanvasShape;
+      const point = absolute(owner)[by.end === "start" ? 0 : owner.points!.length - 1];
+      expect(by.at).toEqual(point);
+    }
   });
 });

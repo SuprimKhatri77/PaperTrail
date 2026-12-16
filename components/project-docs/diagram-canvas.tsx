@@ -19,7 +19,7 @@ import { createPortal } from "react-dom";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { canvasFont, canvasFontSize, canvasPrintSize } from "@/lib/project-docs/canvas";
+import { canvasFont, canvasFontSize, canvasPrintSize, followed } from "@/lib/project-docs/canvas";
 import { restacked } from "@/lib/project-docs/class-canvas";
 import {
   type CanvasDrawing,
@@ -270,9 +270,15 @@ export default function DiagramCanvas({
             if (openedAt.current === null) {
               if (elements.length > 0) openedAt.current = getSceneVersion(elements);
             } else if (getSceneVersion(elements) !== openedAt.current) edited.current = true;
-            // A class's or table's part grown with its text pushes the parts under it down, in the same undo step.
-            const pushed = api ? restacked(api.getSceneElementsIncludingDeleted()) : null;
-            if (pushed) api?.updateScene({ elements: pushed, captureUpdate: CaptureUpdateAction.EVENTUALLY });
+            // A class's part grown with its text pushes the parts under it down, and text by a line's end (an ER
+            // diagram's 1 and N) follows that end: in the same undo step as what moved them.
+            if (!api) return;
+            const scene = api.getSceneElementsIncludingDeleted();
+            const pushed = restacked(scene);
+            const moved = followed(pushed ?? scene);
+            if (pushed || moved) {
+              api.updateScene({ elements: moved ?? pushed!, captureUpdate: CaptureUpdateAction.EVENTUALLY });
+            }
           }}
           initialData={{
             elements: initial.elements ?? [],

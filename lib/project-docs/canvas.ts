@@ -60,3 +60,80 @@ export const figureDrawn = (block: Pick<FigureBlock, "diagram" | "canvas">) =>
  * script.
  */
 export const svgDataUrl = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+
+/** What the canvas's own rules (restacked, followed) need of an element. */
+export type CanvasShape = {
+  id: string;
+  type: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  isDeleted: boolean;
+  groupIds: readonly string[];
+  containerId?: string | null;
+  customData?: Record<string, unknown>;
+  /** A line's or arrow's points, relative to x and y, and the shapes its ends are fastened to. */
+  points?: readonly (readonly [number, number])[];
+  startBinding?: { elementId: string } | null;
+  endBinding?: { elementId: string } | null;
+  elbowed?: boolean;
+  version: number;
+  versionNonce: number;
+  updated: number;
+};
+
+/** `element` changed, as the canvas must be told: a new version. */
+export const bumped = <T extends CanvasShape>(element: T, change: Partial<CanvasShape>): T => ({
+  ...element,
+  ...change,
+  version: element.version + 1,
+  versionNonce: Math.floor(Math.random() * 2 ** 31),
+  updated: Date.now(),
+});
+
+/**
+ * Text that sits by one end of a line, like an ER diagram's 1 and N: the
+ * line is marked `{ line: name }` and the text `{ byLine: { line: name, end,
+ * at } }`, `at` being where that end was when the text was put there. Names,
+ * not ids, as the canvas gives the starter's shapes new ids.
+ */
+export type ByLine = { line: string; end: "start" | "end"; at: [number, number] };
+
+const byLineOf = (element: CanvasShape) => {
+  const by = element.customData?.byLine as ByLine | undefined;
+  return by && typeof by.line === "string" && Array.isArray(by.at) ? by : undefined;
+};
+
+/**
+ * The canvas's shapes with each text that sits by a line's end moved as far
+ * as that end moved (an entity dragged, so its lines with it), or null when
+ * none did. Text moved by hand stays where it was put; text whose line is
+ * gone, or copied with it so two lines share the name, stays put.
+ */
+export function followed<T extends CanvasShape>(elements: readonly T[]): T[] | null {
+  const lines = new Map<string, T | null>();
+  for (const element of elements) {
+    const name = element.customData?.line;
+    if (element.isDeleted || typeof name !== "string" || !element.points?.length) continue;
+    lines.set(name, lines.has(name) ? null : element);
+  }
+  let changed = false;
+  const result = elements.map((element) => {
+    const by = element.isDeleted ? undefined : byLineOf(element);
+    const line = by && lines.get(by.line);
+    if (!by || !line) return element;
+    const [px, py] = line.points![by.end === "start" ? 0 : line.points!.length - 1];
+    const now: [number, number] = [line.x + px, line.y + py];
+    const [dx, dy] = [now[0] - by.at[0], now[1] - by.at[1]];
+    // Under a pixel is the canvas fastening the line to its shapes (it moves its ends by half a pixel), not a move.
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return element;
+    changed = true;
+    return bumped(element, {
+      x: element.x + dx,
+      y: element.y + dy,
+      customData: { ...element.customData, byLine: { ...by, at: now } },
+    });
+  });
+  return changed ? result : null;
+}
