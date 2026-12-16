@@ -1,5 +1,5 @@
 import { type Paragraph, parseInline, parseReferences, parseText, plainText } from "./markup";
-import { type Block, type Details, type DocKind, type ProjectDoc, studentNumbers } from "./model";
+import { type Block, type Details, type DocKind, type ProjectDoc, studentNumbers, studentsInOrder } from "./model";
 import { captionList, captionText, flattenSections, headingLabel, type NumberedSection, numberSections } from "./numbering";
 import { figureSize } from "./images";
 import { coverLogoId } from "./logos";
@@ -125,7 +125,7 @@ function coverHtml(details: Details, images: PreviewImages) {
   const logoHtml = logo
     ? `<img class="pd-logo" src="${escapeHtml(logo.url)}" height="154" width="${Math.round((154 * logo.width) / Math.max(logo.height, 1))}" alt="">`
     : "";
-  const students = details.students
+  const students = studentsInOrder(details.students)
     .filter((student) => student.name.trim() || student.regNo.trim() || student.rollNo.trim())
     .map((student) => line(student.name.toUpperCase()) + line(studentNumbers(student.regNo, student.rollNo)))
     .join("");
@@ -215,7 +215,7 @@ function reportCoverHtml(details: Details, images: PreviewImages) {
   const logoHtml = logo
     ? `<img class="pd-logo" src="${escapeHtml(logo.url)}" height="101" width="${Math.round((101 * logo.width) / Math.max(logo.height, 1))}" alt="">`
     : "";
-  const students = details.students
+  const students = studentsInOrder(details.students)
     .filter((student) => student.name.trim() || student.regNo.trim() || student.rollNo.trim())
     .map((student) => line(student.name.toUpperCase(), "pd-bold") + line(studentNumbers(student.regNo, student.rollNo)))
     .join("");

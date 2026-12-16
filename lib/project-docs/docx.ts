@@ -23,7 +23,7 @@ import {
   WidthType,
 } from "docx";
 import { type Paragraph as ParsedParagraph, parseInline, parseReferences, parseText, plainText, type Run } from "./markup";
-import { type Block, type Details, type DocKind, type ProjectDoc, studentNumbers } from "./model";
+import { type Block, type Details, type DocKind, type ProjectDoc, studentNumbers, studentsInOrder } from "./model";
 import { captionList, captionText, headingLabel, numberSections, type NumberedSection } from "./numbering";
 import {
   acceptanceRuns,
@@ -180,7 +180,7 @@ function coverChildren(details: Details, images: ImageMap) {
   const logo = logoId ? images.get(logoId) : undefined;
   const logoHeight = Math.round(1.6 * 96);
 
-  const students = details.students
+  const students = studentsInOrder(details.students)
     .filter((student) => student.name.trim() || student.regNo.trim() || student.rollNo.trim())
     .flatMap((student) => lines({ text: student.name.toUpperCase() }, { text: studentNumbers(student.regNo, student.rollNo) }));
   const groups: (Line[] | "logo")[] = [
@@ -536,7 +536,7 @@ function reportCoverChildren(details: Details, images: ImageMap) {
   const logoId = coverLogoId(details);
   const logo = logoId ? images.get(logoId) : undefined;
   const title = plainText(details.title).trim();
-  const students = details.students
+  const students = studentsInOrder(details.students)
     .filter((student) => student.name.trim() || student.regNo.trim() || student.rollNo.trim())
     .flatMap((student) =>
       coverLines({ text: student.name.toUpperCase(), bold: true }, { text: studentNumbers(student.regNo, student.rollNo) }),

@@ -97,6 +97,18 @@ describe("buildProposalDocument", () => {
     expect(files.some((f) => f.startsWith("word/media/"))).toBe(true);
   });
 
+  test("the cover lists students A to Z", async () => {
+    for (const kind of ["proposal", "report"] as const) {
+      const doc = kind === "proposal" ? newProposal("guidelines") : newDoc("report", "guidelines");
+      doc.details.students = [{ ...newStudent(), name: "Nima Lama" }, { ...newStudent(), name: "asha Rai" }, { ...newStudent(), name: "Bikash Thapa" }];
+      const build = kind === "proposal" ? buildProposalDocument : buildReportDocument;
+      const xml = unzip(new Uint8Array(await Packer.toBuffer(build(doc, new Map()))))["word/document.xml"];
+      const at = ["ASHA RAI", "BIKASH THAPA", "NIMA LAMA"].map((name) => xml.indexOf(name));
+      expect(at.every((index) => index > 0)).toBe(true);
+      expect([...at].sort((a, b) => a - b)).toEqual(at);
+    }
+  });
+
   test("bullets nested past three levels keep indenting, like the preview", async () => {
     const doc = newProposal("guidelines");
     doc.sections[0].blocks = [textBlock("- one\n  - two\n    - three\n      - four\n        - five")];
