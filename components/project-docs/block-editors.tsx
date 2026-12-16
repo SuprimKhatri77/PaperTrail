@@ -216,6 +216,9 @@ export function TableEditor({ block, label, onChange }: { block: TableBlock; lab
   const columns = Math.max(...rows.map((row) => row.length), 1);
   const setRows = (next: string[][]) => onChange({ rows: next });
   const current = useLatest(rows);
+  // A column's remove button shows while the pointer is over the column or the cursor is in one of its cells.
+  const [hoverColumn, setHoverColumn] = useState<number | null>(null);
+  const [focusColumn, setFocusColumn] = useState<number | null>(null);
 
   /** Removing something with text in it can be undone (until the table changes again); an empty row or column just goes. */
   function removeWithUndo(next: string[][], removed: string[], name: string) {
@@ -249,14 +252,15 @@ export function TableEditor({ block, label, onChange }: { block: TableBlock; lab
         </label>
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-[13px]">
+        <table className="w-full border-collapse text-[13px]" onMouseLeave={() => setHoverColumn(null)}>
           <thead>
             <tr>
               {Array.from({ length: columns }, (_, column) => (
-                <th key={column} className="group/column p-0 text-center font-normal">
+                <th key={column} className="p-0 text-center font-normal" onMouseEnter={() => setHoverColumn(column)}>
                   <button
                     type="button"
                     aria-label={`Remove column ${column + 1}`}
+                    title="Remove column"
                     disabled={columns === 1}
                     onClick={() =>
                       removeWithUndo(
@@ -265,7 +269,10 @@ export function TableEditor({ block, label, onChange }: { block: TableBlock; lab
                         `Column ${column + 1}`,
                       )
                     }
-                    className="mx-auto grid size-6 place-items-center text-ink-muted opacity-0 transition-opacity group-hover/column:opacity-100 hover:text-danger focus-visible:opacity-100 pointer-coarse:opacity-100 disabled:hidden"
+                    className={cn(
+                      "mx-auto grid size-6 place-items-center text-ink-muted opacity-0 transition-opacity hover:text-danger focus-visible:opacity-100 pointer-coarse:opacity-100 disabled:hidden",
+                      (column === hoverColumn || column === focusColumn) && "opacity-100",
+                    )}
                   >
                     <Minus size={12} aria-hidden />
                   </button>
@@ -277,12 +284,14 @@ export function TableEditor({ block, label, onChange }: { block: TableBlock; lab
             {rows.map((row, rowIndex) => (
               <tr key={rowIndex} className="group/row">
                 {Array.from({ length: columns }, (_, column) => (
-                  <td key={column} className="border border-line p-0">
+                  <td key={column} className="border border-line p-0" onMouseEnter={() => setHoverColumn(column)}>
                     <input
                       aria-label={`Row ${rowIndex + 1}, column ${column + 1}${rowIndex === 0 ? " (heading)" : ""}`}
                       value={row[column] ?? ""}
                       onChange={(event) => setRows(tableEdits.setCell(rows, rowIndex, column, event.target.value))}
                       onPaste={(event) => onPaste(event, rowIndex, column)}
+                      onFocus={() => setFocusColumn(column)}
+                      onBlur={() => setFocusColumn(null)}
                       className={cn(
                         "h-8 w-full min-w-24 bg-transparent px-2 outline-none focus:bg-sunken/70",
                         rowIndex === 0 && "font-semibold",
@@ -290,13 +299,14 @@ export function TableEditor({ block, label, onChange }: { block: TableBlock; lab
                     />
                   </td>
                 ))}
-                <td className="w-8 pl-1">
+                <td className="w-8 pl-1" onMouseEnter={() => setHoverColumn(null)}>
                   <button
                     type="button"
                     aria-label={`Remove row ${rowIndex + 1}`}
+                    title="Remove row"
                     disabled={rows.length === 1}
                     onClick={() => removeWithUndo(tableEdits.removeRow(rows, rowIndex), row, `Row ${rowIndex + 1}`)}
-                    className="grid size-6 place-items-center text-ink-muted opacity-0 transition-opacity group-hover/row:opacity-100 hover:text-danger focus-visible:opacity-100 pointer-coarse:opacity-100 disabled:hidden"
+                    className="grid size-6 place-items-center text-ink-muted opacity-0 transition-opacity group-hover/row:opacity-100 group-focus-within/row:opacity-100 hover:text-danger focus-visible:opacity-100 pointer-coarse:opacity-100 disabled:hidden"
                   >
                     <Minus size={12} aria-hidden />
                   </button>
