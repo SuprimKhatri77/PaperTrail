@@ -51,6 +51,31 @@ function setPreference(preference: ThemePreference) {
   listeners.forEach((listener) => listener());
 }
 
+function typing(target: EventTarget | null) {
+  return (
+    target instanceof HTMLElement &&
+    (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
+  );
+}
+
+/**
+ * D flips between light and dark on every page, unless you're typing in a
+ * field. From "system" it flips whatever is showing now, and the flip sticks.
+ */
+export function ThemeShortcut() {
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.metaKey || event.ctrlKey || event.altKey || event.repeat || event.defaultPrevented || typing(event.target)) return;
+      if (event.key !== "d" && event.key !== "D") return;
+      event.preventDefault();
+      setPreference(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, []);
+  return null;
+}
+
 export function ThemeSwitcher({ className }: { className?: string }) {
   const preference = useSyncExternalStore(
     subscribe,

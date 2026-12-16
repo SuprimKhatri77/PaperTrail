@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { FormGroup } from "@/components/admin/form";
 import { Corners } from "@/components/landing/frame";
 import { LogoMark } from "@/components/logo";
+import { ThemeSwitcher } from "@/components/theme-switcher";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { type Choice, ChoiceGroup } from "@/components/ui/choice-group";
@@ -566,7 +567,14 @@ export function ProjectDocsEditor({ fontClassName }: { fontClassName?: string })
       </div>
 
       <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] lg:grid-cols-[14rem_minmax(0,1fr)] xl:grid-cols-[14rem_minmax(0,1fr)_minmax(0,1fr)]">
-        <Navigator groups={navGroups} pane={editPane} onSelect={reveal} className="hidden border-r border-line lg:block" />
+        <div className="hidden min-h-0 flex-col border-r border-line lg:flex">
+          <Navigator groups={navGroups} pane={editPane} onSelect={reveal} className="flex-1" />
+          {/* The writer has no site footer, so its theme switcher sits here (D flips it too). */}
+          <div className="flex items-center justify-between gap-2 border-t border-line px-4 py-2.5">
+            <span className="font-mono text-[11px] text-ink-muted">Theme</span>
+            <ThemeSwitcher />
+          </div>
+        </div>
         <div
           ref={editPane}
           onFocus={(event) => follow(event.target)}
