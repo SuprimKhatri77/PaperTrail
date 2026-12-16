@@ -91,6 +91,15 @@ export function sectionIdOfBlock(sections: Section[], blockId: string): string |
   return undefined;
 }
 
+/** The block with this id, wherever it is in the tree. */
+export function findBlock(sections: Section[], blockId: string): Block | undefined {
+  for (const section of sections) {
+    const found = section.blocks.find((block) => block.id === blockId) ?? findBlock(section.children, blockId);
+    if (found) return found;
+  }
+  return undefined;
+}
+
 export function removeBlock(sections: Section[], sectionId: string, blockId: string) {
   return updateBlocks(sections, sectionId, (blocks) => blocks.filter((item) => item.id !== blockId));
 }

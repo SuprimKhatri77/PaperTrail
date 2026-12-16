@@ -20,7 +20,7 @@ import { findGaps, type Gap } from "@/lib/project-docs/checks";
 import { type DecodedDraft, decodeDraft, draftFileName, encodeDraft } from "@/lib/project-docs/draft-file";
 import { documentCss, documentHtml, numberContents, pageCounterCss, type PreviewImage } from "@/lib/project-docs/html";
 import { mimeOf, type StoredImage } from "@/lib/project-docs/images";
-import { patchBlock, sectionIdOfBlock } from "@/lib/project-docs/edit";
+import { findBlock, patchBlock, sectionIdOfBlock } from "@/lib/project-docs/edit";
 import { listStylesOf } from "@/lib/project-docs/list-style";
 import { type Details, type DocKind, type ListStyle, newId, type ProjectDoc } from "@/lib/project-docs/model";
 import { type NumberedSection, numberSections } from "@/lib/project-docs/numbering";
@@ -305,6 +305,30 @@ export function ProjectDocsEditor({ fontClassName }: { fontClassName?: string })
       const sectionId = sectionIdOfBlock(current.sections, blockId);
       return sectionId ? { ...current, sections: patchBlock(current.sections, sectionId, blockId, { width }) } : current;
     });
+  /**
+   * Takes a figure's image out; the figure and its caption stay, ready for another. The image stays stored until
+   * the next visit's clean-up, so Undo can put it back.
+   */
+  function removeFigureImage(blockId: string) {
+    const block = doc ? findBlock(doc.sections, blockId) : undefined;
+    if (block?.type !== "figure" || !block.imageId) return;
+    const imageId = block.imageId;
+    const opened = generation.current;
+    const setImage = (value: string | null) =>
+      update((current) => {
+        const sectionId = sectionIdOfBlock(current.sections, blockId);
+        return sectionId ? { ...current, sections: patchBlock(current.sections, sectionId, blockId, { imageId: value }) } : current;
+      });
+    setImage(null);
+    toast("Image removed", {
+      action: {
+        label: "Undo",
+        onClick: () => {
+          if (generation.current === opened) setImage(imageId);
+        },
+      },
+    });
+  }
   const pickLogo = (file: File) =>
     placeImage(file, (current, logoId) => ({ ...current, details: { ...current.details, logoId } }));
   const pickLetterhead = (file: File) =>
@@ -671,11 +695,12 @@ export function ProjectDocsEditor({ fontClassName }: { fontClassName?: string })
             images={previewImages}
             update={(change) => update((current) => ({ ...current, sections: change(current.sections) }))}
             onPickImage={pickFigureImage}
+            onRemoveImage={removeFigureImage}
             lists={lists!}
           />
         </div>
         <div className={cn("min-h-0 min-w-0 overflow-y-auto overscroll-contain", view === "edit" && "hidden xl:block")}>
-          <PagedPreview ref={preview} html={html} css={documentCss(doc.kind)} fontClassName={fontClassName} onRendered={numberContents} onResizeFigure={resizeFigure} />
+          <PagedPreview ref={preview} html={html} css={documentCss(doc.kind)} fontClassName={fontClassName} onRendered={numberContents} onResizeFigure={resizeFigure} onRemoveFigureImage={removeFigureImage} />
         </div>
       </div>
     </div>

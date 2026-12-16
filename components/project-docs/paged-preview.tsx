@@ -1,6 +1,6 @@
 "use client";
 
-import { type PointerEvent as ReactPointerEvent, type Ref, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { type PointerEvent as ReactPointerEvent, type Ref, useEffect, useEffectEvent, useImperativeHandle, useRef, useState } from "react";
 
 import { Spinner } from "@/components/ui/spinner";
 import { figureSize, resizedPercent } from "@/lib/project-docs/images";
@@ -16,11 +16,17 @@ import { inView, scrollToTarget } from "./scroll";
  *
  * With onResizeFigure, clicking a figure's image selects it: a box with corner
  * handles sits over it (outside the pages, so it never prints) and dragging a
- * handle resizes the image live, saving the width on release.
+ * handle resizes the image live, saving the width on release. Delete or
+ * Backspace then takes the image out (onRemoveFigureImage).
  *
  * Printing moves the pages under <body> and hides everything else, so the
  * browser's "Save as PDF" gets exactly the pages.
  */
+
+/** Whether a key goes to a field being typed in, not to the selected figure. */
+function typing(target: EventTarget | null) {
+  return target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
+}
 
 export type PrintResult = "printed" | "failed" | "busy";
 
@@ -61,6 +67,7 @@ export function PagedPreview({
   fontClassName,
   onRendered,
   onResizeFigure,
+  onRemoveFigureImage,
   ref,
   className,
 }: {
@@ -72,6 +79,8 @@ export function PagedPreview({
   fontClassName?: string;
   /** Turns on resizing figures by dragging; gets the block id and the new width (20-100, % of the text width). */
   onResizeFigure?: (blockId: string, width: number) => void;
+  /** Delete or Backspace on a selected figure takes its image out. */
+  onRemoveFigureImage?: (blockId: string) => void;
   ref?: Ref<PagedPreviewHandle>;
   className?: string;
 }) {
@@ -261,11 +270,19 @@ export function PagedPreview({
     return () => observer.disconnect();
   }, [selected, scale, rendered]);
 
-  // Esc, or a press anywhere else, lets go of the figure.
+  const removeImage = useEffectEvent((blockId: string) => onRemoveFigureImage?.(blockId));
+
+  // Esc, or a press anywhere else, lets go of the figure; Delete or Backspace takes its image out.
   useEffect(() => {
     if (!selected) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !dragging.current) setSelected(null);
+      if (dragging.current) return;
+      if (event.key === "Escape") setSelected(null);
+      if ((event.key === "Delete" || event.key === "Backspace") && !typing(event.target)) {
+        event.preventDefault();
+        removeImage(selected);
+        setSelected(null);
+      }
     };
     const onPress = (event: PointerEvent) => {
       const target = event.target as Element | null;
