@@ -102,6 +102,7 @@ export function FigureEditor({
   images,
   onChange,
   onPickImage,
+  onRemoveImage,
 }: {
   block: FigureBlock;
   /** "Figure 4.1" */
@@ -110,6 +111,7 @@ export function FigureEditor({
   onChange: (patch: Partial<FigureBlock>) => void;
   /** Stores the file and sets it as this figure's image (throws with a message for the student). */
   onPickImage: (file: File) => Promise<void>;
+  onRemoveImage: () => void;
 }) {
   const id = useId();
   const [error, setError] = useState<string | null>(null);
@@ -131,38 +133,49 @@ export function FigureEditor({
 
   return (
     <div className="grid gap-4 sm:grid-cols-[9rem_minmax(0,1fr)]">
-      <label
-        htmlFor={`${id}-file`}
-        className={cn(
-          "group/pick relative grid aspect-[4/3] cursor-pointer place-items-center overflow-hidden border border-dashed border-line-strong bg-paper text-center transition-colors hover:border-ink/50",
-          busy && "opacity-60",
-        )}
-      >
+      <div className="grid content-start gap-1.5">
+        <label
+          htmlFor={`${id}-file`}
+          className={cn(
+            "group/pick relative grid aspect-[4/3] cursor-pointer place-items-center overflow-hidden border border-dashed border-line-strong bg-paper text-center transition-colors hover:border-ink/50",
+            busy && "opacity-60",
+          )}
+        >
+          {image ? (
+            // eslint-disable-next-line @next/next/no-img-element -- a local object URL, not something next/image can optimise
+            <img src={image.url} alt="" className="size-full object-contain p-1.5" />
+          ) : (
+            <span className="grid justify-items-center gap-1 px-2 text-xs text-ink-muted">
+              <ImageSquare size={20} aria-hidden />
+              Choose image
+            </span>
+          )}
+          {image ? (
+            <span className="absolute inset-x-0 bottom-0 bg-ink/70 py-1 text-[11px] text-paper opacity-0 transition-opacity group-hover/pick:opacity-100">
+              Replace
+            </span>
+          ) : null}
+          <input
+            id={`${id}-file`}
+            type="file"
+            accept="image/png,image/jpeg,image/webp,image/gif"
+            className="sr-only"
+            onChange={(event) => {
+              void pick(event.target.files?.[0]);
+              event.target.value = "";
+            }}
+          />
+        </label>
         {image ? (
-          // eslint-disable-next-line @next/next/no-img-element -- a local object URL, not something next/image can optimise
-          <img src={image.url} alt="" className="size-full object-contain p-1.5" />
-        ) : (
-          <span className="grid justify-items-center gap-1 px-2 text-xs text-ink-muted">
-            <ImageSquare size={20} aria-hidden />
-            Choose image
-          </span>
-        )}
-        {image ? (
-          <span className="absolute inset-x-0 bottom-0 bg-ink/70 py-1 text-[11px] text-paper opacity-0 transition-opacity group-hover/pick:opacity-100">
-            Replace
-          </span>
+          <button
+            type="button"
+            onClick={onRemoveImage}
+            className="w-fit text-xs text-ink-muted underline underline-offset-4 hover:text-danger"
+          >
+            Remove image
+          </button>
         ) : null}
-        <input
-          id={`${id}-file`}
-          type="file"
-          accept="image/png,image/jpeg,image/webp,image/gif"
-          className="sr-only"
-          onChange={(event) => {
-            void pick(event.target.files?.[0]);
-            event.target.value = "";
-          }}
-        />
-      </label>
+      </div>
       <div className="grid content-start gap-4">
         <div className="field">
           <input

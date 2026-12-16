@@ -452,3 +452,44 @@ test("the sidebar has the theme switcher, and D flips light and dark except whil
   await page.reload();
   await expect(html).toHaveAttribute("data-theme", "light");
 });
+
+test("a figure's image comes out with Remove image or with Delete in the pages, and Undo puts it back", async ({ page }) => {
+  await page.goto("/tools/project-docs");
+  await page.getByText("Approved minor project").click();
+  await page.getByRole("button", { name: "Start writing" }).click();
+  await page.getByRole("button", { name: "Figure", exact: true }).first().click();
+  const png = Buffer.from(
+    await page.evaluate(() => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 400;
+      canvas.height = 250;
+      const context = canvas.getContext("2d")!;
+      context.fillStyle = "#4a7";
+      context.fillRect(0, 0, 400, 250);
+      return canvas.toDataURL("image/png").split(",")[1];
+    }),
+    "base64",
+  );
+  const file = page.locator('input[type=file][accept*="gif"]').first();
+  await file.setInputFiles({ name: "figure.png", mimeType: "image/png", buffer: png });
+  const image = preview(page).locator(".pd-figure img").first();
+  await expect(image).toBeVisible({ timeout: 20_000 });
+
+  // From the form; the figure and its caption stay.
+  await page.getByRole("button", { name: "Remove image" }).click();
+  await expect(image).toHaveCount(0, { timeout: 20_000 });
+  await expect(page.getByRole("button", { name: "Remove image" })).toHaveCount(0);
+  await expect(page.getByText("Choose image").first()).toBeVisible();
+  await page.locator("[data-sonner-toast]").filter({ hasText: "Image removed" }).getByRole("button", { name: "Undo" }).click();
+  await expect(image).toBeVisible({ timeout: 20_000 });
+
+  // From the pages: click it, then Delete.
+  await expect(page.getByText("Up to date")).toBeVisible();
+  await image.scrollIntoViewIfNeeded();
+  await image.click();
+  await expect(page.locator("[data-figure-resize]")).toBeVisible();
+  await page.keyboard.press("Delete");
+  await expect(image).toHaveCount(0, { timeout: 20_000 });
+  await expect(page.locator("[data-figure-resize]")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Remove image" })).toHaveCount(0);
+});

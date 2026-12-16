@@ -42,6 +42,8 @@ type Props = {
   update: (change: (sections: Section[]) => Section[]) => void;
   /** Stores an image and sets it on that figure. */
   onPickImage: (sectionId: string, blockId: string, file: File) => Promise<void>;
+  /** Takes a figure's image out (the figure stays). */
+  onRemoveImage: (blockId: string) => void;
   /** The list style menus: the document's, and the Objectives' for the sections in `objectivesIds`. */
   lists: { document: ListsChoice; objectives: ListsChoice; objectivesIds: ReadonlySet<string> };
 };
@@ -71,7 +73,7 @@ function SectionEditor({
   last,
   ...props
 }: Props & { section: NumberedSection; first: boolean; last: boolean }) {
-  const { kind, captions, images, update, onPickImage, lists } = props;
+  const { kind, captions, images, update, onPickImage, onRemoveImage, lists } = props;
   // The report prints "Chapter 1" before a numbered top-level title; that is wider than "1.".
   const chapter = kind === "report" && section.depth === 1 && Boolean(section.number);
   const indent = chapter ? "pl-[5.5rem]" : "pl-12";
@@ -97,6 +99,7 @@ function SectionEditor({
             images={images}
             onChange={change}
             onPickImage={(file) => onPickImage(section.id, block.id, file)}
+            onRemoveImage={() => onRemoveImage(block.id)}
           />
         );
       case "table":
