@@ -67,7 +67,12 @@ export const auth = betterAuth({
     onPasswordReset: async ({ user }, request) => {
       sendLater({
         to: user.email,
-        ...passwordChangedMessage({ user, how: "reset", request: describeRequest(request?.headers), siteUrl: env.SITE_URL }),
+        ...passwordChangedMessage({
+          user,
+          how: "reset",
+          request: describeRequest(request?.headers),
+          siteUrl: env.SITE_URL,
+        }),
       });
     },
   },
@@ -119,7 +124,12 @@ export const auth = betterAuth({
       if (!user) return;
       sendLater({
         to: user.email,
-        ...passwordChangedMessage({ user, how: "changed", request: describeRequest(ctx.headers), siteUrl: env.SITE_URL }),
+        ...passwordChangedMessage({
+          user,
+          how: "changed",
+          request: describeRequest(ctx.headers),
+          siteUrl: env.SITE_URL,
+        }),
       });
     }),
   },

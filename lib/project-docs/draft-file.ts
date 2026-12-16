@@ -51,7 +51,9 @@ function isImageData(data: Uint8Array, type: "png" | "jpg") {
 export function encodeDraft(doc: ProjectDoc, images: ReadonlyMap<string, StoredImage>): string {
   const used = imageIdsOf(doc).flatMap((id) => {
     const image = images.get(id);
-    return image ? [{ id, type: image.type, width: image.width, height: image.height, base64: toBase64(image.data) }] : [];
+    return image
+      ? [{ id, type: image.type, width: image.width, height: image.height, base64: toBase64(image.data) }]
+      : [];
   });
   return JSON.stringify({ app: marker, version: 1, doc, images: used });
 }
@@ -69,7 +71,9 @@ export function decodeDraft(text: string): DecodedDraft {
   const parsed = fileSchema.safeParse(json);
   if (!parsed.success) {
     const app = (json as { app?: unknown } | null)?.app;
-    throw new Error(app === marker ? "This draft is damaged or from a newer version." : "That file isn't a PaperTrail draft.");
+    throw new Error(
+      app === marker ? "This draft is damaged or from a newer version." : "That file isn't a PaperTrail draft.",
+    );
   }
   try {
     return {

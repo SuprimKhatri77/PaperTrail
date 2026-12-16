@@ -70,17 +70,8 @@ export async function recordHit(event: CounterEvent, resourceId: string, visitor
   try {
     const counted = await redis.eval(
       HIT_SCRIPT,
-      [
-        `{pt:counters}:rate:${visitor}`,
-        `{pt:counters}:seen:${event}:${visitor}:${resourceId}`,
-        PENDING,
-      ],
-      [
-        String(RATE_WINDOW_SECONDS),
-        String(RATE_MAX),
-        String(DEDUPE_SECONDS[event]),
-        FIELD_PREFIX[event] + resourceId,
-      ],
+      [`{pt:counters}:rate:${visitor}`, `{pt:counters}:seen:${event}:${visitor}:${resourceId}`, PENDING],
+      [String(RATE_WINDOW_SECONDS), String(RATE_MAX), String(DEDUPE_SECONDS[event]), FIELD_PREFIX[event] + resourceId],
     );
     return counted === 1;
   } catch (error) {

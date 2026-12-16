@@ -8,8 +8,7 @@ import { CATALOG_TAG } from "@/lib/catalog/cache";
 import { describeDbError } from "./db-errors";
 
 export type ActionResult<T = null> =
-  | { ok: true; data: T }
-  | { ok: false; error: string; fieldErrors?: Record<string, string> };
+  { ok: true; data: T } | { ok: false; error: string; fieldErrors?: Record<string, string> };
 
 type Context = { userId: string };
 

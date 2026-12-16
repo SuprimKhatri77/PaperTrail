@@ -58,7 +58,6 @@ export async function listUniversitiesForAdmin({ q = "", page = 1 }: { q?: strin
   );
 }
 
-
 export async function getUniversityForAdmin(id: string) {
   const [university, programRows] = await Promise.all([
     db.query.universities.findFirst({ columns: { search: false }, where: eq(universities.id, id) }),
@@ -84,7 +83,12 @@ export type AdminUniversity = NonNullable<Awaited<ReturnType<typeof getUniversit
 
 // -------------------------------------------------------------------- programs
 
-export type ProgramListFilters = { q?: string; universityId?: string | null; level?: ProgramLevel | null; page?: number };
+export type ProgramListFilters = {
+  q?: string;
+  universityId?: string | null;
+  level?: ProgramLevel | null;
+  page?: number;
+};
 
 export async function listProgramsForAdmin({ q = "", universityId, level, page = 1 }: ProgramListFilters = {}) {
   const where = and(
@@ -117,7 +121,6 @@ export async function listProgramsForAdmin({ q = "", universityId, level, page =
       .where(where),
   );
 }
-
 
 export async function getProgramForAdmin(id: string) {
   const [[row], subjectRows] = await Promise.all([
@@ -174,7 +177,6 @@ export async function listSchoolClassesForAdmin({ q = "", page = 1 }: { q?: stri
     db.select({ count: count() }).from(schoolClasses).where(where),
   );
 }
-
 
 export async function getSchoolClassForAdmin(id: string) {
   const [schoolClass, subjectRows] = await Promise.all([
@@ -250,7 +252,10 @@ export async function listSubjectsForAdmin({
         code: subjects.code,
         term: subjects.term,
         ...subjectPlace,
-        paperCount: db.$count(resources, and(eq(resources.subjectId, subjects.id), eq(resources.kind, "question_paper"))),
+        paperCount: db.$count(
+          resources,
+          and(eq(resources.subjectId, subjects.id), eq(resources.kind, "question_paper")),
+        ),
         noteCount: db.$count(resources, and(eq(resources.subjectId, subjects.id), eq(resources.kind, "note"))),
       })
       .from(subjects)
@@ -475,7 +480,9 @@ export async function getFilterOptionLabel(source: FilterSource, id: string | nu
   }
   if (source === "programs") {
     const [row] = await db
-      .select({ label: sql<string>`coalesce(${programs.shortName}, ${programs.name}) || ' · ' || coalesce(${universities.shortName}, ${universities.name})` })
+      .select({
+        label: sql<string>`coalesce(${programs.shortName}, ${programs.name}) || ' · ' || coalesce(${universities.shortName}, ${universities.name})`,
+      })
       .from(programs)
       .innerJoin(universities, eq(universities.id, programs.universityId))
       .where(eq(programs.id, id));

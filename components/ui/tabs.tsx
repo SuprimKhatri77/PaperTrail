@@ -10,10 +10,7 @@ export const Tabs = TabsPrimitive.Root;
 
 export function TabsList({ className, ...props }: ComponentProps<typeof TabsPrimitive.List>) {
   return (
-    <TabsPrimitive.List
-      className={cn("flex gap-5 overflow-x-auto border-b border-line px-4", className)}
-      {...props}
-    />
+    <TabsPrimitive.List className={cn("flex gap-5 overflow-x-auto border-b border-line px-4", className)} {...props} />
   );
 }
 

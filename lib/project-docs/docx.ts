@@ -24,10 +24,37 @@ import {
   VerticalAlignTable,
   WidthType,
 } from "docx";
-import { type Paragraph as ParsedParagraph, parseInline, parseReferences, parseText, plainText, type Run } from "./markup";
-import { type BulletStyle, bulletGlyphs, type DocListStyles, documentListStyle, isBullet, joinTouchingLists, levelMarker, levelStyle, listStart, listStylesOf } from "./list-style";
+import {
+  type Paragraph as ParsedParagraph,
+  parseInline,
+  parseReferences,
+  parseText,
+  plainText,
+  type Run,
+} from "./markup";
+import {
+  type BulletStyle,
+  bulletGlyphs,
+  type DocListStyles,
+  documentListStyle,
+  isBullet,
+  joinTouchingLists,
+  levelMarker,
+  levelStyle,
+  listStart,
+  listStylesOf,
+} from "./list-style";
 import { ganttRows, ganttUnitNames } from "./gantt";
-import { type Block, type Details, type DocKind, type Gantt, type ListStyle, type ProjectDoc, studentNumbers, studentsInOrder } from "./model";
+import {
+  type Block,
+  type Details,
+  type DocKind,
+  type Gantt,
+  type ListStyle,
+  type ProjectDoc,
+  studentNumbers,
+  studentsInOrder,
+} from "./model";
 import { captionList, captionText, headingLabel, numberSections, type NumberedSection, startsPage } from "./numbering";
 import {
   acceptanceRuns,
@@ -84,7 +111,15 @@ const pageProperties = {
   },
 };
 
-function headingStyle(id: string, name: string, size: number, before: number, after: number, outlineLevel: number, centred = false) {
+function headingStyle(
+  id: string,
+  name: string,
+  size: number,
+  before: number,
+  after: number,
+  outlineLevel: number,
+  centred = false,
+) {
   return {
     id,
     name,
@@ -136,7 +171,8 @@ const coverLines = (...items: CoverLine[]) => items.filter((item) => item.text.t
  */
 function spreadCover(groups: (CoverLine[] | "logo")[], logo: CoverImage | undefined, logoHeight: number) {
   const used =
-    groups.reduce((sum, group) => sum + (group === "logo" ? logoHeight * 0.75 : group.length * coverLineHeight), 0) + coverLineHeight;
+    groups.reduce((sum, group) => sum + (group === "logo" ? logoHeight * 0.75 : group.length * coverLineHeight), 0) +
+    coverLineHeight;
   // Points to twips (×20), at least one blank line's worth between groups.
   const gap = Math.max(240, Math.floor(((pageTextHeight - used) / Math.max(groups.length - 1, 1)) * 20));
 
@@ -187,11 +223,20 @@ function coverChildren(details: Details, images: ImageMap) {
 
   const students = studentsInOrder(details.students)
     .filter((student) => student.name.trim() || student.regNo.trim() || student.rollNo.trim())
-    .flatMap((student) => lines({ text: student.name.toUpperCase() }, { text: studentNumbers(universityOf(details).short, student.regNo, student.rollNo) }));
+    .flatMap((student) =>
+      lines(
+        { text: student.name.toUpperCase() },
+        { text: studentNumbers(universityOf(details).short, student.regNo, student.rollNo) },
+      ),
+    );
   const groups: (Line[] | "logo")[] = [
     lines({ text: details.college, bold: true, size: 32 }, { text: details.collegeAddress, bold: true }),
     ...(logo ? ["logo" as const] : []),
-    lines({ text: "Affiliated To:", bold: true }, { text: universityOf(details).name, bold: true, size: 32 }, { text: details.department }),
+    lines(
+      { text: "Affiliated To:", bold: true },
+      { text: universityOf(details).name, bold: true, size: 32 },
+      { text: details.department },
+    ),
     lines(
       { text: details.documentLabel },
       {
@@ -332,7 +377,18 @@ function ganttTable(gantt: Gantt) {
   const nameWidth = Math.round(TEXT_WIDTH * 0.34);
   const periodWidth = Math.floor((TEXT_WIDTH - nameWidth) / gantt.periods);
   const periods = Array.from({ length: gantt.periods }, (_, index) => index + 1);
-  const cell = (text: string, width: number, options: { bold?: boolean; indent?: boolean; center?: boolean; fill?: string; columnSpan?: number; rowSpan?: number } = {}) =>
+  const cell = (
+    text: string,
+    width: number,
+    options: {
+      bold?: boolean;
+      indent?: boolean;
+      center?: boolean;
+      fill?: string;
+      columnSpan?: number;
+      rowSpan?: number;
+    } = {},
+  ) =>
     new TableCell({
       width: { size: width, type: WidthType.DXA },
       columnSpan: options.columnSpan,
@@ -354,14 +410,25 @@ function ganttTable(gantt: Gantt) {
     width: { size: nameWidth + periodWidth * gantt.periods, type: WidthType.DXA },
     columnWidths: [nameWidth, ...periods.map(() => periodWidth)],
     margins: { top: 30, bottom: 30 },
-    borders: { top: border, bottom: border, left: border, right: border, insideHorizontal: border, insideVertical: border },
+    borders: {
+      top: border,
+      bottom: border,
+      left: border,
+      right: border,
+      insideHorizontal: border,
+      insideVertical: border,
+    },
     rows: [
       new TableRow({
         tableHeader: true,
         cantSplit: true,
         children: [
           cell("Task", nameWidth, { bold: true, rowSpan: 2 }),
-          cell(ganttUnitNames[gantt.unit].plural, periodWidth * gantt.periods, { bold: true, center: true, columnSpan: gantt.periods }),
+          cell(ganttUnitNames[gantt.unit].plural, periodWidth * gantt.periods, {
+            bold: true,
+            center: true,
+            columnSpan: gantt.periods,
+          }),
         ],
       }),
       new TableRow({
@@ -376,7 +443,10 @@ function ganttTable(gantt: Gantt) {
             children: [
               cell(row.task.name, nameWidth, { bold: !row.step, indent: row.step }),
               ...periods.map((period) =>
-                cell("", periodWidth, { center: true, fill: period >= row.start && period <= row.end ? ganttBars[row.step ? "step" : "task"] : undefined }),
+                cell("", periodWidth, {
+                  center: true,
+                  fill: period >= row.start && period <= row.end ? ganttBars[row.step ? "step" : "task"] : undefined,
+                }),
               ),
             ],
           }),
@@ -385,7 +455,13 @@ function ganttTable(gantt: Gantt) {
   });
 }
 
-function blockChildren(block: Block, captions: Map<string, string>, images: ImageMap, kind: DocKind, style: ListStyle): (Paragraph | Table)[] {
+function blockChildren(
+  block: Block,
+  captions: Map<string, string>,
+  images: ImageMap,
+  kind: DocKind,
+  style: ListStyle,
+): (Paragraph | Table)[] {
   if (block.type === "text") return bodyParagraphs(block.text, style);
 
   if (block.type === "figure") {
@@ -427,7 +503,11 @@ function blockChildren(block: Block, captions: Map<string, string>, images: Imag
   }
 
   if (block.type === "table") {
-    return tableBlock(block.rows, captionText(captions.get(block.id) ?? "Table", block.caption, kind), captionStyles[kind].table);
+    return tableBlock(
+      block.rows,
+      captionText(captions.get(block.id) ?? "Table", block.caption, kind),
+      captionStyles[kind].table,
+    );
   }
 
   return parseReferences(block.text).map(
@@ -456,7 +536,13 @@ function sectionChildren(
       children: [new TextRun(headingLabel(section, kind))],
     }),
     ...section.blocks.flatMap((block) =>
-      blockChildren(block, captions, images, kind, lists.objectivesIds.has(section.id) ? lists.objectives : lists.document),
+      blockChildren(
+        block,
+        captions,
+        images,
+        kind,
+        lists.objectivesIds.has(section.id) ? lists.objectives : lists.document,
+      ),
     ),
     ...sectionChildren(section.children, captions, images, kind, lists),
   ]);
@@ -505,7 +591,9 @@ function bulletList(reference: string, glyph?: string) {
 const bulletNumbering = {
   config: [
     bulletList("pd-bullets"),
-    ...(Object.entries(bulletGlyphs) as [BulletStyle, string][]).map(([level, glyph]) => bulletList(`pd-bullet-${level}`, glyph)),
+    ...(Object.entries(bulletGlyphs) as [BulletStyle, string][]).map(([level, glyph]) =>
+      bulletList(`pd-bullet-${level}`, glyph),
+    ),
   ],
 };
 
@@ -626,7 +714,10 @@ function reportCoverChildren(details: Details, images: ImageMap) {
   const students = studentsInOrder(details.students)
     .filter((student) => student.name.trim() || student.regNo.trim() || student.rollNo.trim())
     .flatMap((student) =>
-      coverLines({ text: student.name.toUpperCase(), bold: true }, { text: studentNumbers(universityOf(details).short, student.regNo, student.rollNo) }),
+      coverLines(
+        { text: student.name.toUpperCase(), bold: true },
+        { text: studentNumbers(universityOf(details).short, student.regNo, student.rollNo) },
+      ),
     );
   const groups: (CoverLine[] | "logo")[] = [
     coverLines(
@@ -642,7 +733,11 @@ function reportCoverChildren(details: Details, images: ImageMap) {
     ),
     [{ text: "Submitted By:" }, ...students],
     details.supervisor.trim()
-      ? coverLines({ text: "Under the Supervision of" }, { text: details.supervisor, bold: true }, { text: details.supervisorDepartment })
+      ? coverLines(
+          { text: "Under the Supervision of" },
+          { text: details.supervisor, bold: true },
+          { text: details.supervisorDepartment },
+        )
       : [],
     coverLines({ text: details.date }),
   ].filter((group) => group === "logo" || group.length > 0);
@@ -818,7 +913,8 @@ function frontChildren(doc: ProjectDoc, images: ImageMap, pages: FrontPage[]) {
       ),
     ],
     approval: () => approvalChildren(doc, images),
-    acknowledgement: () => page(frontTitles.acknowledgement, ...bodyParagraphs(doc.acknowledgement, documentListStyle(doc))),
+    acknowledgement: () =>
+      page(frontTitles.acknowledgement, ...bodyParagraphs(doc.acknowledgement, documentListStyle(doc))),
     abstract: () => page(frontTitles.abstract, ...bodyParagraphs(doc.abstract, documentListStyle(doc))),
     abbreviations: () => page(frontTitles.abbreviations, ...abbreviationChildren(doc.abbreviations)),
     figures: () => page(frontTitles.figures, captionListField("Figure Caption")),
@@ -956,7 +1052,10 @@ export function buildReportDocument(doc: ProjectDoc, images: ImageMap): Document
         : []),
       // The letter of approval has 1" margins all round, for the letterhead.
       {
-        properties: frontPage({ top: 1440, right: 1440, bottom: 1440, left: 1440 }, front.before.length ? undefined : 1),
+        properties: frontPage(
+          { top: 1440, right: 1440, bottom: 1440, left: 1440 },
+          front.before.length ? undefined : 1,
+        ),
         footers: pageNumberFooter(),
         children: front.approval,
       },

@@ -22,9 +22,7 @@ export type ListItem = {
 };
 
 export type Paragraph =
-  | { kind: "paragraph"; runs: Run[] }
-  | { kind: "bullets"; items: ListItem[] }
-  | { kind: "numbered"; items: ListItem[] };
+  { kind: "paragraph"; runs: Run[] } | { kind: "bullets"; items: ListItem[] } | { kind: "numbered"; items: ListItem[] };
 
 // "- ", "* ", "• ", "● ", "▪ ", "◦ ", "– ", Word's Symbol bullet (U+F0B7) and "o<tab>" from a pasted sub-list.
 const bulletPattern = /^\s*(?:[-*•●▪◦–]\s+|[•●▪◦]|o\t)\s*/u;
@@ -81,8 +79,19 @@ function clean(line: string) {
 export type ListStyle = { type: "1" | "i" | "a"; start: number; suffix: "." | ")" };
 
 const romanValues: [string, number][] = [
-  ["m", 1000], ["cm", 900], ["d", 500], ["cd", 400], ["c", 100], ["xc", 90],
-  ["l", 50], ["xl", 40], ["x", 10], ["ix", 9], ["v", 5], ["iv", 4], ["i", 1],
+  ["m", 1000],
+  ["cm", 900],
+  ["d", 500],
+  ["cd", 400],
+  ["c", 100],
+  ["xc", 90],
+  ["l", 50],
+  ["xl", 40],
+  ["x", 10],
+  ["ix", 9],
+  ["v", 5],
+  ["iv", 4],
+  ["i", 1],
 ];
 
 function toRoman(value: number) {
@@ -157,7 +166,12 @@ const emptyNumberedPattern = /^\s*((?:\d{1,3}|[ivxlc]{1,6}|[a-z])[.)])$/;
  * paragraph with a "\" in front, so it stays a paragraph.
  */
 export function looksLikeListLine(line: string) {
-  return /^\s*[-*•●▪◦–]$/u.test(line) || bulletPattern.test(line) || numberedPattern.test(line) || emptyNumberedPattern.test(line);
+  return (
+    /^\s*[-*•●▪◦–]$/u.test(line) ||
+    bulletPattern.test(line) ||
+    numberedPattern.test(line) ||
+    emptyNumberedPattern.test(line)
+  );
 }
 
 /**
@@ -233,7 +247,12 @@ export function buildTree<T>(lines: Line[], inline: (text: string) => T): TreePa
     while (open.length && open[open.length - 1].indent > line.indent) open.pop();
     const top = open[open.length - 1];
     const item = { marker: line.marker, runs: inline(line.text), children: [] as TreeParagraph<T>[] };
-    if (top && top.indent === line.indent && top.list.kind === line.kind && followsOn(lastItem(top).marker, line.marker)) {
+    if (
+      top &&
+      top.indent === line.indent &&
+      top.list.kind === line.kind &&
+      followsOn(lastItem(top).marker, line.marker)
+    ) {
       top.list.items.push(item);
       continue;
     }
@@ -273,7 +292,12 @@ function continuedList<T>(open: { indent: number; list: TreeList<T> }[], lines: 
     const entry = open[depth];
     const last = entry.list.items[entry.list.items.length - 1];
     if (entry.indent < next.indent) return null;
-    if (entry.indent === next.indent && entry.list.kind === "numbered" && last.marker && lines[index].indent <= entry.indent + 1) {
+    if (
+      entry.indent === next.indent &&
+      entry.list.kind === "numbered" &&
+      last.marker &&
+      lines[index].indent <= entry.indent + 1
+    ) {
       const style = listStyleOf(last.marker);
       return listMarker(style, 1) === next.marker ? entry : null;
     }
@@ -281,7 +305,10 @@ function continuedList<T>(open: { indent: number; list: TreeList<T> }[], lines: 
   return null;
 }
 
-type TreeList<T> = { kind: "bullets" | "numbered"; items: { marker: string | null; runs: T; children: TreeParagraph<T>[] }[] };
+type TreeList<T> = {
+  kind: "bullets" | "numbered";
+  items: { marker: string | null; runs: T; children: TreeParagraph<T>[] }[];
+};
 type TreeParagraph<T> = { kind: "paragraph"; runs: T } | TreeList<T>;
 
 /** A text block as paragraphs and (nested) lists. Blank lines only separate. */
@@ -293,7 +320,11 @@ export function parseText(text: string): Paragraph[] {
 export function parseReferences(text: string): Run[][] {
   return text
     .split(/\r?\n/)
-    .map((line) => clean(line).trim().replace(/^\[\d+\]\s*|^\d+[.)]\s+/, ""))
+    .map((line) =>
+      clean(line)
+        .trim()
+        .replace(/^\[\d+\]\s*|^\d+[.)]\s+/, ""),
+    )
     .filter(Boolean)
     .map(parseInline);
 }
@@ -314,7 +345,11 @@ export function joinBrokenLines(text: string): string {
     const previous = out.at(-1);
     const isItem = bulletPattern.test(line) || numberedPattern.test(line);
     // The width rule only joins onto paragraphs: a list item without a full stop is often complete as it is.
-    const wide = previous !== undefined && previous.trim().length >= full && !bulletPattern.test(previous) && !numberedPattern.test(previous);
+    const wide =
+      previous !== undefined &&
+      previous.trim().length >= full &&
+      !bulletPattern.test(previous) &&
+      !numberedPattern.test(previous);
     const runsOn = /^\s*[a-z(]/.test(line) || wide;
     if (previous && previous.trim() && line.trim() && !/[.!?:;]["”')\]]?$/.test(previous) && runsOn && !isItem) {
       out[out.length - 1] = previous.replace(/-$/, "") + (previous.endsWith("-") ? "" : " ") + line.trim();
@@ -331,7 +366,10 @@ export function joinBrokenLines(text: string): string {
  * same printed width (50–130 characters). Otherwise none (Infinity).
  */
 function fullLineWidth(lines: string[]) {
-  const lengths = lines.map((line) => line.trim().length).filter(Boolean).sort((a, b) => a - b);
+  const lengths = lines
+    .map((line) => line.trim().length)
+    .filter(Boolean)
+    .sort((a, b) => a - b);
   if (lengths.length < 4) return Infinity;
   const typical = lengths[Math.floor(lengths.length * 0.75)];
   if (typical < 50 || typical > 130) return Infinity;
@@ -349,17 +387,24 @@ export function boldLeadIns(text: string): string {
   const lines = text.split(/\r?\n/);
   return lines
     .map((line, index) => {
-      const [, prefix, body] = line.match(/^(\s*(?:[-*•●▪◦–]\s+|(?:\d{1,3}|[ivxlc]{1,6}|[a-z])[.)]\s+)?)(.*)$/u) ?? ["", "", line];
+      const [, prefix, body] = line.match(/^(\s*(?:[-*•●▪◦–]\s+|(?:\d{1,3}|[ivxlc]{1,6}|[a-z])[.)]\s+)?)(.*)$/u) ?? [
+        "",
+        "",
+        line,
+      ];
       if (!body.trim() || body.includes("**")) return line;
       const lead = body.match(/^([^:*\[\]]{2,60}?:)(\s|$)/);
       // A lead is a few words: up to six, not counting "&" or a code like "F1.".
-      const words = (lead?.[1].slice(0, -1).trim().split(/\s+/) ?? []).filter((word) => /\w/.test(word) && !/^[A-Z]{0,2}\d+\.?$/.test(word));
+      const words = (lead?.[1].slice(0, -1).trim().split(/\s+/) ?? []).filter(
+        (word) => /\w/.test(word) && !/^[A-Z]{0,2}\d+\.?$/.test(word),
+      );
       if (lead && words.length <= 6 && !/https?$/i.test(lead[1].slice(0, -1))) {
         return `${prefix}**${lead[1]}**${body.slice(lead[1].length)}`;
       }
       // A short line with more after it and no full stop: a heading for the lines below.
       const next = lines.slice(index + 1).find((rest) => rest.trim());
-      if (!prefix.trim() && next && body.trim().split(/\s+/).length <= 5 && !/[.,;!?]$/.test(body.trim())) return `${prefix}**${body.trim()}**`;
+      if (!prefix.trim() && next && body.trim().split(/\s+/).length <= 5 && !/[.,;!?]$/.test(body.trim()))
+        return `${prefix}**${body.trim()}**`;
       return line;
     })
     .join("\n");

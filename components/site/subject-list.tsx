@@ -126,7 +126,10 @@ export function GroupedSubjectTable({
   const filtering = Boolean(q || picked);
   const shown = groups
     .filter((group) => !picked || String(group.key) === picked)
-    .map((group) => ({ ...group, subjects: group.subjects.filter((subject) => matchesWords(q, subject.name, subject.code)) }))
+    .map((group) => ({
+      ...group,
+      subjects: group.subjects.filter((subject) => matchesWords(q, subject.name, subject.code)),
+    }))
     .filter((group) => !filtering || group.subjects.length > 0);
   const total = shown.reduce((sum, group) => sum + group.subjects.length, 0);
   const filters = groupFilter

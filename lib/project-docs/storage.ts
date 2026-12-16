@@ -32,7 +32,11 @@ function open(): Promise<IDBDatabase> {
  * transaction commits: a full disk shows up as an abort after the request
  * itself succeeded, and that must not read as "saved".
  */
-async function run<T>(store: "drafts" | "images", mode: IDBTransactionMode, work: (store: IDBObjectStore) => IDBRequest<T>) {
+async function run<T>(
+  store: "drafts" | "images",
+  mode: IDBTransactionMode,
+  work: (store: IDBObjectStore) => IDBRequest<T>,
+) {
   const db = await open();
   try {
     return await new Promise<T>((resolve, reject) => {
@@ -136,7 +140,9 @@ export async function imageFromFile(file: File, id: string): Promise<StoredImage
   context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   bitmap.close();
   const type: ImageType = file.type === "image/jpeg" ? "jpg" : "png";
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type === "png" ? "image/png" : "image/jpeg", 0.9));
+  const blob = await new Promise<Blob | null>((resolve) =>
+    canvas.toBlob(resolve, type === "png" ? "image/png" : "image/jpeg", 0.9),
+  );
   if (!blob) throw new Error("This browser can't process images.");
   return { id, type, width: canvas.width, height: canvas.height, data: new Uint8Array(await blob.arrayBuffer()) };
 }

@@ -31,12 +31,15 @@ export function SignUpForm() {
         title="Check your inbox"
         description={
           <>
-            If <span className="font-medium text-ink">{signUp.data}</span> is on the admin list,
-            a confirmation link is on its way. Open it to finish setting up your account.
+            If <span className="font-medium text-ink">{signUp.data}</span> is on the admin list, a confirmation link is
+            on its way. Open it to finish setting up your account.
           </>
         }
         footer={
-          <Link href="/admin/sign-in" className="font-medium text-ink underline decoration-ink/35 underline-offset-4 transition-colors hover:decoration-ink">
+          <Link
+            href="/admin/sign-in"
+            className="font-medium text-ink underline decoration-ink/35 underline-offset-4 transition-colors hover:decoration-ink"
+          >
             Back to sign in
           </Link>
         }
@@ -56,7 +59,10 @@ export function SignUpForm() {
       footer={
         <>
           Already have an account?{" "}
-          <Link href="/admin/sign-in" className="font-medium text-ink underline decoration-ink/35 underline-offset-4 transition-colors hover:decoration-ink">
+          <Link
+            href="/admin/sign-in"
+            className="font-medium text-ink underline decoration-ink/35 underline-offset-4 transition-colors hover:decoration-ink"
+          >
             Sign in
           </Link>
         </>

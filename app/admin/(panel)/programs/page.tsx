@@ -39,7 +39,13 @@ export default function ProgramsPage({ searchParams }: PageProps<"/admin/program
           <TableSkeleton
             minWidth={680}
             rows={12}
-            columns={[{ label: "Program" }, { label: "University" }, { label: "Level" }, { label: "Exams" }, { label: "Subjects", num: true }]}
+            columns={[
+              { label: "Program" },
+              { label: "University" },
+              { label: "Level" },
+              { label: "Exams" },
+              { label: "Subjects", num: true },
+            ]}
           />
         </PageSkeleton>
       }

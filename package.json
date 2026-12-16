@@ -7,6 +7,8 @@
     "build": "next build",
     "start": "next start --port 3010",
     "lint": "eslint",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "bun test",
     "db:generate": "drizzle-kit generate",
@@ -16,7 +18,8 @@
     "services:down": "docker compose down",
     "db:migrate:deploy": "bun scripts/migrate.ts --deploy",
     "db:seed": "bun scripts/seed.ts",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "prepare": "husky"
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",
@@ -57,8 +60,18 @@
     "drizzle-kit": "^0.31.11",
     "eslint": "^10",
     "eslint-config-next": "16.5.1",
+    "husky": "9.1.7",
+    "lint-staged": "17.7.0",
+    "prettier": "3.10.3",
     "tailwindcss": "4.3.5",
     "typescript": "^5"
+  },
+  "lint-staged": {
+    "*.{ts,tsx,js,mjs}": [
+      "eslint --fix",
+      "prettier --write"
+    ],
+    "*.{json,css,md,yml,yaml}": "prettier --write"
   },
   "packageManager": "bun@1.4.4",
   "ignoreScripts": [

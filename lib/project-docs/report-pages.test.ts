@@ -46,17 +46,36 @@ describe("fixed report pages", () => {
   });
 
   test("names join with commas and a final and, each bold", () => {
-    const three = { ...details(), students: [...details().students.slice(0, 2), { ...newStudent(), name: "Chandra Gurung" }] };
+    const three = {
+      ...details(),
+      students: [...details().students.slice(0, 2), { ...newStudent(), name: "Chandra Gurung" }],
+    };
     const runs = acceptanceRuns(three)[0];
     expect(text(runs)).toContain("submitted by Asha Rai, Bikash Thapa and Chandra Gurung has been");
-    expect(runs.filter((run) => run.bold).map((run) => run.text)).toEqual(['"QueueUp"', "Asha Rai", "Bikash Thapa", "Chandra Gurung"]);
+    expect(runs.filter((run) => run.bold).map((run) => run.text)).toEqual([
+      '"QueueUp"',
+      "Asha Rai",
+      "Bikash Thapa",
+      "Chandra Gurung",
+    ]);
   });
 
   test("students print A to Z, whatever order they were added in", () => {
-    const shuffled = { ...details(), students: [{ ...newStudent(), name: "chandra Gurung", rollNo: "3" }, ...details().students.reverse()] };
-    expect(text(acceptanceRuns(shuffled)[0])).toContain("submitted by Asha Rai, Bikash Thapa and chandra Gurung has been");
-    expect(declarationSignatures(shuffled).map((lines) => lines[0].text)).toEqual(["Asha Rai", "Bikash Thapa", "chandra Gurung"]);
-    expect(text(approvalRuns(shuffled))).toContain('"ASHA RAI: PU Reg. No.: 2024-1-53-0101, Exam Roll No.: 24530301, BIKASH THAPA');
+    const shuffled = {
+      ...details(),
+      students: [{ ...newStudent(), name: "chandra Gurung", rollNo: "3" }, ...details().students.reverse()],
+    };
+    expect(text(acceptanceRuns(shuffled)[0])).toContain(
+      "submitted by Asha Rai, Bikash Thapa and chandra Gurung has been",
+    );
+    expect(declarationSignatures(shuffled).map((lines) => lines[0].text)).toEqual([
+      "Asha Rai",
+      "Bikash Thapa",
+      "chandra Gurung",
+    ]);
+    expect(text(approvalRuns(shuffled))).toContain(
+      '"ASHA RAI: PU Reg. No.: 2024-1-53-0101, Exam Roll No.: 24530301, BIKASH THAPA',
+    );
   });
 
   test("the approval lists each student with the numbers they have", () => {
@@ -80,7 +99,11 @@ describe("fixed report pages", () => {
 });
 
 test("parseAbbreviations takes colons, tabs, dashes and plain spaces", () => {
-  expect(parseAbbreviations("API: Application Programming Interface\nDB\tDatabase\n- ER - Entity-Relationship\n\nUI / UX = User Interface\n3NF Third Normal Form\nSQL")).toEqual([
+  expect(
+    parseAbbreviations(
+      "API: Application Programming Interface\nDB\tDatabase\n- ER - Entity-Relationship\n\nUI / UX = User Interface\n3NF Third Normal Form\nSQL",
+    ),
+  ).toEqual([
     { short: "API", full: "Application Programming Interface" },
     { short: "DB", full: "Database" },
     { short: "ER", full: "Entity-Relationship" },
@@ -92,7 +115,9 @@ test("parseAbbreviations takes colons, tabs, dashes and plain spaces", () => {
 
 test("parseAbbreviations takes a PDF list's leading abbreviation words as the short form", () => {
   expect(
-    parseAbbreviations("• UI / UX User Interface / User Experience\n• IoT Internet of Things\n• SaaS Software-as-a-Service\n• 3NF Third Normal Form"),
+    parseAbbreviations(
+      "• UI / UX User Interface / User Experience\n• IoT Internet of Things\n• SaaS Software-as-a-Service\n• 3NF Third Normal Form",
+    ),
   ).toEqual([
     { short: "UI / UX", full: "User Interface / User Experience" },
     { short: "IoT", full: "Internet of Things" },
@@ -102,10 +127,9 @@ test("parseAbbreviations takes a PDF list's leading abbreviation words as the sh
 });
 
 test("fulfillmentLines breaks before a closing 'for the Degree of'", () => {
-  expect(fulfillmentLines("A Project Report Submitted in Partial Fulfillment of the Requirements for the Degree of")).toEqual([
-    "A Project Report Submitted in Partial Fulfillment of the Requirements",
-    "for the Degree of",
-  ]);
+  expect(
+    fulfillmentLines("A Project Report Submitted in Partial Fulfillment of the Requirements for the Degree of"),
+  ).toEqual(["A Project Report Submitted in Partial Fulfillment of the Requirements", "for the Degree of"]);
   expect(fulfillmentLines("In partial fulfilment of the BCA")).toEqual(["In partial fulfilment of the BCA"]);
   expect(fulfillmentLines("  ")).toEqual([]);
 });

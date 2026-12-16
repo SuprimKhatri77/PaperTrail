@@ -1,4 +1,14 @@
-import { buildTree, joinBrokenLines, type Line, listMarker, listStyleOf, type ListStyle, looksLikeListLine, parseInline, textLines } from "./markup";
+import {
+  buildTree,
+  joinBrokenLines,
+  type Line,
+  listMarker,
+  listStyleOf,
+  type ListStyle,
+  looksLikeListLine,
+  parseInline,
+  textLines,
+} from "./markup";
 
 export { listMarker, listStyleOf, type ListStyle };
 
@@ -27,7 +37,8 @@ function inlineNodes(text: string): RichNode[] {
   });
 }
 
-const paragraph = (content: RichNode[]): RichNode => (content.length ? { type: "paragraph", content } : { type: "paragraph" });
+const paragraph = (content: RichNode[]): RichNode =>
+  content.length ? { type: "paragraph", content } : { type: "paragraph" };
 
 /** Lines (from textLines) as the editor's blocks. */
 export function linesToNodes(lines: Line[]): RichNode[] {
@@ -35,10 +46,17 @@ export function linesToNodes(lines: Line[]): RichNode[] {
     joinTouchingListNodes(
       tree.map((block) => {
         if (block.kind === "paragraph") return paragraph(block.runs);
-        const items = block.items.map((item) => ({ type: "listItem", content: [paragraph(item.runs), ...toNodes(item.children)] }));
+        const items = block.items.map((item) => ({
+          type: "listItem",
+          content: [paragraph(item.runs), ...toNodes(item.children)],
+        }));
         if (block.kind === "bullets") return { type: "bulletList", content: items };
         const style = listStyleOf(block.items[0].marker ?? "1.");
-        return { type: "orderedList", attrs: { start: style.start, type: style.type, suffix: style.suffix }, content: items };
+        return {
+          type: "orderedList",
+          attrs: { start: style.start, type: style.type, suffix: style.suffix },
+          content: items,
+        };
       }),
     );
   return toNodes(buildTree(lines, inlineNodes));
@@ -141,7 +159,12 @@ export function docToMarkup(doc: RichNode): string {
 export function looksLikePdfText(text: string) {
   const lines = text.split(/\r?\n/).filter((line) => line.trim());
   if (lines.length < 3) return false;
-  return joinBrokenLines(text).split(/\r?\n/).filter((line) => line.trim()).length <= lines.length * 0.7;
+  return (
+    joinBrokenLines(text)
+      .split(/\r?\n/)
+      .filter((line) => line.trim()).length <=
+    lines.length * 0.7
+  );
 }
 
 /** A pasted reference list from a PDF: a line that doesn't start with "[n]" or "n." goes on the line above. */

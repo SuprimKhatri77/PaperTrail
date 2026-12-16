@@ -23,12 +23,21 @@ test("a paper needs a year it can save; notes and syllabi don't", () => {
 });
 
 test("only PDFs within the size limit", () => {
-  expect(bulkRowProblem({ ...row({ year: "2024" }), file: { type: "image/png", size: 10 } }, "question_paper")).toBe("Not a PDF");
-  expect(bulkRowProblem({ ...row({ year: "2024" }), file: { type: "application/pdf", size: 33 * 1024 * 1024 } }, "question_paper")).toBe("Over 32 MB");
+  expect(bulkRowProblem({ ...row({ year: "2024" }), file: { type: "image/png", size: 10 } }, "question_paper")).toBe(
+    "Not a PDF",
+  );
+  expect(
+    bulkRowProblem(
+      { ...row({ year: "2024" }), file: { type: "application/pdf", size: 33 * 1024 * 1024 } },
+      "question_paper",
+    ),
+  ).toBe("Over 32 MB");
 });
 
 test("titles follow the single upload's defaults", () => {
-  expect(bulkDefaultTitle(row({ year: "2023", examLabel: "Fall regular" }), "question_paper")).toBe("2023 Fall regular");
+  expect(bulkDefaultTitle(row({ year: "2023", examLabel: "Fall regular" }), "question_paper")).toBe(
+    "2023 Fall regular",
+  );
   expect(bulkDefaultTitle(row({ unitNumber: "3", year: "2023" }), "note")).toBe("Unit 3");
   expect(bulkDefaultTitle(row({}), "note")).toBe("Complete notes");
   expect(bulkDefaultTitle(row({ year: "2022", examLabel: "Back" }), "syllabus")).toBe("Syllabus (2022)");

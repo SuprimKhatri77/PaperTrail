@@ -27,14 +27,16 @@ describe("parseServerEnv", () => {
 
   test("Resend needs its key", () => {
     expect(() => parseServerEnv({ ...valid, EMAIL_PROVIDER: "resend" })).toThrow(/RESEND_API_KEY/);
-    expect(parseServerEnv({ ...valid, EMAIL_PROVIDER: "resend", RESEND_API_KEY: "re_x" }).EMAIL_PROVIDER).toBe("resend");
+    expect(parseServerEnv({ ...valid, EMAIL_PROVIDER: "resend", RESEND_API_KEY: "re_x" }).EMAIL_PROVIDER).toBe(
+      "resend",
+    );
     expect(() => parseServerEnv({ ...valid, EMAIL_PROVIDER: "sendgrid" })).toThrow(/EMAIL_PROVIDER/);
   });
 
   test("names every missing or invalid variable", () => {
-    expect(() =>
-      parseServerEnv({ ...valid, DATABASE_URL: "not a url", BETTER_AUTH_SECRET: "short" }),
-    ).toThrow(/DATABASE_URL[\s\S]*BETTER_AUTH_SECRET/);
+    expect(() => parseServerEnv({ ...valid, DATABASE_URL: "not a url", BETTER_AUTH_SECRET: "short" })).toThrow(
+      /DATABASE_URL[\s\S]*BETTER_AUTH_SECRET/,
+    );
   });
 });
 

@@ -59,9 +59,7 @@ export function ConfirmDelete({
           <AlertDialog.Description className="mt-2 text-sm leading-relaxed text-ink-soft">
             {description}
           </AlertDialog.Description>
-          {remove.error ? (
-            <Alert className="mt-4">{remove.error.message}</Alert>
-          ) : null}
+          {remove.error ? <Alert className="mt-4">{remove.error.message}</Alert> : null}
           <div className="mt-6 flex justify-end gap-2">
             <AlertDialog.Cancel asChild>
               <Button variant="secondary">Cancel</Button>

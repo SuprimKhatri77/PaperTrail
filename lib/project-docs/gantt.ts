@@ -1,4 +1,12 @@
-import { type FigureBlock, figureBlock, type Gantt, type GanttTask, type GanttUnit, maxGanttPeriods, newId } from "./model";
+import {
+  type FigureBlock,
+  figureBlock,
+  type Gantt,
+  type GanttTask,
+  type GanttUnit,
+  maxGanttPeriods,
+  newId,
+} from "./model";
 
 /*
  * A Gantt chart figure: rows of tasks, each with the steps under it, across

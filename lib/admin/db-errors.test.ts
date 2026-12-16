@@ -5,7 +5,10 @@ import { describeDbError } from "./db-errors";
 describe("describeDbError", () => {
   test("maps a unique violation wrapped by Drizzle to the slug field", () => {
     const wrapped = { query: "insert", cause: { code: "23505", constraint_name: "universities_slug_unique" } };
-    expect(describeDbError(wrapped)).toEqual({ field: "slug", error: "Another university already uses this URL name." });
+    expect(describeDbError(wrapped)).toEqual({
+      field: "slug",
+      error: "Another university already uses this URL name.",
+    });
   });
 
   test("explains restricted deletes", () => {

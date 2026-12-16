@@ -175,7 +175,12 @@ export function PeekSheet({
             <CaretDown size={16} aria-hidden />
           </Button>
           {first ? (
-            <FullscreenButton target={viewerId(shown.id)} pdf={first.kind === "pdf"} shortcut={Boolean(row)} variant="ghost" />
+            <FullscreenButton
+              target={viewerId(shown.id)}
+              pdf={first.kind === "pdf"}
+              shortcut={Boolean(row)}
+              variant="ghost"
+            />
           ) : null}
           {first?.kind === "pdf" ? (
             <DownloadButton

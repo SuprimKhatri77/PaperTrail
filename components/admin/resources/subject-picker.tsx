@@ -70,7 +70,9 @@ export function SubjectPicker({
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-medium text-ink">
               {selected.name}
-              {selected.code ? <span className="ml-2 font-mono text-[11px] font-normal text-ink-muted">{selected.code}</span> : null}
+              {selected.code ? (
+                <span className="ml-2 font-mono text-[11px] font-normal text-ink-muted">{selected.code}</span>
+              ) : null}
             </p>
             <p className="truncate text-xs text-ink-muted">{placeOf(selected)}</p>
           </div>
@@ -166,7 +168,11 @@ function SubjectSearch({ error, onPick }: { error?: string; onPick: (subject: Pi
               "aria-invalid:border-danger",
             )}
           />
-          <MagnifyingGlass size={14} aria-hidden className="pointer-events-none absolute top-1/2 left-0 -translate-y-1/2 text-ink-faint" />
+          <MagnifyingGlass
+            size={14}
+            aria-hidden
+            className="pointer-events-none absolute top-1/2 left-0 -translate-y-1/2 text-ink-faint"
+          />
           <span className="absolute top-1/2 right-0 flex -translate-y-1/2 items-center">
             {loading ? (
               <Spinner className="size-3.5 text-ink-muted" />
@@ -212,26 +218,28 @@ function SubjectSearch({ error, onPick }: { error?: string; onPick: (subject: Pi
           {results.isError
             ? null
             : options.map((subject, index) => (
-              <li
-                key={subject.id}
-                id={optionId(index)}
-                role="option"
-                aria-selected={index === active}
-                onMouseEnter={() => setActive(index)}
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => onPick(subject)}
-                className={cn(
-                  "flex cursor-pointer items-baseline justify-between gap-4 px-2 py-2 text-[13px]",
-                  index === active ? "text-ink" : "text-ink-soft",
-                )}
-              >
-                <span className="min-w-0 truncate">
-                  <span className="font-medium">{subject.name}</span>
-                  {subject.code ? <span className="ml-2 font-mono text-[11px] text-ink-muted">{subject.code}</span> : null}
-                </span>
-                <span className="shrink-0 truncate text-xs text-ink-muted">{placeOf(subject)}</span>
-              </li>
-            ))}
+                <li
+                  key={subject.id}
+                  id={optionId(index)}
+                  role="option"
+                  aria-selected={index === active}
+                  onMouseEnter={() => setActive(index)}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => onPick(subject)}
+                  className={cn(
+                    "flex cursor-pointer items-baseline justify-between gap-4 px-2 py-2 text-[13px]",
+                    index === active ? "text-ink" : "text-ink-soft",
+                  )}
+                >
+                  <span className="min-w-0 truncate">
+                    <span className="font-medium">{subject.name}</span>
+                    {subject.code ? (
+                      <span className="ml-2 font-mono text-[11px] text-ink-muted">{subject.code}</span>
+                    ) : null}
+                  </span>
+                  <span className="shrink-0 truncate text-xs text-ink-muted">{placeOf(subject)}</span>
+                </li>
+              ))}
         </ul>
       </HoverGlide>
     </div>

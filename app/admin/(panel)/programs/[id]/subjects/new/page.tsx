@@ -12,12 +12,24 @@ import { SubjectForm } from "../../../../subjects/subject-form";
 
 export const metadata: Metadata = { title: "Add subject" };
 
-export default function NewProgramSubjectPage({ params, searchParams }: PageProps<"/admin/programs/[id]/subjects/new">) {
+export default function NewProgramSubjectPage({
+  params,
+  searchParams,
+}: PageProps<"/admin/programs/[id]/subjects/new">) {
   return (
     <Suspense
       fallback={
-        <PageSkeleton crumbs={[{ label: "Programs", href: "/admin/programs" }, null, { label: "New subject" }]} title="Add a subject" description>
-          <FormSkeleton groups={subjectForm(true)} filled={false} submit="Add subject" aside={["Preview", "After this"]} />
+        <PageSkeleton
+          crumbs={[{ label: "Programs", href: "/admin/programs" }, null, { label: "New subject" }]}
+          title="Add a subject"
+          description
+        >
+          <FormSkeleton
+            groups={subjectForm(true)}
+            filled={false}
+            submit="Add subject"
+            aside={["Preview", "After this"]}
+          />
         </PageSkeleton>
       }
     >

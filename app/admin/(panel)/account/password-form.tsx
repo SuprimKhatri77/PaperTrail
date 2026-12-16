@@ -57,7 +57,13 @@ export function PasswordForm() {
         htmlFor={ids("confirm")}
         error={mismatch ? "The two passwords do not match." : undefined}
       >
-        <PasswordInput id={ids("confirm")} name="confirm" autoComplete="new-password" required aria-invalid={mismatch || undefined} />
+        <PasswordInput
+          id={ids("confirm")}
+          name="confirm"
+          autoComplete="new-password"
+          required
+          aria-invalid={mismatch || undefined}
+        />
       </Field>
       <div className="sm:col-span-2">
         <Button type="submit" variant="secondary" pending={change.isPending}>

@@ -32,7 +32,9 @@ export function SearchBox({ q: urlQ }: { q: string }) {
   function go(value: string) {
     const q = value.trim().slice(0, 100);
     setSent(q);
-    startTransition(() => router.replace((q ? `/search?q=${encodeURIComponent(q)}` : "/search") as Route, { scroll: false }));
+    startTransition(() =>
+      router.replace((q ? `/search?q=${encodeURIComponent(q)}` : "/search") as Route, { scroll: false }),
+    );
   }
   const settle = useDebouncedCallback(go, 350);
 

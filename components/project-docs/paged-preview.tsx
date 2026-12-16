@@ -1,6 +1,14 @@
 "use client";
 
-import { type PointerEvent as ReactPointerEvent, type Ref, useEffect, useEffectEvent, useImperativeHandle, useRef, useState } from "react";
+import {
+  type PointerEvent as ReactPointerEvent,
+  type Ref,
+  useEffect,
+  useEffectEvent,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from "react";
 
 import { Spinner } from "@/components/ui/spinner";
 import { figureSize, resizedPercent } from "@/lib/project-docs/images";
@@ -25,7 +33,10 @@ import { inView, scrollToTarget } from "./scroll";
 
 /** Whether a key goes to a field being typed in, not to the selected figure. */
 function typing(target: EventTarget | null) {
-  return target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
+  return (
+    target instanceof HTMLElement &&
+    (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
+  );
 }
 
 export type PrintResult = "printed" | "failed" | "busy";
@@ -133,14 +144,16 @@ export function PagedPreview({
   useImperativeHandle(ref, () => ({
     reveal(id) {
       const host = pagesHost.current;
-      const target = id === "cover" ? host?.querySelector(".pagedjs_page") : host?.querySelector(`[id="${CSS.escape(id)}"]`);
+      const target =
+        id === "cover" ? host?.querySelector(".pagedjs_page") : host?.querySelector(`[id="${CSS.escape(id)}"]`);
       const page = target?.closest(".pagedjs_page") ?? target;
       // Below the sticky status bar (h-9), with a little air.
       if (page) scrollToTarget(page, 48);
     },
     follow(id) {
       const host = pagesHost.current;
-      const target = id === "cover" ? host?.querySelector(".pagedjs_page") : host?.querySelector(`[id="${CSS.escape(id)}"]`);
+      const target =
+        id === "cover" ? host?.querySelector(".pagedjs_page") : host?.querySelector(`[id="${CSS.escape(id)}"]`);
       if (!target || inView(target)) return;
       // A heading: a little of the page above it shows too. A front page or the cover: its page.
       if (/^H[2-4]$/.test(target.tagName)) scrollToTarget(target, 96);
@@ -151,7 +164,10 @@ export function PagedPreview({
       window.clearTimeout(timer.current);
       if (!queue.current.running && renderedRef.current !== latest.current) startNow.current();
       const deadline = Date.now() + 20_000;
-      while (queue.current.running || (renderedRef.current !== latest.current && failedRef.current !== latest.current)) {
+      while (
+        queue.current.running ||
+        (renderedRef.current !== latest.current && failedRef.current !== latest.current)
+      ) {
         if (Date.now() > deadline) return "busy";
         await new Promise((resolve) => window.setTimeout(resolve, 100));
       }

@@ -22,7 +22,11 @@ export function newSection(title = ""): Section {
   return { id: newId(), title, blocks: [textBlock()], children: [] };
 }
 
-export function updateSection(sections: Section[], id: string, patch: Partial<Pick<Section, "title" | "blocks" | "unnumbered">>) {
+export function updateSection(
+  sections: Section[],
+  id: string,
+  patch: Partial<Pick<Section, "title" | "blocks" | "unnumbered">>,
+) {
   return mapTree(sections, id, (section) => ({ ...section, ...patch }));
 }
 
@@ -75,7 +79,12 @@ export function insertBlock(sections: Section[], sectionId: string, index: numbe
  * that finishes processing after more typing changes only its own field.
  * A block that is gone by then (removed, or a new proposal) is left alone.
  */
-export function patchBlock<Type extends Block>(sections: Section[], sectionId: string, blockId: string, patch: Partial<Omit<Type, "id" | "type">>) {
+export function patchBlock<Type extends Block>(
+  sections: Section[],
+  sectionId: string,
+  blockId: string,
+  patch: Partial<Omit<Type, "id" | "type">>,
+) {
   return updateBlocks(sections, sectionId, (blocks) =>
     blocks.map((item) => (item.id === blockId ? ({ ...item, ...patch } as Block) : item)),
   );
@@ -144,13 +153,19 @@ export const tableEdits = {
    * the table becomes the pasted size, as long as that drops only empty cells.
    */
   paste: (rows: string[][], row: number, column: number, text: string) => {
-    const pasted = text.replace(/\r/g, "").replace(/\n$/, "").split("\n").map((line) => line.split("\t"));
+    const pasted = text
+      .replace(/\r/g, "")
+      .replace(/\n$/, "")
+      .split("\n")
+      .map((line) => line.split("\t"));
     const pastedWidth = column + Math.max(...pasted.map((line) => line.length));
     let width = Math.max(rows[0]?.length ?? 0, pastedWidth);
     let height = Math.max(rows.length, row + pasted.length);
     if (row === 0 && column === 0) {
       // The template's own heading (row 0) is replaced by the pasted one, so only the body cells count as the student's.
-      const dropsText = rows.some((cells, r) => r > 0 && cells.some((cell, c) => (r >= pasted.length || c >= pastedWidth) && cell.trim() !== ""));
+      const dropsText = rows.some(
+        (cells, r) => r > 0 && cells.some((cell, c) => (r >= pasted.length || c >= pastedWidth) && cell.trim() !== ""),
+      );
       if (!dropsText) {
         width = pastedWidth;
         height = pasted.length;

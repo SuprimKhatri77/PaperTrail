@@ -17,7 +17,10 @@ const profilePanel = {
   title: "Profile",
   description: "Your name appears in the admin panel. The email is your sign-in and can't be changed here.",
 };
-const passwordPanel = { title: "Password", description: "At least 10 characters. Changing it signs out your other devices." };
+const passwordPanel = {
+  title: "Password",
+  description: "At least 10 characters. Changing it signs out your other devices.",
+};
 const devicesSection = { title: "Signed-in devices", description: "End any session you don't recognise." };
 
 export default function AccountPage() {
@@ -29,7 +32,11 @@ export default function AccountPage() {
             <Panel {...profilePanel}>
               <div aria-hidden className="grid gap-6 sm:grid-cols-2">
                 <Field field={{ label: "Name" }} filled className="grid content-start gap-1.5" />
-                <Field field={{ label: "Email", hint: "Admin access follows the email allowlist." }} filled className="grid content-start gap-1.5" />
+                <Field
+                  field={{ label: "Email", hint: "Admin access follows the email allowlist." }}
+                  filled
+                  className="grid content-start gap-1.5"
+                />
                 <div className="sm:col-span-2">
                   <ButtonSkeleton variant="secondary">Save name</ButtonSkeleton>
                 </div>
@@ -38,7 +45,11 @@ export default function AccountPage() {
             <Panel {...passwordPanel}>
               <div aria-hidden className="grid gap-6 sm:grid-cols-2">
                 <Field field={{ label: "Current password" }} filled={false} className="sm:col-span-2" />
-                <Field field={{ label: "New password", hint: "At least 10 characters." }} filled={false} className="grid content-start gap-1.5" />
+                <Field
+                  field={{ label: "New password", hint: "At least 10 characters." }}
+                  filled={false}
+                  className="grid content-start gap-1.5"
+                />
                 <Field field={{ label: "Repeat new password" }} filled={false} className="grid content-start gap-1.5" />
                 <div className="sm:col-span-2">
                   <ButtonSkeleton variant="secondary">Change password</ButtonSkeleton>

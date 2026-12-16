@@ -86,13 +86,22 @@ const resourceFields = {
 export const resourceInput = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("question_paper"),
-    year: z.coerce.number().int().min(1950).max(currentYear + 1),
+    year: z.coerce
+      .number()
+      .int()
+      .min(1950)
+      .max(currentYear + 1),
     examLabel: optionalText(80),
     ...resourceFields,
   }),
   z.object({
     kind: z.literal("note"),
-    year: z.coerce.number().int().min(1950).max(currentYear + 1).nullish(),
+    year: z.coerce
+      .number()
+      .int()
+      .min(1950)
+      .max(currentYear + 1)
+      .nullish(),
     unitNumber: z.coerce.number().int().min(1).max(99).nullish(),
     unitTitle: optionalText(160),
     ...resourceFields,
@@ -100,7 +109,12 @@ export const resourceInput = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("syllabus"),
     /** The year it took effect, when known. */
-    year: z.coerce.number().int().min(1950).max(currentYear + 1).nullish(),
+    year: z.coerce
+      .number()
+      .int()
+      .min(1950)
+      .max(currentYear + 1)
+      .nullish(),
     ...resourceFields,
   }),
 ]);

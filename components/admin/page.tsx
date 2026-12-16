@@ -39,7 +39,8 @@ export function AdminPage({
 }
 
 /** The top bar's classes (shared with its loading state in skeletons.tsx). */
-export const barClasses = "sticky top-0 z-30 flex h-12 shrink-0 items-center gap-2 border-b border-line bg-paper/90 px-3 backdrop-blur-md lg:px-4";
+export const barClasses =
+  "sticky top-0 z-30 flex h-12 shrink-0 items-center gap-2 border-b border-line bg-paper/90 px-3 backdrop-blur-md lg:px-4";
 
 function AdminTopBar({ crumbs, actions }: { crumbs: Crumb[]; actions?: ReactNode }) {
   const items: Crumb[] = [{ label: "Admin", href: crumbs.length ? "/admin" : undefined }, ...crumbs];
@@ -85,7 +86,9 @@ export function AdminSection({
           <h2 id={headingId} className="flex items-baseline gap-2 text-sm font-medium text-ink">
             {title}
             {count !== undefined ? (
-              <span className="tabular font-mono text-[11px] font-normal text-ink-muted">{count.toLocaleString("en")}</span>
+              <span className="tabular font-mono text-[11px] font-normal text-ink-muted">
+                {count.toLocaleString("en")}
+              </span>
             ) : null}
           </h2>
           {description ? <p className="mt-0.5 text-xs text-ink-muted">{description}</p> : null}
@@ -110,7 +113,15 @@ export function PanelGrid({ children }: { children: ReactNode }) {
 }
 
 /** A small self-contained form or block in a PanelGrid: a heading and a line of help above it. */
-export function Panel({ title, description, children }: { title: string; description?: ReactNode; children: ReactNode }) {
+export function Panel({
+  title,
+  description,
+  children,
+}: {
+  title: string;
+  description?: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <section className="min-w-0 border-b border-line px-4 pt-5 pb-7 last:border-b-0 lg:border-b-0">
       <h2 className="text-sm font-medium text-ink">{title}</h2>
@@ -121,7 +132,15 @@ export function Panel({ title, description, children }: { title: string; descrip
 }
 
 /** Deleting, always last on a detail page: one row, what it does on the left and the button on the right. */
-export function DangerZone({ title, description, children }: { title: string; description: ReactNode; children: ReactNode }) {
+export function DangerZone({
+  title,
+  description,
+  children,
+}: {
+  title: string;
+  description: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <section className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 border-b border-line px-4 py-5">
       <div className="min-w-0 max-w-2xl">

@@ -6,13 +6,7 @@ import { Suspense } from "react";
 
 import { resourceFields } from "@/components/admin/form-skeletons";
 import { AdminPage, AdminSection, DangerZone, detailsSection, PageTitle, StatStrip } from "@/components/admin/page";
-import {
-  ButtonSkeleton,
-  FormSkeleton,
-  LinkSkeleton,
-  PageSkeleton,
-  RowsSkeleton,
-} from "@/components/admin/skeletons";
+import { ButtonSkeleton, FormSkeleton, LinkSkeleton, PageSkeleton, RowsSkeleton } from "@/components/admin/skeletons";
 import { shortDate } from "@/components/admin/list";
 import { StatusBadge } from "@/components/admin/resources/status-badge";
 import { ArrowLink } from "@/components/ui/arrow-link";
@@ -110,7 +104,10 @@ async function ResourceDetail({ params }: { params: Promise<{ id: string }> }) {
           { label: "Views", value: resource.viewCount.toLocaleString("en") },
           { label: "Downloads", value: resource.downloadCount.toLocaleString("en") },
           { label: "Files", value: resource.files.length },
-          { label: resource.status === "published" ? "Published" : "Created", value: shortDate(resource.publishedAt ?? resource.createdAt) },
+          {
+            label: resource.status === "published" ? "Published" : "Created",
+            value: shortDate(resource.publishedAt ?? resource.createdAt),
+          },
         ]}
       />
 
@@ -134,8 +131,14 @@ async function ResourceDetail({ params }: { params: Promise<{ id: string }> }) {
                 rel="noreferrer"
                 className="group inline-flex shrink-0 items-center gap-1 text-[13px] text-ink-soft hover:text-ink"
               >
-                <span className="underline decoration-ink/25 underline-offset-4 group-hover:decoration-transparent">Open</span>
-                <ArrowSquareOut size={12} aria-hidden className="transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                <span className="underline decoration-ink/25 underline-offset-4 group-hover:decoration-transparent">
+                  Open
+                </span>
+                <ArrowSquareOut
+                  size={12}
+                  aria-hidden
+                  className="transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                />
               </a>
             </li>
           ))}
@@ -160,7 +163,10 @@ async function ResourceDetail({ params }: { params: Promise<{ id: string }> }) {
         />
       </AdminSection>
 
-      <DangerZone title="Delete" description="Removes this paper or note and its files from storage. This cannot be undone.">
+      <DangerZone
+        title="Delete"
+        description="Removes this paper or note and its files from storage. This cannot be undone."
+      >
         <DeleteResource id={resource.id} subjectId={resource.subjectId} />
       </DangerZone>
     </AdminPage>

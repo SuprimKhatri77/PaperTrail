@@ -59,8 +59,7 @@
   --lp-line-strong: #c2c2b9;
 
   --shadow-sm: 0 1px 2px rgb(9 9 11 / 0.04);
-  --shadow-float: 0 10px 30px -8px rgb(9 9 11 / 0.16),
-    0 2px 6px rgb(9 9 11 / 0.06);
+  --shadow-float: 0 10px 30px -8px rgb(9 9 11 / 0.16), 0 2px 6px rgb(9 9 11 / 0.06);
 }
 
 :root[data-theme="dark"] {
@@ -106,8 +105,7 @@
   --lp-line-strong: #3a3a36;
 
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
-  --shadow-float: 0 16px 40px -8px rgb(0 0 0 / 0.7),
-    0 2px 6px rgb(0 0 0 / 0.4);
+  --shadow-float: 0 16px 40px -8px rgb(0 0 0 / 0.7), 0 2px 6px rgb(0 0 0 / 0.4);
 }
 
 /* The public pages take the landing's palette: warm grey paper and the
@@ -284,12 +282,7 @@
 }
 
 @utility skeleton {
-  background: linear-gradient(
-    90deg,
-    var(--sunken) 0%,
-    var(--surface) 50%,
-    var(--sunken) 100%
-  );
+  background: linear-gradient(90deg, var(--sunken) 0%, var(--surface) 50%, var(--sunken) 100%);
   background-size: 200% 100%;
   animation: var(--animate-shimmer);
   border-radius: var(--radius-sm);
@@ -617,25 +610,62 @@ input[list]::-webkit-calendar-picker-indicator {
 }
 
 /* The writer's rich text boxes (components/project-docs/rich-text.tsx): lists as they will print. */
-.pd-rich p { margin: 0 0 0.45em; }
-.pd-rich > :last-child, .pd-rich li > :last-child { margin-bottom: 0; }
-.pd-rich ul, .pd-rich ol { margin: 0 0 0.45em; padding-left: 1.5rem; }
+.pd-rich p {
+  margin: 0 0 0.45em;
+}
+.pd-rich > :last-child,
+.pd-rich li > :last-child {
+  margin-bottom: 0;
+}
+.pd-rich ul,
+.pd-rich ol {
+  margin: 0 0 0.45em;
+  padding-left: 1.5rem;
+}
 /* Every list in a box shows the document's list style (data-list-style, lib/project-docs/list-style.ts), level by
    level, whatever it was typed as: the same markers the pages print. */
-[data-list-style] .pd-rich :is(ul, ol) { list-style-type: disc; }
-[data-list-style] .pd-rich :is(ul, ol) :is(ul, ol) { list-style-type: circle; }
-[data-list-style] .pd-rich :is(ul, ol) :is(ul, ol) :is(ul, ol) { list-style-type: square; }
-[data-list-style="decimal"] .pd-rich :is(ul, ol) { list-style-type: decimal; }
-[data-list-style="decimal"] .pd-rich :is(ul, ol) :is(ul, ol) { list-style-type: lower-roman; }
-[data-list-style="roman"] .pd-rich :is(ul, ol) { list-style-type: lower-roman; }
-[data-list-style="roman"] .pd-rich :is(ul, ol) :is(ul, ol) { list-style-type: lower-alpha; }
-[data-list-style="alpha"] .pd-rich :is(ul, ol) { list-style-type: lower-alpha; }
-[data-list-style="alpha"] .pd-rich :is(ul, ol) :is(ul, ol) { list-style-type: lower-roman; }
-[data-list-style]:not([data-list-style="disc"]) .pd-rich :is(ul, ol) :is(ul, ol) :is(ul, ol) { list-style-type: disc; }
-.pd-rich li { margin: 0.15em 0; }
-.pd-rich li > p { margin: 0; }
-.pd-rich li::marker { color: var(--color-ink-muted); }
-.pd-rich strong { font-weight: 600; }
+[data-list-style] .pd-rich :is(ul, ol) {
+  list-style-type: disc;
+}
+[data-list-style] .pd-rich :is(ul, ol) :is(ul, ol) {
+  list-style-type: circle;
+}
+[data-list-style] .pd-rich :is(ul, ol) :is(ul, ol) :is(ul, ol) {
+  list-style-type: square;
+}
+[data-list-style="decimal"] .pd-rich :is(ul, ol) {
+  list-style-type: decimal;
+}
+[data-list-style="decimal"] .pd-rich :is(ul, ol) :is(ul, ol) {
+  list-style-type: lower-roman;
+}
+[data-list-style="roman"] .pd-rich :is(ul, ol) {
+  list-style-type: lower-roman;
+}
+[data-list-style="roman"] .pd-rich :is(ul, ol) :is(ul, ol) {
+  list-style-type: lower-alpha;
+}
+[data-list-style="alpha"] .pd-rich :is(ul, ol) {
+  list-style-type: lower-alpha;
+}
+[data-list-style="alpha"] .pd-rich :is(ul, ol) :is(ul, ol) {
+  list-style-type: lower-roman;
+}
+[data-list-style]:not([data-list-style="disc"]) .pd-rich :is(ul, ol) :is(ul, ol) :is(ul, ol) {
+  list-style-type: disc;
+}
+.pd-rich li {
+  margin: 0.15em 0;
+}
+.pd-rich li > p {
+  margin: 0;
+}
+.pd-rich li::marker {
+  color: var(--color-ink-muted);
+}
+.pd-rich strong {
+  font-weight: 600;
+}
 .pd-rich[data-empty="true"]::before {
   content: attr(data-placeholder);
   position: absolute;

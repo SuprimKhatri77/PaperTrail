@@ -42,7 +42,10 @@ export type TreeClass = { id: string; slug: string; name: string; subjectCount: 
 
 /** A branch's subjects in React Query: ["tree-subjects", "program=<id>&term=3"] or [..., "class=<id>"]. */
 function treeSubjectsKey(place: TreePlace) {
-  return ["tree-subjects", "classId" in place ? `class=${place.classId}` : `program=${place.programId}&term=${place.term}`];
+  return [
+    "tree-subjects",
+    "classId" in place ? `class=${place.classId}` : `program=${place.programId}&term=${place.term}`,
+  ];
 }
 
 async function fetchSubjects(place: TreePlace): Promise<TreeSubject[]> {
@@ -98,11 +101,19 @@ function BranchSubjects({
   hrefOf: (subject: string) => string;
   within: (href: string) => boolean;
 }) {
-  const subjects = useQuery({ queryKey: treeSubjectsKey(place), queryFn: () => fetchSubjects(place), staleTime: 5 * 60_000 });
+  const subjects = useQuery({
+    queryKey: treeSubjectsKey(place),
+    queryFn: () => fetchSubjects(place),
+    staleTime: 5 * 60_000,
+  });
   if (subjects.isError) {
     return (
       <li className="flex h-8 items-center px-2 text-[12px] text-ink-muted">
-        <button type="button" onClick={() => subjects.refetch()} className="underline underline-offset-2 hover:text-ink">
+        <button
+          type="button"
+          onClick={() => subjects.refetch()}
+          className="underline underline-offset-2 hover:text-ink"
+        >
           Couldn&apos;t load. Retry
         </button>
       </li>
@@ -121,8 +132,7 @@ function BranchSubjects({
   });
 }
 
-const itemClasses =
-  "flex h-8 min-w-0 flex-1 items-center gap-2 px-2 text-[13px] transition-colors duration-100";
+const itemClasses = "flex h-8 min-w-0 flex-1 items-center gap-2 px-2 text-[13px] transition-colors duration-100";
 // Hover is the sidebar's gliding highlight (HoverGlide), so links only darken.
 const idle = "text-ink-soft hover:text-ink";
 // The current page's fill and ink bar is one ActiveMarker in the sidebar that slides between links.
@@ -138,7 +148,12 @@ export function SidebarLinksView({ pathname }: { pathname: string | null }) {
     { href: "/overview", label: "Overview", Icon: House, active: pathname === "/overview" },
     { href: "/papers", label: "Papers and notes", Icon: Files, active: pathname === "/papers" },
     { href: "/search", label: "Search", Icon: MagnifyingGlass, active: pathname === "/search" },
-    { href: "/tools/project-docs", label: "Proposal & report", Icon: PencilLine, active: pathname === "/tools/project-docs" },
+    {
+      href: "/tools/project-docs",
+      label: "Proposal & report",
+      Icon: PencilLine,
+      active: pathname === "/tools/project-docs",
+    },
   ];
   return (
     <ul className="grid gap-px">
@@ -368,13 +383,27 @@ function Node({
           <span className="truncate">{label}</span>
         </Link>
       </div>
-      {open ? <ul className="lp-tree ml-3 grid grid-cols-1 animate-[rise_200ms_var(--ease-out)] gap-px [--tree-mid:1rem]">{children}</ul> : null}
+      {open ? (
+        <ul className="lp-tree ml-3 grid grid-cols-1 animate-[rise_200ms_var(--ease-out)] gap-px [--tree-mid:1rem]">
+          {children}
+        </ul>
+      ) : null}
     </li>
   );
 }
 
 /** `inset` lines a top-level leaf up with the labels of expandable rows. */
-function Leaf({ href, label, active, inset = false }: { href: string; label: string; active: boolean; inset?: boolean }) {
+function Leaf({
+  href,
+  label,
+  active,
+  inset = false,
+}: {
+  href: string;
+  label: string;
+  active: boolean;
+  inset?: boolean;
+}) {
   return (
     <li className="flex">
       {inset ? <span aria-hidden className="w-6 shrink-0" /> : null}

@@ -189,12 +189,16 @@ export function SearchSelect({
                     "relative flex h-8 cursor-default items-center gap-2 pr-8 pl-2.5 text-[13px] text-ink-soft select-none",
                     "data-[active]:bg-sunken data-[active]:text-ink",
                     selected && "font-medium text-ink",
-                    index === 0 && items.length > 1 && "mb-1 after:absolute after:inset-x-1 after:-bottom-[3px] after:h-px after:bg-line",
+                    index === 0 &&
+                      items.length > 1 &&
+                      "mb-1 after:absolute after:inset-x-1 after:-bottom-[3px] after:h-px after:bg-line",
                   )}
                 >
                   <span className="min-w-0 truncate">{item.label}</span>
                   {item.detail ? (
-                    <span className="ml-auto shrink-0 truncate font-mono text-[10.5px] text-ink-muted">{item.detail}</span>
+                    <span className="ml-auto shrink-0 truncate font-mono text-[10.5px] text-ink-muted">
+                      {item.detail}
+                    </span>
                   ) : null}
                   {selected ? <Check size={12} weight="bold" aria-hidden className="absolute right-2.5" /> : null}
                 </li>
@@ -225,7 +229,9 @@ export function SearchSelect({
                 </button>
               </div>
             ) : items.length === 1 ? (
-              <p className="px-2.5 pb-2 text-xs text-ink-muted">{query ? `Nothing matches “${query}”.` : "Nothing to pick yet."}</p>
+              <p className="px-2.5 pb-2 text-xs text-ink-muted">
+                {query ? `Nothing matches “${query}”.` : "Nothing to pick yet."}
+              </p>
             ) : null}
           </div>
         </Popover.Content>

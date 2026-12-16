@@ -23,7 +23,9 @@ export default function NotFound() {
         <Corners />
         <p className="font-mono text-[11px] text-ink-muted">404</p>
         <h1 className="mt-2 text-[1.75rem] font-medium tracking-[-0.025em]">Page not found</h1>
-        <p className="mt-1.5 text-sm text-ink-muted">The link may be old or mistyped. Start from the front page or search.</p>
+        <p className="mt-1.5 text-sm text-ink-muted">
+          The link may be old or mistyped. Start from the front page or search.
+        </p>
         <div className="mt-6 flex justify-center gap-6">
           <ArrowLink href="/" direction="left">
             Front page

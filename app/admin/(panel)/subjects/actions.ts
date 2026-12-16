@@ -47,10 +47,7 @@ const updateSubjectInput = z.discriminatedUnion("parent", [
 // The parent can't change: the stored program or class wins over the input.
 export const updateSubject = adminAction(updateSubjectInput, async (input) => {
   const { id, name, slug, code, description } = input;
-  const [existing] = await db
-    .select({ programId: subjects.programId })
-    .from(subjects)
-    .where(eq(subjects.id, id));
+  const [existing] = await db.select({ programId: subjects.programId }).from(subjects).where(eq(subjects.id, id));
   if (!existing) throw new ActionError("This subject no longer exists.");
 
   let term: number | null = null;

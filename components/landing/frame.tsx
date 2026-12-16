@@ -22,7 +22,15 @@ export function Corners() {
 }
 
 /** A hairline box with crop marks. */
-export function Frame({ className, children, as: Tag = "div" }: { className?: string; children: ReactNode; as?: "div" | "section" | "footer" }) {
+export function Frame({
+  className,
+  children,
+  as: Tag = "div",
+}: {
+  className?: string;
+  children: ReactNode;
+  as?: "div" | "section" | "footer";
+}) {
   return (
     <Tag className={cn("relative border border-lp-line bg-lp-panel", className)}>
       <Corners />
@@ -56,7 +64,12 @@ export function SectionHead({
 }) {
   return (
     <div className={cn("lp-reveal max-w-2xl", className)}>
-      <h2 id={`${id}-title`} className="text-[2rem] leading-[1.15] font-medium tracking-[-0.02em] text-ink sm:text-[2.5rem]">{title}</h2>
+      <h2
+        id={`${id}-title`}
+        className="text-[2rem] leading-[1.15] font-medium tracking-[-0.02em] text-ink sm:text-[2.5rem]"
+      >
+        {title}
+      </h2>
       {lede ? <p className="mt-4 text-base leading-relaxed text-ink-soft sm:text-[1.0625rem]">{lede}</p> : null}
     </div>
   );

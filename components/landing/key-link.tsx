@@ -15,7 +15,8 @@ import { cn } from "@/lib/utils";
 
 const look = {
   dark: "bg-ink text-paper hover:bg-ink/88 [&_kbd]:border-paper/25 [&_kbd]:text-paper/75",
-  light: "border border-lp-line bg-lp-panel text-ink hover:border-ink/30 hover:bg-paper [&_kbd]:border-lp-line [&_kbd]:text-ink-muted",
+  light:
+    "border border-lp-line bg-lp-panel text-ink hover:border-ink/30 hover:bg-paper [&_kbd]:border-lp-line [&_kbd]:text-ink-muted",
 };
 
 const base =
@@ -23,7 +24,10 @@ const base =
   "transition-[background-color,border-color,transform] duration-150 ease-out active:scale-[0.97]";
 
 function typing(target: EventTarget | null) {
-  return target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
+  return (
+    target instanceof HTMLElement &&
+    (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
+  );
 }
 
 function useKey(key: string, action: () => void) {
@@ -73,7 +77,15 @@ export function KeyLink({
 }
 
 /** Opens the ⌘K palette ("/" already opens it everywhere). Falls back to /search without JavaScript. */
-export function SearchKeyButton({ tone = "light", className, children }: { tone?: keyof typeof look; className?: string; children: ReactNode }) {
+export function SearchKeyButton({
+  tone = "light",
+  className,
+  children,
+}: {
+  tone?: keyof typeof look;
+  className?: string;
+  children: ReactNode;
+}) {
   const openPalette = useOpenPalette();
   return (
     <a

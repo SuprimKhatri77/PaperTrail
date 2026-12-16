@@ -15,9 +15,7 @@ import { classesHref, subjectHref } from "@/lib/catalog/paths";
 import { getCatalogCounts, getSchoolClass, noCounts } from "@/lib/catalog/queries";
 import type { SearchParams } from "@/lib/list-params";
 
-export async function generateMetadata({
-  params,
-}: PageProps<"/class/[class]">): Promise<Metadata> {
+export async function generateMetadata({ params }: PageProps<"/class/[class]">): Promise<Metadata> {
   const { class: slug } = await params;
   const schoolClass = await getSchoolClass(slug);
   if (!schoolClass) notFound();
@@ -87,12 +85,8 @@ async function ClassDetail({
       <SubjectTable
         params={query}
         subjects={schoolClass.subjects}
-        hrefFor={(subject) =>
-          subjectHref({ kind: "class", schoolClass: schoolClass.slug, subject: subject.slug })
-        }
-        empty={
-          <EmptyState title="No subjects yet" description="No subjects have been added for this class yet." />
-        }
+        hrefFor={(subject) => subjectHref({ kind: "class", schoolClass: schoolClass.slug, subject: subject.slug })}
+        empty={<EmptyState title="No subjects yet" description="No subjects have been added for this class yet." />}
       />
     </SitePage>
   );

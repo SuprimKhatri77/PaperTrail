@@ -195,7 +195,8 @@ export function FeedTabs({
     const id = decodeURIComponent(window.location.hash.slice(1));
     if (!id) return;
     const index = tabs.findIndex(
-      (tab) => tab.id === id || document.getElementById(`feed-panel-${tab.id}`)?.querySelector(`[id="${CSS.escape(id)}"]`),
+      (tab) =>
+        tab.id === id || document.getElementById(`feed-panel-${tab.id}`)?.querySelector(`[id="${CSS.escape(id)}"]`),
     );
     if (index < 0) return;
     setSelected(index);
@@ -235,7 +236,13 @@ export function FeedTabs({
   return (
     <>
       <div className="flex flex-wrap items-end justify-between gap-x-4 border-b border-line px-4 pt-2 sm:px-6">
-        <div ref={listRef} role="tablist" aria-label="Papers and notes" onKeyDown={onKeyDown} className="relative -mb-px flex">
+        <div
+          ref={listRef}
+          role="tablist"
+          aria-label="Papers and notes"
+          onKeyDown={onKeyDown}
+          className="relative -mb-px flex"
+        >
           {tabs.map((tab, index) => (
             <button
               key={tab.id}

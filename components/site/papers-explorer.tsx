@@ -204,7 +204,9 @@ export function PapersTable({ rows, head, footer }: { rows: PapersRow[]; head: R
               <Td className="max-w-64">
                 <span className="block truncate">
                   {item.subjectName}
-                  {item.subjectCode ? <span className="ml-1.5 font-mono text-ink-muted">{item.subjectCode}</span> : null}
+                  {item.subjectCode ? (
+                    <span className="ml-1.5 font-mono text-ink-muted">{item.subjectCode}</span>
+                  ) : null}
                 </span>
               </Td>
               <Td className="hidden max-w-64 text-ink-muted lg:table-cell">

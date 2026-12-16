@@ -42,7 +42,11 @@ export default function ClassPage({ params }: PageProps<"/admin/classes/[id]">) 
           >
             <TableSkeleton
               rows={6}
-              columns={[{ label: "Subject", bar: "w-40" }, { label: "Code", bar: "w-16" }, { label: "Papers and notes", num: true }]}
+              columns={[
+                { label: "Subject", bar: "w-40" },
+                { label: "Code", bar: "w-16" },
+                { label: "Papers and notes", num: true },
+              ]}
             />
           </AdminSection>
           <AdminSection {...detailsSection}>
@@ -132,7 +136,10 @@ async function ClassDetail({ params }: { params: Promise<{ id: string }> }) {
         <ClassForm schoolClass={schoolClass} />
       </AdminSection>
 
-      <DangerZone title="Delete class" description="Only possible once its subjects are deleted, so no papers are lost by accident.">
+      <DangerZone
+        title="Delete class"
+        description="Only possible once its subjects are deleted, so no papers are lost by accident."
+      >
         <DeleteClass id={schoolClass.id} name={schoolClass.name} />
       </DangerZone>
     </AdminPage>

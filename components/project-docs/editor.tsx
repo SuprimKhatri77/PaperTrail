@@ -1,6 +1,14 @@
 "use client";
 
-import { ArrowCounterClockwise, CheckCircle, DownloadSimple, FilePdf, FileText, FolderOpen, Warning } from "@phosphor-icons/react";
+import {
+  ArrowCounterClockwise,
+  CheckCircle,
+  DownloadSimple,
+  FilePdf,
+  FileText,
+  FolderOpen,
+  Warning,
+} from "@phosphor-icons/react";
 import type { Route } from "next";
 import Link from "next/link";
 import { AlertDialog } from "radix-ui";
@@ -24,7 +32,13 @@ import { findBlock, patchBlock, sectionIdOfBlock } from "@/lib/project-docs/edit
 import { listStylesOf } from "@/lib/project-docs/list-style";
 import { type Details, type DocKind, type ListStyle, newId, type ProjectDoc } from "@/lib/project-docs/model";
 import { type NumberedSection, numberSections } from "@/lib/project-docs/numbering";
-import { isUniversityLogo, logoSourceOf, type UniversityLogo, universityLogoId, universityLogos } from "@/lib/project-docs/logos";
+import {
+  isUniversityLogo,
+  logoSourceOf,
+  type UniversityLogo,
+  universityLogoId,
+  universityLogos,
+} from "@/lib/project-docs/logos";
 import { carryDetails, defaultDetails, newDoc, type OutlineKey, outlineChoices } from "@/lib/project-docs/outlines";
 import { type UniversityKey, universities, universityKeys } from "@/lib/project-docs/universities";
 import { plainText } from "@/lib/project-docs/markup";
@@ -77,7 +91,10 @@ function download(blob: Blob, name: string) {
 type LoadedImage = StoredImage & { url: string };
 
 /** The images for the Word file: the document's own, plus the built-in university logo its cover uses (fetched now). */
-async function withUniversityLogo(doc: ProjectDoc, images: ReadonlyMap<string, StoredImage>): Promise<ReadonlyMap<string, StoredImage>> {
+async function withUniversityLogo(
+  doc: ProjectDoc,
+  images: ReadonlyMap<string, StoredImage>,
+): Promise<ReadonlyMap<string, StoredImage>> {
   const source = logoSourceOf(doc.details);
   if (!isUniversityLogo(source)) return images;
   const logo = universityLogos[source];
@@ -130,7 +147,8 @@ export function ProjectDocsEditor({ fontClassName }: { fontClassName?: string })
     const opened = new BroadcastChannel("papertrail-project-docs");
     opened.onmessage = (event: MessageEvent<{ tab?: string; kind?: DocKind }>) => {
       // Only a save of the same kind makes this tab out of date (one without a kind is from before reports: the proposal).
-      if (event.data?.tab && event.data.tab !== tab && (event.data.kind ?? "proposal") === openKind.current) setStale(true);
+      if (event.data?.tab && event.data.tab !== tab && (event.data.kind ?? "proposal") === openKind.current)
+        setStale(true);
     };
     channel.current = { tab, channel: opened };
     return () => {
@@ -215,9 +233,15 @@ export function ProjectDocsEditor({ fontClassName }: { fontClassName?: string })
   const previewImages = useMemo(
     () =>
       new Map<string, PreviewImage>([
-        ...[...images].map(([id, image]): [string, PreviewImage] => [id, { url: image.url, width: image.width, height: image.height }]),
+        ...[...images].map(([id, image]): [string, PreviewImage] => [
+          id,
+          { url: image.url, width: image.width, height: image.height },
+        ]),
         // The built-in university logos, served with the site.
-        ...Object.entries(universityLogos).map(([key, logo]): [string, PreviewImage] => [universityLogoId(key as UniversityLogo), logo]),
+        ...Object.entries(universityLogos).map(([key, logo]): [string, PreviewImage] => [
+          universityLogoId(key as UniversityLogo),
+          logo,
+        ]),
       ]),
     [images],
   );
@@ -226,7 +250,10 @@ export function ProjectDocsEditor({ fontClassName }: { fontClassName?: string })
   const gaps = useMemo(() => (doc ? findGaps(doc) : []), [doc]);
   const docLists = useMemo(() => (doc ? listStylesOf(doc) : null), [doc]);
   const abbreviationCount = useMemo(() => (doc ? parseAbbreviations(doc.abbreviations).length : 0), [doc]);
-  const navGroups = useMemo(() => (doc && numbering ? navigatorGroups(doc, numbering.sections, gaps) : []), [doc, numbering, gaps]);
+  const navGroups = useMemo(
+    () => (doc && numbering ? navigatorGroups(doc, numbering.sections, gaps) : []),
+    [doc, numbering, gaps],
+  );
   const editPane = useRef<HTMLDivElement>(null);
   // Counts drafts opened in this tab (started, switched to, opened from a file). The abstract and acknowledgement boxes
   // start afresh with each one, so their undo history can't bring back another draft's text.
@@ -264,7 +291,12 @@ export function ProjectDocsEditor({ fontClassName }: { fontClassName?: string })
   const lists =
     doc && docLists
       ? {
-          document: { style: docLists.document, picked: doc.details.listStyle ?? null, scope: "document" as const, onPick: pickListStyle("listStyle") },
+          document: {
+            style: docLists.document,
+            picked: doc.details.listStyle ?? null,
+            scope: "document" as const,
+            onPick: pickListStyle("listStyle"),
+          },
           objectives: {
             style: docLists.objectives,
             picked: doc.details.objectivesListStyle ?? null,
@@ -298,12 +330,17 @@ export function ProjectDocsEditor({ fontClassName }: { fontClassName?: string })
   }
 
   const pickFigureImage = (sectionId: string, blockId: string, file: File) =>
-    placeImage(file, (current, imageId) => ({ ...current, sections: patchBlock(current.sections, sectionId, blockId, { imageId }) }));
+    placeImage(file, (current, imageId) => ({
+      ...current,
+      sections: patchBlock(current.sections, sectionId, blockId, { imageId }),
+    }));
   /** A figure dragged to a new size in the preview. */
   const resizeFigure = (blockId: string, width: number) =>
     update((current) => {
       const sectionId = sectionIdOfBlock(current.sections, blockId);
-      return sectionId ? { ...current, sections: patchBlock(current.sections, sectionId, blockId, { width }) } : current;
+      return sectionId
+        ? { ...current, sections: patchBlock(current.sections, sectionId, blockId, { width }) }
+        : current;
     });
   /**
    * Takes a figure's image out; the figure and its caption stay, ready for another. The image stays stored until
@@ -317,7 +354,9 @@ export function ProjectDocsEditor({ fontClassName }: { fontClassName?: string })
     const setImage = (value: string | null) =>
       update((current) => {
         const sectionId = sectionIdOfBlock(current.sections, blockId);
-        return sectionId ? { ...current, sections: patchBlock(current.sections, sectionId, blockId, { imageId: value }) } : current;
+        return sectionId
+          ? { ...current, sections: patchBlock(current.sections, sectionId, blockId, { imageId: value }) }
+          : current;
       });
     setImage(null);
     toast("Image removed", {
@@ -536,7 +575,9 @@ export function ProjectDocsEditor({ fontClassName }: { fontClassName?: string })
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => download(new Blob([encodeDraft(doc, images)], { type: "application/json" }), draftFileName(doc, "json"))}
+            onClick={() =>
+              download(new Blob([encodeDraft(doc, images)], { type: "application/json" }), draftFileName(doc, "json"))
+            }
             title="Download a draft file to continue on another device"
             aria-label="Draft file"
             className={iconBelowLg}
@@ -564,15 +605,26 @@ export function ProjectDocsEditor({ fontClassName }: { fontClassName?: string })
       </TopBar>
 
       {stale ? (
-        <p role="alert" className="flex shrink-0 items-center gap-2 border-b border-line bg-danger-soft px-4 py-2 text-xs text-danger">
+        <p
+          role="alert"
+          className="flex shrink-0 items-center gap-2 border-b border-line bg-danger-soft px-4 py-2 text-xs text-danger"
+        >
           Changed in another tab; this tab no longer saves.
-          <button type="button" onClick={() => window.location.reload()} className="font-medium underline underline-offset-4">
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="font-medium underline underline-offset-4"
+          >
             Reload
           </button>
         </p>
       ) : null}
 
-      <div className="flex h-10 shrink-0 items-stretch border-b border-line px-1 xl:hidden" role="tablist" aria-label="View">
+      <div
+        className="flex h-10 shrink-0 items-stretch border-b border-line px-1 xl:hidden"
+        role="tablist"
+        aria-label="View"
+      >
         {(["edit", "preview"] as const).map((item) => (
           <button
             key={item}
@@ -700,7 +752,15 @@ export function ProjectDocsEditor({ fontClassName }: { fontClassName?: string })
           />
         </div>
         <div className={cn("min-h-0 min-w-0 overflow-y-auto overscroll-contain", view === "edit" && "hidden xl:block")}>
-          <PagedPreview ref={preview} html={html} css={documentCss(doc.kind)} fontClassName={fontClassName} onRendered={numberContents} onResizeFigure={resizeFigure} onRemoveFigureImage={removeFigureImage} />
+          <PagedPreview
+            ref={preview}
+            html={html}
+            css={documentCss(doc.kind)}
+            fontClassName={fontClassName}
+            onRendered={numberContents}
+            onResizeFigure={resizeFigure}
+            onRemoveFigureImage={removeFigureImage}
+          />
         </div>
       </div>
     </div>
@@ -716,9 +776,14 @@ function SaveStatus({ state }: { state: SaveState }) {
           <Spinner className="size-3" /> <span className="hidden md:inline">Saving…</span>
         </>
       ) : state === "error" ? (
-        <span className="truncate text-danger" title="Couldn't save in this browser. Download a draft file to keep your work.">
+        <span
+          className="truncate text-danger"
+          title="Couldn't save in this browser. Download a draft file to keep your work."
+        >
           <span className="md:hidden">Not saved</span>
-          <span className="hidden md:inline">Couldn&apos;t save in this browser. Download a draft file to keep your work.</span>
+          <span className="hidden md:inline">
+            Couldn&apos;t save in this browser. Download a draft file to keep your work.
+          </span>
         </span>
       ) : state === "saved" ? (
         <>
@@ -745,7 +810,9 @@ function TopBar({ children }: { children?: React.ReactNode }) {
         <LogoMark className="h-5" />
       </Link>
       <span aria-hidden className="hidden h-5 w-px shrink-0 bg-line sm:block" />
-      <h1 className="sr-only text-sm font-medium whitespace-nowrap text-ink xl:not-sr-only">Proposal &amp; report writer</h1>
+      <h1 className="sr-only text-sm font-medium whitespace-nowrap text-ink xl:not-sr-only">
+        Proposal &amp; report writer
+      </h1>
       {children}
     </header>
   );
@@ -755,7 +822,13 @@ function TopBar({ children }: { children?: React.ReactNode }) {
 function navigatorGroups(doc: ProjectDoc, sections: NumberedSection[], gaps: Gap[]): NavGroup[] {
   const targets = new Set(gaps.map((gap) => gap.target));
   const report = doc.kind === "report";
-  const front = (id: string, label: string, preview: string): NavItem => ({ id, label, depth: 1, gap: targets.has(id), preview });
+  const front = (id: string, label: string, preview: string): NavItem => ({
+    id,
+    label,
+    depth: 1,
+    gap: targets.has(id),
+    preview,
+  });
   const hasGap = (section: NumberedSection): boolean => targets.has(section.id) || section.children.some(hasGap);
   const part = (section: NumberedSection, depth: 1 | 2): NavItem => ({
     id: section.id,
@@ -787,7 +860,8 @@ function Gaps({ gaps }: { gaps: ReturnType<typeof findGaps> }) {
   if (gaps.length === 0) {
     return (
       <p className="flex items-center gap-2 border-b border-line bg-success-soft/40 px-4 py-2.5 text-[13px] text-ink-soft">
-        <CheckCircle size={15} aria-hidden className="text-success" /> Everything is filled in. Check the pages, then save as PDF.
+        <CheckCircle size={15} aria-hidden className="text-success" /> Everything is filled in. Check the pages, then
+        save as PDF.
       </p>
     );
   }
@@ -811,7 +885,11 @@ function Gaps({ gaps }: { gaps: ReturnType<typeof findGaps> }) {
         ))}
       </ul>
       {gaps.length > 3 ? (
-        <button type="button" onClick={() => setOpen(!open)} className="mt-1 pl-6 text-xs text-ink-muted hover:text-ink">
+        <button
+          type="button"
+          onClick={() => setOpen(!open)}
+          className="mt-1 pl-6 text-xs text-ink-muted hover:text-ink"
+        >
           {open ? "Show fewer" : `Show all ${gaps.length}`}
         </button>
       ) : null}
@@ -825,7 +903,15 @@ const iconBelowLg = "max-lg:w-7 max-lg:px-0";
 const kindLabels: Record<DocKind, string> = { proposal: "Proposal", report: "Report" };
 
 /** Proposal and report each keep their own draft; this switches between them. */
-function KindSwitch({ kind, disabled, onChange }: { kind: DocKind; disabled: boolean; onChange: (kind: DocKind) => void }) {
+function KindSwitch({
+  kind,
+  disabled,
+  onChange,
+}: {
+  kind: DocKind;
+  disabled: boolean;
+  onChange: (kind: DocKind) => void;
+}) {
   return (
     <div className="flex self-stretch" role="tablist" aria-label="Document">
       {(["proposal", "report"] as const).map((item) => (
@@ -838,7 +924,8 @@ function KindSwitch({ kind, disabled, onChange }: { kind: DocKind; disabled: boo
           onClick={() => onChange(item)}
           className={cn(
             "relative px-2 text-sm text-ink-muted transition-colors hover:text-ink disabled:opacity-60 sm:px-3",
-            kind === item && "text-ink after:absolute after:inset-x-2 after:-bottom-px after:h-0.5 after:bg-ink sm:after:inset-x-3",
+            kind === item &&
+              "text-ink after:absolute after:inset-x-2 after:-bottom-px after:h-0.5 after:bg-ink sm:after:inset-x-3",
           )}
         >
           {kindLabels[item]}
@@ -849,7 +936,11 @@ function KindSwitch({ kind, disabled, onChange }: { kind: DocKind; disabled: boo
 }
 
 const kindChoices: Choice<DocKind>[] = [
-  { value: "proposal", label: "Project proposal", hint: "Before you build: the minor project proposal you hand in for approval." },
+  {
+    value: "proposal",
+    label: "Project proposal",
+    hint: "Before you build: the minor project proposal you hand in for approval.",
+  },
   {
     value: "report",
     label: "Final project report",
@@ -967,8 +1058,8 @@ function StartOver({ kind, onConfirm }: { kind: DocKind; onConfirm: (key: Outlin
           <Corners />
           <AlertDialog.Title className="text-lg font-medium tracking-[-0.01em]">Start a new {kind}?</AlertDialog.Title>
           <AlertDialog.Description className="mt-2 text-sm leading-relaxed text-ink-soft">
-            The sections and the title start again; the college and the students stay. Download a draft file first if you want
-            to keep this one.
+            The sections and the title start again; the college and the students stay. Download a draft file first if
+            you want to keep this one.
           </AlertDialog.Description>
           <ChoiceGroup<OutlineKey>
             name="restart-outline"
@@ -1014,11 +1105,13 @@ function ReplaceDraft({
         <AlertDialog.Overlay className="fixed inset-0 z-50 bg-ink/25 backdrop-blur-[2px] animate-fade" />
         <AlertDialog.Content className="fixed top-1/2 left-1/2 z-50 w-[min(92vw,460px)] -translate-x-1/2 -translate-y-1/2 border border-line-strong bg-surface p-6 shadow-float animate-fade">
           <Corners />
-          <AlertDialog.Title className="text-lg font-medium tracking-[-0.01em]">Replace your saved {kind}?</AlertDialog.Title>
+          <AlertDialog.Title className="text-lg font-medium tracking-[-0.01em]">
+            Replace your saved {kind}?
+          </AlertDialog.Title>
           <AlertDialog.Description className="mt-2 text-sm leading-relaxed text-ink-soft">
             This file is a {kind}, and this browser already has one{title ? ` ("${title}")` : ""}
-            {saved && !Number.isNaN(saved.getTime()) ? `, last changed ${saved.toLocaleString()}` : ""}. Opening the file
-            replaces it. Switch to the {kind} and download a draft file first if you want to keep it.
+            {saved && !Number.isNaN(saved.getTime()) ? `, last changed ${saved.toLocaleString()}` : ""}. Opening the
+            file replaces it. Switch to the {kind} and download a draft file first if you want to keep it.
           </AlertDialog.Description>
           <div className="mt-6 flex justify-end gap-2">
             <AlertDialog.Cancel asChild>

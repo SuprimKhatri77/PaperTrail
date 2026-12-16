@@ -34,7 +34,11 @@ export default function ProgramPage({ params }: PageProps<"/admin/programs/[id]"
             <TableSkeleton
               rows={8}
               groupEvery={1}
-              columns={[{ label: "Subject", bar: "w-48" }, { label: "Code", bar: "w-16" }, { label: "Papers and notes", num: true }]}
+              columns={[
+                { label: "Subject", bar: "w-48" },
+                { label: "Code", bar: "w-16" },
+                { label: "Papers and notes", num: true },
+              ]}
             />
           </AdminSection>
           <AdminSection {...detailsSection}>
@@ -141,15 +145,15 @@ async function ProgramDetail({ params }: { params: Promise<{ id: string }> }) {
                   </tr>
                 ) : (
                   termSubjects.map((subject) => (
-                      <Tr key={subject.id}>
-                        <Td>
-                          <Link href={`/admin/subjects/${subject.id}`} className={rowLinkClasses}>
-                            {subject.name}
-                          </Link>
-                        </Td>
-                        <Td className="font-mono text-[11px] text-ink-muted">{subject.code ?? "—"}</Td>
-                        <NumTd>{subject.resourceCount}</NumTd>
-                      </Tr>
+                    <Tr key={subject.id}>
+                      <Td>
+                        <Link href={`/admin/subjects/${subject.id}`} className={rowLinkClasses}>
+                          {subject.name}
+                        </Link>
+                      </Td>
+                      <Td className="font-mono text-[11px] text-ink-muted">{subject.code ?? "—"}</Td>
+                      <NumTd>{subject.resourceCount}</NumTd>
+                    </Tr>
                   ))
                 )}
               </tbody>
@@ -159,10 +163,16 @@ async function ProgramDetail({ params }: { params: Promise<{ id: string }> }) {
       </AdminSection>
 
       <AdminSection {...detailsSection}>
-        <ProgramForm university={{ id: university.id, slug: university.slug, name: university.name }} program={program} />
+        <ProgramForm
+          university={{ id: university.id, slug: university.slug, name: university.name }}
+          program={program}
+        />
       </AdminSection>
 
-      <DangerZone title="Delete program" description="Only possible once its subjects are deleted, so no papers are lost by accident.">
+      <DangerZone
+        title="Delete program"
+        description="Only possible once its subjects are deleted, so no papers are lost by accident."
+      >
         <DeleteProgram id={program.id} name={program.name} universityId={university.id} />
       </DangerZone>
     </AdminPage>

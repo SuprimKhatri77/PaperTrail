@@ -12,20 +12,12 @@ import { Badge } from "@/components/ui/badge";
 import { Bone } from "@/components/ui/skeletons";
 import { ArrowLink } from "@/components/ui/arrow-link";
 import { EmptyState } from "@/components/ui/table";
-import {
-  programHref,
-  subjectHref,
-  termHref,
-  universitiesHref,
-  universityHref,
-} from "@/lib/catalog/paths";
+import { programHref, subjectHref, termHref, universitiesHref, universityHref } from "@/lib/catalog/paths";
 import { getProgram } from "@/lib/catalog/queries";
 import { parseTermSlug, termLabel, termSlug } from "@/lib/catalog/terms";
 import type { SearchParams } from "@/lib/list-params";
 
-export async function generateMetadata({
-  params,
-}: PageProps<"/u/[university]/[program]/[term]">): Promise<Metadata> {
+export async function generateMetadata({ params }: PageProps<"/u/[university]/[program]/[term]">): Promise<Metadata> {
   const { university, program: programSlug, term: termParam } = await params;
   const program = await getProgram(university, programSlug);
   if (!program) notFound();

@@ -26,7 +26,9 @@ export function FileDropzone({
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
 
-  const check = files.length ? checkFileSet(files.map((file) => ({ mimeType: file.type, sizeBytes: file.size }))) : null;
+  const check = files.length
+    ? checkFileSet(files.map((file) => ({ mimeType: file.type, sizeBytes: file.size })))
+    : null;
 
   const previews = useMemo(
     () => files.map((file) => (file.type.startsWith("image/") ? URL.createObjectURL(file) : null)),
@@ -38,7 +40,9 @@ export function FileDropzone({
     if (!list?.length) return;
     const incoming = Array.from(list);
     // A PDF replaces the selection; images append as further pages.
-    const next = incoming.some((file) => file.type === "application/pdf") ? incoming.slice(0, 1) : [...files.filter((file) => file.type !== "application/pdf"), ...incoming];
+    const next = incoming.some((file) => file.type === "application/pdf")
+      ? incoming.slice(0, 1)
+      : [...files.filter((file) => file.type !== "application/pdf"), ...incoming];
     onChange(next);
   }
 
@@ -80,7 +84,9 @@ export function FileDropzone({
             choose files
           </button>
         </p>
-        <p className="mt-1 text-[13px] text-ink-muted">One PDF up to 32 MB, or up to 30 JPG, PNG or WebP images (8 MB each)</p>
+        <p className="mt-1 text-[13px] text-ink-muted">
+          One PDF up to 32 MB, or up to 30 JPG, PNG or WebP images (8 MB each)
+        </p>
         <input
           ref={inputRef}
           type="file"
@@ -124,12 +130,20 @@ export function FileDropzone({
                   <IconButton label="Move up" disabled={disabled || index === 0} onClick={() => move(index, -1)}>
                     <ArrowUp size={15} />
                   </IconButton>
-                  <IconButton label="Move down" disabled={disabled || index === files.length - 1} onClick={() => move(index, 1)}>
+                  <IconButton
+                    label="Move down"
+                    disabled={disabled || index === files.length - 1}
+                    onClick={() => move(index, 1)}
+                  >
                     <ArrowDown size={15} />
                   </IconButton>
                 </div>
               ) : null}
-              <IconButton label={`Remove ${file.name}`} disabled={disabled} onClick={() => onChange(files.filter((_, at) => at !== index))}>
+              <IconButton
+                label={`Remove ${file.name}`}
+                disabled={disabled}
+                onClick={() => onChange(files.filter((_, at) => at !== index))}
+              >
                 <X size={15} />
               </IconButton>
             </li>

@@ -96,11 +96,7 @@ export function LandingNav({
   return (
     <header className="sticky top-0 z-40 border-b border-lp-line bg-lp-bg/85 backdrop-blur-md supports-[backdrop-filter]:bg-lp-bg/70">
       <div className="mx-auto flex h-14 max-w-[1440px] items-center gap-3 px-4 sm:px-6">
-        <Link
-          href="/"
-          aria-label="PaperTrail, home"
-          className="inline-flex shrink-0 items-center text-ink"
-        >
+        <Link href="/" aria-label="PaperTrail, home" className="inline-flex shrink-0 items-center text-ink">
           <LogoMark className="h-6" />
         </Link>
 
@@ -153,7 +149,10 @@ export function LandingNav({
                 <NavigationMenu.Content className={contentClasses}>
                   <HoverGlide items="a[href]" className="w-[640px] p-2">
                     {universities.length === 0 ? (
-                      <MenuEmpty title="No universities yet" detail="Universities show up here as their papers are added." />
+                      <MenuEmpty
+                        title="No universities yet"
+                        detail="Universities show up here as their papers are added."
+                      />
                     ) : null}
                     <ul className="grid grid-cols-2 gap-px">
                       {universities.map((university) => (
@@ -212,7 +211,10 @@ export function LandingNav({
                 <NavigationMenu.Content className={contentClasses}>
                   <HoverGlide items="a[href]" className="w-[360px] p-2">
                     {classes.length === 0 ? (
-                      <MenuEmpty title="No school classes yet" detail="Classes show up here as their papers are added." />
+                      <MenuEmpty
+                        title="No school classes yet"
+                        detail="Classes show up here as their papers are added."
+                      />
                     ) : null}
                     <ul>
                       {classes.map((schoolClass) => (

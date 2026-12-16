@@ -45,10 +45,7 @@ export function ResourceView({
   if (resource.kind === "question_paper") {
     if (resource.examLabel) facts.push(["Exam", resource.examLabel]);
   } else if (resource.unitNumber) {
-    facts.push([
-      "Unit",
-      `${resource.unitNumber}${resource.unitTitle ? ` · ${resource.unitTitle}` : ""}`,
-    ]);
+    facts.push(["Unit", `${resource.unitNumber}${resource.unitTitle ? ` · ${resource.unitTitle}` : ""}`]);
   }
   facts.push(["Files", filesFact]);
   const published = formatDate(resource.publishedAt);

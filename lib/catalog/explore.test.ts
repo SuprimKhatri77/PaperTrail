@@ -28,9 +28,14 @@ describe("parseExploreParams", () => {
   });
 
   test("drops malformed values", () => {
-    expect(
-      parseExploreParams({ kind: "exam", where: "u/../etc", year: "20", sort: "name", page: "-1" }),
-    ).toEqual({ q: "", kind: null, where: null, year: null, sort: "added", page: 1 });
+    expect(parseExploreParams({ kind: "exam", where: "u/../etc", year: "20", sort: "name", page: "-1" })).toEqual({
+      q: "",
+      kind: null,
+      where: null,
+      year: null,
+      sort: "added",
+      page: 1,
+    });
     expect(parseExploreParams({ page: "1.5", year: "2024.5" })).toMatchObject({ page: 1, year: null });
     expect(parseExploreParams({ page: "999999" }).page).toBe(1000);
   });
@@ -64,7 +69,14 @@ describe("exploreHref", () => {
   });
 
   test("round-trips through the parser", () => {
-    const filters = parseExploreParams({ q: "cmp 214", kind: "note", where: "u/pu/bca", year: "2024", sort: "year", page: "2" });
+    const filters = parseExploreParams({
+      q: "cmp 214",
+      kind: "note",
+      where: "u/pu/bca",
+      year: "2024",
+      sort: "year",
+      page: "2",
+    });
     const href = exploreHref(filters);
     expect(href).toBe("/papers?q=cmp+214&kind=note&where=u/pu/bca&year=2024&sort=year&page=2");
     const params = Object.fromEntries(new URLSearchParams(href.split("?")[1]));

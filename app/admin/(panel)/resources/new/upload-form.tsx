@@ -59,7 +59,11 @@ function Upload({ initialSubjectId, onSaved }: { initialSubjectId?: string; onSa
   // A preset counts while it loads; once settled, only if it was found (a
   // deleted subject must not let the files upload first and fail after).
   const subjectId =
-    picked !== undefined ? (picked?.id ?? "") : initialSubjectId && preset.isPending ? initialSubjectId : (subject?.id ?? "");
+    picked !== undefined
+      ? (picked?.id ?? "")
+      : initialSubjectId && preset.isPending
+        ? initialSubjectId
+        : (subject?.id ?? "");
 
   const { values, track } = useLiveValues(resourceInitialValues());
   const [files, setFiles] = useState<File[]>([]);
@@ -107,9 +111,10 @@ function Upload({ initialSubjectId, onSaved }: { initialSubjectId?: string; onSa
         setUploaded(next);
         return files.map((file) => next.get(fileId(file))!);
       } catch (error) {
-        const message = error instanceof Error && /token|unauthori/i.test(error.message)
-          ? "Uploads are not configured or you were signed out. Check UPLOADTHING_TOKEN, then sign in again."
-          : "The upload did not finish. Check your connection and try again.";
+        const message =
+          error instanceof Error && /token|unauthori/i.test(error.message)
+            ? "Uploads are not configured or you were signed out. Check UPLOADTHING_TOKEN, then sign in again."
+            : "The upload did not finish. Check your connection and try again.";
         setProblem(message);
         return null;
       } finally {
@@ -179,10 +184,14 @@ function Upload({ initialSubjectId, onSaved }: { initialSubjectId?: string; onSa
                     kind === "question_paper"
                       ? [values.year, values.examLabel].filter(Boolean).join(" · ") || "Exam year needed"
                       : kind === "syllabus"
-                        ? values.year ? `From ${values.year}` : "Year optional"
+                        ? values.year
+                          ? `From ${values.year}`
+                          : "Year optional"
                         : values.scope === "unit"
-                        ? values.unitNumber ? `Unit ${values.unitNumber}` : "Unit number needed"
-                        : "Whole subject"
+                          ? values.unitNumber
+                            ? `Unit ${values.unitNumber}`
+                            : "Unit number needed"
+                          : "Whole subject"
                   }
                 />
                 <CheckRow done={Boolean(title)} label="Title" detail={title || "Suggested once the year is in"} />
@@ -217,7 +226,11 @@ function Upload({ initialSubjectId, onSaved }: { initialSubjectId?: string; onSa
       >
         <FormGroup step={1} title="Subject" description="Search by name, code, program or semester.">
           <div className="sm:col-span-6">
-            <SubjectPicker initialSubjectId={initialSubjectId} onChange={setPicked} error={fieldError(create.error, "subjectId")} />
+            <SubjectPicker
+              initialSubjectId={initialSubjectId}
+              onChange={setPicked}
+              error={fieldError(create.error, "subjectId")}
+            />
           </div>
         </FormGroup>
 

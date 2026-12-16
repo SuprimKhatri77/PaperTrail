@@ -36,7 +36,10 @@ export default function UniversitiesPage({ searchParams }: PageProps<"/admin/uni
       fallback={
         <PageSkeleton crumbs={crumbs} {...head}>
           <ToolbarSkeleton placeholder={search} />
-          <TableSkeleton columns={[{ label: "University" }, { label: "Location" }, { label: "Programs", num: true }]} rows={12} />
+          <TableSkeleton
+            columns={[{ label: "University" }, { label: "Location" }, { label: "Programs", num: true }]}
+            rows={12}
+          />
         </PageSkeleton>
       }
     >
@@ -81,7 +84,9 @@ async function UniversityList({ searchParams }: { searchParams: Promise<SearchPa
                   <Link href={`/admin/universities/${row.id}`} className={rowLinkClasses}>
                     {row.name}
                   </Link>
-                  {row.shortName ? <span className="ml-2 font-mono text-[11px] text-ink-muted">{row.shortName}</span> : null}
+                  {row.shortName ? (
+                    <span className="ml-2 font-mono text-[11px] text-ink-muted">{row.shortName}</span>
+                  ) : null}
                 </Td>
                 <Td className="text-ink-soft">{row.location ?? "—"}</Td>
                 <NumTd>{row.programCount}</NumTd>

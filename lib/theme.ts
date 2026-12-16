@@ -8,10 +8,7 @@ export type ThemePreference = (typeof themes)[number];
  */
 export const themeScript = `(function(){try{var p=localStorage.getItem("${THEME_STORAGE_KEY}");var d=p==="dark"||(p!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.dataset.theme=d?"dark":"light"}catch(e){document.documentElement.dataset.theme="light"}})()`;
 
-export function resolveTheme(
-  preference: ThemePreference,
-  systemPrefersDark: boolean,
-): "light" | "dark" {
+export function resolveTheme(preference: ThemePreference, systemPrefersDark: boolean): "light" | "dark" {
   if (preference === "system") return systemPrefersDark ? "dark" : "light";
   return preference;
 }

@@ -85,7 +85,8 @@ export function feedIndex(subject: SubjectData): FeedIndexGroup[] {
       items: group.items.map(({ item, label }) => ({ id: itemId(item), label })),
     }));
   const sections: FeedIndexGroup[] = [];
-  if (subject.papers.length) sections.push({ id: "papers", label: "Question papers", groups: toIndex(paperGroups(subject.papers)) });
+  if (subject.papers.length)
+    sections.push({ id: "papers", label: "Question papers", groups: toIndex(paperGroups(subject.papers)) });
   if (subject.notes.length) sections.push({ id: "notes", label: "Notes", groups: toIndex(noteGroups(subject.notes)) });
   if (subject.syllabi.length) {
     sections.push({ id: "syllabus", label: "Syllabus", groups: toIndex(syllabusGroups(subject.syllabi)) });
@@ -97,7 +98,8 @@ export function SubjectFeed({ subject, path }: { subject: SubjectData; path: Sub
   const papers = paperGroups(subject.papers);
   const notes = noteGroups(subject.notes);
   const syllabi = syllabusGroups(subject.syllabi);
-  const groups = (list: Group[]) => list.map((group) => <FeedGroup key={group.id} group={group} subject={subject} path={path} />);
+  const groups = (list: Group[]) =>
+    list.map((group) => <FeedGroup key={group.id} group={group} subject={subject} path={path} />);
 
   return (
     <>
@@ -196,7 +198,17 @@ function FeedGroup({ group, subject, path }: { group: Group; subject: SubjectDat
   );
 }
 
-function FeedItem({ item, label, subject, path }: { item: Item; label: string; subject: SubjectData; path: SubjectPath }) {
+function FeedItem({
+  item,
+  label,
+  subject,
+  path,
+}: {
+  item: Item;
+  label: string;
+  subject: SubjectData;
+  path: SubjectPath;
+}) {
   const first = item.files[0];
   const published = formatDate(item.publishedAt);
   const href = resourceHref(path, item.slug) as Route;
@@ -215,7 +227,9 @@ function FeedItem({ item, label, subject, path }: { item: Item; label: string; s
               {published ? ` · ${published}` : ""}
             </span>
             <span className="ml-auto flex items-center gap-1">
-              {first ? <FullscreenButton target={viewerId(item.id)} pdf={first.kind === "pdf"} variant="ghost" /> : null}
+              {first ? (
+                <FullscreenButton target={viewerId(item.id)} pdf={first.kind === "pdf"} variant="ghost" />
+              ) : null}
               {first?.kind === "pdf" ? (
                 <DownloadButton
                   resourceId={item.id}

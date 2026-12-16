@@ -129,7 +129,10 @@ export function StatStrip({ items }: { items: { label: string; value: ReactNode;
       className="flex overflow-x-auto border-b border-line outline-none focus-visible:ring-3 focus-visible:ring-ink/10 focus-visible:ring-inset"
     >
       {items.map((item) => (
-        <div key={item.label} className="min-w-28 shrink-0 border-r border-line px-4 py-2.5 last:border-r-0 sm:min-w-36">
+        <div
+          key={item.label}
+          className="min-w-28 shrink-0 border-r border-line px-4 py-2.5 last:border-r-0 sm:min-w-36"
+        >
           <dt className="font-mono text-[11px] text-ink-muted">{item.label}</dt>
           <dd className="tabular mt-0.5 flex items-baseline gap-1.5 text-base font-semibold text-ink">
             {item.value}

@@ -21,15 +21,7 @@ const REQUEST = "papertrail:fullscreen";
 
 type Mode = "off" | "native" | "overlay";
 
-export function FullscreenTarget({
-  id,
-  title,
-  children,
-}: {
-  id: string;
-  title: string;
-  children: ReactNode;
-}) {
+export function FullscreenTarget({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const [mode, setMode] = useState<Mode>("off");
 
@@ -132,7 +124,8 @@ export function FullscreenButton({
     if (!shortcut) return;
     function onKeyDown(event: KeyboardEvent) {
       if (event.key !== "f" || event.metaKey || event.ctrlKey || event.altKey || event.defaultPrevented) return;
-      const typing = event.target instanceof HTMLElement && event.target.closest("input, textarea, select, [contenteditable]");
+      const typing =
+        event.target instanceof HTMLElement && event.target.closest("input, textarea, select, [contenteditable]");
       if (typing || document.fullscreenElement) return;
       event.preventDefault();
       document.getElementById(target)?.dispatchEvent(new Event(REQUEST));

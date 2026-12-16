@@ -8,7 +8,13 @@ import { Button } from "@/components/ui/button";
 import { Field, useFieldIds } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import type { PreviewImages } from "@/lib/project-docs/html";
-import { isUniversityLogo, type LogoSource, logoSourceOf, type UniversityLogo, universityLogos } from "@/lib/project-docs/logos";
+import {
+  isUniversityLogo,
+  type LogoSource,
+  logoSourceOf,
+  type UniversityLogo,
+  universityLogos,
+} from "@/lib/project-docs/logos";
 import { type DocKind, type Details, newStudent, type Student } from "@/lib/project-docs/model";
 import { universityOf } from "@/lib/project-docs/universities";
 import { cn } from "@/lib/utils";
@@ -46,7 +52,12 @@ export function DetailsForm({
   const letterhead = details.letterheadId ? images.get(details.letterheadId) : undefined;
   const university = universityOf(details);
 
-  const text = (key: Exclude<keyof Details, "university" | "students" | "logoId" | "logoSource" | "letterheadId">, label: string, span: string, hint?: string) => (
+  const text = (
+    key: Exclude<keyof Details, "university" | "students" | "logoId" | "logoSource" | "letterheadId">,
+    label: string,
+    span: string,
+    hint?: string,
+  ) => (
     <Field label={label} htmlFor={ids(key)} hint={hint} className={span}>
       <Input id={ids(key)} value={details[key]} onChange={(event) => set(key, event.target.value)} autoComplete="off" />
     </Field>
@@ -54,7 +65,12 @@ export function DetailsForm({
 
   // The university comes with the format the document is written in, so it isn't typed.
   const universityField = (
-    <Field label="University" htmlFor={ids("university")} hint="The format these pages follow." className="sm:col-span-3">
+    <Field
+      label="University"
+      htmlFor={ids("university")}
+      hint="The format these pages follow."
+      className="sm:col-span-3"
+    >
       <Input id={ids("university")} value={university.name} readOnly className="text-ink-muted" />
     </Field>
   );
@@ -62,7 +78,12 @@ export function DetailsForm({
   return (
     <>
       <FormGroup title="Project" description="On the cover, exactly as typed.">
-        {text("title", "Project title", "sm:col-span-6", "Printed in quotes, e.g. QueueUp - Multi-Tenant Digital Queue Management Platform")}
+        {text(
+          "title",
+          "Project title",
+          "sm:col-span-6",
+          "Printed in quotes, e.g. QueueUp - Multi-Tenant Digital Queue Management Platform",
+        )}
         {report ? null : text("documentLabel", "Line above the title", "sm:col-span-3")}
         {text("date", "Date", "sm:col-span-3", "e.g. July, 2026")}
       </FormGroup>
@@ -125,7 +146,10 @@ export function DetailsForm({
         description={`Up to ${maxStudents}, in any order: the pages list them A to Z by name.${report ? " The Exam Roll No. is printed under each signature on the declaration." : ""}`}
       >
         {details.students.map((student, index) => (
-          <div key={student.id} className="grid gap-x-6 gap-y-5 sm:col-span-6 sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)_minmax(0,2fr)_auto]">
+          <div
+            key={student.id}
+            className="grid gap-x-6 gap-y-5 sm:col-span-6 sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)_minmax(0,2fr)_auto]"
+          >
             <Field label={`Student ${index + 1} name`} htmlFor={ids(`name-${student.id}`)}>
               <Input
                 id={ids(`name-${student.id}`)}
@@ -155,7 +179,12 @@ export function DetailsForm({
               type="button"
               aria-label={`Remove student ${index + 1}`}
               disabled={details.students.length === 1}
-              onClick={() => set("students", details.students.filter((item) => item.id !== student.id))}
+              onClick={() =>
+                set(
+                  "students",
+                  details.students.filter((item) => item.id !== student.id),
+                )
+              }
               className="grid size-8 place-items-center self-end text-ink-muted transition-colors hover:text-danger disabled:opacity-30"
             >
               <Trash size={14} aria-hidden />
@@ -205,7 +234,14 @@ function LogoChoice({
             key={option.value}
             className="group/logo relative grid cursor-pointer justify-items-center gap-1.5 border border-line bg-paper px-2 py-2.5 text-center text-xs text-ink-muted transition-colors hover:border-ink/40 has-checked:border-ink has-checked:text-ink has-focus-visible:ring-2 has-focus-visible:ring-ink/30"
           >
-            <input type="radio" name={name} value={option.value} checked={source === option.value} onChange={() => onChange(option.value)} className="sr-only" />
+            <input
+              type="radio"
+              name={name}
+              value={option.value}
+              checked={source === option.value}
+              onChange={() => onChange(option.value)}
+              className="sr-only"
+            />
             <span className="grid size-12 place-items-center">
               {option.image ? (
                 // eslint-disable-next-line @next/next/no-img-element -- a small static file or a local object URL
@@ -280,7 +316,11 @@ function ImagePicker({
         <span className="font-medium text-ink">{label}</span>
         <span className="text-ink-muted">{hint}</span>
         {image ? (
-          <button type="button" onClick={onRemove} className="w-fit text-xs text-ink-muted underline underline-offset-4 hover:text-danger">
+          <button
+            type="button"
+            onClick={onRemove}
+            className="w-fit text-xs text-ink-muted underline underline-offset-4 hover:text-danger"
+          >
             {removeLabel}
           </button>
         ) : null}

@@ -62,7 +62,9 @@ test("an admin uploads a paper and a visitor views and downloads it", async ({ p
   await expect(page.getByText("Microprocessor ·")).toBeVisible();
   await page.getByLabel("Exam year").fill("2024");
   await page.getByLabel("Title", { exact: true }).fill(title);
-  await page.locator('input[type="file"]').setInputFiles({ name: "paper.pdf", mimeType: "application/pdf", buffer: pdf });
+  await page
+    .locator('input[type="file"]')
+    .setInputFiles({ name: "paper.pdf", mimeType: "application/pdf", buffer: pdf });
   await page.getByRole("button", { name: "Upload and publish" }).click();
 
   await expect(page).toHaveURL(/\/admin\/resources\/[0-9a-f-]{36}$/);
@@ -122,7 +124,9 @@ test("the upload form starts fresh after a save", async ({ page }) => {
   async function upload(title: string) {
     await form.getByLabel("Exam year").fill("2022");
     await form.getByLabel("Title", { exact: true }).fill(title);
-    await form.locator('input[type="file"]').setInputFiles({ name: "paper.pdf", mimeType: "application/pdf", buffer: pdf });
+    await form
+      .locator('input[type="file"]')
+      .setInputFiles({ name: "paper.pdf", mimeType: "application/pdf", buffer: pdf });
     await form.getByRole("button", { name: "Upload and publish" }).click();
     await expect(page.getByRole("heading", { name: title })).toBeVisible();
   }
@@ -139,7 +143,10 @@ test("the upload form starts fresh after a save", async ({ page }) => {
 
   // And a second upload goes through.
   await form.getByLabel("Find the subject").fill("Microprocessor");
-  await form.getByRole("option", { name: /Microprocessor/ }).first().click();
+  await form
+    .getByRole("option", { name: /Microprocessor/ })
+    .first()
+    .click();
   await upload(`E2E second ${randomUUID().slice(0, 8)}`);
 });
 
@@ -190,12 +197,14 @@ test("an admin uploads several papers at once", async ({ page }) => {
 
   await page.goto(`/admin/resources/bulk?subject=${subject.id}`);
   await expect(page.getByText(`Bulk ${suffix} ·`)).toBeVisible();
-  const file = (name: string) => ({ name, mimeType: "application/pdf", buffer: Buffer.concat([pdf, Buffer.from(name)]) });
-  await page.getByLabel("Choose PDFs").setInputFiles([
-    file("BIT_2022_Spring_back.pdf"),
-    file("2024 Fall regular.pdf"),
-    file("scan.pdf"),
-  ]);
+  const file = (name: string) => ({
+    name,
+    mimeType: "application/pdf",
+    buffer: Buffer.concat([pdf, Buffer.from(name)]),
+  });
+  await page
+    .getByLabel("Choose PDFs")
+    .setInputFiles([file("BIT_2022_Spring_back.pdf"), file("2024 Fall regular.pdf"), file("scan.pdf")]);
 
   const table = page.getByRole("table", { name: "Files to upload" });
   await expect(table.getByLabel("Year for 2024 Fall regular.pdf")).toHaveValue("2024");
@@ -268,7 +277,11 @@ async function fakeUploadThing(page: Page) {
     }
     if (kind === "f" && request.method() === "GET") {
       const image = uploads.get(key)?.type.startsWith("image/");
-      return route.fulfill({ headers: cors, contentType: image ? "image/png" : "application/pdf", body: image ? scan : pdf });
+      return route.fulfill({
+        headers: cors,
+        contentType: image ? "image/png" : "application/pdf",
+        body: image ? scan : pdf,
+      });
     }
     return route.fulfill({ status: 404, headers: cors });
   });

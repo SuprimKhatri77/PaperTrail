@@ -13,7 +13,8 @@ import { programHref, universitiesHref, universityHref } from "@/lib/catalog/pat
 import { getCatalogCounts, listProgramLabels, listUniversityPage, sumCounts } from "@/lib/catalog/queries";
 import { pageParam, param, type SearchParams } from "@/lib/list-params";
 
-const description = "Pick your university and course to find past question papers and notes for every semester or year.";
+const description =
+  "Pick your university and course to find past question papers and notes for every semester or year.";
 
 export const metadata: Metadata = { title: "Universities", description };
 

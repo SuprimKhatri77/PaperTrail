@@ -108,20 +108,42 @@ export function UniversityForm({ university }: { university?: University }) {
           defaultSlug={university?.slug}
           errors={{ name: fieldError(error, "name"), slug: fieldError(error, "slug") }}
           afterName={
-            <Field label="Short name" htmlFor={ids("shortName")} hint="e.g. PU" error={fieldError(error, "shortName")} className="sm:col-span-2">
+            <Field
+              label="Short name"
+              htmlFor={ids("shortName")}
+              hint="e.g. PU"
+              error={fieldError(error, "shortName")}
+              className="sm:col-span-2"
+            >
               <Input id={ids("shortName")} name="shortName" defaultValue={university?.shortName ?? ""} maxLength={32} />
             </Field>
           }
           afterSlug={
-            <Field label="Location" htmlFor={ids("location")} hint="City, country" error={fieldError(error, "location")} className="sm:col-span-2">
+            <Field
+              label="Location"
+              htmlFor={ids("location")}
+              hint="City, country"
+              error={fieldError(error, "location")}
+              className="sm:col-span-2"
+            >
               <Input id={ids("location")} name="location" defaultValue={university?.location ?? ""} maxLength={120} />
             </Field>
           }
         />
       </FormGroup>
       <FormGroup title="About" description="Optional. Shown at the top of the university's page.">
-        <Field label="Description" htmlFor={ids("description")} error={fieldError(error, "description")} className="sm:col-span-6">
-          <Textarea id={ids("description")} name="description" defaultValue={university?.description ?? ""} maxLength={2000} />
+        <Field
+          label="Description"
+          htmlFor={ids("description")}
+          error={fieldError(error, "description")}
+          className="sm:col-span-6"
+        >
+          <Textarea
+            id={ids("description")}
+            name="description"
+            defaultValue={university?.description ?? ""}
+            maxLength={2000}
+          />
         </Field>
       </FormGroup>
     </AdminForm>

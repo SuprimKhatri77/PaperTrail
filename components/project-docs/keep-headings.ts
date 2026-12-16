@@ -37,11 +37,13 @@ export function keepHeadingWithText(overflow: Range | undefined, rendered: Eleme
 
   // Up to the outermost element that starts where the break is (a list's first item's first paragraph is the list).
   let outer: Element = block;
-  while (outer.parentElement && outer.parentElement !== rendered && !previousContent(outer)) outer = outer.parentElement;
+  while (outer.parentElement && outer.parentElement !== rendered && !previousContent(outer))
+    outer = outer.parentElement;
 
   // The headings (and caption) just before it, earliest first.
   let first: Element | null = null;
-  for (let previous = previousContent(outer); previous?.matches(leading); previous = previousContent(previous)) first = previous;
+  for (let previous = previousContent(outer); previous?.matches(leading); previous = previousContent(previous))
+    first = previous;
   if (!first) return undefined;
 
   // A heading that already opens the page stays: moving it would only leave an empty page.

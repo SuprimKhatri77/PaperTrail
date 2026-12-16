@@ -67,7 +67,12 @@ export function ResourceViewer({
 
 function PdfViewer({ file, title, fill }: { file: ViewerFile; title: string; fill: boolean }) {
   return (
-    <div className={cn(fill && "flex h-full flex-col", "group-data-[fullscreen]/fs:flex group-data-[fullscreen]/fs:h-full group-data-[fullscreen]/fs:flex-col")}>
+    <div
+      className={cn(
+        fill && "flex h-full flex-col",
+        "group-data-[fullscreen]/fs:flex group-data-[fullscreen]/fs:h-full group-data-[fullscreen]/fs:flex-col",
+      )}
+    >
       {/* Small screens: most mobile browsers cannot render a PDF inline. */}
       <div className="rounded-md border border-line bg-surface-raised p-4 max-sm:m-4 sm:hidden">
         <div className="flex items-start gap-3">
@@ -75,9 +80,7 @@ function PdfViewer({ file, title, fill }: { file: ViewerFile; title: string; fil
           <div className="min-w-0">
             <p className="truncate text-[13px] font-medium">{file.name}</p>
             {file.sizeBytes ? (
-              <p className="tabular mt-0.5 font-mono text-xs text-ink-muted">
-                {formatFileSize(file.sizeBytes)}
-              </p>
+              <p className="tabular mt-0.5 font-mono text-xs text-ink-muted">{formatFileSize(file.sizeBytes)}</p>
             ) : null}
           </div>
         </div>
@@ -178,7 +181,9 @@ function ImagePages({
             loading={index === 0 && !lazy ? "eager" : "lazy"}
             decoding="async"
             // Without a stored size (older uploads), reserve an A4-shaped box.
-            className={file.width && file.height ? "block h-auto w-full" : "block aspect-[1/1.414] w-full object-contain"}
+            className={
+              file.width && file.height ? "block h-auto w-full" : "block aspect-[1/1.414] w-full object-contain"
+            }
           />
         </li>
       ))}

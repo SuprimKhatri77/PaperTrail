@@ -43,7 +43,9 @@ describe.skipIf(!hasDb)("admin queries (database)", () => {
       ])
       .returning();
     // Grade is unique, so take one that is free in the local database.
-    const taken = new Set((await db.select({ grade: schoolClasses.grade }).from(schoolClasses)).map((row) => row.grade));
+    const taken = new Set(
+      (await db.select({ grade: schoolClasses.grade }).from(schoolClasses)).map((row) => row.grade),
+    );
     const grade = [12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1].find((value) => !taken.has(value));
     if (!grade) throw new Error("No free school class grade for the test");
     const [schoolClass] = await db
@@ -154,7 +156,9 @@ describe.skipIf(!hasDb)("admin queries (database)", () => {
 
     // The university's suffix finds its program (program and university words both match).
     const programs = await findFilterOptions("programs", { q: suffix });
-    expect(programs.options).toEqual([{ value: programId, label: "Test Program", detail: `Test University ${suffix}` }]);
+    expect(programs.options).toEqual([
+      { value: programId, label: "Test Program", detail: `Test University ${suffix}` },
+    ]);
     expect(programs.nextPage).toBeNull();
 
     const universities = await findFilterOptions("universities", { q: `university ${suffix}` });

@@ -132,7 +132,9 @@ export function passwordChangedMessage({
       ? "was just reset with a link from a password reset email"
       : "was just changed from the account page";
   const signedOut =
-    how === "reset" ? "Every device that was signed in has been signed out." : "Every other device that was signed in has been signed out.";
+    how === "reset"
+      ? "Every device that was signed in has been signed out."
+      : "Every other device that was signed in has been signed out.";
   return {
     subject: "Your PaperTrail password was changed",
     react: (

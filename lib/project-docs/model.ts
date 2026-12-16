@@ -239,7 +239,10 @@ export function studentsInOrder<T extends { name: string }>(students: readonly T
  * `short` is the university's ("PU").
  */
 export function studentNumbers(short: string, regNo: string, rollNo: string) {
-  const parts = [regNo.trim() && `${short} Reg.No- ${regNo.trim()}`, rollNo.trim() && `Exam Roll No. ${rollNo.trim()}`].filter(Boolean);
+  const parts = [
+    regNo.trim() && `${short} Reg.No- ${regNo.trim()}`,
+    rollNo.trim() && `Exam Roll No. ${rollNo.trim()}`,
+  ].filter(Boolean);
   return parts.length ? `[${parts.join(", ")}]` : "";
 }
 

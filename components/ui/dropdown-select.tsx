@@ -62,15 +62,8 @@ export function DropdownSelect({
   );
 
   return (
-    <Select.Root
-      value={value || ALL}
-      onValueChange={(next) => onValueChange(next === ALL ? "" : next)}
-      name={name}
-    >
-      <Select.Trigger
-        aria-label={label}
-        className={filterTriggerClasses(Boolean(value), className)}
-      >
+    <Select.Root value={value || ALL} onValueChange={(next) => onValueChange(next === ALL ? "" : next)} name={name}>
+      <Select.Trigger aria-label={label} className={filterTriggerClasses(Boolean(value), className)}>
         <span className="shrink-0 font-mono text-[11px] text-ink-muted">{label}</span>
         <span className="min-w-0 truncate font-medium">
           <Select.Value />

@@ -34,6 +34,7 @@ export function bulkRowProblem(
   if (kind === "question_paper" && !validYear) return year === null ? "Year needed" : "Check the year";
   if (kind === "syllabus" && year !== null && !validYear) return "Check the year";
   const unit = numberOf(row.unitNumber);
-  if (kind === "note" && unit !== null && !(Number.isInteger(unit) && unit >= 1 && unit <= 99)) return "Unit is 1 to 99";
+  if (kind === "note" && unit !== null && !(Number.isInteger(unit) && unit >= 1 && unit <= 99))
+    return "Unit is 1 to 99";
   return null;
 }

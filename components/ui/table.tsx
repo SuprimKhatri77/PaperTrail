@@ -66,25 +66,27 @@ export function Th({ className, ...props }: ComponentProps<"th">) {
 
 export function Td({ className, ...props }: ComponentProps<"td">) {
   // Public pages give rows more room (site:), admin keeps the dense 36px.
-  return <td className={cn("h-9 border-b border-line px-2 text-ink site:h-12 site:py-2.5 site:text-[13px]", edge, className)} {...props} />;
+  return (
+    <td
+      className={cn("h-9 border-b border-line px-2 text-ink site:h-12 site:py-2.5 site:text-[13px]", edge, className)}
+      {...props}
+    />
+  );
 }
 
 /** A body row; the table's hover highlight glides between these. */
 export function Tr({ className, ...props }: ComponentProps<"tr">) {
-  return (
-    <tr
-      data-row
-      className={cn("relative [tbody:last-child>&:last-child>td]:border-b-0", className)}
-      {...props}
-    />
-  );
+  return <tr data-row className={cn("relative [tbody:last-child>&:last-child>td]:border-b-0", className)} {...props} />;
 }
 
 /** A full-width band between row groups (e.g. one per semester). */
 export function GroupRow({ colSpan, children }: { colSpan: number; children: ReactNode }) {
   return (
     <tr>
-      <td colSpan={colSpan} className="h-8 border-b border-line bg-sunken/50 px-4 text-xs font-medium text-ink-muted site:h-10">
+      <td
+        colSpan={colSpan}
+        className="h-8 border-b border-line bg-sunken/50 px-4 text-xs font-medium text-ink-muted site:h-10"
+      >
         {children}
       </td>
     </tr>

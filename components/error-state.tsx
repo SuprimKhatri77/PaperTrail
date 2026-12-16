@@ -22,7 +22,10 @@ export function ErrorState({
 
   return (
     <div className="lp-hatch flex flex-1 items-start justify-center px-4 py-16 sm:py-24">
-      <div role="alert" className="relative w-full max-w-md border border-line bg-surface px-6 py-7 text-center sm:px-8">
+      <div
+        role="alert"
+        className="relative w-full max-w-md border border-line bg-surface px-6 py-7 text-center sm:px-8"
+      >
         <Corners />
         <p className="font-mono text-[11px] text-ink-muted">error</p>
         <h1 className="mt-2 text-lg font-medium tracking-[-0.01em] text-ink">{title}</h1>

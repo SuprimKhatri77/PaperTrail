@@ -60,7 +60,10 @@ export function MetricCard({ label, value, hint }: { label: string; value: numbe
   return (
     <section className="rounded-lg border border-line bg-surface-raised px-4 py-3.5">
       <h2 className="text-xs font-medium text-ink-muted">{label}</h2>
-      <p className="tabular mt-1.5 text-2xl leading-none font-semibold tracking-tight text-ink" title={full.format(value)}>
+      <p
+        className="tabular mt-1.5 text-2xl leading-none font-semibold tracking-tight text-ink"
+        title={full.format(value)}
+      >
         {formatCompact(value)}
       </p>
       {hint ? <p className="mt-2 truncate text-xs text-ink-muted">{hint}</p> : null}
@@ -121,10 +124,15 @@ export function BarList({
                 ) : (
                   <span className="min-w-0 max-w-full shrink-0 truncate text-ink">{item.label}</span>
                 )}
-                {item.detail ? <span className="hidden min-w-0 flex-1 truncate text-ink-muted sm:inline">{item.detail}</span> : null}
+                {item.detail ? (
+                  <span className="hidden min-w-0 flex-1 truncate text-ink-muted sm:inline">{item.detail}</span>
+                ) : null}
               </span>
             </div>
-            <span className="tabular w-12 shrink-0 text-right font-mono text-xs text-ink-soft" title={full.format(item.value)}>
+            <span
+              className="tabular w-12 shrink-0 text-right font-mono text-xs text-ink-soft"
+              title={full.format(item.value)}
+            >
               {formatCompact(item.value)}
             </span>
           </li>
@@ -172,7 +180,10 @@ export function ColumnChart({
       </div>
 
       <div className="flex gap-2" aria-hidden>
-        <div className="flex flex-col justify-between text-right font-mono text-[10px] text-ink-muted" style={{ height }}>
+        <div
+          className="flex flex-col justify-between text-right font-mono text-[10px] text-ink-muted"
+          style={{ height }}
+        >
           {ticks.map((tick) => (
             <span key={tick} className="-my-1.5 leading-3">
               {formatCompact(tick)}
@@ -182,7 +193,10 @@ export function ColumnChart({
         <div className="relative min-w-0 flex-1">
           <div className="pointer-events-none absolute inset-0 flex flex-col justify-between">
             {ticks.map((tick) => (
-              <span key={tick} className={cn("block border-t", tick === 0 ? "border-line-strong" : "border-dashed border-line")} />
+              <span
+                key={tick}
+                className={cn("block border-t", tick === 0 ? "border-line-strong" : "border-dashed border-line")}
+              />
             ))}
           </div>
           <div className="relative flex items-end gap-[3px] sm:gap-1.5" style={{ height }}>
@@ -287,7 +301,13 @@ export function BarListSkeleton({ unit, rows = 6 }: { unit: string; rows?: numbe
 }
 
 /** A ColumnChart while it loads: the legend and an empty grid of the same height. */
-export function ColumnChartSkeleton({ series, height = 176 }: { series: Omit<ColumnSeries, "key">[]; height?: number }) {
+export function ColumnChartSkeleton({
+  series,
+  height = 176,
+}: {
+  series: Omit<ColumnSeries, "key">[];
+  height?: number;
+}) {
   return (
     <div aria-hidden className="flex flex-1 flex-col">
       <div className="mb-3 flex flex-wrap gap-x-4 gap-y-1">

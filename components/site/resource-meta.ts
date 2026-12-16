@@ -65,9 +65,7 @@ export function filesSummary(files: FileInfo[]) {
   const first = files[0];
   if (!first) return "No files";
   if (first.kind === "pdf") {
-    return ["PDF", first.sizeBytes ? formatFileSize(first.sizeBytes) : null]
-      .filter(Boolean)
-      .join(" · ");
+    return ["PDF", first.sizeBytes ? formatFileSize(first.sizeBytes) : null].filter(Boolean).join(" · ");
   }
   return plural(files.length, "page");
 }

@@ -3,12 +3,7 @@
 import { Desktop, Moon, Sun } from "@phosphor-icons/react";
 import { useEffect, useSyncExternalStore } from "react";
 
-import {
-  isThemePreference,
-  resolveTheme,
-  THEME_STORAGE_KEY,
-  type ThemePreference,
-} from "@/lib/theme";
+import { isThemePreference, resolveTheme, THEME_STORAGE_KEY, type ThemePreference } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
 const options = [
@@ -35,10 +30,7 @@ function subscribe(listener: () => void) {
 }
 
 function apply(preference: ThemePreference) {
-  document.documentElement.dataset.theme = resolveTheme(
-    preference,
-    media().matches,
-  );
+  document.documentElement.dataset.theme = resolveTheme(preference, media().matches);
 }
 
 function setPreference(preference: ThemePreference) {
@@ -65,7 +57,15 @@ function typing(target: EventTarget | null) {
 export function ThemeShortcut() {
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (event.metaKey || event.ctrlKey || event.altKey || event.repeat || event.defaultPrevented || typing(event.target)) return;
+      if (
+        event.metaKey ||
+        event.ctrlKey ||
+        event.altKey ||
+        event.repeat ||
+        event.defaultPrevented ||
+        typing(event.target)
+      )
+        return;
       if (event.key !== "d" && event.key !== "D") return;
       event.preventDefault();
       setPreference(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
@@ -77,11 +77,7 @@ export function ThemeShortcut() {
 }
 
 export function ThemeSwitcher({ className }: { className?: string }) {
-  const preference = useSyncExternalStore(
-    subscribe,
-    readPreference,
-    () => null,
-  );
+  const preference = useSyncExternalStore(subscribe, readPreference, () => null);
 
   // Follow OS changes while the preference is "system".
   useEffect(() => {
@@ -96,10 +92,7 @@ export function ThemeSwitcher({ className }: { className?: string }) {
     <div
       role="radiogroup"
       aria-label="Theme"
-      className={cn(
-        "inline-flex items-center gap-0.5 rounded-md border border-line bg-surface p-0.5",
-        className,
-      )}
+      className={cn("inline-flex items-center gap-0.5 rounded-md border border-line bg-surface p-0.5", className)}
     >
       {options.map(({ value, label, Icon }) => {
         const active = preference === value;
@@ -114,9 +107,7 @@ export function ThemeSwitcher({ className }: { className?: string }) {
             onClick={() => setPreference(value)}
             className={cn(
               "inline-flex size-7 items-center justify-center rounded-sm transition-colors duration-150",
-              active
-                ? "bg-sunken text-ink"
-                : "text-ink-muted hover:text-ink",
+              active ? "bg-sunken text-ink" : "text-ink-muted hover:text-ink",
             )}
           >
             <Icon size={15} weight={active ? "bold" : "regular"} />
