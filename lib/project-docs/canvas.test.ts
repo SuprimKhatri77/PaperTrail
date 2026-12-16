@@ -1,10 +1,18 @@
 import { describe, expect, test } from "bun:test";
 
 import { canvasPrintSize, canvasScale, drawingOf, svgDataUrl } from "./canvas";
+import { canvasOfDataFlow, maxDataFlowEntities } from "./data-flow-canvas";
 import { findGaps } from "./checks";
 import { hasContent } from "./edit";
 import { proposalHtml } from "./html";
-import { maxCanvasElements, maxCanvasSvgLength, projectDocSchema, type Section, type UseCaseDiagram } from "./model";
+import {
+  figureBlock,
+  maxCanvasElements,
+  maxCanvasSvgLength,
+  projectDocSchema,
+  type Section,
+  type UseCaseDiagram,
+} from "./model";
 import { newProposal } from "./outlines";
 import { diagramWidth, figureOfUseCases, layOutUseCases, maxDiagramHeight } from "./use-case";
 import { canvasOfUseCases } from "./use-case-canvas";
@@ -148,5 +156,99 @@ describe("a use case diagram as canvas shapes", () => {
     for (const shape of shapes.filter((item) => item.type !== "text")) {
       expect(shape).toMatchObject({ roughness: 0, strokeColor: "#000000" });
     }
+  });
+});
+
+describe("a data flow diagram's starter: a context diagram", () => {
+  const shapes = canvasOfDataFlow("Online Library", ["Member", "Librarian", "Payment Gateway"]);
+  const byId = (id: string) => shapes.find((shape) => "id" in shape && shape.id === id)!;
+  type Placed = { x: number; y: number; width: number; height: number; points: [number, number][] };
+  const placed = (shape: (typeof shapes)[number]) => shape as unknown as Placed;
+  const labelOf = (shape: (typeof shapes)[number]) => ("label" in shape && shape.label ? shape.label.text : undefined);
+  const arrows = shapes.filter((shape) => shape.type === "arrow");
+  const ends = (arrow: (typeof shapes)[number]) => [
+    "start" in arrow && arrow.start && "id" in arrow.start ? arrow.start.id : null,
+    "end" in arrow && arrow.end && "id" in arrow.end ? arrow.end.id : null,
+  ];
+
+  test("the system is one process, numbered 0, with a box for each name, alternately left and right", () => {
+    expect(byId("process")).toMatchObject({ type: "ellipse" });
+    expect(labelOf(byId("process"))).toBe("0\nOnline Library");
+    const boxes = shapes.filter((shape) => shape.type === "rectangle");
+    expect(boxes.map(labelOf)).toEqual(["Member", "Payment Gateway", "Librarian"]);
+    const process = placed(byId("process"));
+    const middle = process.x + process.width / 2;
+    expect(placed(byId("entity-0-0")).x).toBeLessThan(middle);
+    expect(placed(byId("entity-1-0")).x).toBeGreaterThan(middle);
+  });
+
+  test("each box has a request in and a response out, fastened at both ends", () => {
+    expect(arrows).toHaveLength(6);
+    for (const id of ["entity-0-0", "entity-0-1", "entity-1-0"]) {
+      const request = arrows.find((arrow) => ends(arrow)[0] === id)!;
+      const response = arrows.find((arrow) => ends(arrow)[1] === id)!;
+      expect(ends(request)).toEqual([id, "process"]);
+      expect(labelOf(request)).toBe("Request");
+      expect(ends(response)).toEqual(["process", id]);
+      expect(labelOf(response)).toBe("Response");
+      expect(request).toMatchObject({ endArrowhead: "arrow", roughness: 0 });
+    }
+  });
+
+  test("each flow starts on its box's side and ends on the circle", () => {
+    const process = placed(byId("process"));
+    const radius = process.width / 2;
+    const centre = { x: process.x + radius, y: process.y + radius };
+    for (const arrow of arrows) {
+      const { x, y, points } = placed(arrow);
+      const [from, to] = [points[0], points.at(-1)!].map(([dx, dy]) => ({ x: x + dx, y: y + dy }));
+      const [boxEnd, circleEnd] = ends(arrow)[0] === "process" ? [to, from] : [from, to];
+      const box = placed(byId(ends(arrow).find((id) => id !== "process")!));
+      expect([box.x, box.x + box.width]).toContainEqual(expect.closeTo(boxEnd.x, 0));
+      expect(boxEnd.y).toBeGreaterThan(box.y);
+      expect(boxEnd.y).toBeLessThan(box.y + box.height);
+      expect(Math.hypot(circleEnd.x - centre.x, circleEnd.y - centre.y)).toBeCloseTo(radius, 0);
+    }
+  });
+
+  test("User and Admin when no one is named yet, at most six boxes, and System for an untitled project", () => {
+    const empty = canvasOfDataFlow(" ", ["", " "]);
+    expect(empty.filter((shape) => shape.type === "rectangle").map(labelOf)).toEqual(["User", "Admin"]);
+    expect(labelOf(empty.find((shape) => shape.type === "ellipse")!)).toBe("0\nSystem");
+    const many = canvasOfDataFlow(
+      "X",
+      Array.from({ length: 9 }, (_, index) => `Entity ${index}`),
+    );
+    expect(many.filter((shape) => shape.type === "rectangle")).toHaveLength(maxDataFlowEntities);
+  });
+});
+
+describe("a data flow diagram in the pages", () => {
+  const figure = (canvas?: ReturnType<typeof drawing>) => ({
+    ...figureBlock("Data Flow Diagram"),
+    diagram: { kind: "dataFlow" as const },
+    ...(canvas ? { canvas } : {}),
+  });
+  const docWith = (block: ReturnType<typeof figure>) => {
+    const doc = newProposal("guidelines");
+    doc.sections = [{ ...doc.sections[0], blocks: [block], children: [] }];
+    return doc;
+  };
+
+  test("shows once drawn on the canvas, and counts as the figure's content", () => {
+    const doc = docWith(figure(drawing()));
+    expect(projectDocSchema.safeParse(doc).success).toBe(true);
+    expect(proposalHtml(doc, new Map())).toMatch(
+      /<figure class="pd-figure pd-diagram-figure"[^>]*><img src="data:image\/svg/,
+    );
+    expect(hasContent(doc.sections[0])).toBe(true);
+    expect(findGaps(doc).some((gap) => /no image/.test(gap.message))).toBe(false);
+  });
+
+  test("not drawn yet, it's a figure still to fill", () => {
+    const doc = docWith(figure());
+    expect(proposalHtml(doc, new Map())).toContain("[Image for Figure 1.1 goes here]");
+    expect(hasContent(doc.sections[0])).toBe(false);
+    expect(findGaps(doc).some((gap) => /no image/.test(gap.message))).toBe(true);
   });
 });

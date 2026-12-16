@@ -778,6 +778,47 @@ test("a use case diagram opens on a canvas to change freely, and the drawing goe
   await expect(drawn.locator("img")).toBeVisible();
 });
 
+test("a data flow diagram starts on the canvas as a context diagram, and Done makes it the figure", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await page.goto("/tools/project-docs");
+  await page.getByRole("button", { name: "Start writing" }).click();
+  await page.getByLabel("Project title").fill("Online Library Management System");
+  const form = page.getByRole("region", { name: /Data Flow Diagram/ }).first();
+  const figure = preview(page).locator("figure").filter({ hasText: "Figure 7.3" });
+  await expect(figure).toContainText("[Image for Figure 7.3 goes here]", { timeout: 20_000 });
+
+  // Leaving the canvas untouched keeps the figure a picture to add.
+  const canvas = page.getByRole("dialog", { name: "Figure 7.3 Data Flow Diagram: canvas" });
+  await form.getByRole("button", { name: "Draw a data flow diagram" }).click();
+  await expect(canvas.locator("canvas").first()).toBeVisible({ timeout: 30_000 });
+  await page.waitForTimeout(1000);
+  await canvas.getByRole("button", { name: "Cancel" }).click();
+  await expect(canvas).toHaveCount(0);
+  await expect(figure).toContainText("[Image for Figure 7.3 goes here]");
+
+  // Done makes the starter the figure, in the pages as an image.
+  await form.getByRole("button", { name: "Draw a data flow diagram" }).click();
+  await expect(canvas.locator("canvas").first()).toBeVisible({ timeout: 30_000 });
+  await canvas.getByRole("button", { name: "Done" }).click();
+  await expect(canvas).toHaveCount(0);
+  await expect(figure.locator("img")).toHaveAttribute("src", /^data:image\/svg\+xml/);
+  await expect(form).toContainText("Drawn on the canvas");
+  await expect(form.getByRole("button", { name: "Edit on canvas" })).toBeVisible();
+
+  // A picture instead, and back.
+  await form.getByRole("button", { name: "Use a picture instead" }).click();
+  await expect(figure).toContainText("[Image for Figure 7.3 goes here]");
+  await page
+    .locator("[data-sonner-toast]")
+    .filter({ hasText: "Data flow diagram removed" })
+    .getByRole("button", { name: "Undo" })
+    .click();
+  await expect(figure.locator("img")).toBeVisible();
+});
+
 test("the parts list slides shut and open, remembers it, and its marker follows the part picked", async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto("/tools/project-docs");

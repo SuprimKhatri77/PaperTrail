@@ -151,7 +151,7 @@ function blockHtml(
         const { svg, width, height } = drawing;
         return `<figure class="pd-figure pd-diagram-figure" ${id}><img src="${escapeHtml(svgDataUrl(svg))}" width="${width}" height="${height}" alt="">${caption}</figure>`;
       }
-      if (block.diagram)
+      if (block.diagram?.kind === "useCase")
         return `<figure class="pd-figure pd-diagram-figure" ${id}>${drawUseCases(block.diagram, title).svg}${caption}</figure>`;
       if (!image) {
         return `<figure class="pd-figure" ${id}><p class="pd-missing">[Image for ${escapeHtml(label ?? "this figure")} goes here]</p>${caption}</figure>`;

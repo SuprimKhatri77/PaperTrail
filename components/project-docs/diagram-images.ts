@@ -51,7 +51,7 @@ export async function withDiagramImages(
         if (drawing) {
           const { svg, width, height } = drawing;
           diagrams.push({ id: block.id, svg, width, height });
-        } else if (block.diagram) {
+        } else if (block.diagram?.kind === "useCase") {
           diagrams.push({ id: block.id, ...drawUseCases(block.diagram, doc.details.title) });
         }
       }

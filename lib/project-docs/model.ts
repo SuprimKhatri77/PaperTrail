@@ -106,8 +106,19 @@ const useCaseDiagramSchema = z.object({
   relations: z.array(useCaseRelationSchema),
 });
 
-/** A diagram drawn from lists the student fills in; `kind` says which (more to come: DFD, class, ER). */
-export const diagramSchema = z.discriminatedUnion("kind", [useCaseDiagramSchema]);
+/**
+ * A data flow diagram: drawn only on the canvas (from a starter context
+ * diagram, lib/project-docs/data-flow-canvas.ts), so there are no lists to
+ * keep; the figure's `canvas` is the whole of it.
+ */
+const dataFlowDiagramSchema = z.object({ kind: z.literal("dataFlow") });
+
+/**
+ * A diagram; `kind` says which. A use case diagram is drawn from lists the
+ * student fills in, and can be changed further on the canvas; a data flow
+ * diagram is drawn on the canvas (more to come: class, ER).
+ */
+export const diagramSchema = z.discriminatedUnion("kind", [useCaseDiagramSchema, dataFlowDiagramSchema]);
 
 /**
  * Most shapes a canvas drawing keeps, and the longest its SVG may be: far
@@ -138,9 +149,9 @@ export const canvasElementTypes = [
  * A diagram the student drew (or changed) on the canvas
  * (components/project-docs/diagram-canvas.tsx). The shapes are Excalidraw's,
  * kept as it saves them so the canvas opens again where they left it; the
- * SVG is what the pages and Word show. It belongs to the figure's use case
- * diagram (the lists it started from) and counts only while that's there:
- * see drawingOf in canvas.ts.
+ * SVG is what the pages and Word show. It belongs to the figure's diagram
+ * (for a use case diagram, the lists it started from) and counts only while
+ * that's there: see drawingOf in canvas.ts.
  */
 export const canvasSchema = z.object({
   elements: z.array(z.looseObject({ id: z.string(), type: z.enum(canvasElementTypes) })).max(maxCanvasElements),
@@ -165,7 +176,10 @@ const figureBlockSchema = z.object({
    * table across the text width). The image stays set, for switching back.
    */
   gantt: ganttSchema.optional(),
-  /** Set, the figure is this diagram instead of the image (drawn across the text width). The image stays set. */
+  /**
+   * Set, the figure is this diagram instead of the image (drawn across the text width). The image stays set. A data
+   * flow diagram shows only once drawn on the canvas (`canvas`).
+   */
   diagram: diagramSchema.optional(),
   /**
    * Set, the figure is this canvas drawing instead (and instead of `diagram`,
@@ -292,6 +306,7 @@ export type GanttColor = NonNullable<GanttTask["color"]>;
 export type Diagram = z.infer<typeof diagramSchema>;
 export type CanvasDrawing = z.infer<typeof canvasSchema>;
 export type UseCaseDiagram = Extract<Diagram, { kind: "useCase" }>;
+export type DataFlowDiagram = Extract<Diagram, { kind: "dataFlow" }>;
 export type UseCaseActor = UseCaseDiagram["actors"][number];
 export type UseCase = UseCaseDiagram["cases"][number];
 export type UseCaseRelation = UseCaseDiagram["relations"][number];
