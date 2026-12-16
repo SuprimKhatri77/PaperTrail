@@ -6,6 +6,7 @@ import {
   type GanttUnit,
   maxGanttPeriods,
   newId,
+  type Section,
 } from "./model";
 
 /*
@@ -53,6 +54,15 @@ export function defaultGantt(): Gantt {
 /** A figure that is a Gantt chart. */
 export function ganttFigure(caption = "Gantt Chart"): FigureBlock {
   return { ...figureBlock(caption), width: 100, gantt: defaultGantt() };
+}
+
+/** Whether any figure in these sections is a Gantt chart. */
+export function hasGanttChart(sections: Section[]): boolean {
+  return sections.some(
+    (section) =>
+      section.blocks.some((block) => block.type === "figure" && block.gantt !== undefined) ||
+      hasGanttChart(section.children),
+  );
 }
 
 export type GanttRow = {

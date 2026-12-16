@@ -218,15 +218,12 @@ export function FigureEditor({
             Remove image
           </button>
         ) : null}
-        <button
-          type="button"
-          className={switchLink}
-          onClick={() =>
-            onChange({ gantt: defaultGantt(), caption: block.caption.trim() ? block.caption : "Gantt Chart" })
-          }
-        >
-          Make a Gantt chart
-        </button>
+        {/* Drafts started before charts existed have an empty "Gantt Chart" figure: offer to make it one. */}
+        {!image && /gantt/i.test(block.caption) ? (
+          <button type="button" className={switchLink} onClick={() => onChange({ gantt: defaultGantt() })}>
+            Make a Gantt chart
+          </button>
+        ) : null}
       </div>
       <div className="grid content-start gap-4">
         {captionField}
