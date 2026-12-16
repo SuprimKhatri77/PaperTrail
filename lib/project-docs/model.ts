@@ -109,6 +109,48 @@ const useCaseDiagramSchema = z.object({
 /** A diagram drawn from lists the student fills in; `kind` says which (more to come: DFD, class, ER). */
 export const diagramSchema = z.discriminatedUnion("kind", [useCaseDiagramSchema]);
 
+/**
+ * Most shapes a canvas drawing keeps, and the longest its SVG may be: far
+ * more than a diagram on one page needs. The canvas refuses to save past
+ * them, since a draft that breaks them wouldn't open again.
+ */
+export const maxCanvasElements = 3000;
+export const maxCanvasSvgLength = 5_000_000;
+
+/**
+ * The shapes a drawing may keep: what the canvas's own tools draw. Not its
+ * web embeds or generated pages (Excalidraw shows those as frames that load
+ * other sites or run a page's script, and a draft file is any JSON someone
+ * sends), nor pictures (the draft keeps no image files for them).
+ */
+export const canvasElementTypes = [
+  "rectangle",
+  "diamond",
+  "ellipse",
+  "arrow",
+  "line",
+  "freedraw",
+  "text",
+  "frame",
+] as const;
+
+/*
+ * A diagram the student drew (or changed) on the canvas
+ * (components/project-docs/diagram-canvas.tsx). The shapes are Excalidraw's,
+ * kept as it saves them so the canvas opens again where they left it; the
+ * SVG is what the pages and Word show. It belongs to the figure's use case
+ * diagram (the lists it started from) and counts only while that's there:
+ * see drawingOf in canvas.ts.
+ */
+export const canvasSchema = z.object({
+  elements: z.array(z.looseObject({ id: z.string(), type: z.enum(canvasElementTypes) })).max(maxCanvasElements),
+  /** The drawing as an SVG document (shown only as an image, never put in the page as markup). */
+  svg: z.string().max(maxCanvasSvgLength),
+  /** Its printed size in CSS pixels: at most the text width, and no taller than a page's figure (bounded loosely here). */
+  width: z.number().positive().max(1000),
+  height: z.number().positive().max(1000),
+});
+
 const textBlockSchema = z.object({ id: idSchema, type: z.literal("text"), text: z.string() });
 const figureBlockSchema = z.object({
   id: idSchema,
@@ -125,6 +167,11 @@ const figureBlockSchema = z.object({
   gantt: ganttSchema.optional(),
   /** Set, the figure is this diagram instead of the image (drawn across the text width). The image stays set. */
   diagram: diagramSchema.optional(),
+  /**
+   * Set, the figure is this canvas drawing instead (and instead of `diagram`,
+   * which stays set: the canvas started from it, and can start again from it).
+   */
+  canvas: canvasSchema.optional(),
 });
 const tableBlockSchema = z.object({
   id: idSchema,
@@ -243,6 +290,7 @@ export type GanttTask = Gantt["tasks"][number];
 export type GanttUnit = Gantt["unit"];
 export type GanttColor = NonNullable<GanttTask["color"]>;
 export type Diagram = z.infer<typeof diagramSchema>;
+export type CanvasDrawing = z.infer<typeof canvasSchema>;
 export type UseCaseDiagram = Extract<Diagram, { kind: "useCase" }>;
 export type UseCaseActor = UseCaseDiagram["actors"][number];
 export type UseCase = UseCaseDiagram["cases"][number];

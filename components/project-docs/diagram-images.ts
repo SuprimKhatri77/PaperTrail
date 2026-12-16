@@ -1,11 +1,13 @@
 import type { StoredImage } from "@/lib/project-docs/images";
 import type { ProjectDoc, Section } from "@/lib/project-docs/model";
+import { drawingOf } from "@/lib/project-docs/canvas";
 import { diagramImageKey, drawUseCases } from "@/lib/project-docs/use-case";
 
 /*
  * The Word file holds each drawn diagram as SVG, plus a PNG of it for readers
- * that don't show SVG (older Word, some previewers). The browser draws those
- * PNGs here, at download time.
+ * that don't show SVG (older Word, some previewers); a canvas drawing goes in
+ * as the PNG alone (lib/project-docs/docx.ts). The browser draws those PNGs
+ * here, at download time.
  */
 
 /** Pixels per CSS pixel: 3× is about 290 dpi printed. */
@@ -44,7 +46,12 @@ export async function withDiagramImages(
   const walk = (sections: Section[]) => {
     for (const section of sections) {
       for (const block of section.blocks) {
-        if (block.type === "figure" && !block.gantt && block.diagram) {
+        if (block.type !== "figure" || block.gantt) continue;
+        const drawing = drawingOf(block);
+        if (drawing) {
+          const { svg, width, height } = drawing;
+          diagrams.push({ id: block.id, svg, width, height });
+        } else if (block.diagram) {
           diagrams.push({ id: block.id, ...drawUseCases(block.diagram, doc.details.title) });
         }
       }

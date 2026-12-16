@@ -350,3 +350,37 @@ describe("Use case diagrams in Word", () => {
     expect(Object.keys(files).some((name) => name.startsWith("word/media/"))).toBe(false);
   });
 });
+
+describe("Canvas drawings in Word", () => {
+  const drawing = {
+    elements: [],
+    svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Drawn</text></svg>',
+    width: 400,
+    height: 300,
+  };
+
+  test("a drawing from the canvas is the browser's PNG alone, at its printed size, over the lists' diagram", async () => {
+    const doc = newProposal("guidelines");
+    const figure = { ...figureOfUseCases(), canvas: drawing };
+    doc.sections[0].blocks = [figure];
+    const images: ImageMap = new Map([
+      [diagramImageKey(figure.id), { id: diagramImageKey(figure.id), type: "png", width: 1, height: 1, data: png }],
+    ]);
+    const files = unzip(new Uint8Array(await Packer.toBuffer(buildProposalDocument(doc, images))));
+    const media = Object.keys(files).filter((name) => name.startsWith("word/media/"));
+    expect(media).toHaveLength(1);
+    expect(media[0]).toEndWith(".png");
+    expect(files["word/document.xml"]).not.toContain("svgBlip");
+    // 400 × 300 CSS pixels, in EMUs (9525 a pixel).
+    expect(files["word/document.xml"]).toContain('cx="3810000" cy="2857500"');
+    expect(files["word/document.xml"]).toContain("Figure 1.1: Use Case Diagram");
+  });
+
+  test("without the PNG it says where the drawing goes", async () => {
+    const doc = newProposal("guidelines");
+    doc.sections[0].blocks = [{ ...figureOfUseCases(), canvas: drawing }];
+    const files = unzip(new Uint8Array(await Packer.toBuffer(buildProposalDocument(doc, new Map()))));
+    expect(files["word/document.xml"]).toContain("[Diagram for Figure 1.1 goes here]");
+    expect(Object.keys(files).some((name) => name.startsWith("word/media/"))).toBe(false);
+  });
+});

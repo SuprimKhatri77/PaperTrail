@@ -39,6 +39,9 @@ function typing(target: EventTarget | null) {
   );
 }
 
+/** A figure's picture in the pages, to select and size: not a drawn diagram's, which changes in its editor. */
+const picture = ".pd-figure:not(.pd-diagram-figure) img";
+
 export type PrintResult = "printed" | "failed" | "busy";
 
 export type PagedPreviewHandle = {
@@ -307,7 +310,8 @@ export function PagedPreview({
   useEffect(() => {
     if (!selected) return;
     const onKey = (event: KeyboardEvent) => {
-      if (dragging.current) return;
+      // Keys in a dialog over the pages (the diagram canvas) are that dialog's.
+      if (dragging.current || (event.target instanceof Element && event.target.closest('[aria-modal="true"]'))) return;
       if (event.key === "Escape") setSelected(null);
       if ((event.key === "Delete" || event.key === "Backspace") && !typing(event.target)) {
         event.preventDefault();
@@ -317,7 +321,7 @@ export function PagedPreview({
     };
     const onPress = (event: PointerEvent) => {
       const target = event.target as Element | null;
-      if (target?.closest("[data-figure-resize]") || target?.closest(".pd-figure img")) return;
+      if (target?.closest("[data-figure-resize]") || target?.closest(picture)) return;
       setSelected(null);
     };
     document.addEventListener("keydown", onKey);
@@ -445,8 +449,8 @@ export function PagedPreview({
           const target = event.target as Element;
           const name = onRenameGanttTask ? target.closest<HTMLElement>(".pd-gantt-name[data-gantt-task]") : null;
           if (name) return startNaming(name);
-          const figure = onResizeFigure ? target.closest(".pd-figure") : null;
-          if (figure && target.tagName === "IMG" && figure.id.startsWith("b-")) setSelected(figure.id.slice(2));
+          const figure = onResizeFigure && target.matches(picture) ? target.closest(".pd-figure") : null;
+          if (figure?.id.startsWith("b-")) setSelected(figure.id.slice(2));
         }}
       >
         <div ref={pagesHost} className={cn("transition-opacity duration-200", busy && pages > 0 && "opacity-70")} />
@@ -514,8 +518,8 @@ export const pagedPreviewGlobalCss = `
 .pd-preview .pagedjs_pages { zoom: var(--pd-scale); display: flex; flex-direction: column; align-items: center; gap: 16px; }
 .pd-preview .pagedjs_page { background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 0.12), 0 0 0 1px rgb(0 0 0 / 0.06); }
 @media screen {
-  .pd-preview[data-resizable] .pd-figure img { cursor: pointer; }
-  .pd-preview[data-resizable] .pd-figure img:hover { outline: 1px solid rgb(0 0 0 / 0.35); outline-offset: 2px; }
+  .pd-preview[data-resizable] .pd-figure:not(.pd-diagram-figure) img { cursor: pointer; }
+  .pd-preview[data-resizable] .pd-figure:not(.pd-diagram-figure) img:hover { outline: 1px solid rgb(0 0 0 / 0.35); outline-offset: 2px; }
   .pd-preview[data-gantt-editable] .pd-gantt-name[data-gantt-task] { cursor: text; }
   .pd-preview[data-gantt-editable] .pd-gantt-name[data-gantt-task]:hover { outline: 1px dashed rgb(0 0 0 / 0.45); outline-offset: -2px; }
 }
