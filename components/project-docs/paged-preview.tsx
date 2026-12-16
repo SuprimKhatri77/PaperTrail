@@ -261,5 +261,7 @@ export const pagedPreviewGlobalCss = `
   /* pagedjs's print rules size pages as 100% of their parent, expecting <body>; the host passes that height on. */
   html.pd-printing #pd-print-host { display: block; width: 100%; height: 100%; }
   html.pd-printing, html.pd-printing body { background: #fff !important; }
+  /* The grey [placeholders] are for the preview; the printed pages leave the empty details blank. */
+  html.pd-printing .pd-placeholder { display: none !important; }
 }
 `;
