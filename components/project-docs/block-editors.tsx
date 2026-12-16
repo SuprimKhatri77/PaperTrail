@@ -5,6 +5,7 @@ import { type ClipboardEvent, useId, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { Tip } from "@/components/ui/tooltip";
 import { inputClasses, Textarea } from "@/components/ui/input";
 import { tableEdits } from "@/lib/project-docs/edit";
 import { defaultGantt } from "@/lib/project-docs/gantt";
@@ -307,25 +308,26 @@ export function TableEditor({
             <tr>
               {Array.from({ length: columns }, (_, column) => (
                 <th key={column} className="p-0 text-center font-normal" onMouseEnter={() => setHoverColumn(column)}>
-                  <button
-                    type="button"
-                    aria-label={`Remove column ${column + 1}`}
-                    title="Remove column"
-                    disabled={columns === 1}
-                    onClick={() =>
-                      removeWithUndo(
-                        tableEdits.removeColumn(rows, column),
-                        rows.map((row) => row[column] ?? ""),
-                        `Column ${column + 1}`,
-                      )
-                    }
-                    className={cn(
-                      "mx-auto grid size-6 place-items-center text-ink-muted opacity-0 transition-opacity hover:text-danger focus-visible:opacity-100 pointer-coarse:opacity-100 disabled:hidden",
-                      (column === hoverColumn || column === focusColumn) && "opacity-100",
-                    )}
-                  >
-                    <Minus size={12} aria-hidden />
-                  </button>
+                  <Tip label={`Remove column ${column + 1}`}>
+                    <button
+                      type="button"
+                      aria-label={`Remove column ${column + 1}`}
+                      disabled={columns === 1}
+                      onClick={() =>
+                        removeWithUndo(
+                          tableEdits.removeColumn(rows, column),
+                          rows.map((row) => row[column] ?? ""),
+                          `Column ${column + 1}`,
+                        )
+                      }
+                      className={cn(
+                        "mx-auto grid size-6 place-items-center text-ink-muted opacity-0 transition-opacity hover:text-danger focus-visible:opacity-100 pointer-coarse:opacity-100 disabled:hidden",
+                        (column === hoverColumn || column === focusColumn) && "opacity-100",
+                      )}
+                    >
+                      <Minus size={12} aria-hidden />
+                    </button>
+                  </Tip>
                 </th>
               ))}
             </tr>
@@ -350,16 +352,17 @@ export function TableEditor({
                   </td>
                 ))}
                 <td className="w-8 pl-1" onMouseEnter={() => setHoverColumn(null)}>
-                  <button
-                    type="button"
-                    aria-label={`Remove row ${rowIndex + 1}`}
-                    title="Remove row"
-                    disabled={rows.length === 1}
-                    onClick={() => removeWithUndo(tableEdits.removeRow(rows, rowIndex), row, `Row ${rowIndex + 1}`)}
-                    className="grid size-6 place-items-center text-ink-muted opacity-0 transition-opacity group-hover/row:opacity-100 group-focus-within/row:opacity-100 hover:text-danger focus-visible:opacity-100 pointer-coarse:opacity-100 disabled:hidden"
-                  >
-                    <Minus size={12} aria-hidden />
-                  </button>
+                  <Tip label={`Remove row ${rowIndex + 1}`}>
+                    <button
+                      type="button"
+                      aria-label={`Remove row ${rowIndex + 1}`}
+                      disabled={rows.length === 1}
+                      onClick={() => removeWithUndo(tableEdits.removeRow(rows, rowIndex), row, `Row ${rowIndex + 1}`)}
+                      className="grid size-6 place-items-center text-ink-muted opacity-0 transition-opacity group-hover/row:opacity-100 group-focus-within/row:opacity-100 hover:text-danger focus-visible:opacity-100 pointer-coarse:opacity-100 disabled:hidden"
+                    >
+                      <Minus size={12} aria-hidden />
+                    </button>
+                  </Tip>
                 </td>
               </tr>
             ))}

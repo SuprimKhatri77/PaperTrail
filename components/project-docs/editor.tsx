@@ -20,6 +20,7 @@ import { FormGroup } from "@/components/admin/form";
 import { Corners } from "@/components/landing/frame";
 import { LogoMark } from "@/components/logo";
 import { ThemeSwitcher } from "@/components/theme-switcher";
+import { Tip } from "@/components/ui/tooltip";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { type Choice, ChoiceGroup } from "@/components/ui/choice-group";
@@ -572,56 +573,60 @@ export function ProjectDocsEditor({ fontClassName }: { fontClassName?: string })
       {fileInput}
 
       <TopBar>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => setPartsOpen(!partsOpen)}
-          aria-label={partsOpen ? "Hide the parts list" : "Show the parts list"}
-          aria-expanded={partsOpen}
-          aria-controls="pd-parts"
-          title={partsOpen ? "Hide the parts list" : "Show the parts list"}
-          className="hidden w-7 px-0 lg:inline-flex"
-        >
-          <SidebarSimple size={16} aria-hidden />
-        </Button>
+        <Tip label={partsOpen ? "Hide the parts list" : "Show the parts list"} side="bottom">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setPartsOpen(!partsOpen)}
+            aria-label={partsOpen ? "Hide the parts list" : "Show the parts list"}
+            aria-expanded={partsOpen}
+            aria-controls="pd-parts"
+            className="hidden w-7 px-0 lg:inline-flex"
+          >
+            <SidebarSimple size={16} aria-hidden />
+          </Button>
+        </Tip>
         <KindSwitch kind={kind} disabled={switching} onChange={switchKind} />
         {stale ? null : <SaveStatus state={saveState} />}
         <div className="ml-auto flex shrink-0 items-center gap-1">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => opener.current?.click()}
-            title="Open a draft file"
-            aria-label="Open"
-            className={iconBelowLg}
-          >
-            <FolderOpen size={14} aria-hidden /> <span className="hidden lg:inline">Open</span>
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() =>
-              download(new Blob([encodeDraft(doc, images)], { type: "application/json" }), draftFileName(doc, "json"))
-            }
-            title="Download a draft file to continue on another device"
-            aria-label="Draft file"
-            className={iconBelowLg}
-          >
-            <DownloadSimple size={14} aria-hidden /> <span className="hidden lg:inline">Draft file</span>
-          </Button>
+          <Tip label="Open a draft file" side="bottom">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => opener.current?.click()}
+              aria-label="Open"
+              className={iconBelowLg}
+            >
+              <FolderOpen size={14} aria-hidden /> <span className="hidden lg:inline">Open</span>
+            </Button>
+          </Tip>
+          <Tip label="Download a draft file to continue on another device" side="bottom">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() =>
+                download(new Blob([encodeDraft(doc, images)], { type: "application/json" }), draftFileName(doc, "json"))
+              }
+              aria-label="Draft file"
+              className={iconBelowLg}
+            >
+              <DownloadSimple size={14} aria-hidden /> <span className="hidden lg:inline">Draft file</span>
+            </Button>
+          </Tip>
           <StartOver kind={kind} onConfirm={(key) => start(key)} />
           <span aria-hidden className="mx-1 hidden h-5 w-px bg-line sm:block" />
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={exportWord}
-            pending={exporting}
-            title="Download as a Word file"
-            aria-label="Word"
-            className="max-sm:w-7 max-sm:px-0"
-          >
-            <FileText size={14} aria-hidden /> <span className="hidden sm:inline">Word</span>
-          </Button>
+          <Tip label="Download as a Word file" side="bottom">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={exportWord}
+              pending={exporting}
+              aria-label="Word"
+              className="max-sm:w-7 max-sm:px-0"
+            >
+              <FileText size={14} aria-hidden /> <span className="hidden sm:inline">Word</span>
+            </Button>
+          </Tip>
           <Button size="sm" onClick={exportPdf} pending={printing} aria-label="Save as PDF">
             <FilePdf size={14} aria-hidden /> <span className="sm:hidden">PDF</span>
             <span className="hidden sm:inline">Save as PDF</span>
@@ -809,15 +814,14 @@ function SaveStatus({ state }: { state: SaveState }) {
           <Spinner className="size-3" /> <span className="hidden md:inline">Saving…</span>
         </>
       ) : state === "error" ? (
-        <span
-          className="truncate text-danger"
-          title="Couldn't save in this browser. Download a draft file to keep your work."
-        >
-          <span className="md:hidden">Not saved</span>
-          <span className="hidden md:inline">
-            Couldn&apos;t save in this browser. Download a draft file to keep your work.
+        <Tip label="Couldn't save in this browser. Download a draft file to keep your work." side="bottom">
+          <span className="truncate text-danger">
+            <span className="md:hidden">Not saved</span>
+            <span className="hidden md:inline">
+              Couldn&apos;t save in this browser. Download a draft file to keep your work.
+            </span>
           </span>
-        </span>
+        </Tip>
       ) : state === "saved" ? (
         <>
           <CheckCircle size={13} aria-hidden className="shrink-0" />{" "}
@@ -834,14 +838,11 @@ function SaveStatus({ state }: { state: SaveState }) {
 function TopBar({ children }: { children?: React.ReactNode }) {
   return (
     <header className="flex h-12 shrink-0 items-center gap-1.5 border-b border-line bg-paper px-3 sm:gap-3 sm:px-4">
-      <Link
-        href={"/" as Route}
-        aria-label="PaperTrail, home"
-        title="Back to PaperTrail"
-        className="inline-flex shrink-0 items-center text-ink"
-      >
-        <LogoMark className="h-5" />
-      </Link>
+      <Tip label="Back to PaperTrail" side="bottom">
+        <Link href={"/" as Route} aria-label="PaperTrail, home" className="inline-flex shrink-0 items-center text-ink">
+          <LogoMark className="h-5" />
+        </Link>
+      </Tip>
       <span aria-hidden className="hidden h-5 w-px shrink-0 bg-line sm:block" />
       <h1 className="sr-only text-sm font-medium whitespace-nowrap text-ink xl:not-sr-only">
         Proposal &amp; report writer
@@ -1080,11 +1081,13 @@ function StartOver({ kind, onConfirm }: { kind: DocKind; onConfirm: (key: Outlin
   const [key, setKey] = useState<OutlineKey>("guidelines");
   return (
     <AlertDialog.Root>
-      <AlertDialog.Trigger asChild>
-        <Button variant="ghost" size="sm" title={`Start a new ${kind}`} aria-label="New" className={iconBelowLg}>
-          <ArrowCounterClockwise size={14} aria-hidden /> <span className="hidden lg:inline">New</span>
-        </Button>
-      </AlertDialog.Trigger>
+      <Tip label={`Start a new ${kind}`} side="bottom">
+        <AlertDialog.Trigger asChild>
+          <Button variant="ghost" size="sm" aria-label="New" className={iconBelowLg}>
+            <ArrowCounterClockwise size={14} aria-hidden /> <span className="hidden lg:inline">New</span>
+          </Button>
+        </AlertDialog.Trigger>
+      </Tip>
       <AlertDialog.Portal>
         <AlertDialog.Overlay className="fixed inset-0 z-50 bg-ink/25 backdrop-blur-[2px] animate-fade" />
         <AlertDialog.Content className="fixed top-1/2 left-1/2 z-50 w-[min(92vw,460px)] -translate-x-1/2 -translate-y-1/2 border border-line-strong bg-surface p-6 shadow-float animate-fade">

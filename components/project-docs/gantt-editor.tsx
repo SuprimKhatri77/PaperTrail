@@ -6,6 +6,7 @@ import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { Tip } from "@/components/ui/tooltip";
 import { chartColor, ganttEdits, ganttPalette, ganttRows, ganttUnitNames } from "@/lib/project-docs/gantt";
 import { type Gantt, type GanttColor, ganttColors, ganttUnits, maxGanttPeriods } from "@/lib/project-docs/model";
 import { cn } from "@/lib/utils";
@@ -34,16 +35,17 @@ function Action({
   children: ReactNode;
 }) {
   return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      disabled={disabled}
-      onClick={onClick}
-      className={cn(rowAction, danger && "hover:text-danger")}
-    >
-      {children}
-    </button>
+    <Tip label={label}>
+      <button
+        type="button"
+        aria-label={label}
+        disabled={disabled}
+        onClick={onClick}
+        className={cn(rowAction, danger && "hover:text-danger")}
+      >
+        {children}
+      </button>
+    </Tip>
   );
 }
 
@@ -60,19 +62,19 @@ function Swatches({
   return (
     <div className="flex gap-1">
       {ganttColors.map((color) => (
-        <button
-          key={color}
-          type="button"
-          aria-label={label(ganttPalette[color].name)}
-          aria-pressed={value === color}
-          title={ganttPalette[color].name}
-          onClick={() => onPick(color)}
-          className={cn(
-            "size-5 border border-black/10 outline-offset-2 transition-transform hover:scale-110 focus-visible:outline-2 focus-visible:outline-ink",
-            value === color && "outline-2 outline-ink",
-          )}
-          style={{ background: `#${ganttPalette[color].task}` }}
-        />
+        <Tip key={color} label={label(ganttPalette[color].name)}>
+          <button
+            type="button"
+            aria-label={label(ganttPalette[color].name)}
+            aria-pressed={value === color}
+            onClick={() => onPick(color)}
+            className={cn(
+              "size-5 border border-black/10 outline-offset-2 transition-transform hover:scale-110 focus-visible:outline-2 focus-visible:outline-ink",
+              value === color && "outline-2 outline-ink",
+            )}
+            style={{ background: `#${ganttPalette[color].task}` }}
+          />
+        </Tip>
       ))}
     </div>
   );
@@ -83,13 +85,14 @@ function TaskColor({ name, value, onPick }: { name: string; value: GanttColor; o
   const [open, setOpen] = useState(false);
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
-      <Popover.Trigger
-        aria-label={`Colour of ${name}: ${ganttPalette[value].name}`}
-        title="Bar colour"
-        className="grid size-6 place-items-center"
-      >
-        <span className="size-3 border border-black/10" style={{ background: `#${ganttPalette[value].task}` }} />
-      </Popover.Trigger>
+      <Tip label={`Bar colour: ${ganttPalette[value].name}`}>
+        <Popover.Trigger
+          aria-label={`Colour of ${name}: ${ganttPalette[value].name}`}
+          className="grid size-6 place-items-center"
+        >
+          <span className="size-3 border border-black/10" style={{ background: `#${ganttPalette[value].task}` }} />
+        </Popover.Trigger>
+      </Tip>
       <Popover.Portal>
         <Popover.Content
           align="end"
