@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Hash, ImageSquare, ListNumbers, Paragraph, Plus, Table, Trash, TreeStructure } from "@phosphor-icons/react";
+import { ArrowDown, ArrowUp, ChartBar, Hash, ImageSquare, ListNumbers, Paragraph, Plus, Table, Trash, TreeStructure } from "@phosphor-icons/react";
 import { AlertDialog } from "radix-ui";
 import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
@@ -20,6 +20,7 @@ import {
   removeSection,
   updateSection,
 } from "@/lib/project-docs/edit";
+import { ganttFigure } from "@/lib/project-docs/gantt";
 import type { PreviewImages } from "@/lib/project-docs/html";
 import { type Block, type DocKind, figureBlock, maxDepth, referencesBlock, type Section, tableBlock, textBlock } from "@/lib/project-docs/model";
 import type { NumberedSection } from "@/lib/project-docs/numbering";
@@ -256,6 +257,7 @@ function AddBlock({ onAdd }: { onAdd: (block: Block) => void }) {
     { label: "Text", icon: <Paragraph size={13} aria-hidden />, make: () => textBlock() },
     { label: "Figure", icon: <ImageSquare size={13} aria-hidden />, make: () => figureBlock() },
     { label: "Table", icon: <Table size={13} aria-hidden />, make: () => tableBlock() },
+    { label: "Gantt chart", icon: <ChartBar size={13} aria-hidden />, make: () => ganttFigure() },
     { label: "References", icon: <ListNumbers size={13} aria-hidden />, make: () => referencesBlock() },
   ];
   return (

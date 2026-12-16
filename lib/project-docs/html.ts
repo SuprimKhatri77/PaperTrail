@@ -1,6 +1,7 @@
 import { type Paragraph, parseInline, parseReferences, parseText, plainText } from "./markup";
-import { type Block, type Details, type DocKind, type ProjectDoc, studentNumbers, studentsInOrder } from "./model";
+import { type Block, type Details, type DocKind, type Gantt, type ProjectDoc, studentNumbers, studentsInOrder } from "./model";
 import { captionList, captionText, flattenSections, headingLabel, type NumberedSection, numberSections, startsPage } from "./numbering";
+import { ganttRows, ganttUnitNames } from "./gantt";
 import { figureSize } from "./images";
 import { type DocListStyles, isBullet, joinTouchingLists, levelMarker, levelStyle, type ListStyle, listStart, listStylesOf } from "./list-style";
 import { coverLogoId, logoSourceOf } from "./logos";
@@ -73,6 +74,22 @@ function paragraphsHtml(paragraphs: Paragraph[], style: ListStyle, depth = 0): s
     .join("");
 }
 
+/** A Gantt chart as a table: the task names, then a column per week with the weeks each runs in shaded. */
+function ganttHtml(gantt: Gantt) {
+  const periods = Array.from({ length: gantt.periods }, (_, index) => index + 1);
+  const rows = ganttRows(gantt)
+    .map((row) => {
+      const cells = periods.map((period) => (period >= row.start && period <= row.end ? `<td class="pd-bar"></td>` : "<td></td>")).join("");
+      return `<tr class="${row.step ? "pd-gantt-step" : "pd-gantt-task"}"><td class="pd-gantt-name">${escapeHtml(row.task.name)}</td>${cells}</tr>`;
+    })
+    .join("");
+  return (
+    `<table class="pd-gantt"><colgroup><col class="pd-gantt-names">${periods.map(() => "<col>").join("")}</colgroup>` +
+    `<thead><tr><th rowspan="2" class="pd-gantt-name">Task</th><th colspan="${gantt.periods}">${ganttUnitNames[gantt.unit].plural}</th></tr>` +
+    `<tr>${periods.map((period) => `<th>${period}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table>`
+  );
+}
+
 function blockHtml(block: Block, label: string | undefined, images: PreviewImages, kind: DocKind, style: ListStyle) {
   switch (block.type) {
     case "text":
@@ -85,6 +102,7 @@ function blockHtml(block: Block, label: string | undefined, images: PreviewImage
       const caption = `<figcaption>${escapeHtml(captionText(label ?? "Figure", block.caption, kind))}</figcaption>`;
       const image = block.imageId ? images.get(block.imageId) : undefined;
       const id = `id="b-${escapeHtml(block.id)}"`;
+      if (block.gantt) return `<figure class="pd-figure pd-gantt-figure" ${id}>${ganttHtml(block.gantt)}${caption}</figure>`;
       if (!image) {
         return `<figure class="pd-figure" ${id}><p class="pd-missing">[Image for ${escapeHtml(label ?? "this figure")} goes here]</p>${caption}</figure>`;
       }
@@ -447,6 +465,16 @@ export const proposalCss = `
 .pd-doc tr { break-inside: avoid; }
 
 .pd-doc .pd-ref { margin-bottom: 6pt; }
+
+/* A Gantt chart: a fixed column for the task names, the weeks sharing the rest; bars print in grey. */
+.pd-doc .pd-gantt { table-layout: fixed; font-size: 10pt; margin: 0 0 4pt; }
+.pd-doc .pd-gantt col.pd-gantt-names { width: 34%; }
+.pd-doc .pd-gantt th, .pd-doc .pd-gantt td { height: auto; padding: 2pt 0; text-align: center; vertical-align: middle; }
+.pd-doc .pd-gantt .pd-gantt-name { text-align: left; padding: 2pt 4pt; overflow-wrap: anywhere; }
+.pd-doc .pd-gantt .pd-gantt-task .pd-gantt-name { font-weight: 700; }
+.pd-doc .pd-gantt .pd-gantt-step .pd-gantt-name { padding-left: 14pt; }
+.pd-doc .pd-gantt .pd-bar { background: #595959; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.pd-doc .pd-gantt .pd-gantt-step .pd-bar { background: #a6a6a6; }
 `;
 
 /**

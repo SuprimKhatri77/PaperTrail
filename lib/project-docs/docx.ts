@@ -12,6 +12,7 @@ import {
   Packer,
   PageNumber,
   Paragraph,
+  ShadingType,
   StyleLevel,
   Tab,
   Table,
@@ -20,11 +21,13 @@ import {
   TableRow,
   TabStopType,
   TextRun,
+  VerticalAlignTable,
   WidthType,
 } from "docx";
 import { type Paragraph as ParsedParagraph, parseInline, parseReferences, parseText, plainText, type Run } from "./markup";
 import { type BulletStyle, bulletGlyphs, type DocListStyles, documentListStyle, isBullet, joinTouchingLists, levelMarker, levelStyle, listStart, listStylesOf } from "./list-style";
-import { type Block, type Details, type DocKind, type ListStyle, type ProjectDoc, studentNumbers, studentsInOrder } from "./model";
+import { ganttRows, ganttUnitNames } from "./gantt";
+import { type Block, type Details, type DocKind, type Gantt, type ListStyle, type ProjectDoc, studentNumbers, studentsInOrder } from "./model";
 import { captionList, captionText, headingLabel, numberSections, type NumberedSection, startsPage } from "./numbering";
 import {
   acceptanceRuns,
@@ -317,6 +320,71 @@ function tableBlock(rows: string[][], captionLabel: string, captionStyle: string
   ];
 }
 
+const ganttFont = { font: FONT, size: 20 };
+const ganttBars = { task: "595959", step: "A6A6A6" };
+
+/**
+ * A Gantt chart as Word table, like the pages draw it: the task names, then a
+ * column per week with the weeks each runs in shaded. Every row keeps with
+ * the next, so the chart stays on one page with its caption.
+ */
+function ganttTable(gantt: Gantt) {
+  const nameWidth = Math.round(TEXT_WIDTH * 0.34);
+  const periodWidth = Math.floor((TEXT_WIDTH - nameWidth) / gantt.periods);
+  const periods = Array.from({ length: gantt.periods }, (_, index) => index + 1);
+  const cell = (text: string, width: number, options: { bold?: boolean; indent?: boolean; center?: boolean; fill?: string; columnSpan?: number; rowSpan?: number } = {}) =>
+    new TableCell({
+      width: { size: width, type: WidthType.DXA },
+      columnSpan: options.columnSpan,
+      rowSpan: options.rowSpan,
+      verticalAlign: VerticalAlignTable.CENTER,
+      shading: options.fill ? { fill: options.fill, type: ShadingType.CLEAR, color: "auto" } : undefined,
+      margins: { left: options.center ? 0 : 80, right: options.center ? 0 : 80 },
+      children: [
+        new Paragraph({
+          alignment: options.center ? AlignmentType.CENTER : AlignmentType.LEFT,
+          keepNext: true,
+          indent: options.indent ? { left: 200 } : undefined,
+          spacing: { line: 240, lineRule: LineRuleType.AUTO, before: 0, after: 0 },
+          children: text ? [new TextRun({ ...ganttFont, text, bold: options.bold })] : [],
+        }),
+      ],
+    });
+  return new Table({
+    width: { size: nameWidth + periodWidth * gantt.periods, type: WidthType.DXA },
+    columnWidths: [nameWidth, ...periods.map(() => periodWidth)],
+    margins: { top: 30, bottom: 30 },
+    borders: { top: border, bottom: border, left: border, right: border, insideHorizontal: border, insideVertical: border },
+    rows: [
+      new TableRow({
+        tableHeader: true,
+        cantSplit: true,
+        children: [
+          cell("Task", nameWidth, { bold: true, rowSpan: 2 }),
+          cell(ganttUnitNames[gantt.unit].plural, periodWidth * gantt.periods, { bold: true, center: true, columnSpan: gantt.periods }),
+        ],
+      }),
+      new TableRow({
+        tableHeader: true,
+        cantSplit: true,
+        children: periods.map((period) => cell(String(period), periodWidth, { bold: true, center: true })),
+      }),
+      ...ganttRows(gantt).map(
+        (row) =>
+          new TableRow({
+            cantSplit: true,
+            children: [
+              cell(row.task.name, nameWidth, { bold: !row.step, indent: row.step }),
+              ...periods.map((period) =>
+                cell("", periodWidth, { center: true, fill: period >= row.start && period <= row.end ? ganttBars[row.step ? "step" : "task"] : undefined }),
+              ),
+            ],
+          }),
+      ),
+    ],
+  });
+}
+
 function blockChildren(block: Block, captions: Map<string, string>, images: ImageMap, kind: DocKind, style: ListStyle): (Paragraph | Table)[] {
   if (block.type === "text") return bodyParagraphs(block.text, style);
 
@@ -324,6 +392,7 @@ function blockChildren(block: Block, captions: Map<string, string>, images: Imag
     const label = captions.get(block.id) ?? "Figure";
     const image = block.imageId ? images.get(block.imageId) : undefined;
     const captionParagraph = caption(captionText(label, block.caption, kind), captionStyles[kind].figure);
+    if (block.gantt) return [ganttTable(block.gantt), captionParagraph];
     if (!image) {
       return [
         new Paragraph({

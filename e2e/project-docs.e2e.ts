@@ -515,3 +515,36 @@ test("a table column's remove button shows over the column being written in, and
   await expect(page.getByLabel(/^Row 1, column \d+ \(heading\)$/)).toHaveCount(before - 1);
   await expect(page.getByLabel(/^Row \d+, column 1/)).toHaveCount(rows);
 });
+
+test("the Gantt chart is a figure the student edits: tasks, steps and weeks, drawn in the pages", async ({ page }) => {
+  await page.goto("/tools/project-docs");
+  await page.getByText("Approved minor project").click();
+  await page.getByRole("button", { name: "Start writing" }).click();
+  const chart = preview(page).locator(".pd-gantt-figure").first();
+  await expect(chart).toContainText("Requirement Analysis", { timeout: 20_000 });
+
+  // Rename the first task, give it a new step over weeks 2 to 3; the task now spans weeks 1 to 3.
+  await page.getByLabel("Task 1", { exact: true }).first().fill("Planning");
+  await page.getByRole("button", { name: "Add a step to Planning" }).first().click();
+  await page.getByLabel("Step 4", { exact: true }).first().fill("Scope review");
+  await page.getByLabel("To week (Scope review)").first().selectOption("3");
+  await page.getByLabel("From week (Scope review)").first().selectOption("2");
+  await expect(page.getByLabel("To week (Planning)").first()).toHaveValue("3");
+  await expect(page.getByLabel("To week (Planning)").first()).toBeDisabled();
+  await expect(chart).toContainText("Scope review", { timeout: 20_000 });
+  const bars = (name: string) =>
+    chart.locator("tr", { hasText: name }).first().locator("td").evaluateAll((cells) => cells.slice(1).map((cell) => (cell.classList.contains("pd-bar") ? 1 : 0)).join(""));
+  await expect.poll(() => bars("Planning")).toBe("111000000000");
+  await expect.poll(() => bars("Scope review")).toBe("011000000000");
+
+  // Back to a picture, and Undo brings the chart back as it was.
+  await page.getByRole("button", { name: "Use a picture instead" }).first().click();
+  await expect(chart).toHaveCount(0, { timeout: 20_000 });
+  await page.locator("[data-sonner-toast]").filter({ hasText: "Gantt chart removed" }).getByRole("button", { name: "Undo" }).click();
+  await expect(preview(page).locator(".pd-gantt-figure").first()).toContainText("Scope review", { timeout: 20_000 });
+
+  // An empty figure can become one too.
+  const figures = await preview(page).locator(".pd-gantt-figure").count();
+  await page.getByRole("button", { name: "Make a Gantt chart" }).first().click();
+  await expect(preview(page).locator(".pd-gantt-figure")).toHaveCount(figures + 1, { timeout: 20_000 });
+});

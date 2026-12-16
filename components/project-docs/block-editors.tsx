@@ -1,17 +1,20 @@
 "use client";
 
 import { ImageSquare, Minus, Plus } from "@phosphor-icons/react";
-import { type ClipboardEvent, useEffect, useId, useRef, useState } from "react";
+import { type ClipboardEvent, useId, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { inputClasses, Textarea } from "@/components/ui/input";
 import { tableEdits } from "@/lib/project-docs/edit";
+import { defaultGantt } from "@/lib/project-docs/gantt";
 import type { PreviewImages } from "@/lib/project-docs/html";
 import type { FigureBlock, ReferencesBlock, TableBlock, TextBlock } from "@/lib/project-docs/model";
 import { joinWrappedReferences } from "@/lib/project-docs/rich";
 import { cn } from "@/lib/utils";
+import { GanttEditor } from "./gantt-editor";
 import { type ListsChoice, RichText } from "./rich-text";
+import { changedSince, useLatest } from "./undo";
 
 /*
  * Editors for the blocks inside a section. Each one gets its block and
@@ -19,21 +22,7 @@ import { type ListsChoice, RichText } from "./rich-text";
  * moving and removing them.
  */
 
-/** The latest value of something, for a toast's action that runs after later edits. */
-function useLatest<T>(value: T) {
-  const ref = useRef(value);
-  useEffect(() => {
-    ref.current = value;
-  }, [value]);
-  return ref;
-}
-
 const sameRows = (a: string[][], b: string[][]) => JSON.stringify(a) === JSON.stringify(b);
-
-/** A toast's undo after more editing would throw that editing away, so it says so instead. */
-function changedSince() {
-  toast("It has changed since", { description: "Undo only works straight after." });
-}
 
 const smallButton = "h-7 gap-1 px-2 text-xs";
 
@@ -117,6 +106,7 @@ export function FigureEditor({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const image = block.imageId ? images.get(block.imageId) : undefined;
+  const gantt = useLatest(block.gantt);
 
   async function pick(file: File | undefined) {
     if (!file) return;
@@ -129,6 +119,45 @@ export function FigureEditor({
     } finally {
       setBusy(false);
     }
+  }
+
+  const captionField = (
+    <div className="field">
+      <input
+        id={`${id}-caption`}
+        className={inputClasses}
+        placeholder=" "
+        value={block.caption}
+        onChange={(event) => onChange({ caption: event.target.value })}
+      />
+      <label htmlFor={`${id}-caption`} className="field-label">
+        Caption ({label})
+      </label>
+    </div>
+  );
+
+  const switchLink = "w-fit text-xs text-ink-muted underline underline-offset-4 hover:text-ink";
+
+  if (block.gantt) {
+    const chart = block.gantt;
+    return (
+      <div className="grid gap-4">
+        {captionField}
+        <GanttEditor gantt={chart} onChange={(next) => onChange({ gantt: next })} />
+        <button
+          type="button"
+          className={switchLink}
+          onClick={() => {
+            onChange({ gantt: undefined });
+            toast("Gantt chart removed", {
+              action: { label: "Undo", onClick: () => (gantt.current === undefined ? onChange({ gantt: chart }) : changedSince()) },
+            });
+          }}
+        >
+          Use a picture instead
+        </button>
+      </div>
+    );
   }
 
   return (
@@ -175,20 +204,16 @@ export function FigureEditor({
             Remove image
           </button>
         ) : null}
+        <button
+          type="button"
+          className={switchLink}
+          onClick={() => onChange({ gantt: defaultGantt(), caption: block.caption.trim() ? block.caption : "Gantt Chart" })}
+        >
+          Make a Gantt chart
+        </button>
       </div>
       <div className="grid content-start gap-4">
-        <div className="field">
-          <input
-            id={`${id}-caption`}
-            className={inputClasses}
-            placeholder=" "
-            value={block.caption}
-            onChange={(event) => onChange({ caption: event.target.value })}
-          />
-          <label htmlFor={`${id}-caption`} className="field-label">
-            Caption ({label})
-          </label>
-        </div>
+        {captionField}
         <label className="grid gap-1.5 text-xs text-ink-muted">
           <span className="flex justify-between">
             <span>Width</span>
