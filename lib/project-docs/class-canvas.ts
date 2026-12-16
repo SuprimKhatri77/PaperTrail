@@ -4,23 +4,21 @@ import { canvasFont, canvasFontSize, starterStyle } from "./canvas";
 import type { DiagramActor } from "./use-case";
 
 /*
- * The class and ER diagrams a student starts from on the canvas (components/
- * project-docs/diagram-canvas.tsx). Both are boxes in parts: a class is its
- * name, its attributes and its methods (UML); a table is its name and its
- * columns (an ER diagram in crow's foot style, the tables a database design
- * shows). What the document already says fills them: a class or a table for
- * each actor its use case diagrams name, and each actor's use cases as its
- * class's methods. The student adds the rest (the things the system keeps,
- * and the lines between them) on the canvas.
+ * The UML class diagram a student starts from on the canvas (components/
+ * project-docs/diagram-canvas.tsx): a class is a box in three parts, its
+ * name, its attributes and its methods. What the document already says fills
+ * them: a class for each actor its use case diagrams name, with that actor's
+ * use cases as its methods. The student adds the rest (the things the system
+ * keeps, and the lines between them) on the canvas.
  *
- * Each box's parts are grouped, to move as one, and stacked: a part that
+ * Each class's parts are grouped, to move as one, and stacked: a part that
  * grows with its text pushes the ones under it down (restacked, run by the
  * canvas). Only the type comes from Excalidraw here: the browser turns these
  * into elements with its convertToExcalidrawElements.
  */
 
-/** Most classes or tables a starter places: two rows of three. */
-export const maxStructureBoxes = 6;
+/** Most classes the starter places: two rows of three. */
+export const maxClasses = 6;
 /** Most methods a class starts with; more use cases than that are left for the student to add. */
 export const maxClassMethods = 10;
 /** Boxes when the document names no one yet. */
@@ -56,10 +54,10 @@ export function methodName(name: string) {
   return first.toLowerCase() + rest.map(capital).join("");
 }
 
-/** The actors to draw: the named ones, else User and Admin; each once, at most maxStructureBoxes. */
+/** The actors to draw: the named ones, else User and Admin; at most maxClasses. */
 function placed(actors: DiagramActor[]) {
   const named = actors.map((actor) => ({ ...actor, name: actor.name.trim() })).filter((actor) => actor.name);
-  return (named.length > 0 ? named : defaultActors).slice(0, maxStructureBoxes);
+  return (named.length > 0 ? named : defaultActors).slice(0, maxClasses);
 }
 
 /** A box in parts: its title, centred, then each part's lines from the left. */
@@ -141,20 +139,6 @@ export function canvasOfClasses(actors: DiagramActor[]): ExcalidrawElementSkelet
         ],
       };
     }),
-  );
-}
-
-/**
- * An ER diagram to start from, in crow's foot style: a table for each actor,
- * with its key and a name to start its columns.
- */
-export function canvasOfTables(actors: DiagramActor[]): ExcalidrawElementSkeleton[] {
-  return laidOut(
-    placed(actors).map((actor, index) => ({
-      id: `table-${index}`,
-      title: actor.name,
-      parts: [["id (PK)", "name"]],
-    })),
   );
 }
 
