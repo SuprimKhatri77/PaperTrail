@@ -490,14 +490,22 @@ export function ProjectDocsEditor({ fontClassName }: { fontClassName?: string })
     try {
       const { documentDocxBlob } = await import("@/lib/project-docs/docx");
       const { withDiagramImages } = await import("./diagram-images");
-      const all = await withDiagramImages(doc, await withUniversityLogo(doc, images));
-      download(await documentDocxBlob(doc, all), draftFileName(doc, "docx"));
+      const drawn = await withDiagramImages(doc, await withUniversityLogo(doc, images));
+      download(await documentDocxBlob(doc, drawn.images), draftFileName(doc, "docx"));
       toast.success("Word file downloaded", {
         description:
           doc.kind === "report"
             ? "When Word asks to update fields, choose Yes: that fills in the page numbers of the contents and of the lists of figures and tables."
             : "When Word asks to update fields, choose Yes: that fills in the contents page numbers.",
       });
+      if (drawn.failed > 0) {
+        toast.warning(
+          drawn.failed === 1
+            ? "A diagram couldn't be drawn into Word"
+            : `${drawn.failed} diagrams couldn't be drawn into Word`,
+          { description: "The Word file says where each one goes. Try the download again, or add a picture there." },
+        );
+      }
     } catch (error) {
       console.error(error);
       toast.error("Couldn't make the Word file.");

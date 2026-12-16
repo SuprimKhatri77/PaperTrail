@@ -119,6 +119,93 @@ describe("use case layout", () => {
   });
 });
 
+describe("use case layout keeps lines readable", () => {
+  type Layout = ReturnType<typeof layOutUseCases>;
+  /** Actor lines that pass through an oval other than the one they go to. */
+  const crossings = (layout: Layout) =>
+    layout.links.flatMap((link) =>
+      layout.cases
+        .filter((oval) => oval.id !== link.case)
+        .filter((oval) =>
+          Array.from({ length: 41 }, (_, step) => step / 40).some((t) => {
+            const x = link.from.x + (link.to.x - link.from.x) * t;
+            const y = link.from.y + (link.to.y - link.from.y) * t;
+            return ((x - oval.cx) / oval.rx) ** 2 + ((y - oval.cy) / oval.ry) ** 2 < 0.97;
+          }),
+        )
+        .map((oval) => `${link.actor}→${link.case} through ${oval.id}`),
+    );
+  /** Points of each arrow (its curve's furthest point and its label) outside the system's box. */
+  const outside = (layout: Layout) =>
+    layout.relations.flatMap((relation) => {
+      const numbers = relation.line.match(/-?\d+(\.\d+)?/g)!.map(Number);
+      const xs = numbers.filter((_, index) => index % 2 === 0);
+      const furthest = xs.length === 8 ? (xs[0] + 3 * xs[1] + 3 * xs[2] + xs[3]) / 8 : xs[0];
+      const { x, width } = layout.box;
+      return [furthest, relation.label.x].filter((value) => value < x || value > x + width).map(() => relation.id);
+    });
+
+  test("with actors on both sides, a case reached only through «include» stays beside its partner, off actor lines", () => {
+    const layout = layOutUseCases(
+      diagram(
+        ["User:left", "Admin:right"],
+        ["Browse:User", "Log in:User,Admin", "Manage users:Admin", "Verify password"],
+        [["Log in", "include", "Verify password"]],
+      ),
+      "",
+    );
+    const login = layout.cases.find((item) => item.id === "Log in")!;
+    const verify = layout.cases.find((item) => item.id === "Verify password")!;
+    expect(verify.cx).toBe(login.cx);
+    expect(crossings(layout)).toEqual([]);
+  });
+
+  test("curved arrows stay inside the box, their labels too", () => {
+    const hub = (extra: boolean) =>
+      layOutUseCases(
+        diagram(
+          ["u:left", "a:right"],
+          ["1:u", "2:u", "3:u", "4:u,a", ...(extra ? ["x"] : [])],
+          [
+            ["1", "include", "2"],
+            ["1", "include", "3"],
+            ["1", "include", "4"],
+            ...(extra ? ([["4", "include", "x"]] as const) : []),
+          ].map(([from, kind, to]) => [from, kind, to] as [string, "include" | "extend", string]),
+        ),
+        "",
+      );
+    for (const layout of [hub(false), hub(true)]) {
+      expect(layout.relations.some((relation) => relation.line.includes("C"))).toBe(true);
+      expect(outside(layout)).toEqual([]);
+      expect(crossings(layout)).toEqual([]);
+    }
+  });
+
+  test("the starting diagram and a busy one have no line through another case", () => {
+    expect(crossings(layOutUseCases(defaultUseCase(), ""))).toEqual([]);
+    const busy = diagram(
+      ["Member:left", "Librarian:right", "Bank:right"],
+      [
+        "Register:Member",
+        "Log in:Member,Librarian",
+        "Borrow:Member",
+        "Return:Member",
+        "Add book:Librarian",
+        "Pay fine:Member,Bank",
+        "Reports:Librarian",
+      ],
+      [
+        ["Pay fine", "extend", "Return"],
+        ["Borrow", "include", "Log in"],
+      ],
+    );
+    const layout = layOutUseCases(busy, "");
+    expect(crossings(layout)).toEqual([]);
+    expect(outside(layout)).toEqual([]);
+  });
+});
+
 describe("use case drawing", () => {
   test("the box is named after the system, else the project, else just System", () => {
     const named = diagram(["User:left"], ["A:User"]);
@@ -132,6 +219,8 @@ describe("use case drawing", () => {
     expect(svg).toContain("Fish &amp; &lt;chips&gt;");
     expect(svg).not.toContain("<chips>");
     expect(svg).not.toContain("<b>");
+    // Control characters can't be in XML at all; they're dropped.
+    expect(drawUseCases(diagram(["A\u0001B:left"], []), "").svg).toContain(">AB<");
   });
 
   test("a tall diagram is drawn smaller, no taller than a figure's image", () => {
@@ -149,6 +238,9 @@ describe("use case drawing", () => {
     const parts = wrapText("Supercalifragilisticexpialidocious", 60, 13);
     expect(parts.length).toBeGreaterThan(1);
     expect(parts.join("")).toBe("Supercalifragilisticexpialidocious");
+    // Never between a letter and its accent.
+    const accented = "e\u0301".repeat(30);
+    for (const part of wrapText(accented, 40, 13)) expect(part.startsWith("\u0301")).toBe(false);
   });
 
   test("the pages draw it in its figure, with the caption", () => {

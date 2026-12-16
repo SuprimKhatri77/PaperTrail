@@ -232,14 +232,15 @@ export function wrapText(text: string, width: number, size: number, bold = false
     if (line) lines.push(line);
     line = "";
     // A word wider than the line on its own goes over as many lines as it needs.
-    let rest = word;
-    while (textWidth(rest, size, bold) > width && rest.length > 1) {
+    // Cut between letters as they're seen (graphemes), never between a letter and its accent.
+    let rest = [...new Intl.Segmenter("en", { granularity: "grapheme" }).segment(word)].map((part) => part.segment);
+    while (textWidth(rest.join(""), size, bold) > width && rest.length > 1) {
       let cut = rest.length - 1;
-      while (cut > 1 && textWidth(rest.slice(0, cut), size, bold) > width) cut--;
-      lines.push(rest.slice(0, cut));
+      while (cut > 1 && textWidth(rest.slice(0, cut).join(""), size, bold) > width) cut--;
+      lines.push(rest.slice(0, cut).join(""));
       rest = rest.slice(cut);
     }
-    line = rest;
+    line = rest.join("");
   }
   if (line) lines.push(line);
   return lines;
@@ -350,17 +351,19 @@ export function layOutUseCases(diagram: UseCaseDiagram, title: string): UseCaseL
   );
   const related = new Set(relations.flatMap((item) => [item.from, item.to]));
 
-  // A case no actor uses but another case includes or extends goes in the second column.
-  let aside = diagram.cases.filter((item) => uses.get(item.id)!.length === 0 && related.has(item.id));
+  const left = diagram.actors.filter((item) => item.side === "left");
+  const right = diagram.actors.filter((item) => item.side === "right");
+
+  // A case no actor uses but another case includes or extends goes in a second column, on a side with no actors, so
+  // no actor's line runs past it. With actors on both sides it stays in the middle, next to the case it belongs to.
+  const freeSide = left.length === 0 || right.length === 0;
+  let aside = freeSide ? diagram.cases.filter((item) => uses.get(item.id)!.length === 0 && related.has(item.id)) : [];
   let main = diagram.cases.filter((item) => !aside.includes(item));
   if (main.length === 0) [main, aside] = [aside, []];
   main = orderCases(main, uses, relations);
 
-  const left = diagram.actors.filter((item) => item.side === "left");
-  const right = diagram.actors.filter((item) => item.side === "right");
   const boxX = PAD + (left.length ? ACTOR_COLUMN : 0);
   const boxWidth = diagramWidth - PAD * 2 - (left.length ? ACTOR_COLUMN : 0) - (right.length ? ACTOR_COLUMN : 0);
-  // The second column goes on the side with no actors' lines to cross, if there is one.
   const asideLeft = aside.length > 0 && right.length > 0 && left.length === 0;
   const column = aside.length ? boxWidth / 2 : boxWidth;
   const mainX = boxX + (aside.length ? (asideLeft ? column * 1.5 : column / 2) : boxWidth / 2);
@@ -473,6 +476,9 @@ export function layOutUseCases(diagram: UseCaseDiagram, title: string): UseCaseL
   }
 
   const columns = [...placed.values()];
+  const linesOn = (side: UseCaseSide) =>
+    links.filter((link) => actors.find((one) => one.id === link.actor)?.side === side).length;
+  const lines = { left: linesOn("left"), right: linesOn("right") };
   const arrowRelations = relations.map((item) => {
     const from = placed.get(item.from)!;
     const to = placed.get(item.to)!;
@@ -504,20 +510,47 @@ export function layOutUseCases(diagram: UseCaseDiagram, title: string): UseCaseL
       line = `M${start.x} ${start.y}L${end.x} ${end.y}`;
       label = { x: from.cx + 6, y: (start.y + end.y) / 2, anchor: "start" };
     } else {
-      // Further apart in a column: a curve out past the cases between, on the side away from the second column.
-      const outward = aside.length && from.cx === mainX && !asideLeft ? -1 : 1;
-      const side = (oval: typeof from) => ({ x: oval.cx + outward * oval.rx, y: oval.cy });
-      const start = side(from);
-      end = side(to);
-      const reach = outward * Math.min(28 + Math.abs(end.y - start.y) * 0.15, 60);
+      // Further apart in a column: a curve out past the cases between. It goes out on the side with no actor lines to
+      // cross (the second column's side, or the side with fewer), only as far as there is room for it and its label,
+      // and it leaves and meets the ovals at their shoulders, clear of where actor lines end.
+      const inAside = aside.length > 0 && from.cx === asideX;
+      // Actor lines on a side that end between the two cases: the ones a curve on that side would cross.
+      const crossed = (side: UseCaseSide) =>
+        links.filter(
+          (link) =>
+            actors.find((one) => one.id === link.actor)?.side === side &&
+            link.to.y > Math.min(from.cy, to.cy) &&
+            link.to.y < Math.max(from.cy, to.cy),
+        ).length;
+      const outward: 1 | -1 =
+        inAside || aside.length
+          ? asideLeft
+            ? -1
+            : 1
+          : crossed("left") !== crossed("right")
+            ? crossed("left") < crossed("right")
+              ? -1
+              : 1
+            : lines.left < lines.right
+              ? -1
+              : 1;
+      const towardAside = !inAside && aside.length > 0;
+      const limit = towardAside ? asideX - outward * rx : outward === 1 ? boxX + boxWidth : boxX;
+      const shoulder = (oval: typeof from, toward: typeof from) => ({
+        x: oval.cx + outward * oval.rx * Math.cos(0.9),
+        y: oval.cy + Math.sign(toward.cy - oval.cy) * oval.ry * Math.sin(0.9),
+      });
+      const start = shoulder(from, to);
+      end = shoulder(to, from);
+      const halfLabel = (textWidth("«include»", LABEL_SIZE) + 4) / 2;
+      const room = Math.abs(limit - start.x);
+      const reach =
+        outward * Math.max(10, Math.min(28 + Math.abs(end.y - start.y) * 0.15, 60, (room - halfLabel - 4) / 0.75));
       const first = { x: start.x + reach, y: start.y };
       before = { x: end.x + reach, y: end.y };
       line = `M${start.x} ${start.y}C${first.x} ${first.y} ${before.x} ${before.y} ${end.x} ${end.y}`;
-      label = {
-        x: (start.x + 3 * first.x + 3 * before.x + end.x) / 8 + outward * 4,
-        y: (start.y + end.y) / 2,
-        anchor: outward === 1 ? "start" : "end",
-      };
+      // On the curve's furthest point, which a cubic with both handles `reach` out is three quarters of the way to.
+      label = { x: start.x + 0.75 * reach, y: (start.y + end.y) / 2, anchor: "middle" };
     }
     const angle = Math.atan2(end.y - before.y, end.x - before.x);
     const wing = (turn: number) => ({
@@ -546,8 +579,14 @@ export function diagramSize(height: number) {
   return { width: Math.round(diagramWidth * scale), height: Math.round(height * scale) };
 }
 
+// Control characters aren't allowed in XML at all: they'd make the SVG (and its picture for Word) unreadable.
 const escapeXml = (text: string) =>
-  text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  text
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
 const n = (value: number) => Math.round(value * 10) / 10;
 const point = (value: string) => value.replace(/-?\d+\.?\d*(e-?\d+)?/g, (number) => String(n(Number(number))));
 

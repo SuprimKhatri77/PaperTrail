@@ -33,13 +33,13 @@ async function svgToPng(svg: string, width: number, height: number): Promise<Uin
 
 /**
  * The images for the Word file plus a PNG of every drawn diagram (by
- * diagramImageKey). One that can't be drawn is left out: Word then says
- * where it goes instead.
+ * diagramImageKey), and how many couldn't be drawn: those are left out, and
+ * Word says where they go instead.
  */
 export async function withDiagramImages(
   doc: ProjectDoc,
   images: ReadonlyMap<string, StoredImage>,
-): Promise<ReadonlyMap<string, StoredImage>> {
+): Promise<{ images: ReadonlyMap<string, StoredImage>; failed: number }> {
   const diagrams: { id: string; svg: string; width: number; height: number }[] = [];
   const walk = (sections: Section[]) => {
     for (const section of sections) {
@@ -52,8 +52,9 @@ export async function withDiagramImages(
     }
   };
   walk(doc.sections);
-  if (diagrams.length === 0) return images;
+  if (diagrams.length === 0) return { images, failed: 0 };
   const all = new Map(images);
+  let failed = 0;
   await Promise.all(
     diagrams.map(async (diagram) => {
       try {
@@ -67,9 +68,10 @@ export async function withDiagramImages(
           data,
         });
       } catch (error) {
+        failed++;
         console.error("Couldn't draw a diagram for Word", error);
       }
     }),
   );
-  return all;
+  return { images: all, failed };
 }
