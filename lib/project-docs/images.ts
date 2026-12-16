@@ -39,3 +39,18 @@ export function figureSize(image: Pick<StoredImage, "width" | "height">, percent
   }
   return { width: Math.round(width), height: Math.round(height) };
 }
+
+/** The smallest and largest share of the text width a figure can take. */
+export const minFigurePercent = 20;
+export const maxFigurePercent = 100;
+
+/**
+ * The share of the text width after dragging a figure from `startWidth` to
+ * `nextWidth` pixels (both as drawn). Scales the percent it started at, so a
+ * figure held back by the height cap doesn't jump when the drag begins.
+ */
+export function resizedPercent(startPercent: number, startWidth: number, nextWidth: number) {
+  if (startWidth <= 0) return startPercent;
+  const percent = Math.round((startPercent * nextWidth) / startWidth);
+  return Math.min(maxFigurePercent, Math.max(minFigurePercent, percent));
+}

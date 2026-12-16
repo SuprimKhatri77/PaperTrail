@@ -351,3 +351,47 @@ test("a heading never ends a page on its own; it moves over with its text", asyn
   expect(lonely).toEqual([]);
   await expect(preview(page).locator(".pagedjs_page").filter({ has: page.getByRole("heading", { name: "4. Study of Previous Systems" }) })).toHaveCount(1);
 });
+
+test("dragging a figure's corner in the pages resizes it", async ({ page }) => {
+  await page.goto("/tools/project-docs");
+  await page.getByText("Approved minor project").click();
+  await page.getByRole("button", { name: "Start writing" }).click();
+
+  // A figure with an image (drawn here, so there is no file to keep).
+  await page.getByRole("button", { name: "Figure", exact: true }).first().click();
+  const png = Buffer.from(
+    await page.evaluate(() => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 800;
+      canvas.height = 500;
+      const context = canvas.getContext("2d")!;
+      context.fillStyle = "#4a7";
+      context.fillRect(0, 0, 800, 500);
+      return canvas.toDataURL("image/png").split(",")[1];
+    }),
+    "base64",
+  );
+  await page.locator('input[type=file][accept*="gif"]').first().setInputFiles({ name: "figure.png", mimeType: "image/png", buffer: png });
+  const image = preview(page).locator(".pd-figure img").first();
+  await expect(image).toBeVisible({ timeout: 20_000 });
+  const width = page.getByText("% of the text width").first();
+  await expect(width).toHaveText("70% of the text width");
+  await expect(page.getByText("Up to date")).toBeVisible();
+
+  // Click the image, then pull the bottom-right handle inwards.
+  await image.scrollIntoViewIfNeeded();
+  await image.click();
+  const handle = page.locator('[data-figure-resize] [data-handle="se"]');
+  await expect(handle).toBeVisible();
+  const box = (await handle.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 - 40, box.y + box.height / 2, { steps: 5 });
+  await page.mouse.up();
+  await expect(width).not.toHaveText("70% of the text width");
+  expect(Number.parseInt((await width.textContent())!)).toBeLessThan(70);
+
+  // Esc lets go of the figure.
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-figure-resize]")).toHaveCount(0);
+});
