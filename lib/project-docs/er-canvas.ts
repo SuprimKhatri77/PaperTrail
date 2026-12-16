@@ -1,6 +1,6 @@
 import type { ExcalidrawElementSkeleton } from "@excalidraw/excalidraw/data/transform";
 
-import { canvasFont, canvasFontSize, starterStyle } from "./canvas";
+import { type ByLine, canvasFont, canvasFontSize, starterStyle } from "./canvas";
 import type { DiagramActor } from "./use-case";
 
 /*
@@ -12,8 +12,8 @@ import type { DiagramActor } from "./use-case";
  * (User and Admin when none), in a row, the fourth under the third; each
  * next to the one before by a relationship for the student to rename.
  *
- * The lines are fastened to the shapes, so they follow one moved; an oval's
- * underline is grouped with it. Only the type comes from Excalidraw here:
+ * The lines are fastened to the shapes, so they follow one moved, and the
+ * 1 and N follow their lines' ends; an oval's underline is grouped with it. Only the type comes from Excalidraw here:
  * the browser turns these into elements with its convertToExcalidrawElements.
  */
 
@@ -56,9 +56,10 @@ const label = (text: string) => ({
   strokeColor: starterStyle.strokeColor,
 });
 
-/** A plain line fastened at both ends (an arrow with no heads, so it stays fastened). */
-const joint = (from: Point, to: Point, start: string, end: string): ExcalidrawElementSkeleton => ({
+/** A plain line fastened at both ends (an arrow with no heads, so it stays fastened), named if text follows it. */
+const joint = (from: Point, to: Point, start: string, end: string, line?: string): ExcalidrawElementSkeleton => ({
   ...starterStyle,
+  ...(line ? { customData: { line } } : {}),
   type: "arrow",
   ...path(from, to),
   startArrowhead: null,
@@ -170,17 +171,19 @@ export function canvasOfEntities(actors: DiagramActor[]): ExcalidrawElementSkele
         : { x: centre.x, y: centre.y + (toward * DIAMOND.height) / 2 };
     const start = edge(from, 1);
     const end = edge(to, -1);
-    shapes.push(joint(start, tip(-1), `entity-${index}`, id), joint(tip(1), end, id, `entity-${index + 1}`));
-    // The cardinalities sit just off the line, by each entity.
+    const [one, many] = [`${id}-one`, `${id}-many`];
+    shapes.push(joint(start, tip(-1), `entity-${index}`, id, one), joint(tip(1), end, id, `entity-${index + 1}`, many));
+    // The cardinalities sit just off the line, by each entity, and follow that end of it (followed, run by the canvas).
     const near = (point: Point, toward: number): Point =>
       across ? { x: point.x + toward * 14 - 4, y: point.y - 22 } : { x: point.x + 8, y: point.y + toward * 8 - 8 };
-    for (const [text, point] of [
-      ["1", near(start, 1)],
-      ["N", near(end, -1)],
-    ] as const) {
+    for (const [text, point, byLine] of [
+      ["1", near(start, 1), { line: one, end: "start", at: [round(start.x), round(start.y)] }],
+      ["N", near(end, -1), { line: many, end: "end", at: [round(end.x), round(end.y)] }],
+    ] as const satisfies [string, Point, ByLine][]) {
       shapes.push({
         type: "text",
-        id: `${id}-${text === "1" ? "one" : "many"}`,
+        id: `${byLine.line}-text`,
+        customData: { byLine },
         x: round(point.x),
         y: round(point.y),
         text,
