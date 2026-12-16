@@ -14,7 +14,8 @@ import { defaultGantt } from "@/lib/project-docs/gantt";
 import { defaultUseCase, type DiagramActor } from "@/lib/project-docs/use-case";
 import { canvasOfUseCases } from "@/lib/project-docs/use-case-canvas";
 import { canvasOfDataFlow } from "@/lib/project-docs/data-flow-canvas";
-import { canvasOfClasses, canvasOfTables } from "@/lib/project-docs/structure-canvas";
+import { canvasOfEntities } from "@/lib/project-docs/er-canvas";
+import { canvasOfClasses } from "@/lib/project-docs/class-canvas";
 import type { PreviewImages } from "@/lib/project-docs/html";
 import type {
   CanvasDiagramKind,
@@ -77,9 +78,9 @@ const canvasDiagrams: Record<
     name: "ER diagram",
     caption: /entity[\s-]*relationship|\be[\s-]?r\b|\berd\b/i,
     draw: "Draw an ER diagram",
-    starts: "a table for each actor of your use case diagram",
-    tip: "Add your other tables there, and join them with arrows whose ends you set to crow's feet.",
-    starter: (_, actors) => canvasOfTables(actors),
+    starts: "an entity for each actor of your use case diagram, with its attributes, joined by relationships",
+    tip: "Rename the relationships and their 1 and N to what's true, and add your other entities.",
+    starter: (_, actors) => canvasOfEntities(actors),
   },
 };
 

@@ -109,7 +109,7 @@ const useCaseDiagramSchema = z.object({
 /**
  * Diagrams drawn only on the canvas, each from its starter: a data flow
  * diagram (a context diagram, lib/project-docs/data-flow-canvas.ts), a UML
- * class diagram and an ER diagram (lib/project-docs/structure-canvas.ts).
+ * class diagram (class-canvas.ts) and an ER diagram (er-canvas.ts).
  * There are no lists to keep; the figure's `canvas` is the whole of it.
  */
 const dataFlowDiagramSchema = z.object({ kind: z.literal("dataFlow") });

@@ -16,14 +16,8 @@ import {
 import { newProposal } from "./outlines";
 import { diagramWidth, figureOfUseCases, layOutUseCases, maxDiagramHeight } from "./use-case";
 import { canvasOfUseCases } from "./use-case-canvas";
-import {
-  canvasOfClasses,
-  canvasOfTables,
-  className,
-  maxClassMethods,
-  maxStructureBoxes,
-  methodName,
-} from "./structure-canvas";
+import { canvasOfEntities, erAttributes, erRelationship, maxErEntities } from "./er-canvas";
+import { canvasOfClasses, className, maxClassMethods, maxClasses, methodName } from "./class-canvas";
 
 const drawing = (svg = '<svg xmlns="http://www.w3.org/2000/svg"><text>Drawn</text></svg>') => ({
   elements: [{ id: "a", type: "rectangle" as const, x: 0, y: 0 }],
@@ -303,13 +297,14 @@ describe("class and ER diagram starters", () => {
     expect(title.width).toBeGreaterThan("+ borrowABook()".length * 7);
   });
 
-  test("an ER table for each actor, with its key, in rows of three that don't overlap", () => {
-    const shapes = canvasOfTables(Array.from({ length: 8 }, (_, index) => ({ name: `Table ${index}`, cases: [] })));
-    expect(titles(shapes)).toHaveLength(maxStructureBoxes);
-    expect(labelOf(shapes[1])).toBe("id (PK)\nname");
+  test("classes go in rows of three that don't overlap, six at most", () => {
+    const shapes = canvasOfClasses(Array.from({ length: 8 }, (_, index) => ({ name: `Class ${index}`, cases: [] })));
+    expect(titles(shapes)).toHaveLength(maxClasses);
     const boxes = shapes.map(placed).filter((shape) => !shape.id.includes("-part-"));
-    const bodies = shapes.map(placed).filter((shape) => shape.id.includes("-part-"));
-    const whole = boxes.map((box, index) => ({ ...box, height: box.height + bodies[index].height }));
+    const whole = boxes.map((box) => {
+      const parts = shapes.map(placed).filter((shape) => shape.id.startsWith(`${box.id}-part-`));
+      return { ...box, height: box.height + parts.reduce((sum, part) => sum + part.height, 0) };
+    });
     for (const [index, a] of whole.entries()) {
       for (const b of whole.slice(index + 1)) {
         const apart = a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y;
@@ -321,7 +316,6 @@ describe("class and ER diagram starters", () => {
 
   test("User and Admin when no one is named yet", () => {
     expect(titles(canvasOfClasses([{ name: " ", cases: [] }]))).toEqual(["User", "Admin"]);
-    expect(titles(canvasOfTables([]))).toEqual(["User", "Admin"]);
   });
 
   test("a class or ER diagram shows in the pages once drawn, and is a figure to fill until then", () => {
@@ -336,5 +330,95 @@ describe("class and ER diagram starters", () => {
       expect(hasContent(doc.sections[0])).toBe(false);
       expect(findGaps(doc).some((gap) => /no image/.test(gap.message))).toBe(true);
     }
+  });
+});
+
+describe("an ER diagram's starter, in Chen notation", () => {
+  type Shapes = ReturnType<typeof canvasOfEntities>;
+  type Placed = { id?: string; x: number; y: number; width: number; height: number; points: [number, number][] };
+  const placed = (shape: Shapes[number]) => shape as unknown as Placed;
+  const labelOf = (shape: Shapes[number]) => ("label" in shape && shape.label ? shape.label.text : undefined);
+  const ofType = (shapes: Shapes, type: string) => shapes.filter((shape) => shape.type === type);
+  const ends = (arrow: Shapes[number]) => [
+    "start" in arrow && arrow.start && "id" in arrow.start ? arrow.start.id : null,
+    "end" in arrow && arrow.end && "id" in arrow.end ? arrow.end.id : null,
+  ];
+  const actors = (...names: string[]) => names.map((name) => ({ name, cases: [] }));
+
+  test("an entity for each actor, with its attributes in ovals joined to it, the key underlined", () => {
+    const shapes = canvasOfEntities(actors("Member", "Librarian", "Book Supplier"));
+    expect(ofType(shapes, "rectangle").map(labelOf)).toEqual(["Member", "Librarian", "Book Supplier"]);
+    expect(ofType(shapes, "ellipse").map(labelOf)).toEqual([...erAttributes, ...erAttributes, ...erAttributes]);
+    const lines = ofType(shapes, "arrow");
+    for (const oval of ofType(shapes, "ellipse")) {
+      const id = placed(oval).id!;
+      const entity = id.slice(0, id.indexOf("-attribute"));
+      expect(lines.some((line) => ends(line).join() === `${entity},${id}`)).toBe(true);
+    }
+    // One underline per entity, under its key, grouped with the key's oval.
+    const underlines = ofType(shapes, "line");
+    expect(underlines).toHaveLength(3);
+    const key = shapes.find((shape) => placed(shape).id === "entity-0-attribute-0")!;
+    expect("groupIds" in underlines[0] && underlines[0].groupIds).toEqual("groupIds" in key && key.groupIds);
+    const box = placed(key);
+    const { x, y, points } = placed(underlines[0]);
+    expect(y).toBeGreaterThan(box.y + box.height / 2);
+    expect(y).toBeLessThan(box.y + box.height);
+    expect(x).toBeGreaterThan(box.x);
+    expect(x + points[1][0]).toBeLessThan(box.x + box.width);
+  });
+
+  test("each entity is joined to the next by a relationship diamond, 1 to N", () => {
+    const shapes = canvasOfEntities(actors("Member", "Librarian", "Book Supplier"));
+    const diamonds = ofType(shapes, "diamond");
+    expect(diamonds.map(labelOf)).toEqual([erRelationship, erRelationship]);
+    const lines = ofType(shapes, "arrow");
+    expect(lines.some((line) => ends(line).join() === "entity-0,relationship-0")).toBe(true);
+    expect(lines.some((line) => ends(line).join() === "relationship-0,entity-1")).toBe(true);
+    expect(lines.some((line) => ends(line).join() === "relationship-1,entity-2")).toBe(true);
+    for (const line of lines) expect(line).toMatchObject({ startArrowhead: null, endArrowhead: null, roughness: 0 });
+    const texts = ofType(shapes, "text").map((shape) => ("text" in shape ? shape.text : ""));
+    expect(texts).toEqual(["1", "N", "1", "N"]);
+  });
+
+  test("lines end on the outlines, not inside the shapes", () => {
+    const shapes = canvasOfEntities(actors("Member", "Librarian"));
+    const byId = (id: string) => placed(shapes.find((shape) => placed(shape).id === id)!);
+    for (const line of ofType(shapes, "arrow")) {
+      const { x, y, points } = placed(line);
+      const [from, to] = [points[0], points.at(-1)!].map(([dx, dy]) => ({ x: x + dx, y: y + dy }));
+      for (const [point, id] of [
+        [from, ends(line)[0]!],
+        [to, ends(line)[1]!],
+      ] as const) {
+        const shape = byId(id);
+        const inside =
+          point.x > shape.x + 1 &&
+          point.x < shape.x + shape.width - 1 &&
+          point.y > shape.y + 1 &&
+          point.y < shape.y + shape.height - 1;
+        const onBox = id.startsWith("entity-") && !id.includes("attribute");
+        if (onBox) expect(inside).toBe(false);
+        else if (id.includes("attribute")) {
+          const [a, b] = [shape.width / 2, shape.height / 2];
+          const [cx, cy] = [shape.x + a, shape.y + b];
+          expect(((point.x - cx) / a) ** 2 + ((point.y - cy) / b) ** 2).toBeCloseTo(1, 1);
+        }
+      }
+    }
+  });
+
+  test("three across, the fourth under the third with its attributes below; User and Admin by default", () => {
+    const shapes = canvasOfEntities(actors("A", "B", "C", "D", "E"));
+    const entities = ofType(shapes, "rectangle").map(placed);
+    expect(entities).toHaveLength(maxErEntities);
+    expect(new Set(entities.slice(0, 3).map((entity) => entity.y)).size).toBe(1);
+    expect(entities[3].x).toBe(entities[2].x);
+    expect(entities[3].y).toBeGreaterThan(entities[2].y);
+    const fourth = ofType(shapes, "ellipse")
+      .map(placed)
+      .filter((oval) => oval.id!.startsWith("entity-3-"));
+    for (const oval of fourth) expect(oval.y).toBeGreaterThan(entities[3].y + entities[3].height);
+    expect(ofType(canvasOfEntities(actors(" ")), "rectangle").map(labelOf)).toEqual(["User", "Admin"]);
   });
 });

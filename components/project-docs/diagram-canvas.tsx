@@ -20,7 +20,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { canvasFont, canvasFontSize, canvasPrintSize } from "@/lib/project-docs/canvas";
-import { restacked } from "@/lib/project-docs/structure-canvas";
+import { restacked } from "@/lib/project-docs/class-canvas";
 import {
   type CanvasDrawing,
   canvasElementTypes,
