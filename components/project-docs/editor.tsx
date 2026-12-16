@@ -855,7 +855,8 @@ function TopBar({ children, parts }: { children?: React.ReactNode; parts?: { ope
     <header className="flex h-12 shrink-0 items-stretch border-b border-line bg-paper">
       {parts ? (
         // The parts list's head, as wide as the list: the logo and the name go with it when it closes, leaving the
-        // button that opens it again. Below lg there is no list beside the form, so they always show.
+        // button that opens it again. Below lg there is no list beside the form, so they always show. Closed, its border
+        // lines up with the form's sub-section tree line (outline-editor.tsx): change the two together.
         <div
           style={{ ["--pd-head" as string]: parts.open ? partsWidth : "3.25rem" }}
           className="flex shrink-0 items-center overflow-hidden pr-2 pl-3 sm:pl-4 lg:w-[var(--pd-head)] lg:border-r lg:border-line motion-safe:transition-[width] motion-safe:duration-300 motion-safe:ease-out"
