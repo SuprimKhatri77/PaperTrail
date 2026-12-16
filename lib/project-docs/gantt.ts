@@ -1,5 +1,6 @@
 import {
   type FigureBlock,
+  type GanttColor,
   figureBlock,
   type Gantt,
   type GanttTask,
@@ -21,6 +22,16 @@ export const ganttUnitNames: Record<GanttUnit, { plural: string; one: string }> 
   week: { plural: "Weeks", one: "Week" },
   month: { plural: "Months", one: "Month" },
   day: { plural: "Days", one: "Day" },
+};
+
+/** Each colour's bar for a task and the lighter one for its steps, as hex for the pages and Word. Print-friendly. */
+export const ganttPalette: Record<GanttColor, { name: string; task: string; step: string }> = {
+  grey: { name: "Grey", task: "595959", step: "A6A6A6" },
+  blue: { name: "Blue", task: "2F5597", step: "9DC3E6" },
+  green: { name: "Green", task: "548235", step: "A9D18E" },
+  orange: { name: "Orange", task: "C55A11", step: "F4B183" },
+  red: { name: "Red", task: "C0504D", step: "E6B9B8" },
+  purple: { name: "Purple", task: "7030A0", step: "C9A9E0" },
 };
 
 function task(name: string, start: number, end: number, step = false): GanttTask {
@@ -73,6 +84,10 @@ export type GanttRow = {
   spansSteps: boolean;
   start: number;
   end: number;
+  /** Its task's colour (a step takes its task's). */
+  color: GanttColor;
+  /** The bar's fill, hex without "#". */
+  fill: string;
 };
 
 const clamp = (value: number, periods: number) => Math.min(Math.max(Math.round(value) || 1, 1), periods);
@@ -86,7 +101,9 @@ export function ganttRows(gantt: Gantt): GanttRow[] {
     let end = clamp(task.end, gantt.periods);
     if (start > end) [start, end] = [end, start];
     const step = task.step && parent !== null;
-    const row: GanttRow = { task, step, spansSteps: false, start, end };
+    const color = step && parent ? parent.color : (task.color ?? "grey");
+    const fill = ganttPalette[color][step ? "step" : "task"];
+    const row: GanttRow = { task, step, spansSteps: false, start, end, color, fill };
     if (step && parent) {
       parent.start = parent.spansSteps ? Math.min(parent.start, start) : start;
       parent.end = parent.spansSteps ? Math.max(parent.end, end) : end;
@@ -114,13 +131,36 @@ function groupStartBefore(tasks: GanttTask[], index: number) {
   return start;
 }
 
+/** The colour every task shares, or null when they differ. */
+export function chartColor(gantt: Gantt): GanttColor | null {
+  const colors = new Set(
+    ganttRows(gantt)
+      .filter((row) => !row.step)
+      .map((row) => row.color),
+  );
+  return colors.size === 1 ? [...colors][0] : colors.size === 0 ? "grey" : null;
+}
+
 /** Edits to a chart; each returns a new one. */
 export const ganttEdits = {
+  /** A task's colour (its steps follow it). */
+  setColor(gantt: Gantt, id: string, color: GanttColor): Gantt {
+    return { ...gantt, tasks: gantt.tasks.map((item) => (item.id === id ? { ...item, color } : item)) };
+  },
+
+  /** One colour for every task. */
+  setAllColors(gantt: Gantt, color: GanttColor): Gantt {
+    return { ...gantt, tasks: gantt.tasks.map((item) => ({ ...item, color })) };
+  },
+
   /** A new task at the end, starting where the chart's last row ends. */
   addTask(gantt: Gantt): Gantt {
     const last = ganttRows(gantt).at(-1);
     const start = last ? Math.min(last.end + 1, gantt.periods) : 1;
-    return { ...gantt, tasks: [...gantt.tasks, task("", start, start)] };
+    const color = chartColor(gantt);
+    const added = task("", start, start);
+    // When every task shares a colour, the new one does too.
+    return { ...gantt, tasks: [...gantt.tasks, color && color !== "grey" ? { ...added, color } : added] };
   },
 
   /** A new step at the end of the steps of the task `id`. */

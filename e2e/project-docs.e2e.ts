@@ -610,3 +610,43 @@ test("the Gantt chart is a figure the student edits: tasks, steps and weeks, dra
   await expect(preview(page).locator(".pd-gantt-figure")).toHaveCount(1, { timeout: 20_000 });
   await expect(addChart).toHaveCount(0);
 });
+
+test("a Gantt chart's names can be renamed right in the pages, and its bars recoloured", async ({ page }) => {
+  await page.goto("/tools/project-docs");
+  await page.getByText("Approved minor project").click();
+  await page.getByRole("button", { name: "Start writing" }).click();
+  const chart = preview(page).locator(".pd-gantt-figure").first();
+  await expect(chart).toContainText("Feasibility study", { timeout: 20_000 });
+  await expect(page.getByText("Up to date")).toBeVisible();
+
+  // Click the name in the pages, type, Enter: the form has it, and so do the pages.
+  await chart.locator(".pd-gantt-name", { hasText: "Feasibility study" }).click();
+  const rename = page.locator("[data-gantt-rename]");
+  await expect(rename).toBeFocused();
+  await rename.fill("Market study");
+  await rename.press("Enter");
+  await expect(rename).toHaveCount(0);
+  await expect(page.getByLabel("Step 3", { exact: true }).first()).toHaveValue("Market study");
+  await pagesShow(page, "Market study");
+
+  // Esc leaves it as it was.
+  await chart.locator(".pd-gantt-name", { hasText: "Market study" }).click();
+  await page.locator("[data-gantt-rename]").fill("Nope");
+  await page.keyboard.press("Escape");
+  await expect(page.getByLabel("Step 3", { exact: true }).first()).toHaveValue("Market study");
+
+  // Every bar blue, then one task green: its steps a lighter green.
+  const fills = (name: string) =>
+    chart
+      .locator("tr", { hasText: name })
+      .first()
+      .locator("td.pd-bar")
+      .evaluateAll((cells) => [...new Set(cells.map((cell) => getComputedStyle(cell).backgroundColor))]);
+  await page.getByRole("button", { name: "All bars blue" }).click();
+  await expect.poll(() => fills("Documentation")).toEqual(["rgb(47, 85, 151)"]);
+  await page.getByRole("button", { name: /^Colour of Testing/ }).click();
+  await page.getByRole("button", { name: "Green for Testing" }).click();
+  await expect.poll(() => fills("Testing")).toEqual(["rgb(84, 130, 53)"]);
+  await expect.poll(() => fills("Unit testing")).toEqual(["rgb(169, 209, 142)"]);
+  await expect(page.getByRole("button", { name: "All bars blue" })).toHaveAttribute("aria-pressed", "false");
+});

@@ -366,7 +366,6 @@ function tableBlock(rows: string[][], captionLabel: string, captionStyle: string
 }
 
 const ganttFont = { font: FONT, size: 20 };
-const ganttBars = { task: "595959", step: "A6A6A6" };
 
 /**
  * A Gantt chart as Word table, like the pages draw it: the task names, then a
@@ -445,7 +444,7 @@ function ganttTable(gantt: Gantt) {
               ...periods.map((period) =>
                 cell("", periodWidth, {
                   center: true,
-                  fill: period >= row.start && period <= row.end ? ganttBars[row.step ? "step" : "task"] : undefined,
+                  fill: period >= row.start && period <= row.end ? row.fill : undefined,
                 }),
               ),
             ],
