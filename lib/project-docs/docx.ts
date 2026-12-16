@@ -45,6 +45,7 @@ import {
   listStylesOf,
 } from "./list-style";
 import { ganttRows, ganttUnitNames } from "./gantt";
+import { drawingOf } from "./canvas";
 import { diagramImageKey, drawUseCases } from "./use-case";
 import {
   type Block,
@@ -479,6 +480,29 @@ function blockChildren(
     const image = block.imageId ? images.get(block.imageId) : undefined;
     const captionParagraph = caption(captionText(label, block.caption, kind), captionStyles[kind].figure);
     if (block.gantt) return [ganttTable(block.gantt), captionParagraph];
+    const drawing = drawingOf(block);
+    if (drawing) {
+      // Only the PNG the browser drew of it: the canvas's fonts are inside its SVG, and Word wouldn't use them.
+      const picture = images.get(diagramImageKey(block.id));
+      if (picture) {
+        return [
+          new Paragraph({
+            alignment: AlignmentType.CENTER,
+            keepNext: true,
+            spacing: { line: 240, lineRule: LineRuleType.AUTO },
+            children: [
+              new ImageRun({
+                type: picture.type,
+                data: picture.data,
+                transformation: { width: drawing.width, height: drawing.height },
+              }),
+            ],
+          }),
+          captionParagraph,
+        ];
+      }
+      return [placeholderParagraph(`[Diagram for ${label} goes here]`), captionParagraph];
+    }
     if (block.diagram) {
       // The drawing as SVG, with the PNG the browser drew of it for Word versions that don't show SVG.
       const drawn = drawUseCases(block.diagram, title);

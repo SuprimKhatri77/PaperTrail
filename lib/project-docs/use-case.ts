@@ -32,7 +32,7 @@ import {
 /** The text width on A4 with 1.5" + 1" side margins, in CSS pixels. */
 export const diagramWidth = 554;
 /** The tallest a diagram is printed (like a figure's image); taller ones are drawn smaller. */
-const maxHeight = 7.5 * 96;
+export const maxDiagramHeight = 7.5 * 96;
 
 const FONT_SIZE = 13;
 const LINE = 15;
@@ -575,7 +575,7 @@ export function layOutUseCases(diagram: UseCaseDiagram, title: string): UseCaseL
 
 /** The printed size of a diagram `height` tall, in CSS pixels: the text width, smaller when it would be too tall. */
 export function diagramSize(height: number) {
-  const scale = Math.min(1, maxHeight / height);
+  const scale = Math.min(1, maxDiagramHeight / height);
   return { width: Math.round(diagramWidth * scale), height: Math.round(height * scale) };
 }
 

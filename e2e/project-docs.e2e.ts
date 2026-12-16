@@ -708,6 +708,76 @@ test("a use case diagram is filled in as lists, drawn in the pages, and goes to 
   await expect(drawn.locator("svg")).toContainText("Borrow book");
 });
 
+test("a use case diagram opens on a canvas to change freely, and the drawing goes to the pages and Word", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await page.goto("/tools/project-docs");
+  await page.getByRole("button", { name: "Start writing" }).click();
+  await page.getByLabel("Project title").fill("Online Library Management System");
+  const form = page.getByRole("region", { name: /Use Case Diagram/ });
+  const drawn = preview(page).locator(".pd-diagram-figure").first();
+  await expect(drawn.locator("svg")).toContainText("Online Library Management System", { timeout: 20_000 });
+
+  // The canvas opens with the lists' diagram on it.
+  const canvas = page.getByRole("dialog", { name: "Figure 7.2 Use Case Diagram: canvas" });
+  await form.getByRole("button", { name: "Edit on canvas" }).click();
+  await expect(canvas.locator("canvas").first()).toBeVisible({ timeout: 30_000 });
+
+  await page.waitForTimeout(1000);
+
+  // Draw a box: leaving now asks first, and leaving keeps the diagram as it was.
+  await canvas.getByTitle(/^Rectangle/).click();
+  await page.mouse.move(1200, 780);
+  await page.mouse.down();
+  await page.mouse.move(1320, 860, { steps: 5 });
+  await page.mouse.up();
+  await canvas.getByRole("button", { name: "Cancel" }).click();
+  await canvas.getByRole("button", { name: "Leave" }).click();
+  await expect(canvas).toHaveCount(0);
+  await expect(drawn.locator("svg")).toBeVisible();
+
+  // Nothing changed: Cancel closes at once.
+  await form.getByRole("button", { name: "Edit on canvas" }).click();
+  await expect(canvas.locator("canvas").first()).toBeVisible({ timeout: 30_000 });
+  await page.waitForTimeout(1000);
+  await canvas.getByRole("button", { name: "Cancel" }).click();
+  await expect(canvas).toHaveCount(0);
+
+  // Done puts the canvas's drawing in the pages, as an image; the lists give way to it.
+  await form.getByRole("button", { name: "Edit on canvas" }).click();
+  await expect(canvas.locator("canvas").first()).toBeVisible({ timeout: 30_000 });
+  await canvas.getByRole("button", { name: "Done" }).click();
+  await expect(canvas).toHaveCount(0);
+  await expect(drawn.locator("img")).toHaveAttribute("src", /^data:image\/svg\+xml/);
+  await expect(drawn.locator("svg")).toHaveCount(0);
+  await expect(form.getByLabel("Actor 1", { exact: true })).toHaveCount(0);
+  await expect(form).toContainText("Drawn on the canvas");
+  // It isn't a picture to size or delete in the pages: the canvas is where it changes.
+  await drawn.locator("img").click();
+  await expect(page.locator("[data-figure-resize]")).toHaveCount(0);
+  await page.keyboard.press("Delete");
+  await expect(drawn.locator("img")).toBeVisible();
+
+  // Word gets it as a picture.
+  const [word] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Word" }).click()]);
+  const docx = (await readFile((await word.path())!)).toString("latin1");
+  expect(docx).toMatch(/word\/media\/[^/]+\.png/);
+  expect(docx).not.toMatch(/word\/media\/[^/]+\.svg/);
+
+  // Starting again from the lists brings them back, and Undo the drawing.
+  await form.getByRole("button", { name: "Start again from the lists" }).click();
+  await expect(drawn.locator("svg")).toContainText("Online Library Management System");
+  await expect(form.getByLabel("Actor 1", { exact: true })).toBeVisible();
+  await page
+    .locator("[data-sonner-toast]")
+    .filter({ hasText: "Canvas drawing removed" })
+    .getByRole("button", { name: "Undo" })
+    .click();
+  await expect(drawn.locator("img")).toBeVisible();
+});
+
 test("the parts list slides shut and open, remembers it, and its marker follows the part picked", async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto("/tools/project-docs");

@@ -18,6 +18,7 @@ import {
   startsPage,
 } from "./numbering";
 import { ganttRows, ganttUnitNames } from "./gantt";
+import { drawingOf, svgDataUrl } from "./canvas";
 import { drawUseCases } from "./use-case";
 import { figureSize } from "./images";
 import {
@@ -144,6 +145,12 @@ function blockHtml(
       const id = `id="b-${escapeHtml(block.id)}"`;
       if (block.gantt)
         return `<figure class="pd-figure pd-gantt-figure" ${id}>${ganttHtml(block.gantt)}${caption}</figure>`;
+      const drawing = drawingOf(block);
+      if (drawing) {
+        // Drawn on the canvas: its SVG as an image (lib/project-docs/canvas.ts says why not as markup).
+        const { svg, width, height } = drawing;
+        return `<figure class="pd-figure pd-diagram-figure" ${id}><img src="${escapeHtml(svgDataUrl(svg))}" width="${width}" height="${height}" alt="">${caption}</figure>`;
+      }
       if (block.diagram)
         return `<figure class="pd-figure pd-diagram-figure" ${id}>${drawUseCases(block.diagram, title).svg}${caption}</figure>`;
       if (!image) {

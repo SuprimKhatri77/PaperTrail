@@ -1,6 +1,7 @@
 "use client";
 
-import { ImageSquare, Minus, Plus } from "@phosphor-icons/react";
+import { ImageSquare, Minus, PencilSimple, Plus } from "@phosphor-icons/react";
+import dynamic from "next/dynamic";
 import { type ClipboardEvent, useId, useState } from "react";
 import { toast } from "sonner";
 
@@ -10,6 +11,7 @@ import { inputClasses, Textarea } from "@/components/ui/input";
 import { tableEdits } from "@/lib/project-docs/edit";
 import { defaultGantt } from "@/lib/project-docs/gantt";
 import { defaultUseCase } from "@/lib/project-docs/use-case";
+import { canvasOfUseCases } from "@/lib/project-docs/use-case-canvas";
 import type { PreviewImages } from "@/lib/project-docs/html";
 import type { FigureBlock, ReferencesBlock, TableBlock, TextBlock } from "@/lib/project-docs/model";
 import { joinWrappedReferences } from "@/lib/project-docs/rich";
@@ -24,6 +26,18 @@ import { changedSince, useLatest } from "./undo";
  * returns a changed copy through onChange; the section editor handles
  * moving and removing them.
  */
+
+// The canvas (Excalidraw, large) loads when a canvas first opens, or earlier when the pointer or focus reaches the
+// button that opens it.
+const loadCanvas = () => import("./diagram-canvas");
+const DiagramCanvas = dynamic(loadCanvas, {
+  ssr: false,
+  loading: () => (
+    <div className="fixed inset-0 z-50 grid place-items-center bg-paper text-sm text-ink-muted">
+      Opening the canvas…
+    </div>
+  ),
+});
 
 const sameRows = (a: string[][], b: string[][]) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -128,6 +142,8 @@ export function FigureEditor({
   const image = block.imageId ? images.get(block.imageId) : undefined;
   const gantt = useLatest(block.gantt);
   const diagram = useLatest(block.diagram);
+  const drawing = useLatest(block.canvas);
+  const [canvasOpen, setCanvasOpen] = useState(false);
 
   async function pick(file: File | undefined) {
     if (!file) return;
@@ -186,30 +202,81 @@ export function FigureEditor({
 
   if (block.diagram) {
     const drawn = block.diagram;
+    const onCanvas = block.canvas;
     return (
       <div className="grid gap-4">
         {captionField}
-        <UseCaseEditor
-          diagram={drawn}
-          onChange={(next) => onChange({ diagram: next })}
-          projectTitle={projectTitle}
-          names={diagramNames}
-        />
+        {onCanvas ? (
+          <p className="text-xs text-ink-muted">
+            Drawn on the canvas, so changes go there now. Your lists are kept, to start again from them.
+          </p>
+        ) : (
+          <UseCaseEditor
+            diagram={drawn}
+            onChange={(next) => onChange({ diagram: next })}
+            projectTitle={projectTitle}
+            names={diagramNames}
+          />
+        )}
+        <Button
+          variant="secondary"
+          size="sm"
+          className="w-fit"
+          onPointerEnter={() => void loadCanvas()}
+          onFocus={() => void loadCanvas()}
+          onClick={() => setCanvasOpen(true)}
+        >
+          <PencilSimple size={14} aria-hidden />
+          Edit on canvas
+        </Button>
+        {onCanvas ? (
+          <button
+            type="button"
+            className={switchLink}
+            onClick={() => {
+              onChange({ canvas: undefined });
+              toast("Canvas drawing removed", {
+                action: {
+                  label: "Undo",
+                  onClick: () =>
+                    // Not once the figure has left its diagram: the drawing would be left on a picture.
+                    drawing.current === undefined && diagram.current !== undefined
+                      ? onChange({ canvas: onCanvas })
+                      : changedSince(),
+                },
+              });
+            }}
+          >
+            Start again from the lists
+          </button>
+        ) : null}
         <button
           type="button"
           className={switchLink}
           onClick={() => {
-            onChange({ diagram: undefined });
+            onChange({ diagram: undefined, canvas: undefined });
             toast("Use case diagram removed", {
               action: {
                 label: "Undo",
-                onClick: () => (diagram.current === undefined ? onChange({ diagram: drawn }) : changedSince()),
+                onClick: () =>
+                  diagram.current === undefined ? onChange({ diagram: drawn, canvas: onCanvas }) : changedSince(),
               },
             });
           }}
         >
           Use a picture instead
         </button>
+        {canvasOpen ? (
+          <DiagramCanvas
+            title={`${label} ${block.caption}`.trim()}
+            start={onCanvas ? { elements: onCanvas.elements } : { skeleton: canvasOfUseCases(drawn, projectTitle) }}
+            onDone={(next) => {
+              onChange({ canvas: next });
+              setCanvasOpen(false);
+            }}
+            onClose={() => setCanvasOpen(false)}
+          />
+        ) : null}
       </div>
     );
   }
@@ -266,7 +333,11 @@ export function FigureEditor({
         ) : null}
         {/* Likewise, an empty "Use Case Diagram" figure from before diagrams could be drawn. */}
         {!image && /use[\s-]*case/i.test(block.caption) ? (
-          <button type="button" className={switchLink} onClick={() => onChange({ diagram: defaultUseCase() })}>
+          <button
+            type="button"
+            className={switchLink}
+            onClick={() => onChange({ diagram: defaultUseCase(), canvas: undefined })}
+          >
             Draw a use case diagram
           </button>
         ) : null}
