@@ -370,11 +370,11 @@ export function referencesBlock(text = ""): ReferencesBlock {
 
 /** The supervisor log's columns, as the approved report heads them. */
 export const supervisorLogColumns = [
-  "Date (B.S.)",
-  "Length of Session",
-  "Method of Supervision",
-  "Feedback from Supervisor",
-  "Signature of Supervisor",
+  "Date",
+  "Length of session",
+  "Method of supervision",
+  "Feedback from supervisor",
+  "Signature of supervisor",
 ];
 
 export function supervisorLogBlock(rows = 6): SupervisorLogBlock {

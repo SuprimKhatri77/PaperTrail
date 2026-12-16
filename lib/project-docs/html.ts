@@ -182,7 +182,7 @@ function blockHtml(
     case "supervisorLog":
       return (
         supervisorLogNames(details)
-          .map((runs) => `<p class="pd-log-name">${runsHtml(runs)}</p>`)
+          .map((runs, index) => `<p class="pd-log-name${index === 0 ? " pd-log-first" : ""}">${runsHtml(runs)}</p>`)
           .join("") +
         tableHtml(block.rows) +
         `<div class="pd-log-signs">${supervisorLogSignatures(details)
@@ -302,6 +302,8 @@ function tocHtml(sections: NumberedSection[], kind: DocKind, front: { id: string
   return `<section class="pd-front pd-toc" id="f-contents"><p class="pd-front-title pd-center">${frontTitles.contents}</p>
     ${front.map((page) => tocEntry(page.id, page.title, "pd-toc-1")).join("")}
     ${flattenSections(sections)
+      // What's under an unnumbered part (the appendix's pages) isn't listed: the approved report's contents ends at APPENDIX.
+      .filter((section) => section.depth === 1 || section.number)
       .map((section) => tocEntry(`s-${section.id}`, headingLabel(section, kind), `pd-toc-${section.depth}`))
       .join("")}
   </section>`;
@@ -428,7 +430,7 @@ export function reportHtml(doc: ProjectDoc, images: PreviewImages) {
   const tables = captionList(sections, captions, "table", "report");
   const pages = reportFrontPages(doc, { figures: figures.length > 0, tables: tables.length > 0 });
   const letterhead = details.letterheadId ? images.get(details.letterheadId) : undefined;
-  // The letterhead spans the approval page's text width (1" margins on A4: 6.27 in).
+  // The letterhead spans the approval page from 1" to 1" (6.27 in on A4).
   const letterheadWidth = Math.round(6.27 * 96);
 
   const html: Record<(typeof pages)[number], () => string> = {
@@ -453,7 +455,7 @@ export function reportHtml(doc: ProjectDoc, images: PreviewImages) {
         letterhead
           ? `<img class="pd-letterhead" src="${escapeHtml(letterhead.url)}" width="${letterheadWidth}" height="${Math.round((letterheadWidth * letterhead.height) / Math.max(letterhead.width, 1))}" alt="">`
           : ""
-      }<p class="pd-ref-no">Ref. No ……………………</p><p class="pd-front-title pd-center">${frontTitles.approval}</p><p>${runsHtml(approvalRuns(details))}</p><div class="pd-sign-row">${signatureHtml(supervisorSignature(details, true), "pd-sign pd-sign-wide")}${signatureHtml(hodSignature(details), "pd-sign pd-sign-wide")}</div>${signatureHtml([{ text: "External Examiner", bold: false, italic: false }], "pd-sign pd-sign-wide pd-sign-center")}</section>`,
+      }<p class="pd-ref-no">Ref. No ……………………</p><p class="pd-front-title pd-center">${frontTitles.approval}</p><p class="pd-wide">${runsHtml(approvalRuns(details))}</p><div class="pd-sign-row">${signatureHtml(supervisorSignature(details, true), "pd-sign pd-sign-wide")}${signatureHtml(hodSignature(details), "pd-sign pd-sign-wide")}</div>${signatureHtml([{ text: "External Examiner", bold: false, italic: false }], "pd-sign pd-sign-wide pd-sign-center")}</section>`,
     acknowledgement: () =>
       frontPage(
         "acknowledgement",
@@ -472,11 +474,12 @@ export function reportHtml(doc: ProjectDoc, images: PreviewImages) {
       frontPage(
         "abbreviations",
         frontTitles.abbreviations,
-        `<div class="pd-abbr">${parseAbbreviations(doc.abbreviations)
+        `<ul class="pd-abbr">${parseAbbreviations(doc.abbreviations)
           .map(
-            (item) => `<span>•</span><strong>${escapeHtml(item.short)}</strong><span>${escapeHtml(item.full)}</span>`,
+            (item) =>
+              `<li data-marker="•"><strong>${escapeHtml(item.short)}</strong>\u2002 ${escapeHtml(item.full)}</li>`,
           )
-          .join("")}</div>`,
+          .join("")}</ul>`,
       ),
     figures: () => captionListHtml("figures", frontTitles.figures, figures),
     tables: () => captionListHtml("tables", frontTitles.tables, tables),
@@ -511,7 +514,7 @@ const serif = `"Times New Roman", var(--font-tinos, Tinos), Times, serif`;
 export const pageCounterCss = `.pagedjs_body_page > .pagedjs_sheet { counter-increment: pd-body-page; }
 .pagedjs_front_page > .pagedjs_sheet, .pagedjs_approval_page > .pagedjs_sheet { counter-increment: pd-front-page; }`;
 
-const footerCss = `font-family: ${serif}; font-size: 12pt; line-height: 1.725; vertical-align: bottom; padding-bottom: 40pt;`;
+const footerCss = `font-family: ${serif}; font-size: 12pt; line-height: 1.725; vertical-align: bottom; padding-bottom: 45.6pt;`;
 
 /** Word's "1.5 lines" for Times New Roman 12pt is 20.7pt from line to line. */
 export const proposalCss = `
@@ -521,13 +524,13 @@ export const proposalCss = `
    after it in Chrome.) pagedjs merges this reset into its own; the increment is bodyPageCounterCss. */
 .pagedjs_pages { counter-reset: pd-body-page pd-front-page; }
 @page body {
-  /* Where Word puts it with the footer 0.5" from the edge: the number's top about 61pt above the page's bottom. */
+  /* Where the approved documents have it: the number's top 62pt above the page's bottom. */
   @bottom-center { content: counter(pd-body-page); ${footerCss} }
 }
 .pd-doc { font-family: ${serif}; font-size: 12pt; line-height: 1.725; color: #000; text-align: left; hyphens: manual; }
 /* Justify only paragraphs: pagedjs justifies the last line of any element it splits across pages when that
    element is justified, and the root is split on every page. */
-.pd-doc p:not([class]), .pd-doc .pd-ref, .pd-doc .pd-li { text-align: justify; }
+.pd-doc p:not([class]), .pd-doc .pd-ref, .pd-doc .pd-li, .pd-doc .pd-wide { text-align: justify; }
 .pd-doc p, .pd-doc figure, .pd-doc table { margin: 0 0 8pt; }
 .pd-doc strong { font-weight: 700; }
 .pd-doc em { font-style: italic; }
@@ -547,8 +550,10 @@ export const proposalCss = `
 .pd-doc .pd-front-title { font-size: 16pt; font-weight: 700; text-align: left; margin: 0 0 10pt; }
 .pd-doc .pd-center { text-align: center; }
 .pd-doc .pd-toc a { display: flex; align-items: baseline; color: inherit; text-decoration: none; text-align: left; }
-.pd-doc .pd-toc a::after { content: attr(data-page); padding-left: 4pt; }
-.pd-doc .pd-toc .pd-dots { flex: 1; border-bottom: 1.5px dotted #000; margin-left: 4pt; transform: translateY(-4pt); }
+.pd-doc .pd-toc a::after { content: attr(data-page); }
+/* Word's dot leaders: periods on the baseline, from the text up to the page number. */
+.pd-doc .pd-toc .pd-dots { flex: 1; overflow: hidden; white-space: nowrap; padding-left: 2pt; }
+.pd-doc .pd-toc .pd-dots::before { content: "${".".repeat(300)}"; }
 .pd-doc .pd-toc-1 { font-weight: 700; }
 .pd-doc .pd-toc-2 { padding-left: 12pt; }
 .pd-doc .pd-toc-3 { padding-left: 24pt; }
@@ -598,13 +603,13 @@ export const proposalCss = `
 
 /**
  * The report on top of the proposal's rules: front pages numbered i, ii, …
- * (the Letter of Approval with 1" margins all round, for the letterhead),
+ * (the Letter of Approval's letterhead and text reaching out to 1" on the left),
  * chapters on new pages with centred titles, italic captions without a
  * colon, and the signature blocks.
  */
 export const reportCss = `${proposalCss}
 @page front { @bottom-center { content: counter(pd-front-page, lower-roman); ${footerCss} } }
-@page approval { margin: 1in; @bottom-center { content: counter(pd-front-page, lower-roman); ${footerCss} } }
+@page approval { @bottom-center { content: counter(pd-front-page, lower-roman); ${footerCss} } }
 
 .pd-doc .pd-report-cover { height: 9.3in; }
 .pd-doc .pd-medium { font-size: 14pt; font-weight: 700; }
@@ -612,8 +617,11 @@ export const reportCss = `${proposalCss}
 /* Measured on the approved report: the title's top at the margin, the first line of text 35pt below it. */
 .pd-doc.pd-report .pd-front-title { text-align: center; line-height: 1.3; margin-bottom: 11.5pt; }
 .pd-doc .pd-approval { page: approval; break-after: page; }
-.pd-doc .pd-letterhead { display: block; margin: 0 0 24pt; }
-.pd-doc .pd-ref-no { margin: 0 0 18pt; }
+/* The approval page keeps the others' margins (its title and number centred like theirs); its letterhead, text and
+   signatures reach out to 1" on the left, as the approved report's do. */
+.pd-doc .pd-letterhead { display: block; margin: 0 0 24pt -0.5in; }
+.pd-doc .pd-ref-no { margin: 0 0 18pt -0.5in; font-size: 11pt; }
+.pd-doc .pd-approval .pd-wide, .pd-doc .pd-approval .pd-sign-row { margin-left: -0.5in; }
 
 .pd-doc .pd-sign { margin-top: 54pt; text-align: left; }
 .pd-doc .pd-sign::before { content: ""; display: block; width: 1.05in; border-top: 0.75pt solid #000; margin-bottom: 10pt; }
@@ -625,14 +633,28 @@ export const reportCss = `${proposalCss}
 .pd-doc .pd-sign-center { width: 1.8in; margin: 104pt auto 0; text-align: center; }
 .pd-doc .pd-blank { color: #8a8a8a; }
 
-/* The supervisor log: its names above the table, the students' signatures two to a row under it. */
+/* The supervisor log: its names above the table, the students' signatures two to a row under it (the second column
+   where the approved report's starts). */
 .pd-doc .pd-log-name { margin: 0 0 6pt; }
-.pd-doc .pd-log-signs { display: grid; grid-template-columns: 1fr 1fr; column-gap: 0.4in; }
+.pd-doc .pd-log-first { margin-top: -6.5pt; }
+.pd-doc .pd-log-signs { display: grid; grid-template-columns: 3.53in 1fr; }
 .pd-doc .pd-log-signs .pd-sign { margin-top: 40pt; break-inside: avoid; }
 
-.pd-doc .pd-abbr { display: grid; grid-template-columns: 0.25in max-content 1fr; column-gap: 0.15in; row-gap: 2pt; margin-left: 0.25in; }
+.pd-doc .pd-abbr { margin-top: -6pt; }
+.pd-doc .pd-abbr li { margin-bottom: 2.3pt; }
 
-.pd-doc .pd-toc-entry { font-weight: 400; }
+/* The approved report's lists of figures and tables are in capitals (its Word style's). */
+.pd-doc .pd-toc-entry { font-weight: 400; text-transform: uppercase; }
+/* Headings a little further from their text, captions 1.5-spaced, table cells with room under their text,
+   and references set in from the margin: as measured on the approved report. */
+.pd-doc.pd-report h3 { margin-bottom: 7pt; }
+.pd-doc.pd-report h4 { margin-bottom: 6pt; }
+.pd-doc.pd-report figcaption, .pd-doc.pd-report .pd-caption { line-height: 1.725; }
+.pd-doc.pd-report .pd-table-caption { margin-bottom: 10pt; }
+.pd-doc.pd-report table:not(.pd-gantt) { line-height: 1.32; }
+.pd-doc.pd-report table:not(.pd-gantt) th, .pd-doc.pd-report table:not(.pd-gantt) td { padding: 3pt 5pt 11pt; }
+.pd-doc.pd-report .pd-ref { margin: 0 0 3.8pt 0.24in; }
+
 .pd-doc.pd-report .pd-chapter { break-before: page; text-align: center; margin: 0 0 11.5pt; }
 .pd-doc.pd-report figcaption, .pd-doc.pd-report .pd-caption { font-weight: 400; font-style: italic; }
 `;

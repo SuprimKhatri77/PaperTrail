@@ -88,7 +88,7 @@ import { universityOf } from "./universities";
  * and contents titles deliberately don't, to stay out of it. The report
  * (buildReportDocument, below) prints the same pages as its HTML preview:
  * the cover, front pages numbered i, ii, … (the letter of approval in a
- * section of its own with 1" margins), then the chapters numbered from 1.
+ * section of its own), then the chapters numbered from 1.
  * Runs in the browser, so nothing here may depend on Node.
  */
 
@@ -121,7 +121,8 @@ function headingStyle(
   size: number,
   before: number,
   after: number,
-  outlineLevel: number,
+  /** Undefined for a heading kept out of the contents. */
+  outlineLevel: number | undefined,
   centred = false,
 ) {
   return {
@@ -135,7 +136,7 @@ function headingStyle(
       alignment: centred ? AlignmentType.CENTER : AlignmentType.LEFT,
       keepNext: true,
       keepLines: true,
-      outlineLevel,
+      ...(outlineLevel === undefined ? {} : { outlineLevel }),
       spacing: { before, after },
     },
   };
@@ -310,8 +311,15 @@ function caption(text: string, style: string, keepNext = false) {
 const cellFont = { font: FONT, size: 24 };
 const border = { style: BorderStyle.SINGLE, size: 4, color: "000000" };
 
-/** A table under its caption (none for the supervisor log). */
-function tableBlock(rows: string[][], captioned: { label: string; style: string } | null) {
+/**
+ * A table under its caption (none for the supervisor log). The report's
+ * cells have Word's usual space under their text, as the approved report's.
+ */
+function tableBlock(rows: string[][], captioned: { label: string; style: string } | null, kind: DocKind) {
+  const spacing =
+    kind === "report"
+      ? { line: 276, lineRule: LineRuleType.AUTO, before: 0, after: 160 }
+      : { line: 240, lineRule: LineRuleType.AUTO, before: 0, after: 0 };
   const columns = Math.max(...rows.map((row) => row.length), 1);
   const columnWidth = Math.floor(TEXT_WIDTH / columns);
   return [
@@ -342,12 +350,7 @@ function tableBlock(rows: string[][], captioned: { label: string; style: string 
                 children: [
                   new Paragraph({
                     alignment: AlignmentType.LEFT,
-                    spacing: {
-                      line: 240,
-                      lineRule: LineRuleType.AUTO,
-                      before: 0,
-                      after: 0,
-                    },
+                    spacing,
                     // The header row is bold throughout; other cells keep their own marks.
                     children: parseInline(text.replace(/\s*\n\s*/g, " ")).map(
                       (run) =>
@@ -553,16 +556,20 @@ function blockChildren(
   }
 
   if (block.type === "table") {
-    return tableBlock(block.rows, {
-      label: captionText(captions.get(block.id) ?? "Table", block.caption, kind),
-      style: captionStyles[kind].table,
-    });
+    return tableBlock(
+      block.rows,
+      {
+        label: captionText(captions.get(block.id) ?? "Table", block.caption, kind),
+        style: captionStyles[kind].table,
+      },
+      kind,
+    );
   }
 
   if (block.type === "supervisorLog") {
     return [
       ...supervisorLogNames(details).map((line) => new Paragraph({ spacing: { after: 120 }, children: runs(line) })),
-      ...tableBlock(block.rows, null),
+      ...tableBlock(block.rows, null, kind),
       signatureGrid(supervisorLogSignatures(details)),
     ];
   }
@@ -571,13 +578,16 @@ function blockChildren(
     (entry, index) =>
       new Paragraph({
         alignment: AlignmentType.JUSTIFIED,
-        spacing: { after: 120 },
+        // The report's are set in 0.24" with less between them, as the approved report's.
+        ...(kind === "report" ? { indent: { left: 346 }, spacing: { after: 76 } } : { spacing: { after: 120 } }),
         children: [new TextRun(`[${index + 1}] `), ...runs(entry)],
       }),
   );
 }
 
 const headingLevels = [HeadingLevel.HEADING_1, HeadingLevel.HEADING_2, HeadingLevel.HEADING_3];
+/** The styles of the report's headings under an unnumbered part (the appendix's pages): out of the contents. */
+const appendixHeadings = ["AppendixHeading2", "AppendixHeading3"];
 
 function sectionChildren(
   sections: NumberedSection[],
@@ -589,7 +599,9 @@ function sectionChildren(
 ): (Paragraph | Table)[] {
   return sections.flatMap((section) => [
     new Paragraph({
-      heading: headingLevels[section.depth - 1],
+      ...(kind === "report" && section.depth > 1 && !section.number
+        ? { style: appendixHeadings[Math.min(section.depth, 3) - 2] }
+        : { heading: headingLevels[section.depth - 1] }),
       pageBreakBefore: startsPage(section, kind),
       // The supervisor log's title is centred on its page, like the approved report's.
       ...(section.blocks.some((block) => block.type === "supervisorLog") ? { alignment: AlignmentType.CENTER } : {}),
@@ -855,10 +867,11 @@ function signatureParagraphs(
 
 /** Signatures two to a row, in a table without borders, as the supervisor log ends. */
 function signatureGrid(signatures: Signature[]) {
-  const cellWidth = Math.floor(TEXT_WIDTH / 2);
-  const cell = (lines: Signature | undefined) =>
+  // The second column starts 3.53" in, where the approved report's does.
+  const widths = [5083, TEXT_WIDTH - 5083];
+  const cell = (lines: Signature | undefined, column: number) =>
     new TableCell({
-      width: { size: cellWidth, type: WidthType.DXA },
+      width: { size: widths[column], type: WidthType.DXA },
       borders: noBorders,
       children: lines ? signatureParagraphs(lines, { before: 800, wide: true }) : [new Paragraph({ children: [] })],
     });
@@ -867,9 +880,9 @@ function signatureGrid(signatures: Signature[]) {
   );
   return new Table({
     width: { size: TEXT_WIDTH, type: WidthType.DXA },
-    columnWidths: [cellWidth, cellWidth],
+    columnWidths: widths,
     borders: { ...noBorders, insideHorizontal: noBorder, insideVertical: noBorder },
-    rows: rows.map((pair) => new TableRow({ cantSplit: true, children: [cell(pair[0]), cell(pair[1])] })),
+    rows: rows.map((pair) => new TableRow({ cantSplit: true, children: [cell(pair[0], 0), cell(pair[1], 1)] })),
   });
 }
 
@@ -882,7 +895,9 @@ const plainRun = (text: string): FixedRun => ({
 function approvalChildren(doc: ProjectDoc, images: ImageMap) {
   const { details } = doc;
   const letterhead = details.letterheadId ? images.get(details.letterheadId) : undefined;
-  // The letterhead spans the text width at 1" margins on A4 (6.27 in).
+  // The page keeps the others' margins, so its title and number sit like theirs; the letterhead, text and signatures
+  // reach out to 1" on the left (`out`), as the approved report's do. The letterhead spans 1" to 1" (6.27 in).
+  const out = { left: -720 };
   const width = Math.round(6.27 * 96);
   const cellWidth = Math.floor((A4_WIDTH - 2880) / 2);
   const signatureCell = (lines: Signature) =>
@@ -901,7 +916,8 @@ function approvalChildren(doc: ProjectDoc, images: ImageMap) {
     ...(letterhead
       ? [
           new Paragraph({
-            alignment: AlignmentType.CENTER,
+            alignment: AlignmentType.LEFT,
+            indent: out,
             spacing: { line: 240, lineRule: LineRuleType.AUTO, after: 480 },
             children: [
               new ImageRun({
@@ -918,15 +934,18 @@ function approvalChildren(doc: ProjectDoc, images: ImageMap) {
       : []),
     new Paragraph({
       alignment: AlignmentType.LEFT,
+      indent: out,
       spacing: { after: 360 },
-      children: [new TextRun("Ref. No ……………………")],
+      children: [new TextRun({ text: "Ref. No ……………………", size: 22 })],
     }),
     frontTitle(frontTitles.approval, false),
     new Paragraph({
       alignment: AlignmentType.JUSTIFIED,
+      indent: out,
       children: runs(approvalRuns(details)),
     }),
     new Table({
+      indent: { size: out.left, type: WidthType.DXA },
       width: { size: A4_WIDTH - 2880, type: WidthType.DXA },
       columnWidths: [cellWidth, cellWidth],
       borders: noBorders,
@@ -945,24 +964,20 @@ function approvalChildren(doc: ProjectDoc, images: ImageMap) {
   ];
 }
 
-/** The list of abbreviations: each a bullet, the short form bold, a tab, the full form. */
+/** The list of abbreviations: each a bullet, the short form bold, the full form after it (as the approved report's). */
 function abbreviationChildren(text: string) {
-  const items = parseAbbreviations(text);
-  // Wide enough for the longest short form (bold Times is about 0.55em a letter) so the full forms line up.
-  const stop = 720 + Math.max(...items.map((item) => item.short.length), 1) * 150 + 200;
-  return items.map(
+  return parseAbbreviations(text).map(
     (item) =>
       new Paragraph({
         alignment: AlignmentType.LEFT,
         numbering: { reference: "pd-bullets", level: 0 },
-        tabStops: [{ type: TabStopType.LEFT, position: stop }],
-        spacing: { ...BODY, after: 40 },
-        children: [new TextRun({ text: item.short, bold: true }), new TextRun({ children: [new Tab(), item.full] })],
+        spacing: { ...BODY, after: 46 },
+        children: [new TextRun({ text: item.short, bold: true }), new TextRun(`\u2002 ${item.full}`)],
       }),
   );
 }
 
-/** The report's front pages in order, split in two around the letter of approval (which has its own margins). */
+/** The report's front pages in order, split in two around the letter of approval (a section of its own). */
 function frontChildren(doc: ProjectDoc, images: ImageMap, pages: FrontPage[]) {
   const { details } = doc;
   const page = (title: string, ...body: (Paragraph | Table | TableOfContents)[]) => [frontTitle(title), ...body];
@@ -1074,8 +1089,12 @@ export function buildReportDocument(doc: ProjectDoc, images: ImageMap): Document
       },
       paragraphStyles: [
         headingStyle("Heading1", "heading 1", 32, 240, 120, 0, true),
-        headingStyle("Heading2", "heading 2", 28, 200, 100, 1),
-        headingStyle("Heading3", "heading 3", 24, 160, 80, 2),
+        // A little more under them than the proposal's, as measured on the approved report.
+        headingStyle("Heading2", "heading 2", 28, 200, 140, 1),
+        headingStyle("Heading3", "heading 3", 24, 160, 120, 2),
+        // The appendix's pages look like sections but stay out of the contents, which ends at APPENDIX.
+        headingStyle(appendixHeadings[0], "Appendix Heading 2", 28, 200, 140, undefined),
+        headingStyle(appendixHeadings[1], "Appendix Heading 3", 24, 160, 120, undefined),
         {
           id: "FrontTitle",
           name: "Front Title",
@@ -1105,7 +1124,7 @@ export function buildReportDocument(doc: ProjectDoc, images: ImageMap): Document
           paragraph: {
             alignment: AlignmentType.CENTER,
             spacing: {
-              line: 276,
+              line: 360,
               lineRule: LineRuleType.AUTO,
               before: 60,
               after: 200,
@@ -1131,12 +1150,9 @@ export function buildReportDocument(doc: ProjectDoc, images: ImageMap): Document
             },
           ]
         : []),
-      // The letter of approval has 1" margins all round, for the letterhead.
+      // The letter of approval: the same margins, its letterhead and text reaching out into the left one.
       {
-        properties: frontPage(
-          { top: 1440, right: 1440, bottom: 1440, left: 1440 },
-          front.before.length ? undefined : 1,
-        ),
+        properties: frontPage(normalMargin, front.before.length ? undefined : 1),
         footers: pageNumberFooter(),
         children: front.approval,
       },
