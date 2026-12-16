@@ -28,6 +28,7 @@ import { DropdownMenu } from "radix-ui";
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 
+import { Tip } from "@/components/ui/tooltip";
 import { type ListStyle, listStyleNames, listStyles } from "@/lib/project-docs/list-style";
 import { boldLeadIns, joinBrokenLines, textLines } from "@/lib/project-docs/markup";
 import {
@@ -315,84 +316,91 @@ function Toolbar({ editor, lists, onTidy }: { editor: Editor; lists?: ListsChoic
 
   return (
     <div role="toolbar" aria-label="Formatting" className="flex flex-wrap items-center gap-0.5 text-ink-muted">
-      <button
-        type="button"
-        className={tool}
-        aria-pressed={state.bold}
-        aria-label="Bold"
-        title={`Bold (${key}B)`}
-        onClick={() => editor.chain().focus().toggleBold().run()}
-      >
-        <TextB size={14} weight="bold" aria-hidden />
-      </button>
-      <button
-        type="button"
-        className={tool}
-        aria-pressed={state.italic}
-        aria-label="Italic"
-        title={`Italic (${key}I)`}
-        onClick={() => editor.chain().focus().toggleItalic().run()}
-      >
-        <TextItalic size={14} aria-hidden />
-      </button>
+      <Tip label="Bold" shortcut={`${key}B`}>
+        <button
+          type="button"
+          className={tool}
+          aria-pressed={state.bold}
+          aria-label="Bold"
+          onClick={() => editor.chain().focus().toggleBold().run()}
+        >
+          <TextB size={14} weight="bold" aria-hidden />
+        </button>
+      </Tip>
+      <Tip label="Italic" shortcut={`${key}I`}>
+        <button
+          type="button"
+          className={tool}
+          aria-pressed={state.italic}
+          aria-label="Italic"
+          onClick={() => editor.chain().focus().toggleItalic().run()}
+        >
+          <TextItalic size={14} aria-hidden />
+        </button>
+      </Tip>
       <span aria-hidden className="mx-1 h-4 w-px bg-line" />
-      <button
-        type="button"
-        className={tool}
-        aria-pressed={state.list}
-        aria-label="List"
-        title="List (or start a line with “- ” or “1. ”)"
-        // One kind of list: they all show the document's style. Pressed inside a numbered one, it ends that list.
-        onClick={() =>
-          state.numbered
-            ? editor.chain().focus().toggleOrderedList().run()
-            : editor.chain().focus().toggleBulletList().run()
-        }
-      >
-        <ListBullets size={15} aria-hidden />
-      </button>
+      <Tip label="List, or start a line with “- ” or “1. ”">
+        <button
+          type="button"
+          className={tool}
+          aria-pressed={state.list}
+          aria-label="List"
+          // One kind of list: they all show the document's style. Pressed inside a numbered one, it ends that list.
+          onClick={() =>
+            state.numbered
+              ? editor.chain().focus().toggleOrderedList().run()
+              : editor.chain().focus().toggleBulletList().run()
+          }
+        >
+          <ListBullets size={15} aria-hidden />
+        </button>
+      </Tip>
       {lists ? <ListStyleMenu lists={lists} /> : null}
-      <button
-        type="button"
-        className={tool}
-        disabled={!state.canOutdent}
-        aria-label="Move out a level"
-        title="Move out a level (Shift+Tab)"
-        onClick={() => editor.chain().focus().liftListItem("listItem").run()}
-      >
-        <TextOutdent size={15} aria-hidden />
-      </button>
-      <button
-        type="button"
-        className={tool}
-        disabled={!state.canIndent}
-        aria-label="Move in a level"
-        title="Make it a sub-item (Tab)"
-        onClick={() => editor.chain().focus().sinkListItem("listItem").run()}
-      >
-        <TextIndent size={15} aria-hidden />
-      </button>
+      <Tip label="Move out a level" shortcut={mac ? "⇧Tab" : "Shift+Tab"}>
+        <button
+          type="button"
+          className={tool}
+          disabled={!state.canOutdent}
+          aria-label="Move out a level"
+          onClick={() => editor.chain().focus().liftListItem("listItem").run()}
+        >
+          <TextOutdent size={15} aria-hidden />
+        </button>
+      </Tip>
+      <Tip label="Make it a sub-item" shortcut="Tab">
+        <button
+          type="button"
+          className={tool}
+          disabled={!state.canIndent}
+          aria-label="Move in a level"
+          onClick={() => editor.chain().focus().sinkListItem("listItem").run()}
+        >
+          <TextIndent size={15} aria-hidden />
+        </button>
+      </Tip>
       <span aria-hidden className="mx-1 h-4 w-px bg-line" />
-      <button
-        type="button"
-        className={tool}
-        disabled={!state.canUndo}
-        aria-label="Undo"
-        title={`Undo (${key}Z)`}
-        onClick={() => editor.chain().focus().undo().run()}
-      >
-        <ArrowCounterClockwise size={14} aria-hidden />
-      </button>
-      <button
-        type="button"
-        className={tool}
-        disabled={!state.canRedo}
-        aria-label="Redo"
-        title={`Redo (${key}${mac ? "⇧Z" : "Y"})`}
-        onClick={() => editor.chain().focus().redo().run()}
-      >
-        <ArrowClockwise size={14} aria-hidden />
-      </button>
+      <Tip label="Undo" shortcut={`${key}Z`}>
+        <button
+          type="button"
+          className={tool}
+          disabled={!state.canUndo}
+          aria-label="Undo"
+          onClick={() => editor.chain().focus().undo().run()}
+        >
+          <ArrowCounterClockwise size={14} aria-hidden />
+        </button>
+      </Tip>
+      <Tip label="Redo" shortcut={`${key}${mac ? "⇧Z" : "Y"}`}>
+        <button
+          type="button"
+          className={tool}
+          disabled={!state.canRedo}
+          aria-label="Redo"
+          onClick={() => editor.chain().focus().redo().run()}
+        >
+          <ArrowClockwise size={14} aria-hidden />
+        </button>
+      </Tip>
       <DropdownMenu.Root>
         <DropdownMenu.Trigger asChild>
           <button
@@ -436,17 +444,18 @@ function ListStyleMenu({ lists }: { lists: ListsChoice }) {
   ];
   return (
     <DropdownMenu.Root>
-      <DropdownMenu.Trigger asChild>
-        <button
-          type="button"
-          aria-label={`List style${objectives ? " for the Objectives" : ""}: ${current.name}`}
-          title={objectives ? "How the lists in the Objectives look" : "How every list in the document looks"}
-          className="inline-flex h-7 items-center gap-0.5 px-1.5 font-mono text-[11px] text-ink-muted transition-colors hover:bg-sunken hover:text-ink"
-        >
-          {current.sample}
-          <CaretDown size={10} aria-hidden />
-        </button>
-      </DropdownMenu.Trigger>
+      <Tip label={objectives ? "How the lists in the Objectives look" : "How every list in the document looks"}>
+        <DropdownMenu.Trigger asChild>
+          <button
+            type="button"
+            aria-label={`List style${objectives ? " for the Objectives" : ""}: ${current.name}`}
+            className="inline-flex h-7 items-center gap-0.5 px-1.5 font-mono text-[11px] text-ink-muted transition-colors hover:bg-sunken hover:text-ink"
+          >
+            {current.sample}
+            <CaretDown size={10} aria-hidden />
+          </button>
+        </DropdownMenu.Trigger>
+      </Tip>
       <DropdownMenu.Portal>
         <DropdownMenu.Content
           align="start"

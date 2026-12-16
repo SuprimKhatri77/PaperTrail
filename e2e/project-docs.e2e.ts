@@ -687,3 +687,32 @@ test("the parts list slides shut and open, remembers it, and its marker follows 
   await expect.poll(async () => Math.round((await parts.boundingBox())?.width ?? -1)).toBe(224);
   await expect(parts).toHaveJSProperty("inert", false);
 });
+
+test("icon buttons show what they do in a tooltip, on hover and on keyboard focus", async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.goto("/tools/project-docs");
+  await page.getByText("Approved minor project").click();
+  await page.getByRole("button", { name: "Start writing" }).click();
+  const tip = page.locator("[data-radix-popper-content-wrapper]");
+
+  /** Moves the pointer onto the button from beside it, as a hand would. */
+  async function hover(button: Locator) {
+    await button.scrollIntoViewIfNeeded();
+    const box = (await button.boundingBox())!;
+    await page.mouse.move(box.x - 150, box.y + 250);
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 10 });
+  }
+
+  await hover(page.getByRole("button", { name: "Unnumbered heading" }).nth(1));
+  await expect(tip).toContainText("Leave this heading unnumbered, like REFERENCES");
+  await hover(page.getByRole("button", { name: "Bold" }).first());
+  await expect(tip).toContainText(/Bold\s*(⌘|Ctrl\+)B/);
+  await hover(page.getByRole("button", { name: "Hide the parts list" }));
+  await expect(tip).toContainText("Hide the parts list");
+
+  // Keyboard: Shift+Tab from Italic lands on Bold.
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Italic" }).first().focus();
+  await page.keyboard.press("Shift+Tab");
+  await expect(tip).toContainText("Bold");
+});
