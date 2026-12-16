@@ -1,5 +1,9 @@
 import { z } from "zod";
 
+/** The looks a document's lists can take (lib/project-docs/list-style.ts): bullets, 1., i., a. */
+export const listStyles = ["disc", "decimal", "roman", "alpha"] as const;
+export type ListStyle = (typeof listStyles)[number];
+
 /*
  * A project document (the BCA project proposal or the final project report)
  * as the editor keeps it: the cover details, the front matter the student
@@ -106,6 +110,10 @@ export const detailsSchema = z.object({
    * image (logoId) or none. Missing in older drafts (logos.ts reads those).
    */
   logoSource: z.enum(["pu", "tu", "ku", "own", "none"]).optional(),
+  /** How every list looks (lib/project-docs/list-style.ts); unset, the first list written decides. */
+  listStyle: z.enum(listStyles).optional(),
+  /** The Objectives' lists, when they differ from the rest; unset, they match. */
+  objectivesListStyle: z.enum(listStyles).optional(),
   students: z.array(studentSchema),
   /*
    * The report's own fields (the proposal leaves them out). Defaults let

@@ -7,8 +7,13 @@ const roundTrip = (text: string) => docToMarkup(markupToDoc(text));
 
 describe("markup ↔ editor document", () => {
   test("paragraphs, marks and lists come back as written", () => {
-    const text = "**Context:** shops rely on *paper* tokens.\n- one\n- ***two***\n1. first\n2. second";
+    const text = "**Context:** shops rely on *paper* tokens.\n- one\n- ***two***\nBetween.\n1. first\n2. second";
     expect(roundTrip(text)).toBe(text);
+  });
+
+  test("lists that touch become one list, the first one's kind (they show one style anyway)", () => {
+    expect(roundTrip("- one\n- two\n1. first\n2. second")).toBe("- one\n- two\n- first\n- second");
+    expect(roundTrip("3. a\n- b\n  - c\n  1. d")).toBe("3. a\n4. b\n  - c\n  - d");
   });
 
   test("nested lists and paragraphs inside an item", () => {
@@ -79,10 +84,10 @@ describe("what the student typed stays as typed (review findings)", () => {
     );
   });
 
-  test("old drafts' typed sub-markers print as typed (a new list where the numbering doesn't follow on)", () => {
+  test("old drafts' sub-markers typed at the same level join the list (one style; Tab makes sub-items)", () => {
     const old = "1. Foo\na. sub1\nb. sub2\n2. Bar";
     expect(parseText(old).map((block) => (block.kind === "numbered" ? block.items.map((entry) => entry.marker).join(" ") : block.kind))).toEqual(["1.", "a. b.", "2."]);
-    expect(docToMarkup(markupToDoc(old))).toBe(old);
+    expect(docToMarkup(markupToDoc(old))).toBe("1. Foo\n2. sub1\n3. sub2\n4. Bar");
   });
 
   test("a stray space doesn't nest a line under a list item; a tab or two spaces does", () => {

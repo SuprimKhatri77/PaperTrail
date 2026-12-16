@@ -3,8 +3,9 @@
 import {
   ArrowCounterClockwise,
   ArrowClockwise,
+  CaretDown,
+  Check,
   ListBullets,
-  ListNumbers,
   MagicWand,
   TextB,
   TextIndent,
@@ -12,11 +13,13 @@ import {
   TextOutdent,
 } from "@phosphor-icons/react";
 import { type ChainedCommands, type Editor, EditorContent, Extension, InputRule, useEditor, useEditorState, wrappingInputRule } from "@tiptap/react";
+import { Plugin } from "@tiptap/pm/state";
 import StarterKit from "@tiptap/starter-kit";
 import { DropdownMenu } from "radix-ui";
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 
+import { type ListStyle, listStyleNames, listStyles } from "@/lib/project-docs/list-style";
 import { boldLeadIns, joinBrokenLines, textLines } from "@/lib/project-docs/markup";
 import { docToMarkup, linesToNodes, listStyleOf, looksLikePdfText, markupToDoc, type RichNode } from "@/lib/project-docs/rich";
 import { cn } from "@/lib/utils";
@@ -51,6 +54,9 @@ const StudentLists = Extension.create({
         },
       },
     ];
+  },
+  addProseMirrorPlugins() {
+    return [joinTouchingLists];
   },
   addInputRules() {
     const { orderedList, bulletList } = this.editor.schema.nodes;
@@ -87,6 +93,33 @@ function switchListRule(find: RegExp, from: "orderedList" | "bulletList", swap: 
   });
 }
 
+/**
+ * Joins two lists that come to touch (typing "- " straight after a numbered list, a paste) into the first: they show
+ * the same style, and the pages print them as one list. Follows the change that caused it into Undo, or out of it.
+ */
+const joinTouchingLists = new Plugin({
+  appendTransaction(transactions, _old, state) {
+    if (!transactions.some((transaction) => transaction.docChanged)) return null;
+    const lists = new Set(["bulletList", "orderedList"]);
+    const touching: number[] = [];
+    state.doc.descendants((node, pos, parent, index) => {
+      if (parent && index > 0 && lists.has(node.type.name) && lists.has(parent.child(index - 1).type.name)) touching.push(pos);
+    });
+    if (!touching.length) return null;
+    const tr = state.tr;
+    // From the end, so each join leaves the earlier positions where they were.
+    for (const pos of touching.reverse()) {
+      const before = tr.doc.resolve(pos).nodeBefore;
+      const list = tr.doc.nodeAt(pos);
+      if (!before || !list) continue;
+      if (list.type !== before.type) tr.setNodeMarkup(pos, before.type, before.attrs);
+      tr.join(pos);
+    }
+    if (transactions.some((transaction) => transaction.getMeta("addToHistory") === false)) tr.setMeta("addToHistory", false);
+    return tr;
+  },
+});
+
 const extensions = [
   StarterKit.configure({
     blockquote: false,
@@ -101,7 +134,17 @@ const extensions = [
   StudentLists,
 ];
 
+/** How this box's lists look, and the choice behind it (one for the whole document, or the Objectives' own). */
+export type ListsChoice = {
+  style: ListStyle;
+  /** The style picked; null while the document follows its first list (or the Objectives match the rest). */
+  picked: ListStyle | null;
+  scope: "document" | "objectives";
+  onPick: (style: ListStyle | null) => void;
+};
+
 type Props = {
+  lists?: ListsChoice;
   value: string;
   onChange: (text: string) => void;
   /** Accessible name of the text box. */
@@ -109,7 +152,7 @@ type Props = {
   placeholder?: string;
 };
 
-export function RichText({ value, onChange, label, placeholder }: Props) {
+export function RichText({ value, onChange, label, placeholder, lists }: Props) {
   // What this box last sent up; a different value coming down (undo, opening a draft) replaces the content.
   const sent = useRef(value);
   const change = useRef(onChange);
@@ -199,10 +242,11 @@ export function RichText({ value, onChange, label, placeholder }: Props) {
 
   return (
     <div className="grid gap-1">
-      <div className="relative border-b border-line-strong transition-colors focus-within:border-ink">
+      {/* Every list shows the document's style (globals.css), whatever it was typed as, as the pages print it. */}
+      <div data-list-style={lists?.style ?? "disc"} className="relative border-b border-line-strong transition-colors focus-within:border-ink">
         <EditorContent editor={editor} />
       </div>
-      {editor ? <Toolbar editor={editor} onTidy={(text) => editor.commands.setContent(markupToDoc(text), { emitUpdate: true })} /> : null}
+      {editor ? <Toolbar editor={editor} lists={lists} onTidy={(text) => editor.commands.setContent(markupToDoc(text), { emitUpdate: true })} /> : null}
     </div>
   );
 }
@@ -217,15 +261,14 @@ function insertLines(editor: Editor, lines: ReturnType<typeof textLines>) {
 const tool =
   "grid size-7 place-items-center text-ink-muted transition-colors hover:bg-sunken hover:text-ink disabled:pointer-events-none disabled:opacity-30 aria-pressed:bg-sunken aria-pressed:text-ink";
 
-function Toolbar({ editor, onTidy }: { editor: Editor; onTidy: (text: string) => void }) {
+function Toolbar({ editor, lists, onTidy }: { editor: Editor; lists?: ListsChoice; onTidy: (text: string) => void }) {
   const state = useEditorState({
     editor,
     selector: ({ editor }) => ({
       bold: editor.isActive("bold"),
       italic: editor.isActive("italic"),
-      bullets: editor.isActive("bulletList"),
+      list: editor.isActive("bulletList") || editor.isActive("orderedList"),
       numbered: editor.isActive("orderedList"),
-      numberType: (editor.getAttributes("orderedList").type as string | null) ?? "1",
       canIndent: editor.can().sinkListItem("listItem"),
       canOutdent: editor.can().liftListItem("listItem"),
       canUndo: editor.can().undo(),
@@ -244,34 +287,18 @@ function Toolbar({ editor, onTidy }: { editor: Editor; onTidy: (text: string) =>
         <TextItalic size={14} aria-hidden />
       </button>
       <span aria-hidden className="mx-1 h-4 w-px bg-line" />
-      <button type="button" className={tool} aria-pressed={state.bullets} aria-label="Bullet list" title="Bullet list (or start a line with “- ”)" onClick={() => editor.chain().focus().toggleBulletList().run()}>
+      <button
+        type="button"
+        className={tool}
+        aria-pressed={state.list}
+        aria-label="List"
+        title="List (or start a line with “- ” or “1. ”)"
+        // One kind of list: they all show the document's style. Pressed inside a numbered one, it ends that list.
+        onClick={() => (state.numbered ? editor.chain().focus().toggleOrderedList().run() : editor.chain().focus().toggleBulletList().run())}
+      >
         <ListBullets size={15} aria-hidden />
       </button>
-      <button type="button" className={tool} aria-pressed={state.numbered} aria-label="Numbered list" title="Numbered list (or start a line with “1. ”, “i. ” or “a. ”)" onClick={() => editor.chain().focus().toggleOrderedList().run()}>
-        <ListNumbers size={15} aria-hidden />
-      </button>
-      {state.numbered ? (
-        <span className="ml-0.5 flex items-center border border-line" role="group" aria-label="Numbering style">
-          {(
-            [
-              ["1", "1."],
-              ["i", "i."],
-              ["a", "a."],
-            ] as const
-          ).map(([type, text]) => (
-            <button
-              key={type}
-              type="button"
-              aria-pressed={state.numberType === type}
-              aria-label={`Number as ${text.replace(".", "")}, ${text.replace(".", "")}…`}
-              onClick={() => editor.chain().focus().updateAttributes("orderedList", { type }).run()}
-              className="h-6 px-1.5 font-mono text-[11px] text-ink-muted transition-colors hover:text-ink aria-pressed:bg-sunken aria-pressed:text-ink"
-            >
-              {text}
-            </button>
-          ))}
-        </span>
-      ) : null}
+      {lists ? <ListStyleMenu lists={lists} /> : null}
       <button type="button" className={tool} disabled={!state.canOutdent} aria-label="Move out a level" title="Move out a level (Shift+Tab)" onClick={() => editor.chain().focus().liftListItem("listItem").run()}>
         <TextOutdent size={15} aria-hidden />
       </button>
@@ -308,6 +335,53 @@ function Toolbar({ editor, onTidy }: { editor: Editor; onTidy: (text: string) =>
         </DropdownMenu.Portal>
       </DropdownMenu.Root>
     </div>
+  );
+}
+
+/** The list style menu: every list in the document (or in the Objectives) changes at once. */
+function ListStyleMenu({ lists }: { lists: ListsChoice }) {
+  const objectives = lists.scope === "objectives";
+  const current = listStyleNames[lists.style];
+  const choices: { value: ListStyle | null; sample: string; name: string }[] = [
+    ...(objectives ? [{ value: null, sample: "=", name: "Same as the other lists" }] : []),
+    ...listStyles.map((style) => ({ value: style, ...listStyleNames[style] })),
+  ];
+  return (
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger asChild>
+        <button
+          type="button"
+          aria-label={`List style${objectives ? " for the Objectives" : ""}: ${current.name}`}
+          title={objectives ? "How the lists in the Objectives look" : "How every list in the document looks"}
+          className="inline-flex h-7 items-center gap-0.5 px-1.5 font-mono text-[11px] text-ink-muted transition-colors hover:bg-sunken hover:text-ink"
+        >
+          {current.sample}
+          <CaretDown size={10} aria-hidden />
+        </button>
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content align="start" sideOffset={4} className="z-50 w-64 border border-line-strong bg-surface-raised p-1 text-sm shadow-float animate-fade">
+          <DropdownMenu.Label className="px-2.5 pt-1.5 pb-1 text-xs leading-snug text-ink-muted">
+            {objectives
+              ? "Lists in the Objectives. They can differ from the rest of the document."
+              : lists.picked
+                ? "Every list in the document looks like this, whatever it was typed as."
+                : "Every list follows your first list. Pick one to set it for the whole document."}
+          </DropdownMenu.Label>
+          {choices.map((choice) => (
+            <DropdownMenu.Item
+              key={choice.name}
+              onSelect={() => lists.onPick(choice.value)}
+              className="flex cursor-default items-center gap-2.5 px-2.5 py-1.5 outline-none data-[highlighted]:bg-sunken"
+            >
+              <span className="w-5 font-mono text-[12px] text-ink-muted">{choice.sample}</span>
+              <span className="flex-1 text-[13px] text-ink">{choice.name}</span>
+              {choice.value === lists.picked || (choice.value === lists.style && !objectives && !lists.picked) ? <Check size={13} aria-hidden /> : null}
+            </DropdownMenu.Item>
+          ))}
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
   );
 }
 

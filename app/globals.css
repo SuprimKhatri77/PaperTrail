@@ -620,15 +620,18 @@ input[list]::-webkit-calendar-picker-indicator {
 .pd-rich p { margin: 0 0 0.45em; }
 .pd-rich > :last-child, .pd-rich li > :last-child { margin-bottom: 0; }
 .pd-rich ul, .pd-rich ol { margin: 0 0 0.45em; padding-left: 1.5rem; }
-.pd-rich ul { list-style: disc; }
-.pd-rich ul ul { list-style: circle; }
-.pd-rich ul ul ul { list-style: square; }
-.pd-rich ol { list-style: decimal; }
-.pd-rich ol[type="i"] { list-style: lower-roman; }
-.pd-rich ol[type="a"] { list-style: lower-alpha; }
-.pd-rich ol[data-suffix=")"] > li::marker { content: counter(list-item) ") "; }
-.pd-rich ol[type="i"][data-suffix=")"] > li::marker { content: counter(list-item, lower-roman) ") "; }
-.pd-rich ol[type="a"][data-suffix=")"] > li::marker { content: counter(list-item, lower-alpha) ") "; }
+/* Every list in a box shows the document's list style (data-list-style, lib/project-docs/list-style.ts), level by
+   level, whatever it was typed as: the same markers the pages print. */
+[data-list-style] .pd-rich :is(ul, ol) { list-style-type: disc; }
+[data-list-style] .pd-rich :is(ul, ol) :is(ul, ol) { list-style-type: circle; }
+[data-list-style] .pd-rich :is(ul, ol) :is(ul, ol) :is(ul, ol) { list-style-type: square; }
+[data-list-style="decimal"] .pd-rich :is(ul, ol) { list-style-type: decimal; }
+[data-list-style="decimal"] .pd-rich :is(ul, ol) :is(ul, ol) { list-style-type: lower-roman; }
+[data-list-style="roman"] .pd-rich :is(ul, ol) { list-style-type: lower-roman; }
+[data-list-style="roman"] .pd-rich :is(ul, ol) :is(ul, ol) { list-style-type: lower-alpha; }
+[data-list-style="alpha"] .pd-rich :is(ul, ol) { list-style-type: lower-alpha; }
+[data-list-style="alpha"] .pd-rich :is(ul, ol) :is(ul, ol) { list-style-type: lower-roman; }
+[data-list-style]:not([data-list-style="disc"]) .pd-rich :is(ul, ol) :is(ul, ol) :is(ul, ol) { list-style-type: disc; }
 .pd-rich li { margin: 0.15em 0; }
 .pd-rich li > p { margin: 0; }
 .pd-rich li::marker { color: var(--color-ink-muted); }

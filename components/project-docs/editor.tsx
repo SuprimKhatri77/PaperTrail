@@ -20,7 +20,8 @@ import { type DecodedDraft, decodeDraft, draftFileName, encodeDraft } from "@/li
 import { documentCss, documentHtml, numberContents, pageCounterCss, type PreviewImage } from "@/lib/project-docs/html";
 import { mimeOf, type StoredImage } from "@/lib/project-docs/images";
 import { patchBlock, sectionIdOfBlock } from "@/lib/project-docs/edit";
-import { type Details, type DocKind, newId, type ProjectDoc } from "@/lib/project-docs/model";
+import { listStylesOf } from "@/lib/project-docs/list-style";
+import { type Details, type DocKind, type ListStyle, newId, type ProjectDoc } from "@/lib/project-docs/model";
 import { type NumberedSection, numberSections } from "@/lib/project-docs/numbering";
 import { isUniversityLogo, logoSourceOf, type UniversityLogo, universityLogoId, universityLogos } from "@/lib/project-docs/logos";
 import { carryDetails, newDoc, type OutlineKey, outlineChoices } from "@/lib/project-docs/outlines";
@@ -221,6 +222,7 @@ export function ProjectDocsEditor({ fontClassName }: { fontClassName?: string })
   const numbering = useMemo(() => (doc ? numberSections(doc.sections) : null), [doc]);
   const html = useMemo(() => (doc ? documentHtml(doc, previewImages) : ""), [doc, previewImages]);
   const gaps = useMemo(() => (doc ? findGaps(doc) : []), [doc]);
+  const docLists = useMemo(() => (doc ? listStylesOf(doc) : null), [doc]);
   const abbreviationCount = useMemo(() => (doc ? parseAbbreviations(doc.abbreviations).length : 0), [doc]);
   const navGroups = useMemo(() => (doc && numbering ? navigatorGroups(doc, numbering.sections, gaps) : []), [doc, numbering, gaps]);
   const editPane = useRef<HTMLDivElement>(null);
@@ -253,6 +255,23 @@ export function ProjectDocsEditor({ fontClassName }: { fontClassName?: string })
   function update(change: (doc: ProjectDoc) => ProjectDoc) {
     setDoc((current) => (current ? { ...change(current), updatedAt: new Date().toISOString() } : current));
   }
+
+  /** The list style menus: one for the whole document, one for the Objectives (unset, they match the rest). */
+  const pickListStyle = (key: "listStyle" | "objectivesListStyle") => (style: ListStyle | null) =>
+    update((current) => ({ ...current, details: { ...current.details, [key]: style ?? undefined } }));
+  const lists =
+    doc && docLists
+      ? {
+          document: { style: docLists.document, picked: doc.details.listStyle ?? null, scope: "document" as const, onPick: pickListStyle("listStyle") },
+          objectives: {
+            style: docLists.objectives,
+            picked: doc.details.objectivesListStyle ?? null,
+            scope: "objectives" as const,
+            onPick: pickListStyle("objectivesListStyle"),
+          },
+          objectivesIds: docLists.objectivesIds,
+        }
+      : null;
 
   /** Processes and stores an image; throws a message for the student when that fails. */
   async function addImage(file: File) {
@@ -572,6 +591,7 @@ export function ProjectDocsEditor({ fontClassName }: { fontClassName?: string })
                   key={opened}
                   block={{ text: doc.acknowledgement }}
                   label="Acknowledgement"
+                  lists={lists?.document}
                   onChange={(acknowledgement) => update((current) => ({ ...current, acknowledgement }))}
                   placeholder="Thank your supervisor, the Head of Department, the college and anyone else who helped, in a few short paragraphs."
                 />
@@ -592,6 +612,7 @@ export function ProjectDocsEditor({ fontClassName }: { fontClassName?: string })
                 key={opened}
                 block={{ text: doc.abstract }}
                 label="Abstract"
+                lists={lists?.document}
                 onChange={(abstract) => update((current) => ({ ...current, abstract }))}
                 placeholder={
                   doc.kind === "report"
@@ -636,6 +657,7 @@ export function ProjectDocsEditor({ fontClassName }: { fontClassName?: string })
             images={previewImages}
             update={(change) => update((current) => ({ ...current, sections: change(current.sections) }))}
             onPickImage={pickFigureImage}
+            lists={lists!}
           />
         </div>
         <div className={cn("min-h-0 min-w-0 overflow-y-auto overscroll-contain", view === "edit" && "hidden xl:block")}>

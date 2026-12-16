@@ -2,6 +2,7 @@ import { type Paragraph, parseInline, parseReferences, parseText, plainText } fr
 import { type Block, type Details, type DocKind, type ProjectDoc, studentNumbers, studentsInOrder } from "./model";
 import { captionList, captionText, flattenSections, headingLabel, type NumberedSection, numberSections, startsPage } from "./numbering";
 import { figureSize } from "./images";
+import { type DocListStyles, isBullet, joinTouchingLists, levelMarker, levelStyle, type ListStyle, listStart, listStylesOf } from "./list-style";
 import { coverLogoId, logoSourceOf } from "./logos";
 import {
   acceptanceRuns,
@@ -51,27 +52,30 @@ function runsHtml(runs: FixedRun[]) {
     .join("");
 }
 
-function paragraphsHtml(paragraphs: Paragraph[]): string {
-  return paragraphs
+/**
+ * Paragraphs and lists; every list in the document's list style (`style`), whatever marker it was typed with,
+ * `depth` lists down. The marker hangs in the margin, so an item split across two pages goes on at the same indent.
+ */
+function paragraphsHtml(paragraphs: Paragraph[], style: ListStyle, depth = 0): string {
+  return joinTouchingLists(paragraphs)
     .map((paragraph) => {
       if (paragraph.kind === "paragraph") return `<p>${runsHtml(paragraph.runs)}</p>`;
-      // Numbered items print the student's own marker; both kinds hang the marker in the margin,
-      // so an item split across two pages goes on at the same indent.
-      const tag = paragraph.kind === "bullets" ? "ul" : "ol";
-      const items = paragraph.items.map((item) => {
-        const marker = item.marker === null ? "" : ` data-marker="${escapeHtml(item.marker)}"`;
-        const rest = item.children.length ? paragraphsHtml(item.children) : "";
-        return `<li${marker}><p class="pd-li">${runsHtml(item.runs)}</p>${rest}</li>`;
+      const level = levelStyle(style, depth);
+      const tag = isBullet(level) ? "ul" : "ol";
+      const start = listStart(paragraph);
+      const items = paragraph.items.map((item, index) => {
+        const rest = item.children.length ? paragraphsHtml(item.children, style, depth + 1) : "";
+        return `<li data-marker="${escapeHtml(levelMarker(level, index, start))}"><p class="pd-li">${runsHtml(item.runs)}</p>${rest}</li>`;
       });
       return `<${tag}>${items.join("")}</${tag}>`;
     })
     .join("");
 }
 
-function blockHtml(block: Block, label: string | undefined, images: PreviewImages, kind: DocKind) {
+function blockHtml(block: Block, label: string | undefined, images: PreviewImages, kind: DocKind, style: ListStyle) {
   switch (block.type) {
     case "text":
-      return paragraphsHtml(parseText(block.text));
+      return paragraphsHtml(parseText(block.text), style);
     case "references":
       return parseReferences(block.text)
         .map((runs, index) => `<p class="pd-ref">[${index + 1}] ${runsHtml(runs)}</p>`)
@@ -102,14 +106,15 @@ function blockHtml(block: Block, label: string | undefined, images: PreviewImage
   }
 }
 
-function sectionHtml(section: NumberedSection, captions: Map<string, string>, images: PreviewImages, kind: DocKind): string {
+function sectionHtml(section: NumberedSection, captions: Map<string, string>, images: PreviewImages, kind: DocKind, lists: DocListStyles): string {
   const tag = `h${section.depth + 1}`;
   // The report's chapters (and REFERENCES, APPENDIX) start a new page with the title centred; the proposal's References
   // starts a new page as it is.
   const chapter = startsPage(section, kind) ? (kind === "report" ? ` class="pd-chapter"` : ` class="pd-new-page"`) : "";
   const heading = `<${tag} id="s-${escapeHtml(section.id)}"${chapter}>${escapeHtml(headingLabel(section, kind))}</${tag}>`;
-  const blocks = section.blocks.map((block) => ({ block, html: blockHtml(block, captions.get(block.id), images, kind) })).filter((entry) => entry.html);
-  const children = section.children.map((child) => sectionHtml(child, captions, images, kind)).join("");
+  const style = lists.objectivesIds.has(section.id) ? lists.objectives : lists.document;
+  const blocks = section.blocks.map((block) => ({ block, html: blockHtml(block, captions.get(block.id), images, kind, style) })).filter((entry) => entry.html);
+  const children = section.children.map((child) => sectionHtml(child, captions, images, kind, lists)).join("");
   // A heading followed straight away by a figure or a table (up to about a page) moves to the next page with it, rather
   // than staying alone at the bottom of this one. Chapters start a page anyway.
   const first = blocks[0]?.block;
@@ -231,11 +236,12 @@ export function numberContents(pages: HTMLElement) {
 
 export function proposalHtml(doc: ProjectDoc, images: PreviewImages) {
   const { sections, captions } = numberSections(doc.sections);
+  const lists = listStylesOf(doc);
   return `<div class="pd-doc">
     ${coverHtml(doc.details, images)}
-    <section class="pd-front" id="f-abstract"><p class="pd-front-title pd-center">Abstract</p>${paragraphsHtml(parseText(doc.abstract)) || placeholder("Abstract: write it in the Abstract box")}</section>
+    <section class="pd-front" id="f-abstract"><p class="pd-front-title pd-center">Abstract</p>${paragraphsHtml(parseText(doc.abstract), lists.document) || placeholder("Abstract: write it in the Abstract box")}</section>
     ${tocHtml(sections, "proposal")}
-    <section class="pd-body">${sections.map((section) => sectionHtml(section, captions, images, "proposal")).join("")}</section>
+    <section class="pd-body">${sections.map((section) => sectionHtml(section, captions, images, "proposal", lists)).join("")}</section>
   </div>`;
 }
 
@@ -294,6 +300,7 @@ function captionListHtml(id: string, title: string, entries: { id: string; text:
 export function reportHtml(doc: ProjectDoc, images: PreviewImages) {
   const { details } = doc;
   const { sections, captions } = numberSections(doc.sections);
+  const lists = listStylesOf(doc);
   const figures = captionList(sections, captions, "figure", "report");
   const tables = captionList(sections, captions, "table", "report");
   const pages = reportFrontPages(doc, { figures: figures.length > 0, tables: tables.length > 0 });
@@ -324,8 +331,8 @@ export function reportHtml(doc: ProjectDoc, images: PreviewImages) {
           ? `<img class="pd-letterhead" src="${escapeHtml(letterhead.url)}" width="${letterheadWidth}" height="${Math.round((letterheadWidth * letterhead.height) / Math.max(letterhead.width, 1))}" alt="">`
           : ""
       }<p class="pd-ref-no">Ref. No ……………………</p><p class="pd-front-title pd-center">${frontTitles.approval}</p><p>${runsHtml(approvalRuns(details))}</p><div class="pd-sign-row">${signatureHtml(supervisorSignature(details, true), "pd-sign pd-sign-wide")}${signatureHtml(hodSignature(details), "pd-sign pd-sign-wide")}</div>${signatureHtml([{ text: "External Examiner", bold: false, italic: false }], "pd-sign pd-sign-wide pd-sign-center")}</section>`,
-    acknowledgement: () => frontPage("acknowledgement", frontTitles.acknowledgement, paragraphsHtml(parseText(doc.acknowledgement)) || placeholder("Acknowledgement: write it in the Acknowledgement box")),
-    abstract: () => frontPage("abstract", frontTitles.abstract, paragraphsHtml(parseText(doc.abstract)) || placeholder("Abstract: write it in the Abstract box")),
+    acknowledgement: () => frontPage("acknowledgement", frontTitles.acknowledgement, paragraphsHtml(parseText(doc.acknowledgement), lists.document) || placeholder("Acknowledgement: write it in the Acknowledgement box")),
+    abstract: () => frontPage("abstract", frontTitles.abstract, paragraphsHtml(parseText(doc.abstract), lists.document) || placeholder("Abstract: write it in the Abstract box")),
     abbreviations: () =>
       frontPage(
         "abbreviations",
@@ -347,7 +354,7 @@ export function reportHtml(doc: ProjectDoc, images: PreviewImages) {
   return `<div class="pd-doc pd-report">
     ${reportCoverHtml(details, images)}
     ${pages.map((page) => html[page]()).join("")}
-    <section class="pd-body">${sections.map((section) => sectionHtml(section, captions, images, "report")).join("")}</section>
+    <section class="pd-body">${sections.map((section) => sectionHtml(section, captions, images, "report", lists)).join("")}</section>
   </div>`;
 }
 
@@ -422,7 +429,7 @@ export const proposalCss = `
 .pd-doc li { position: relative; margin-bottom: 8pt; }
 .pd-doc li > p { margin: 0; }
 .pd-doc li > p + p, .pd-doc li > p + ul, .pd-doc li > p + ol, .pd-doc li > ul, .pd-doc li > ol { margin-top: 6pt; }
-.pd-doc ul > li::before { content: "•"; position: absolute; left: -0.25in; }
+.pd-doc ul > li::before { content: attr(data-marker); position: absolute; left: -0.25in; }
 .pd-doc ol > li::before { content: attr(data-marker); position: absolute; left: -0.3in; width: 0.27in; text-align: left; }
 
 .pd-doc .pd-figure { text-align: center; break-inside: avoid; margin: 6pt 0 12pt; }

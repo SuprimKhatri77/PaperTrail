@@ -32,14 +32,35 @@ const paragraph = (content: RichNode[]): RichNode => (content.length ? { type: "
 /** Lines (from textLines) as the editor's blocks. */
 export function linesToNodes(lines: Line[]): RichNode[] {
   const toNodes = (tree: ReturnType<typeof buildTree<RichNode[]>>): RichNode[] =>
-    tree.map((block) => {
-      if (block.kind === "paragraph") return paragraph(block.runs);
-      const items = block.items.map((item) => ({ type: "listItem", content: [paragraph(item.runs), ...toNodes(item.children)] }));
-      if (block.kind === "bullets") return { type: "bulletList", content: items };
-      const style = listStyleOf(block.items[0].marker ?? "1.");
-      return { type: "orderedList", attrs: { start: style.start, type: style.type, suffix: style.suffix }, content: items };
-    });
+    joinTouchingListNodes(
+      tree.map((block) => {
+        if (block.kind === "paragraph") return paragraph(block.runs);
+        const items = block.items.map((item) => ({ type: "listItem", content: [paragraph(item.runs), ...toNodes(item.children)] }));
+        if (block.kind === "bullets") return { type: "bulletList", content: items };
+        const style = listStyleOf(block.items[0].marker ?? "1.");
+        return { type: "orderedList", attrs: { start: style.start, type: style.type, suffix: style.suffix }, content: items };
+      }),
+    );
   return toNodes(buildTree(lines, inlineNodes));
+}
+
+const isListNode = (node: RichNode | undefined) => node?.type === "bulletList" || node?.type === "orderedList";
+
+/**
+ * Lists that touch as one list (the first one's kind): every list shows the document's style, so numbers typed straight
+ * after bullets read as the same list, as the pages print them (joinTouchingLists in list-style.ts).
+ */
+function joinTouchingListNodes(nodes: RichNode[]): RichNode[] {
+  const out: RichNode[] = [];
+  for (const node of nodes) {
+    const previous = out.at(-1);
+    if (isListNode(node) && previous && isListNode(previous)) {
+      out[out.length - 1] = { ...previous, content: [...(previous.content ?? []), ...(node.content ?? [])] };
+    } else {
+      out.push(node);
+    }
+  }
+  return out;
 }
 
 /** The editor's document for a text in the markup format. An empty text is one empty paragraph. */

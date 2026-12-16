@@ -25,6 +25,7 @@ import { type Block, type DocKind, figureBlock, maxDepth, referencesBlock, type 
 import type { NumberedSection } from "@/lib/project-docs/numbering";
 import { cn } from "@/lib/utils";
 import { FigureEditor, ReferencesEditor, TableEditor, TextEditor } from "./block-editors";
+import type { ListsChoice } from "./rich-text";
 
 /*
  * The proposal's sections as an editable tree: rename, reorder, add a part
@@ -41,6 +42,8 @@ type Props = {
   update: (change: (sections: Section[]) => Section[]) => void;
   /** Stores an image and sets it on that figure. */
   onPickImage: (sectionId: string, blockId: string, file: File) => Promise<void>;
+  /** The list style menus: the document's, and the Objectives' for the sections in `objectivesIds`. */
+  lists: { document: ListsChoice; objectives: ListsChoice; objectivesIds: ReadonlySet<string> };
 };
 
 const iconButton =
@@ -68,7 +71,7 @@ function SectionEditor({
   last,
   ...props
 }: Props & { section: NumberedSection; first: boolean; last: boolean }) {
-  const { kind, captions, images, update, onPickImage } = props;
+  const { kind, captions, images, update, onPickImage, lists } = props;
   // The report prints "Chapter 1" before a numbered top-level title; that is wider than "1.".
   const chapter = kind === "report" && section.depth === 1 && Boolean(section.number);
   const indent = chapter ? "pl-[5.5rem]" : "pl-12";
@@ -78,7 +81,14 @@ function SectionEditor({
     const change = (patch: Partial<Block>) => update((sections) => patchBlock(sections, section.id, block.id, patch));
     switch (block.type) {
       case "text":
-        return <TextEditor block={block} label={`${section.title || "Section"} text`} onChange={(text) => change({ text })} />;
+        return (
+          <TextEditor
+            block={block}
+            label={`${section.title || "Section"} text`}
+            onChange={(text) => change({ text })}
+            lists={lists.objectivesIds.has(section.id) ? lists.objectives : lists.document}
+          />
+        );
       case "figure":
         return (
           <FigureEditor

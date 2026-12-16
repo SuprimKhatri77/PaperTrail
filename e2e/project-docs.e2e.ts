@@ -286,7 +286,8 @@ test("the text boxes keep what Word pastes and join what a PDF broke", async ({ 
   await expect(analysis.locator("ol[type=i] > li").first()).toContainText("Login: owners sign in");
   await pagesShow(page, "owners sign in");
   await expect(preview(page).locator('li[data-marker="i."] > p strong')).toHaveText("Login:");
-  await expect(preview(page).locator('li[data-marker="i."] ul li')).toHaveText("with email");
+  // Nested under it, in the level below (its marker follows the document's list style).
+  await expect(preview(page).locator('li[data-marker="i."] li')).toHaveText("with email");
   await expect(preview(page).locator("strong", { hasText: "Functional Requirements" })).toBeVisible();
 
   // A PDF breaks every printed line; the paste is joined back into one paragraph, with a way back.
@@ -394,4 +395,29 @@ test("dragging a figure's corner in the pages resizes it", async ({ page }) => {
   // Esc lets go of the figure.
   await page.keyboard.press("Escape");
   await expect(page.locator("[data-figure-resize]")).toHaveCount(0);
+});
+
+test("every list follows one list style; the Objectives can have their own", async ({ page }) => {
+  await page.goto("/tools/project-docs");
+  await page.getByRole("button", { name: "Start writing" }).click();
+  const intro = page.getByLabel("Introduction text");
+  // Typed as numbers, then bullets: the first list sets the style, and touching lists are one list.
+  await paste(intro, "We will build:\n1. A queue\n2. Notifications\n- Reports");
+  await paste(page.getByLabel("Objectives text"), "- Cut waiting time\n- Keep records");
+  await pagesShow(page, "Keep records");
+  await expect(intro.locator(":scope > ol > li")).toHaveCount(3);
+  await expect(preview(page).locator("li", { hasText: "Reports" })).toHaveAttribute("data-marker", "3.");
+  await expect(preview(page).locator("li", { hasText: "Keep records" })).toHaveAttribute("data-marker", "2.");
+
+  // Roman numerals for the whole document, from any box's menu.
+  await page.getByRole("button", { name: "List style: Numbers" }).first().click();
+  await page.getByRole("menuitem", { name: /Roman numerals/ }).click();
+  await expect(preview(page).locator("li", { hasText: "Reports" })).toHaveAttribute("data-marker", "iii.", { timeout: 20_000 });
+  await expect(preview(page).locator("li", { hasText: "Keep records" })).toHaveAttribute("data-marker", "ii.");
+
+  // Bullets for the Objectives only.
+  await page.getByRole("button", { name: /^List style for the Objectives/ }).click();
+  await page.getByRole("menuitem", { name: /Bullets/ }).click();
+  await expect(preview(page).locator("li", { hasText: "Keep records" })).toHaveAttribute("data-marker", "•", { timeout: 20_000 });
+  await expect(preview(page).locator("li", { hasText: "Reports" })).toHaveAttribute("data-marker", "iii.");
 });
