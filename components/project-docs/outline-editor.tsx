@@ -35,7 +35,7 @@ import {
   updateSection,
 } from "@/lib/project-docs/edit";
 import { ganttFigure, hasGanttChart } from "@/lib/project-docs/gantt";
-import { namesInDiagrams, figureOfUseCases } from "@/lib/project-docs/use-case";
+import { actorsInDiagrams, type DiagramActor, figureOfUseCases } from "@/lib/project-docs/use-case";
 import type { PreviewImages } from "@/lib/project-docs/html";
 import {
   type Block,
@@ -82,7 +82,7 @@ export function OutlineEditor(props: Props) {
   const { numbered, update } = props;
   // A document has one Gantt chart; "Add" offers it only to bring one back.
   const hasGantt = hasGanttChart(numbered);
-  const names = namesInDiagrams(numbered);
+  const actors = actorsInDiagrams(numbered);
   return (
     <div className="grid">
       {numbered.map((section, index) => (
@@ -90,7 +90,7 @@ export function OutlineEditor(props: Props) {
           key={section.id}
           {...props}
           hasGantt={hasGantt}
-          names={names}
+          actors={actors}
           section={section}
           first={index === 0}
           last={index === numbered.length - 1}
@@ -114,9 +114,9 @@ function SectionEditor({
   first,
   last,
   hasGantt,
-  names,
+  actors,
   ...props
-}: Props & { section: NumberedSection; first: boolean; last: boolean; hasGantt: boolean; names: string[] }) {
+}: Props & { section: NumberedSection; first: boolean; last: boolean; hasGantt: boolean; actors: DiagramActor[] }) {
   const { kind, captions, images, update, onPickImage, onRemoveImage, lists, projectTitle } = props;
   // The report prints "Chapter 1" before a numbered top-level title; that is wider than "1.".
   const chapter = kind === "report" && section.depth === 1 && Boolean(section.number);
@@ -145,7 +145,7 @@ function SectionEditor({
             onPickImage={(file) => onPickImage(section.id, block.id, file)}
             onRemoveImage={() => onRemoveImage(block.id)}
             projectTitle={projectTitle}
-            diagramNames={names}
+            diagramActors={actors}
           />
         );
       case "table":
@@ -330,7 +330,7 @@ function SectionEditor({
               key={child.id}
               {...props}
               hasGantt={hasGantt}
-              names={names}
+              actors={actors}
               section={child}
               first={index === 0}
               last={index === section.children.length - 1}

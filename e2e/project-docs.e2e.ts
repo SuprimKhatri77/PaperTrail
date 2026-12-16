@@ -819,6 +819,37 @@ test("a data flow diagram starts on the canvas as a context diagram, and Done ma
   await expect(figure.locator("img")).toBeVisible();
 });
 
+test("class and ER diagrams start on the canvas from the use case diagram's actors", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await page.goto("/tools/project-docs");
+  await page.getByRole("button", { name: "Start writing" }).click();
+  for (const [section, link, number, kind] of [
+    [/Class Diagram/, "Draw a class diagram", "7.4", "Class diagram"],
+    [/^[0-9.]* *ER Diagram/, "Draw an ER diagram", "7.1", "ER diagram"],
+  ] as const) {
+    const form = page.getByRole("region", { name: section }).first();
+    const figure = preview(page)
+      .locator("figure")
+      .filter({ hasText: `Figure ${number}` });
+    await expect(figure).toContainText(`[Image for Figure ${number} goes here]`, { timeout: 20_000 });
+    await form.getByRole("button", { name: link }).click();
+    const canvas = page.getByRole("dialog", { name: /canvas/ });
+    await expect(canvas.locator("canvas").first()).toBeVisible({ timeout: 30_000 });
+    await canvas.getByRole("button", { name: "Done" }).click();
+    await expect(canvas).toHaveCount(0);
+    await expect(figure.locator("img")).toHaveAttribute("src", /^data:image\/svg\+xml/);
+    // The starter's boxes are the default use case diagram's actors.
+    const svg = decodeURIComponent((await figure.locator("img").getAttribute("src"))!);
+    expect(svg).toContain("Admin");
+    expect(svg).toContain("User");
+    await expect(form).toContainText("Drawn on the canvas");
+    await form.getByRole("button", { name: "Use a picture instead" }).click();
+    await expect(figure).toContainText(`[Image for Figure ${number} goes here]`);
+    await expect(page.locator("[data-sonner-toast]").filter({ hasText: `${kind} removed` })).toBeVisible();
+  }
+});
+
 test("the parts list slides shut and open, remembers it, and its marker follows the part picked", async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto("/tools/project-docs");

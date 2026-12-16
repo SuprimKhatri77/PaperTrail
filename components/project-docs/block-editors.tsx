@@ -1,6 +1,7 @@
 "use client";
 
 import { ImageSquare, Minus, PencilSimple, Plus } from "@phosphor-icons/react";
+import type { ExcalidrawElementSkeleton } from "@excalidraw/excalidraw/data/transform";
 import dynamic from "next/dynamic";
 import { type ClipboardEvent, useId, useState } from "react";
 import { toast } from "sonner";
@@ -10,11 +11,12 @@ import { Tip } from "@/components/ui/tooltip";
 import { inputClasses, Textarea } from "@/components/ui/input";
 import { tableEdits } from "@/lib/project-docs/edit";
 import { defaultGantt } from "@/lib/project-docs/gantt";
-import { defaultUseCase } from "@/lib/project-docs/use-case";
+import { defaultUseCase, type DiagramActor } from "@/lib/project-docs/use-case";
 import { canvasOfUseCases } from "@/lib/project-docs/use-case-canvas";
 import { canvasOfDataFlow } from "@/lib/project-docs/data-flow-canvas";
+import { canvasOfClasses, canvasOfTables } from "@/lib/project-docs/structure-canvas";
 import type { PreviewImages } from "@/lib/project-docs/html";
-import type { FigureBlock, ReferencesBlock, TableBlock, TextBlock } from "@/lib/project-docs/model";
+import type { CanvasDiagramKind, FigureBlock, ReferencesBlock, TableBlock, TextBlock } from "@/lib/project-docs/model";
 import { joinWrappedReferences } from "@/lib/project-docs/rich";
 import { cn } from "@/lib/utils";
 import { GanttEditor } from "./gantt-editor";
@@ -27,6 +29,52 @@ import { changedSince, useLatest } from "./undo";
  * returns a changed copy through onChange; the section editor handles
  * moving and removing them.
  */
+
+/**
+ * The diagrams drawn only on the canvas: what a picture figure's caption
+ * says to offer one, what its starter is, and how the figure editor names it.
+ */
+const canvasDiagrams: Record<
+  CanvasDiagramKind,
+  {
+    name: string;
+    /** Offered on an empty picture figure whose caption matches. */
+    caption: RegExp;
+    draw: string;
+    /** What the starter has, after "it starts with". */
+    starts: string;
+    /** What to do on the canvas next, said before it's drawn. */
+    tip?: string;
+    starter: (projectTitle: string, actors: DiagramActor[]) => ExcalidrawElementSkeleton[];
+  }
+> = {
+  dataFlow: {
+    name: "Data flow diagram",
+    caption: /data[\s-]*flow|\bdfd\b/i,
+    draw: "Draw a data flow diagram",
+    starts: "a context diagram of your system",
+    starter: (title, actors) =>
+      canvasOfDataFlow(
+        title,
+        actors.map((actor) => actor.name),
+      ),
+  },
+  class: {
+    name: "Class diagram",
+    caption: /\bclass[\s-]*diagram/i,
+    draw: "Draw a class diagram",
+    starts: "a class for each actor of your use case diagram, its use cases as methods",
+    starter: (_, actors) => canvasOfClasses(actors),
+  },
+  entityRelationship: {
+    name: "ER diagram",
+    caption: /entity[\s-]*relationship|\be[\s-]?r\b|\berd\b/i,
+    draw: "Draw an ER diagram",
+    starts: "a table for each actor of your use case diagram",
+    tip: "Add your other tables there, and join them with arrows whose ends you set to crow's feet.",
+    starter: (_, actors) => canvasOfTables(actors),
+  },
+};
 
 // The canvas (Excalidraw, large) loads when a canvas first opens, or earlier when the pointer or focus reaches the
 // button that opens it.
@@ -122,7 +170,7 @@ export function FigureEditor({
   onPickImage,
   onRemoveImage,
   projectTitle,
-  diagramNames,
+  diagramActors,
 }: {
   block: FigureBlock;
   /** "Figure 4.1" */
@@ -134,8 +182,8 @@ export function FigureEditor({
   onRemoveImage: () => void;
   /** Names a use case diagram's system when it has no name of its own. */
   projectTitle: string;
-  /** Names the document's diagrams use (lib/project-docs/use-case.ts namesInDiagrams). */
-  diagramNames: string[];
+  /** The actors the document's use case diagrams name (lib/project-docs/use-case.ts actorsInDiagrams). */
+  diagramActors: DiagramActor[];
 }) {
   const id = useId();
   const [error, setError] = useState<string | null>(null);
@@ -144,7 +192,8 @@ export function FigureEditor({
   const gantt = useLatest(block.gantt);
   const diagram = useLatest(block.diagram);
   const drawing = useLatest(block.canvas);
-  const [canvasOpen, setCanvasOpen] = useState(false);
+  /** The canvas, when open: for the figure's diagram, or for the one a picture figure `becomes` on Done. */
+  const [canvasOpen, setCanvasOpen] = useState<{ becomes?: CanvasDiagramKind } | null>(null);
 
   async function pick(file: File | undefined) {
     if (!file) return;
@@ -176,8 +225,10 @@ export function FigureEditor({
 
   const switchLink = "w-fit text-xs text-ink-muted underline underline-offset-4 hover:text-ink";
 
-  // The canvas opens with the drawing, else a starter: the use case diagram's lists as shapes, or a data flow
-  // diagram's context diagram (for a figure that is one, or a picture figure about to become one on Done).
+  // The canvas opens with the drawing, else a starter: the use case diagram's lists as shapes, or the starter of a
+  // diagram drawn only on the canvas (for a figure that is one, or a picture figure about to become one on Done: a
+  // picture figure always opens it with `becomes`, so the data flow fallback is never used).
+  const becomes = canvasOpen?.becomes;
   const canvas = canvasOpen ? (
     <DiagramCanvas
       title={`${label} ${block.caption}`.trim()}
@@ -188,25 +239,26 @@ export function FigureEditor({
               skeleton:
                 block.diagram?.kind === "useCase"
                   ? canvasOfUseCases(block.diagram, projectTitle)
-                  : canvasOfDataFlow(projectTitle, diagramNames),
+                  : canvasDiagrams[block.diagram?.kind ?? becomes ?? "dataFlow"].starter(projectTitle, diagramActors),
             }
       }
       onDone={(next) => {
-        onChange({ diagram: block.diagram ?? { kind: "dataFlow" }, canvas: next });
-        setCanvasOpen(false);
+        onChange({ diagram: block.diagram ?? { kind: becomes ?? "dataFlow" }, canvas: next });
+        setCanvasOpen(null);
       }}
-      onClose={() => setCanvasOpen(false)}
+      onClose={() => setCanvasOpen(null)}
     />
   ) : null;
 
-  const openCanvas = (text: string, variant: "secondary" | "link" = "secondary") =>
-    variant === "link" ? (
+  const openCanvas = (text: string, becomes?: CanvasDiagramKind) =>
+    becomes ? (
       <button
+        key={becomes}
         type="button"
         className={switchLink}
         onPointerEnter={() => void loadCanvas()}
         onFocus={() => void loadCanvas()}
-        onClick={() => setCanvasOpen(true)}
+        onClick={() => setCanvasOpen({ becomes })}
       >
         {text}
       </button>
@@ -217,7 +269,7 @@ export function FigureEditor({
         className="w-fit"
         onPointerEnter={() => void loadCanvas()}
         onFocus={() => void loadCanvas()}
-        onClick={() => setCanvasOpen(true)}
+        onClick={() => setCanvasOpen({})}
       >
         <PencilSimple size={14} aria-hidden />
         {text}
@@ -249,8 +301,9 @@ export function FigureEditor({
     );
   }
 
-  if (block.diagram?.kind === "dataFlow") {
+  if (block.diagram && block.diagram.kind !== "useCase") {
     const drawn = block.diagram;
+    const about = canvasDiagrams[drawn.kind];
     const onCanvas = block.canvas;
     return (
       <div className="grid gap-4">
@@ -258,7 +311,7 @@ export function FigureEditor({
         <p className="text-xs text-ink-muted">
           {onCanvas
             ? "Drawn on the canvas: open it again to change anything."
-            : "Not drawn yet: it starts as a context diagram of your system, to change on the canvas."}
+            : `Not drawn yet: it starts with ${about.starts}, to change on the canvas.${about.tip ? ` ${about.tip}` : ""}`}
         </p>
         {openCanvas(onCanvas ? "Edit on canvas" : "Draw on canvas")}
         <button
@@ -266,7 +319,7 @@ export function FigureEditor({
           className={switchLink}
           onClick={() => {
             onChange({ diagram: undefined, canvas: undefined });
-            toast("Data flow diagram removed", {
+            toast(`${about.name} removed`, {
               action: {
                 label: "Undo",
                 onClick: () =>
@@ -297,7 +350,7 @@ export function FigureEditor({
             diagram={drawn}
             onChange={(next) => onChange({ diagram: next })}
             projectTitle={projectTitle}
-            names={diagramNames}
+            names={diagramActors.map((actor) => actor.name)}
           />
         )}
         {openCanvas("Edit on canvas")}
@@ -403,10 +456,12 @@ export function FigureEditor({
             Draw a use case diagram
           </button>
         ) : null}
-        {/* A data flow diagram starts on the canvas, and becomes this figure on Done. */}
-        {!image && /data[\s-]*flow|\bdfd\b/i.test(block.caption)
-          ? openCanvas("Draw a data flow diagram", "link")
-          : null}
+        {/* A data flow, class or ER diagram starts on the canvas, and becomes this figure on Done. */}
+        {image
+          ? null
+          : (Object.keys(canvasDiagrams) as CanvasDiagramKind[])
+              .filter((kind) => canvasDiagrams[kind].caption.test(block.caption))
+              .map((kind) => openCanvas(canvasDiagrams[kind].draw, kind))}
       </div>
       <div className="grid content-start gap-4">
         {captionField}

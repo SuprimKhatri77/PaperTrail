@@ -1,6 +1,6 @@
 import type { ExcalidrawElementSkeleton } from "@excalidraw/excalidraw/data/transform";
 
-import { canvasFont, canvasFontSize, canvasScale } from "./canvas";
+import { canvasFont, canvasFontSize, canvasScale, starterStyle } from "./canvas";
 import { diagramWidth } from "./use-case";
 
 /*
@@ -32,15 +32,7 @@ const ROW = 120;
 /** How far the flow in and the flow out sit either side of the line from a box to the circle. */
 const GAP = 16;
 
-/** How every shape starts: thin black lines, no sketchiness, like the drawn use case diagram. */
-const style = {
-  strokeColor: "#000000",
-  backgroundColor: "transparent",
-  fillStyle: "solid",
-  strokeWidth: 1,
-  roughness: 0,
-  roundness: null,
-} as const;
+const style = starterStyle;
 
 type Point = { x: number; y: number };
 const round = (value: number) => Math.round(value * 10) / 10;

@@ -19,6 +19,16 @@ export const canvasFont = 9;
  */
 export const canvasFontSize = 14;
 
+/** How a starter diagram's shapes start: thin black lines, no sketchiness, like a diagram drawn for a report. */
+export const starterStyle = {
+  strokeColor: "#000000",
+  backgroundColor: "transparent",
+  fillStyle: "solid",
+  strokeWidth: 1,
+  roughness: 0,
+  roundness: null,
+} as const;
+
 /**
  * The printed size of a drawing `width` × `height` on the canvas: shrunk by
  * canvasScale, then to the text width and a figure's height if still bigger.
@@ -29,24 +39,24 @@ export function canvasPrintSize(width: number, height: number) {
 }
 
 /**
- * An SVG as an image URL. The pages show a drawing through an <img>, never
- * as markup: a draft file is any JSON someone sends, and an image can't run
- * script.
- */
-/**
  * The figure's drawing from the canvas, if it has one that counts: a drawing
- * belongs to the use case diagram it started from, so without that diagram
- * (a figure turned back into a picture, or a draft file put together by hand)
- * it isn't shown, and the figure is a picture again.
+ * belongs to the diagram it started from, so without that diagram (a figure
+ * turned back into a picture, or a draft file put together by hand) it isn't
+ * shown, and the figure is a picture again.
  */
 export const drawingOf = (block: Pick<FigureBlock, "diagram" | "canvas">) => (block.diagram ? block.canvas : undefined);
 
 /**
  * Whether the figure is a diagram that shows in the pages: a use case
- * diagram always (drawn from its lists if not on the canvas), a data flow
- * diagram once it's drawn on the canvas.
+ * diagram always (drawn from its lists if not on the canvas), the others
+ * (data flow, class, ER) once they're drawn on the canvas.
  */
 export const figureDrawn = (block: Pick<FigureBlock, "diagram" | "canvas">) =>
   block.diagram?.kind === "useCase" || drawingOf(block) !== undefined;
 
+/**
+ * An SVG as an image URL. The pages show a drawing through an <img>, never
+ * as markup: a draft file is any JSON someone sends, and an image can't run
+ * script.
+ */
 export const svgDataUrl = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
