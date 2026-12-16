@@ -310,20 +310,26 @@ test("the text boxes keep what Word pastes and join what a PDF broke", async ({ 
   await expect(preview(page).locator("li strong", { hasText: "Build the queue" })).toBeVisible();
 });
 
-test("a report's cover starts with Pokhara University's emblem; another university's renames it too", async ({ page }) => {
+test("a report is written in Pokhara University's format, with its emblem on the cover", async ({ page }) => {
   await page.goto("/tools/project-docs");
+  await expect(page.getByRole("group", { name: "University", exact: true }).getByRole("radio")).toHaveCount(1);
+  await expect(page.getByRole("radio", { name: "Pokhara University" })).toBeChecked();
   await page.getByText("Final project report").click();
   await page.getByRole("button", { name: "Start writing" }).click();
   const cover = preview(page).locator(".pagedjs_page").first();
   await expect(cover.locator("img.pd-logo")).toHaveAttribute("src", "/project-docs/logos/pu.png", { timeout: 20_000 });
-  await expect(page.getByRole("radio", { name: "Pokhara University" })).toBeChecked();
+  await expect(cover).toContainText("POKHARA UNIVERSITY");
 
-  await page.getByRole("group", { name: "Logo on the cover" }).getByText("Tribhuvan University").click();
-  await expect(cover.locator("img.pd-logo")).toHaveAttribute("src", "/project-docs/logos/tu.png", { timeout: 20_000 });
-  await expect(page.getByLabel("University", { exact: true })).toHaveValue("Tribhuvan University");
-  await expect(cover).toContainText("TRIBHUVAN UNIVERSITY");
+  // The university comes with the format; only its emblem is on offer.
+  await expect(page.getByLabel("University", { exact: true })).toHaveValue("Pokhara University");
+  await expect(page.getByLabel("University", { exact: true })).toHaveAttribute("readonly");
+  const logos = page.getByRole("group", { name: "Logo on the cover" });
+  await expect(logos.getByRole("radio")).toHaveCount(3);
+  await expect(logos.getByRole("radio", { name: "Pokhara University" })).toBeChecked();
+  await expect(logos.getByText("Tribhuvan University")).toHaveCount(0);
+  await expect(page.getByLabel("PU Reg. No.")).toHaveCount(1);
 
-  await page.getByRole("group", { name: "Logo on the cover" }).getByText("No logo").click();
+  await logos.getByText("No logo").click();
   await expect(cover.locator("img.pd-logo")).toHaveCount(0, { timeout: 20_000 });
 });
 

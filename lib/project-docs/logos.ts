@@ -4,8 +4,11 @@ import type { Details } from "./model";
  * The cover logo. A report's cover carries the university's emblem, which
  * never changes, so the writer ships Pokhara, Tribhuvan and Kathmandu
  * University's (public/project-docs/logos, 1200 px PNGs drawn from the
- * universities' own vector logos) and starts reports on Pokhara's. A student
- * can pick another, their college's own image, or none.
+ * universities' own vector logos) and starts reports on the emblem of the
+ * university whose format they follow (universities.ts). A student can pick
+ * that emblem, their college's own image, or none; Tribhuvan's and
+ * Kathmandu's are offered only to drafts that picked them before the writer
+ * had formats, until those formats exist.
  */
 
 export const universityLogos = {

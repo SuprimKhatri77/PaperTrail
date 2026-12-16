@@ -1,5 +1,6 @@
 import { plainText, type Run } from "./markup";
 import { type Details, type ProjectDoc, studentsInOrder } from "./model";
+import { universityOf } from "./universities";
 
 /*
  * The report's fixed front pages (Student Declaration, Supervisor
@@ -97,7 +98,7 @@ export function acceptanceRuns(details: Details): FixedRun[][] {
 export function approvalRuns(details: Details): FixedRun[] {
   const students = namedStudents(details).map((student) => {
     const numbers = [
-      student.regNo.trim() && `PU Reg. No.: ${student.regNo.trim()}`,
+      student.regNo.trim() && `${universityOf(details).short} Reg. No.: ${student.regNo.trim()}`,
       student.rollNo.trim() && `Exam Roll No.: ${student.rollNo.trim()}`,
     ].filter(Boolean);
     return `${student.name.trim().toUpperCase()}${numbers.length ? `: ${numbers.join(", ")}` : ""}`;

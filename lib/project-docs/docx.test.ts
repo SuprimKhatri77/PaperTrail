@@ -78,6 +78,7 @@ describe("buildProposalDocument", () => {
     expect(document).toContain("1. Introduction");
     expect(document).toContain("6.1 Functional Requirements");
     expect(document).toContain("&quot;QueueUp&quot;");
+    expect(document).toContain("Pokhara University");
     expect(document).toContain("ASHA RAI");
     expect(document).toContain("[PU Reg.No- 2022-1-1, Exam Roll No. 24530398]");
     expect(document).toContain("[Exam Roll No. 24530399]");
@@ -208,6 +209,7 @@ describe("buildReportDocument", () => {
   test("numbers front pages in roman and the body in decimal from 1", async () => {
     const { document } = await buildReport();
     expect(document).toContain('w:fmt="lowerRoman"');
+    expect(document).toContain("POKHARA UNIVERSITY");
     expect(document).toMatch(/<w:pgNumType[^>]*w:fmt="decimal"[^>]*w:start="1"|<w:pgNumType[^>]*w:start="1"[^>]*w:fmt="decimal"/);
   });
 

@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { universityKeys } from "./universities";
+
 /** The looks a document's lists can take (lib/project-docs/list-style.ts): bullets, 1., i., a. */
 export const listStyles = ["disc", "decimal", "roman", "alpha"] as const;
 export type ListStyle = (typeof listStyles)[number];
@@ -93,7 +95,12 @@ export const detailsSchema = z.object({
   title: z.string(),
   college: z.string(),
   collegeAddress: z.string(),
-  university: z.string(),
+  /**
+   * Whose format the document follows (universities.ts). Drafts from before
+   * there was a choice held the university's name as typed; they were all
+   * written in Pokhara University's format, so they read as it.
+   */
+  university: z.enum(universityKeys).catch("pu"),
   department: z.string(),
   /** The line above the title, e.g. "A MINOR PROJECT PROPOSAL ON". */
   documentLabel: z.string(),
@@ -196,9 +203,12 @@ export function studentsInOrder<T extends { name: string }>(students: readonly T
   return [...named.sort((a, b) => collator.compare(a.name.trim(), b.name.trim())), ...unnamed];
 }
 
-/** "[PU Reg.No- 2024-1-53-0112, Exam Roll No. 24530398]" under a student's name, or the half that's filled. */
-export function studentNumbers(regNo: string, rollNo: string) {
-  const parts = [regNo.trim() && `PU Reg.No- ${regNo.trim()}`, rollNo.trim() && `Exam Roll No. ${rollNo.trim()}`].filter(Boolean);
+/**
+ * "[PU Reg.No- 2024-1-53-0112, Exam Roll No. 24530398]" under a student's name, or the half that's filled;
+ * `short` is the university's ("PU").
+ */
+export function studentNumbers(short: string, regNo: string, rollNo: string) {
+  const parts = [regNo.trim() && `${short} Reg.No- ${regNo.trim()}`, rollNo.trim() && `Exam Roll No. ${rollNo.trim()}`].filter(Boolean);
   return parts.length ? `[${parts.join(", ")}]` : "";
 }
 

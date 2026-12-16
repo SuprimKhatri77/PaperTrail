@@ -64,27 +64,29 @@ describe("proposalHtml", () => {
 
   test("an empty proposal cover shows a placeholder for every detail", () => {
     const doc = newProposal("classic");
-    doc.details = { ...doc.details, college: "", collegeAddress: "", university: "", department: "", documentLabel: "", title: "", submittedTo: "", fulfillment: "", degree: "", date: "", students: [newStudent()], logoSource: "none" };
+    doc.details = { ...doc.details, college: "", collegeAddress: "", department: "", documentLabel: "", title: "", submittedTo: "", fulfillment: "", degree: "", date: "", students: [newStudent()], logoSource: "none" };
     const html = proposalHtml(doc, new Map());
-    for (const label of ["College", "College address", "University", "Department", "Line above the title", "Project title", "Submitted to", "Fulfilment line", "Degree", "Date", "Student name", "PU Reg. No., Exam Roll No."]) {
+    for (const label of ["College", "College address", "Department", "Line above the title", "Project title", "Submitted to", "Fulfilment line", "Degree", "Date", "Student name", "PU Reg. No., Exam Roll No."]) {
       expect(html).toContain(`>[${label}]</p>`);
     }
     expect(html).toContain('<p class="pd-placeholder pd-big">[College]</p>');
+    // The university comes with the format, so it's always there.
+    expect(html).toContain('<p class="pd-big">Pokhara University</p>');
     expect(html).not.toContain("College logo");
   });
 
   test("a filled proposal cover has no placeholders", () => {
     const doc = newProposal("classic");
-    doc.details = { ...doc.details, college: "Sample College", collegeAddress: "Pokhara", university: "Pokhara University", department: "Computing", documentLabel: "A proposal on", title: "Shop", submittedTo: "Dept", fulfillment: "In partial fulfilment", degree: "BCA", date: "2026", students: [{ ...newStudent(), name: "Asha Rai", regNo: "1", rollNo: "2" }], logoSource: "none" };
+    doc.details = { ...doc.details, college: "Sample College", collegeAddress: "Pokhara", department: "Computing", documentLabel: "A proposal on", title: "Shop", submittedTo: "Dept", fulfillment: "In partial fulfilment", degree: "BCA", date: "2026", students: [{ ...newStudent(), name: "Asha Rai", regNo: "1", rollNo: "2" }], logoSource: "none" };
     doc.abstract = "About it.";
     expect(proposalHtml(doc, new Map())).not.toContain("pd-placeholder");
   });
 
   test("an empty report cover shows placeholders, including the supervision block", () => {
     const doc = newDoc("report");
-    doc.details = { ...doc.details, university: "", faculty: "", college: "", title: "", fulfillment: "", degree: "", date: "", supervisor: "", supervisorDepartment: "", students: [newStudent()], logoSource: "none" };
+    doc.details = { ...doc.details, faculty: "", college: "", title: "", fulfillment: "", degree: "", date: "", supervisor: "", supervisorDepartment: "", students: [newStudent()], logoSource: "none" };
     const html = reportHtml(doc, new Map());
-    for (const label of ["University", "Faculty", "College", "Project title", "Fulfilment line", "Degree", "Date", "Supervisor", "Supervisor's department", "Student name"]) {
+    for (const label of ["Faculty", "College", "Project title", "Fulfilment line", "Degree", "Date", "Supervisor", "Supervisor's department", "Student name"]) {
       expect(html).toContain(`>[${label.replace("'", "&#39;")}]</p>`);
     }
     expect(html).toContain("Under the Supervision of");
@@ -153,8 +155,8 @@ describe("proposalHtml", () => {
 });
 
 test("studentNumbers", () => {
-  expect(studentNumbers(" 2024-1-53-0101 ", "24530301")).toBe("[PU Reg.No- 2024-1-53-0101, Exam Roll No. 24530301]");
-  expect(studentNumbers("", "")).toBe("");
+  expect(studentNumbers("PU", " 2024-1-53-0101 ", "24530301")).toBe("[PU Reg.No- 2024-1-53-0101, Exam Roll No. 24530301]");
+  expect(studentNumbers("PU", "", "")).toBe("");
 });
 
 describe("reportHtml", () => {
