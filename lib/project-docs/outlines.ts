@@ -12,9 +12,11 @@ import {
   newStudent,
 } from "./model";
 import { isUniversityLogo } from "./logos";
+import { type UniversityKey, universities } from "./universities";
 
 /*
- * Starting outlines. Students can rename, add and remove sections
+ * Starting outlines, Pokhara University's (the only format so far, see
+ * universities.ts). Students can rename, add and remove sections
  * afterwards, so these are only a head start.
  * Proposal:
  * - "guidelines": the 11 parts in Pokhara University's BCA project guidelines
@@ -354,37 +356,25 @@ export function coverDate(date = new Date()) {
   return `${month}, ${year}`;
 }
 
-/** The cover lines each document words its own way. */
-const kindDetails: Record<DocKind, Pick<Details, "documentLabel" | "fulfillment" | "degree">> = {
-  proposal: {
-    documentLabel: "A MINOR PROJECT PROPOSAL ON",
-    fulfillment: "In Partial Fulfillment of the Requirement for the Bachelor's Degree of",
-    degree: "Computer Application",
-  },
-  report: {
-    documentLabel: "",
-    fulfillment: "A Project Report Submitted in Partial Fulfillment of the Requirements for the Degree of",
-    degree: "Bachelor of Computer Application (BCA)",
-  },
-};
-
-export function defaultDetails(kind: DocKind = "proposal"): Details {
+/** A new document's cover details, in `university`'s wording. */
+export function defaultDetails(kind: DocKind = "proposal", university: UniversityKey = "pu"): Details {
+  const format = universities[university];
   return {
     title: "",
     college: "",
     collegeAddress: "",
-    university: "Pokhara University",
-    department: "Department of Science and Technology",
+    university,
+    department: format.department,
     submittedTo: "",
-    ...kindDetails[kind],
+    ...format.wording[kind],
     date: coverDate(),
     logoId: null,
     // The report's cover has the university's emblem; the proposal's, the college's own logo.
-    logoSource: kind === "report" ? "pu" : "own",
+    logoSource: kind === "report" ? format.logo : "own",
     students: [newStudent()],
-    faculty: "Faculty of Science and Technology",
+    faculty: format.faculty,
     supervisor: "",
-    supervisorDepartment: "Department of Computer Science",
+    supervisorDepartment: format.supervisorDepartment,
     hod: "",
     letterheadId: null,
   };
@@ -392,19 +382,19 @@ export function defaultDetails(kind: DocKind = "proposal"): Details {
 
 /**
  * Cover details for a new document of `kind` from another one's: the
- * college, students, supervisor and title carry over (the report follows
- * the proposal of the same project); the lines each document words its own
- * way start from that kind's wording, and a fresh date.
+ * university, college, students, supervisor and title carry over (the
+ * report follows the proposal of the same project); the lines each document
+ * words its own way start from that kind's wording, and a fresh date.
  */
 export function carryDetails(from: Details, kind: DocKind): Details {
-  const fresh = defaultDetails(kind);
+  const fresh = defaultDetails(kind, from.university);
   return {
     ...from,
-    ...kindDetails[kind],
+    ...universities[from.university].wording[kind],
     date: fresh.date,
-    // A report keeps the university emblem picked for the proposal, else starts on Pokhara's; a proposal goes back to
-    // the college's logo.
-    logoSource: kind === "report" ? (isUniversityLogo(from.logoSource) ? from.logoSource : "pu") : "own",
+    // A report keeps the university emblem picked for the proposal, else starts on its university's; a proposal goes
+    // back to the college's logo.
+    logoSource: kind === "report" ? (isUniversityLogo(from.logoSource) ? from.logoSource : fresh.logoSource) : "own",
     faculty: from.faculty || fresh.faculty,
     supervisorDepartment: from.supervisorDepartment || fresh.supervisorDepartment,
   };

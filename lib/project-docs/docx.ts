@@ -43,6 +43,7 @@ import {
 } from "./report-pages";
 import { figureSize, type ImageMap } from "./images";
 import { coverLogoId } from "./logos";
+import { universityOf } from "./universities";
 
 /*
  * Builds the proposal as a Word file the way the Pokhara University BCA
@@ -183,11 +184,11 @@ function coverChildren(details: Details, images: ImageMap) {
 
   const students = studentsInOrder(details.students)
     .filter((student) => student.name.trim() || student.regNo.trim() || student.rollNo.trim())
-    .flatMap((student) => lines({ text: student.name.toUpperCase() }, { text: studentNumbers(student.regNo, student.rollNo) }));
+    .flatMap((student) => lines({ text: student.name.toUpperCase() }, { text: studentNumbers(universityOf(details).short, student.regNo, student.rollNo) }));
   const groups: (Line[] | "logo")[] = [
     lines({ text: details.college, bold: true, size: 32 }, { text: details.collegeAddress, bold: true }),
     ...(logo ? ["logo" as const] : []),
-    lines({ text: "Affiliated To:", bold: true }, { text: details.university, bold: true, size: 32 }, { text: details.department }),
+    lines({ text: "Affiliated To:", bold: true }, { text: universityOf(details).name, bold: true, size: 32 }, { text: details.department }),
     lines(
       { text: details.documentLabel },
       {
@@ -556,11 +557,11 @@ function reportCoverChildren(details: Details, images: ImageMap) {
   const students = studentsInOrder(details.students)
     .filter((student) => student.name.trim() || student.regNo.trim() || student.rollNo.trim())
     .flatMap((student) =>
-      coverLines({ text: student.name.toUpperCase(), bold: true }, { text: studentNumbers(student.regNo, student.rollNo) }),
+      coverLines({ text: student.name.toUpperCase(), bold: true }, { text: studentNumbers(universityOf(details).short, student.regNo, student.rollNo) }),
     );
   const groups: (CoverLine[] | "logo")[] = [
     coverLines(
-      { text: details.university.toUpperCase(), bold: true, size: 32 },
+      { text: universityOf(details).name.toUpperCase(), bold: true, size: 32 },
       { text: details.faculty, bold: true, size: 28 },
       { text: details.college, bold: true, size: 28 },
     ),

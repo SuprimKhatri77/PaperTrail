@@ -4,6 +4,7 @@ import { captionList, captionText, flattenSections, headingLabel, type NumberedS
 import { figureSize } from "./images";
 import { type DocListStyles, isBullet, joinTouchingLists, levelMarker, levelStyle, type ListStyle, listStart, listStylesOf } from "./list-style";
 import { coverLogoId, logoSourceOf } from "./logos";
+import { universityOf } from "./universities";
 import {
   acceptanceRuns,
   approvalRuns,
@@ -138,12 +139,13 @@ function coverLine(text: string, label: string, className = "") {
 
 /** The cover's students, A to Z. With none filled in, one example of each line shows where they go. */
 function coverStudents(details: Details, nameClass: string) {
-  const numbersLabel = "PU Reg. No., Exam Roll No.";
+  const { short } = universityOf(details);
+  const numbersLabel = `${short} Reg. No., Exam Roll No.`;
   const filled = studentsInOrder(details.students).filter((student) => student.name.trim() || student.regNo.trim() || student.rollNo.trim());
   if (filled.length === 0) return placeholder("Student name", nameClass) + placeholder(numbersLabel);
   return filled
     .map((student) => {
-      const numbers = studentNumbers(student.regNo, student.rollNo);
+      const numbers = studentNumbers(short, student.regNo, student.rollNo);
       return (
         (student.name.trim() ? `<p class="${nameClass}">${escapeHtml(student.name.trim().toUpperCase())}</p>` : placeholder("Student name", nameClass)) +
         (numbers ? `<p class="">${escapeHtml(numbers)}</p>` : placeholder(numbersLabel))
@@ -171,7 +173,7 @@ function coverHtml(details: Details, images: PreviewImages) {
   const groups = [
     line(details.college, "College", "pd-big") + line(details.collegeAddress, "College address", "pd-bold"),
     logoHtml,
-    `<p class="pd-bold">Affiliated To:</p>${line(details.university, "University", "pd-big")}${line(details.department, "Department")}`,
+    `<p class="pd-bold">Affiliated To:</p>${line(universityOf(details).name, "University", "pd-big")}${line(details.department, "Department")}`,
     line(details.documentLabel, "Line above the title") +
       (details.title.trim() ? `<p class="pd-bold">"${escapeHtml(plainText(details.title).trim())}"</p>` : placeholder("Project title", "pd-bold")),
     `<p class="pd-bold">Submitted To:</p>${line(details.submittedTo, "Submitted to")}${line(details.fulfillment, "Fulfilment line", "pd-italic")}${line(details.degree, "Degree")}`,
@@ -258,7 +260,7 @@ function reportCoverHtml(details: Details, images: PreviewImages) {
   const title = plainText(details.title).trim();
   const fulfillment = fulfillmentLines(details.fulfillment);
   const groups = [
-    coverLine(details.university.toUpperCase(), "University", "pd-big") +
+    coverLine(universityOf(details).name.toUpperCase(), "University", "pd-big") +
       coverLine(details.faculty, "Faculty", "pd-medium") +
       coverLine(details.college, "College", "pd-medium"),
     logoHtml,

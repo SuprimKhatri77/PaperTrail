@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import type { PreviewImages } from "@/lib/project-docs/html";
 import { isUniversityLogo, type LogoSource, logoSourceOf, type UniversityLogo, universityLogos } from "@/lib/project-docs/logos";
 import { type DocKind, type Details, newStudent, type Student } from "@/lib/project-docs/model";
+import { universityOf } from "@/lib/project-docs/universities";
 import { cn } from "@/lib/utils";
 
 /** Most teams are 3–4; the guidelines cap them at 5. */
@@ -43,10 +44,18 @@ export function DetailsForm({
     );
   const logo = details.logoId ? images.get(details.logoId) : undefined;
   const letterhead = details.letterheadId ? images.get(details.letterheadId) : undefined;
+  const university = universityOf(details);
 
-  const text = (key: Exclude<keyof Details, "students" | "logoId" | "logoSource" | "letterheadId">, label: string, span: string, hint?: string) => (
+  const text = (key: Exclude<keyof Details, "university" | "students" | "logoId" | "logoSource" | "letterheadId">, label: string, span: string, hint?: string) => (
     <Field label={label} htmlFor={ids(key)} hint={hint} className={span}>
       <Input id={ids(key)} value={details[key]} onChange={(event) => set(key, event.target.value)} autoComplete="off" />
+    </Field>
+  );
+
+  // The university comes with the format the document is written in, so it isn't typed.
+  const universityField = (
+    <Field label="University" htmlFor={ids("university")} hint="The format these pages follow." className="sm:col-span-3">
+      <Input id={ids("university")} value={university.name} readOnly className="text-ink-muted" />
     </Field>
   );
 
@@ -61,7 +70,7 @@ export function DetailsForm({
       <FormGroup title="College and university">
         {report ? (
           <>
-            {text("university", "University", "sm:col-span-3")}
+            {universityField}
             {text("faculty", "Faculty", "sm:col-span-3", "e.g. Faculty of Science and Technology")}
             {text("college", "College", "sm:col-span-6", "e.g. Crimson College of Technology")}
           </>
@@ -69,7 +78,7 @@ export function DetailsForm({
           <>
             {text("college", "College", "sm:col-span-3", "e.g. Crimson College of Technology")}
             {text("collegeAddress", "College address", "sm:col-span-3", "e.g. Butwal-11, Devinagar")}
-            {text("university", "University", "sm:col-span-3")}
+            {universityField}
             {text("department", "Department", "sm:col-span-3")}
             {text("submittedTo", "Submitted to", "sm:col-span-6", "Usually the college or the department")}
           </>
@@ -77,18 +86,10 @@ export function DetailsForm({
         {text("fulfillment", "Fulfilment line", "sm:col-span-4")}
         {text("degree", "Degree", "sm:col-span-2", report ? "Also in the Supervisor Acceptance" : undefined)}
         <LogoChoice
+          emblem={university.logo}
           source={logoSourceOf(details)}
           ownLogo={logo}
-          onChange={(logoSource) =>
-            onChange({
-              ...details,
-              logoSource,
-              // Picking another university's emblem renames the university too, unless the student typed their own.
-              ...(isUniversityLogo(logoSource) && universityNames.has(details.university.trim().toLowerCase())
-                ? { university: universityLogos[logoSource].name }
-                : {}),
-            })
-          }
+          onChange={(logoSource) => set("logoSource", logoSource)}
         />
         {logoSourceOf(details) === "own" ? (
           <ImagePicker
@@ -133,7 +134,7 @@ export function DetailsForm({
                 autoComplete="off"
               />
             </Field>
-            <Field label="PU Reg. No." htmlFor={ids(`reg-${student.id}`)}>
+            <Field label={`${university.short} Reg. No.`} htmlFor={ids(`reg-${student.id}`)}>
               <Input
                 id={ids(`reg-${student.id}`)}
                 value={student.regNo}
@@ -173,18 +174,25 @@ export function DetailsForm({
   );
 }
 
-/** A square drop-in picker for an image kept with the document (logo, letterhead). */
-const universityNames = new Set(Object.values(universityLogos).map((logo) => logo.name.toLowerCase()));
-
-/** Which logo the cover prints: a university's emblem (built in), the college's own image, or none. */
-function LogoChoice({ source, ownLogo, onChange }: { source: LogoSource; ownLogo: { url: string } | undefined; onChange: (source: LogoSource) => void }) {
+/**
+ * Which logo the cover prints: the university's emblem (built in), the college's own image, or none. A draft
+ * still on another university's emblem (picked before the writer had formats) keeps it on offer.
+ */
+function LogoChoice({
+  emblem,
+  source,
+  ownLogo,
+  onChange,
+}: {
+  emblem: UniversityLogo;
+  source: LogoSource;
+  ownLogo: { url: string } | undefined;
+  onChange: (source: LogoSource) => void;
+}) {
   const name = useId();
+  const emblems = isUniversityLogo(source) && source !== emblem ? [emblem, source] : [emblem];
   const options: { value: LogoSource; label: string; image?: string }[] = [
-    ...(Object.entries(universityLogos) as [UniversityLogo, (typeof universityLogos)[UniversityLogo]][]).map(([value, logo]) => ({
-      value,
-      label: logo.name,
-      image: logo.url,
-    })),
+    ...emblems.map((value) => ({ value, label: universityLogos[value].name, image: universityLogos[value].url })),
     { value: "own", label: "Your own", image: ownLogo?.url },
     { value: "none", label: "No logo" },
   ];
@@ -216,6 +224,7 @@ function LogoChoice({ source, ownLogo, onChange }: { source: LogoSource; ownLogo
   );
 }
 
+/** A square drop-in picker for an image kept with the document (logo, letterhead). */
 function ImagePicker({
   label,
   hint,

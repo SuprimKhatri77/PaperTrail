@@ -24,7 +24,8 @@ import { listStylesOf } from "@/lib/project-docs/list-style";
 import { type Details, type DocKind, type ListStyle, newId, type ProjectDoc } from "@/lib/project-docs/model";
 import { type NumberedSection, numberSections } from "@/lib/project-docs/numbering";
 import { isUniversityLogo, logoSourceOf, type UniversityLogo, universityLogoId, universityLogos } from "@/lib/project-docs/logos";
-import { carryDetails, newDoc, type OutlineKey, outlineChoices } from "@/lib/project-docs/outlines";
+import { carryDetails, defaultDetails, newDoc, type OutlineKey, outlineChoices } from "@/lib/project-docs/outlines";
+import { type UniversityKey, universities, universityKeys } from "@/lib/project-docs/universities";
 import { plainText } from "@/lib/project-docs/markup";
 import { parseAbbreviations } from "@/lib/project-docs/report-pages";
 import {
@@ -309,14 +310,18 @@ export function ProjectDocsEditor({ fontClassName }: { fontClassName?: string })
     placeImage(file, (current, letterheadId) => ({ ...current, details: { ...current.details, letterheadId } }));
 
   /**
-   * A fresh outline. On "New", the cover details (college, students) carry over and only the title is cleared;
-   * a kind with no draft yet starts from the other kind's details.
+   * A fresh outline. On "New", the cover details (college, students, university) carry over and only the title is
+   * cleared; a kind with no draft yet starts in `university`'s format, from the other kind's details if it has some.
    */
-  function start(key: OutlineKey) {
+  function start(key: OutlineKey, university?: UniversityKey) {
     skipSave.current = false;
     generation.current += 1;
     setOpened((count) => count + 1);
-    const details = doc ? { ...doc.details, title: "" } : carryFrom ? carryDetails(carryFrom, kind) : undefined;
+    const details = doc
+      ? { ...doc.details, title: "" }
+      : carryFrom
+        ? carryDetails({ ...carryFrom, university: university ?? carryFrom.university }, kind)
+        : defaultDetails(kind, university);
     setDoc(newDoc(kind, key, details));
   }
 
@@ -474,6 +479,7 @@ export function ProjectDocsEditor({ fontClassName }: { fontClassName?: string })
       <StartPanel
         kind={kind}
         carriesFrom={carryFrom ? otherKind(kind) : null}
+        university={carryFrom?.university ?? "pu"}
         onStart={start}
         onKind={switchKind}
         onOpen={() => opener.current?.click()}
@@ -818,8 +824,15 @@ const kindChoices: Choice<DocKind>[] = [
   },
 ];
 
+const universityChoices: Choice<UniversityKey>[] = universityKeys.map((key) => ({
+  value: key,
+  label: universities[key].name,
+  hint: `${universities[key].programme} proposal and report, in its format.`,
+}));
+
 function StartPanel({
   kind,
+  university: initialUniversity,
   carriesFrom,
   onStart,
   onKind,
@@ -828,15 +841,19 @@ function StartPanel({
   switcher,
 }: {
   kind: DocKind;
+  /** The university picked at first: the other kind's, when it has a draft. */
+  university: UniversityKey;
   onKind: (kind: DocKind) => void;
   /** The other kind whose cover details this one starts from, when it has a draft. */
   carriesFrom: DocKind | null;
-  onStart: (key: OutlineKey) => void;
+  onStart: (key: OutlineKey, university: UniversityKey) => void;
   onOpen: () => void;
   fileInput: React.ReactNode;
   switcher: React.ReactNode;
 }) {
   const [key, setKey] = useState<OutlineKey>("guidelines");
+  const [university, setUniversity] = useState(initialUniversity);
+  const format = universities[university];
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {fileInput}
@@ -844,7 +861,9 @@ function StartPanel({
       <div className="lp-hatch min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto w-full max-w-2xl px-4 py-10 sm:py-16">
           <p className="flex flex-wrap gap-1.5">
-            <Badge>Pokhara University · BCA</Badge>
+            <Badge>
+              {format.name} · {format.programme}
+            </Badge>
             <Badge>PDF and Word</Badge>
             <Badge>No sign-up</Badge>
           </p>
@@ -853,8 +872,8 @@ function StartPanel({
             <h2 className="text-lg font-medium tracking-[-0.01em] text-ink">Start a project {kind}</h2>
             <p className="mt-1 text-sm leading-relaxed text-ink-soft">
               {kind === "report"
-                ? "Fill in the cover once and write each chapter; the pages come out in the university's format: A4, Times New Roman, 1.5\" binding margin, the declaration and approval pages, front pages numbered i, ii, …, and lists of figures and tables."
-                : "Fill in the cover once and write each section; the pages come out in the university's format (A4, Times New Roman, 1.5\" binding margin, numbered headings and captions)."}{" "}
+                ? `Fill in the cover once and write each chapter; the pages come out in ${format.name}'s format: A4, Times New Roman, 1.5" binding margin, the declaration and approval pages, front pages numbered i, ii, …, and lists of figures and tables.`
+                : `Fill in the cover once and write each section; the pages come out in ${format.name}'s format (A4, Times New Roman, 1.5" binding margin, numbered headings and captions).`}{" "}
               Your draft stays in this browser.
             </p>
             {carriesFrom ? (
@@ -862,6 +881,14 @@ function StartPanel({
                 The cover details (college, students, supervisor, title) carry over from the {carriesFrom}.
               </p>
             ) : null}
+            <ChoiceGroup<UniversityKey>
+              name="university"
+              legend="University"
+              options={universityChoices}
+              value={university}
+              onChange={setUniversity}
+              className="mt-6"
+            />
             <ChoiceGroup<DocKind>
               name="kind"
               legend="What are you writing?"
@@ -880,7 +907,7 @@ function StartPanel({
               className="mt-6"
             />
             <div className="mt-6 flex flex-wrap items-center gap-2">
-              <Button onClick={() => onStart(key)}>Start writing</Button>
+              <Button onClick={() => onStart(key, university)}>Start writing</Button>
               <Button variant="ghost" onClick={onOpen}>
                 <FolderOpen size={14} aria-hidden /> Open a draft file
               </Button>
