@@ -427,3 +427,28 @@ test("every list follows one list style; the Objectives can have their own", asy
   await expect(preview(page).locator("li", { hasText: "Keep records" })).toHaveAttribute("data-marker", "•", { timeout: 20_000 });
   await expect(preview(page).locator("li", { hasText: "Reports" })).toHaveAttribute("data-marker", "iii.");
 });
+
+test("the sidebar has the theme switcher, and D flips light and dark except while typing", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("/tools/project-docs");
+  await page.getByRole("button", { name: "Start writing" }).click();
+  const html = page.locator("html");
+  await expect(html).toHaveAttribute("data-theme", "light");
+  await page.getByRole("navigation", { name: "Document parts" }).click();
+
+  await page.keyboard.press("d");
+  await expect(html).toHaveAttribute("data-theme", "dark");
+  const theme = page.getByRole("radiogroup", { name: "Theme" });
+  await expect(theme.getByRole("radio", { name: "Dark" })).toHaveAttribute("aria-checked", "true");
+
+  // Typing a "d" writes it; the theme stays.
+  await page.getByLabel("Project title").fill("");
+  await page.getByLabel("Project title").pressSequentially("Dd");
+  await expect(page.getByLabel("Project title")).toHaveValue("Dd");
+  await expect(html).toHaveAttribute("data-theme", "dark");
+
+  await theme.getByRole("radio", { name: "Light" }).click();
+  await expect(html).toHaveAttribute("data-theme", "light");
+  await page.reload();
+  await expect(html).toHaveAttribute("data-theme", "light");
+});

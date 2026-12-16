@@ -3,6 +3,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 
+import { ThemeShortcut } from "@/components/theme-switcher";
+
 function makeQueryClient() {
   return new QueryClient({
     defaultOptions: {
@@ -20,6 +22,7 @@ export function Providers({ children }: { children: ReactNode }) {
 
   return (
     <QueryClientProvider client={queryClient}>
+      <ThemeShortcut />
       {children}
     </QueryClientProvider>
   );
