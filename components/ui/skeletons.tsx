@@ -31,13 +31,19 @@ export function ToolbarSkeleton({
   className?: string;
 }) {
   return (
-    <div aria-hidden className={cn("flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-4 py-2.5", className)}>
+    <div
+      aria-hidden
+      className={cn("flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-4 py-2.5", className)}
+    >
       <span className="flex h-8 w-full max-w-sm min-w-0 items-center gap-2 border-b border-line-strong font-mono text-xs text-ink-faint sm:w-72 sm:flex-none">
         <span className="size-3.5 shrink-0" />
         {placeholder}
       </span>
       {filters.map((label) => (
-        <span key={label} className="inline-flex h-8 items-center gap-1.5 border border-line-strong bg-paper pr-2 pl-2.5 text-xs">
+        <span
+          key={label}
+          className="inline-flex h-8 items-center gap-1.5 border border-line-strong bg-paper pr-2 pl-2.5 text-xs"
+        >
           <span className="font-mono text-[11px] text-ink-muted">{label}</span>
           <Bone className="w-16" />
           {/* The caret. */}
@@ -117,7 +123,9 @@ export function TableSkeleton({
                   </NumTd>
                 ) : (
                   <Td key={column.label} className={column.cellClassName}>
-                    <Bone className={cn("h-2.5", column.bar ?? (index === 0 ? (row % 3 === 1 ? "w-28" : "w-40") : "w-24"))} />
+                    <Bone
+                      className={cn("h-2.5", column.bar ?? (index === 0 ? (row % 3 === 1 ? "w-28" : "w-40") : "w-24"))}
+                    />
                   </Td>
                 ),
               )}
@@ -130,7 +138,13 @@ export function TableSkeleton({
 }
 
 /** A button whose target loads with the page (e.g. "Add program"): same size, not clickable yet. */
-export function ButtonSkeleton({ children, variant = "primary" }: { children: ReactNode; variant?: "primary" | "secondary" }) {
+export function ButtonSkeleton({
+  children,
+  variant = "primary",
+}: {
+  children: ReactNode;
+  variant?: "primary" | "secondary";
+}) {
   return (
     <span
       aria-hidden

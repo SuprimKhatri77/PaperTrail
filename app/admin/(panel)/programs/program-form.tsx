@@ -81,7 +81,9 @@ export function ProgramForm({
           termCount: values.termCount,
           description: values.description,
         };
-        return program ? update.mutateAsync({ id: program.id, ...input }) : create.mutateAsync({ universityId: university.id, ...input });
+        return program
+          ? update.mutateAsync({ id: program.id, ...input })
+          : create.mutateAsync({ universityId: university.id, ...input });
       }}
       pending={mutation.isPending}
       error={formMessage(error)}
@@ -104,11 +106,16 @@ export function ProgramForm({
                 <p className="mt-2 text-[15px] leading-snug font-medium text-ink">
                   {values.shortName || values.name || "Program name"}
                 </p>
-                {values.shortName && values.name ? <p className="mt-0.5 text-[13px] text-ink-soft">{values.name}</p> : null}
+                {values.shortName && values.name ? (
+                  <p className="mt-0.5 text-[13px] text-ink-soft">{values.name}</p>
+                ) : null}
                 {count ? (
                   <ul className="mt-3 grid grid-cols-3 gap-1">
                     {termNumbers(count).map((term) => (
-                      <li key={term} className="truncate border border-line px-1.5 py-0.5 font-mono text-[10.5px] text-ink-soft">
+                      <li
+                        key={term}
+                        className="truncate border border-line px-1.5 py-0.5 font-mono text-[10.5px] text-ink-soft"
+                      >
                         {termLabel(system, term)}
                       </li>
                     ))}
@@ -148,7 +155,13 @@ export function ProgramForm({
           defaultSlug={program?.slug}
           errors={{ name: fieldError(error, "name"), slug: fieldError(error, "slug") }}
           afterName={
-            <Field label="Short name" htmlFor={ids("shortName")} hint="e.g. BCA" error={fieldError(error, "shortName")} className="sm:col-span-2">
+            <Field
+              label="Short name"
+              htmlFor={ids("shortName")}
+              hint="e.g. BCA"
+              error={fieldError(error, "shortName")}
+              className="sm:col-span-2"
+            >
               <Input id={ids("shortName")} name="shortName" defaultValue={program?.shortName ?? ""} maxLength={32} />
             </Field>
           }
@@ -198,8 +211,18 @@ export function ProgramForm({
         </Field>
       </FormGroup>
       <FormGroup title="About" description="Optional. Shown at the top of the program's page.">
-        <Field label="Description" htmlFor={ids("description")} error={fieldError(error, "description")} className="sm:col-span-6">
-          <Textarea id={ids("description")} name="description" defaultValue={program?.description ?? ""} maxLength={2000} />
+        <Field
+          label="Description"
+          htmlFor={ids("description")}
+          error={fieldError(error, "description")}
+          className="sm:col-span-6"
+        >
+          <Textarea
+            id={ids("description")}
+            name="description"
+            defaultValue={program?.description ?? ""}
+            maxLength={2000}
+          />
         </Field>
       </FormGroup>
     </AdminForm>

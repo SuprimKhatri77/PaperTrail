@@ -12,7 +12,16 @@ import {
   TextItalic,
   TextOutdent,
 } from "@phosphor-icons/react";
-import { type ChainedCommands, type Editor, EditorContent, Extension, InputRule, useEditor, useEditorState, wrappingInputRule } from "@tiptap/react";
+import {
+  type ChainedCommands,
+  type Editor,
+  EditorContent,
+  Extension,
+  InputRule,
+  useEditor,
+  useEditorState,
+  wrappingInputRule,
+} from "@tiptap/react";
 import { Plugin } from "@tiptap/pm/state";
 import StarterKit from "@tiptap/starter-kit";
 import { DropdownMenu } from "radix-ui";
@@ -21,7 +30,14 @@ import { toast } from "sonner";
 
 import { type ListStyle, listStyleNames, listStyles } from "@/lib/project-docs/list-style";
 import { boldLeadIns, joinBrokenLines, textLines } from "@/lib/project-docs/markup";
-import { docToMarkup, linesToNodes, listStyleOf, looksLikePdfText, markupToDoc, type RichNode } from "@/lib/project-docs/rich";
+import {
+  docToMarkup,
+  linesToNodes,
+  listStyleOf,
+  looksLikePdfText,
+  markupToDoc,
+  type RichNode,
+} from "@/lib/project-docs/rich";
 import { cn } from "@/lib/utils";
 import { htmlToLines } from "./paste";
 
@@ -81,7 +97,11 @@ const StudentLists = Extension.create({
  * as Tab or Enter makes it) in a `from` list: swaps the list's kind. Further
  * down a list the marker is just typed, as in Word.
  */
-function switchListRule(find: RegExp, from: "orderedList" | "bulletList", swap: (chain: ChainedCommands, match: RegExpMatchArray) => ChainedCommands) {
+function switchListRule(
+  find: RegExp,
+  from: "orderedList" | "bulletList",
+  swap: (chain: ChainedCommands, match: RegExpMatchArray) => ChainedCommands,
+) {
   return new InputRule({
     find,
     handler: ({ state, range, match, chain }) => {
@@ -103,7 +123,8 @@ const joinTouchingLists = new Plugin({
     const lists = new Set(["bulletList", "orderedList"]);
     const touching: number[] = [];
     state.doc.descendants((node, pos, parent, index) => {
-      if (parent && index > 0 && lists.has(node.type.name) && lists.has(parent.child(index - 1).type.name)) touching.push(pos);
+      if (parent && index > 0 && lists.has(node.type.name) && lists.has(parent.child(index - 1).type.name))
+        touching.push(pos);
     });
     if (!touching.length) return null;
     const tr = state.tr;
@@ -115,7 +136,8 @@ const joinTouchingLists = new Plugin({
       if (list.type !== before.type) tr.setNodeMarkup(pos, before.type, before.attrs);
       tr.join(pos);
     }
-    if (transactions.some((transaction) => transaction.getMeta("addToHistory") === false)) tr.setMeta("addToHistory", false);
+    if (transactions.some((transaction) => transaction.getMeta("addToHistory") === false))
+      tr.setMeta("addToHistory", false);
     return tr;
   },
 });
@@ -178,7 +200,11 @@ export function RichText({ value, onChange, label, placeholder, lists }: Props) 
         "aria-multiline": "true",
         role: "textbox",
         "data-placeholder": placeholder ?? "",
-        "data-empty": String(state.doc.childCount === 1 && state.doc.firstChild?.type.name === "paragraph" && state.doc.firstChild.content.size === 0),
+        "data-empty": String(
+          state.doc.childCount === 1 &&
+            state.doc.firstChild?.type.name === "paragraph" &&
+            state.doc.firstChild.content.size === 0,
+        ),
         class: "pd-rich relative min-h-20 px-3 py-2.5 text-[13.5px] leading-relaxed text-ink outline-none",
       }),
       handlePaste: (view, event) => {
@@ -243,10 +269,19 @@ export function RichText({ value, onChange, label, placeholder, lists }: Props) 
   return (
     <div className="grid gap-1">
       {/* Every list shows the document's style (globals.css), whatever it was typed as, as the pages print it. */}
-      <div data-list-style={lists?.style ?? "disc"} className="relative border-b border-line-strong transition-colors focus-within:border-ink">
+      <div
+        data-list-style={lists?.style ?? "disc"}
+        className="relative border-b border-line-strong transition-colors focus-within:border-ink"
+      >
         <EditorContent editor={editor} />
       </div>
-      {editor ? <Toolbar editor={editor} lists={lists} onTidy={(text) => editor.commands.setContent(markupToDoc(text), { emitUpdate: true })} /> : null}
+      {editor ? (
+        <Toolbar
+          editor={editor}
+          lists={lists}
+          onTidy={(text) => editor.commands.setContent(markupToDoc(text), { emitUpdate: true })}
+        />
+      ) : null}
     </div>
   );
 }
@@ -280,10 +315,24 @@ function Toolbar({ editor, lists, onTidy }: { editor: Editor; lists?: ListsChoic
 
   return (
     <div role="toolbar" aria-label="Formatting" className="flex flex-wrap items-center gap-0.5 text-ink-muted">
-      <button type="button" className={tool} aria-pressed={state.bold} aria-label="Bold" title={`Bold (${key}B)`} onClick={() => editor.chain().focus().toggleBold().run()}>
+      <button
+        type="button"
+        className={tool}
+        aria-pressed={state.bold}
+        aria-label="Bold"
+        title={`Bold (${key}B)`}
+        onClick={() => editor.chain().focus().toggleBold().run()}
+      >
         <TextB size={14} weight="bold" aria-hidden />
       </button>
-      <button type="button" className={tool} aria-pressed={state.italic} aria-label="Italic" title={`Italic (${key}I)`} onClick={() => editor.chain().focus().toggleItalic().run()}>
+      <button
+        type="button"
+        className={tool}
+        aria-pressed={state.italic}
+        aria-label="Italic"
+        title={`Italic (${key}I)`}
+        onClick={() => editor.chain().focus().toggleItalic().run()}
+      >
         <TextItalic size={14} aria-hidden />
       </button>
       <span aria-hidden className="mx-1 h-4 w-px bg-line" />
@@ -294,33 +343,72 @@ function Toolbar({ editor, lists, onTidy }: { editor: Editor; lists?: ListsChoic
         aria-label="List"
         title="List (or start a line with “- ” or “1. ”)"
         // One kind of list: they all show the document's style. Pressed inside a numbered one, it ends that list.
-        onClick={() => (state.numbered ? editor.chain().focus().toggleOrderedList().run() : editor.chain().focus().toggleBulletList().run())}
+        onClick={() =>
+          state.numbered
+            ? editor.chain().focus().toggleOrderedList().run()
+            : editor.chain().focus().toggleBulletList().run()
+        }
       >
         <ListBullets size={15} aria-hidden />
       </button>
       {lists ? <ListStyleMenu lists={lists} /> : null}
-      <button type="button" className={tool} disabled={!state.canOutdent} aria-label="Move out a level" title="Move out a level (Shift+Tab)" onClick={() => editor.chain().focus().liftListItem("listItem").run()}>
+      <button
+        type="button"
+        className={tool}
+        disabled={!state.canOutdent}
+        aria-label="Move out a level"
+        title="Move out a level (Shift+Tab)"
+        onClick={() => editor.chain().focus().liftListItem("listItem").run()}
+      >
         <TextOutdent size={15} aria-hidden />
       </button>
-      <button type="button" className={tool} disabled={!state.canIndent} aria-label="Move in a level" title="Make it a sub-item (Tab)" onClick={() => editor.chain().focus().sinkListItem("listItem").run()}>
+      <button
+        type="button"
+        className={tool}
+        disabled={!state.canIndent}
+        aria-label="Move in a level"
+        title="Make it a sub-item (Tab)"
+        onClick={() => editor.chain().focus().sinkListItem("listItem").run()}
+      >
         <TextIndent size={15} aria-hidden />
       </button>
       <span aria-hidden className="mx-1 h-4 w-px bg-line" />
-      <button type="button" className={tool} disabled={!state.canUndo} aria-label="Undo" title={`Undo (${key}Z)`} onClick={() => editor.chain().focus().undo().run()}>
+      <button
+        type="button"
+        className={tool}
+        disabled={!state.canUndo}
+        aria-label="Undo"
+        title={`Undo (${key}Z)`}
+        onClick={() => editor.chain().focus().undo().run()}
+      >
         <ArrowCounterClockwise size={14} aria-hidden />
       </button>
-      <button type="button" className={tool} disabled={!state.canRedo} aria-label="Redo" title={`Redo (${key}${mac ? "⇧Z" : "Y"})`} onClick={() => editor.chain().focus().redo().run()}>
+      <button
+        type="button"
+        className={tool}
+        disabled={!state.canRedo}
+        aria-label="Redo"
+        title={`Redo (${key}${mac ? "⇧Z" : "Y"})`}
+        onClick={() => editor.chain().focus().redo().run()}
+      >
         <ArrowClockwise size={14} aria-hidden />
       </button>
       <DropdownMenu.Root>
         <DropdownMenu.Trigger asChild>
-          <button type="button" className="ml-auto inline-flex h-7 items-center gap-1 px-2 text-xs text-ink-muted transition-colors hover:bg-sunken hover:text-ink">
+          <button
+            type="button"
+            className="ml-auto inline-flex h-7 items-center gap-1 px-2 text-xs text-ink-muted transition-colors hover:bg-sunken hover:text-ink"
+          >
             <MagicWand size={14} aria-hidden />
             Tidy up
           </button>
         </DropdownMenu.Trigger>
         <DropdownMenu.Portal>
-          <DropdownMenu.Content align="end" sideOffset={4} className="z-50 w-72 border border-line-strong bg-surface-raised p-1 text-sm shadow-float animate-fade">
+          <DropdownMenu.Content
+            align="end"
+            sideOffset={4}
+            className="z-50 w-72 border border-line-strong bg-surface-raised p-1 text-sm shadow-float animate-fade"
+          >
             <TidyItem
               title="Join lines a PDF broke"
               detail="Text copied from a PDF breaks at the end of every printed line."
@@ -360,7 +448,11 @@ function ListStyleMenu({ lists }: { lists: ListsChoice }) {
         </button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content align="start" sideOffset={4} className="z-50 w-64 border border-line-strong bg-surface-raised p-1 text-sm shadow-float animate-fade">
+        <DropdownMenu.Content
+          align="start"
+          sideOffset={4}
+          className="z-50 w-64 border border-line-strong bg-surface-raised p-1 text-sm shadow-float animate-fade"
+        >
           <DropdownMenu.Label className="px-2.5 pt-1.5 pb-1 text-xs leading-snug text-ink-muted">
             {objectives
               ? "Lists in the Objectives. They can differ from the rest of the document."
@@ -376,7 +468,9 @@ function ListStyleMenu({ lists }: { lists: ListsChoice }) {
             >
               <span className="w-5 font-mono text-[12px] text-ink-muted">{choice.sample}</span>
               <span className="flex-1 text-[13px] text-ink">{choice.name}</span>
-              {choice.value === lists.picked || (choice.value === lists.style && !objectives && !lists.picked) ? <Check size={13} aria-hidden /> : null}
+              {choice.value === lists.picked || (choice.value === lists.style && !objectives && !lists.picked) ? (
+                <Check size={13} aria-hidden />
+              ) : null}
             </DropdownMenu.Item>
           ))}
         </DropdownMenu.Content>
@@ -387,7 +481,10 @@ function ListStyleMenu({ lists }: { lists: ListsChoice }) {
 
 function TidyItem({ title, detail, onSelect }: { title: string; detail: string; onSelect: () => void }) {
   return (
-    <DropdownMenu.Item onSelect={onSelect} className={cn("grid cursor-default gap-0.5 px-2.5 py-2 outline-none data-[highlighted]:bg-sunken")}>
+    <DropdownMenu.Item
+      onSelect={onSelect}
+      className={cn("grid cursor-default gap-0.5 px-2.5 py-2 outline-none data-[highlighted]:bg-sunken")}
+    >
       <span className="text-[13px] text-ink">{title}</span>
       <span className="text-xs leading-snug text-ink-muted">{detail}</span>
     </DropdownMenu.Item>

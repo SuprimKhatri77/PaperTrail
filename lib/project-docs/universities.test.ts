@@ -33,6 +33,10 @@ describe("university formats", () => {
 
     const report = newDoc("report", "guidelines", { ...defaultDetails("report"), students: proposal.details.students });
     expect(reportHtml(report, new Map())).toContain("POKHARA UNIVERSITY");
-    expect(approvalRuns(report.details).map((run) => run.text).join("")).toContain("PU Reg. No.: 2024-1-53-0101");
+    expect(
+      approvalRuns(report.details)
+        .map((run) => run.text)
+        .join(""),
+    ).toContain("PU Reg. No.: 2024-1-53-0101");
   });
 });

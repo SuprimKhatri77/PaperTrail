@@ -14,17 +14,9 @@ import { Badge } from "@/components/ui/badge";
 import { subjectHref, termHref, universitiesHref, universityHref } from "@/lib/catalog/paths";
 import { getCatalogCounts, getProgram, noCounts } from "@/lib/catalog/queries";
 import type { SearchParams } from "@/lib/list-params";
-import {
-  programLevelLabel,
-  termLabel,
-  termNumbers,
-  termSlug,
-  termSystemLabel,
-} from "@/lib/catalog/terms";
+import { programLevelLabel, termLabel, termNumbers, termSlug, termSystemLabel } from "@/lib/catalog/terms";
 
-export async function generateMetadata({
-  params,
-}: PageProps<"/u/[university]/[program]">): Promise<Metadata> {
+export async function generateMetadata({ params }: PageProps<"/u/[university]/[program]">): Promise<Metadata> {
   const { university, program: programSlug } = await params;
   const program = await getProgram(university, programSlug);
   if (!program) notFound();

@@ -40,7 +40,9 @@ export function PublishSwitch({
         />
       </span>
       <span className="text-[13px] leading-snug">
-        <span className="block text-ink">{publish ? "Publish now" : count > 1 ? "Save as drafts" : "Save as a draft"}</span>
+        <span className="block text-ink">
+          {publish ? "Publish now" : count > 1 ? "Save as drafts" : "Save as a draft"}
+        </span>
         <span className="mt-0.5 block text-xs text-ink-muted">
           {publish
             ? "Students can see it right away."

@@ -19,7 +19,8 @@ const pathname = "/admin/subjects";
 const crumbs = [{ label: "Subjects" }];
 const head = {
   title: "Subjects",
-  description: "Every subject, in a program's semester or year, or in a school class. Add one from its program or class.",
+  description:
+    "Every subject, in a program's semester or year, or in a school class. Add one from its program or class.",
   actions: (
     <ButtonLink href="/admin/resources/new" shortcut="U">
       Upload
@@ -37,7 +38,12 @@ export default function SubjectsPage({ searchParams }: PageProps<"/admin/subject
           <TableSkeleton
             minWidth={680}
             rows={12}
-            columns={[{ label: "Subject" }, { label: "Where", bar: "w-44" }, { label: "Papers", num: true }, { label: "Notes", num: true }]}
+            columns={[
+              { label: "Subject" },
+              { label: "Where", bar: "w-44" },
+              { label: "Papers", num: true },
+              { label: "Notes", num: true },
+            ]}
           />
         </PageSkeleton>
       }

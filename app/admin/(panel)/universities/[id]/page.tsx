@@ -50,7 +50,12 @@ export default function UniversityPage({ params }: PageProps<"/admin/universitie
             <TableSkeleton
               rows={3}
               minWidth={programsMinWidth}
-              columns={[{ label: "Program", bar: "w-56" }, { label: "Level" }, { label: "Exams" }, { label: "Subjects", num: true }]}
+              columns={[
+                { label: "Program", bar: "w-56" },
+                { label: "Level" },
+                { label: "Exams" },
+                { label: "Subjects", num: true },
+              ]}
             />
           </AdminSection>
           <AdminSection {...detailsSection}>

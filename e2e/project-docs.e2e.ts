@@ -54,7 +54,7 @@ test("write a proposal, preview its pages, keep and reopen the draft", async ({ 
   await expect(preview(page).locator("h3", { hasText: "1.1 Context and Importance" })).toBeVisible();
   await expect(preview(page).locator("li", { hasText: "ID cards" })).toBeVisible();
   // Contents entries get the body page their heading is on (the body starts at 1).
-  await expect(preview(page).locator('.pd-toc a', { hasText: "1. Introduction" })).toHaveAttribute("data-page", "1");
+  await expect(preview(page).locator(".pd-toc a", { hasText: "1. Introduction" })).toHaveAttribute("data-page", "1");
   expect(await preview(page).locator(".pagedjs_page").count()).toBeGreaterThanOrEqual(4);
 
   // The draft survives a reload (IndexedDB).
@@ -70,7 +70,10 @@ test("write a proposal, preview its pages, keep and reopen the draft", async ({ 
   expect(docx.length).toBeGreaterThan(5_000);
 
   // Draft file out, a new proposal (the college and students stay), then the draft back in.
-  const [draft] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Draft file" }).click()]);
+  const [draft] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "Draft file" }).click(),
+  ]);
   const draftPath = (await draft.path())!;
   await page.getByRole("button", { name: "New" }).click();
   await page.getByRole("button", { name: "Start over" }).click();
@@ -111,9 +114,9 @@ test("Save as PDF right after typing prints the new text", async ({ page }) => {
   });
   await page.getByLabel("Project title").fill("Printed Right Away");
   await page.getByRole("button", { name: "Save as PDF" }).click();
-  await expect.poll(() => page.evaluate(() => (window as unknown as { printed?: string }).printed ?? "")).toContain(
-    '"Printed Right Away"',
-  );
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { printed?: string }).printed ?? ""))
+    .toContain('"Printed Right Away"');
   // The pages are back in the preview afterwards.
   await expect(preview(page)).toContainText('"Printed Right Away"');
 });
@@ -212,7 +215,10 @@ test("opening a draft file of the other kind asks before replacing that draft", 
   await page.getByRole("button", { name: "Start writing" }).click();
   await page.getByLabel("Project title").fill("Report One");
   await expect(page.getByText("Saved in this browser")).toBeVisible();
-  const [draft] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Draft file" }).click()]);
+  const [draft] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "Draft file" }).click(),
+  ]);
   const draftPath = (await draft.path())!;
   await page.getByLabel("Project title").fill("Report Two");
   await expect(page.getByText("Saved in this browser")).toBeVisible();
@@ -223,7 +229,7 @@ test("opening a draft file of the other kind asks before replacing that draft", 
 
   await fileInput.setInputFiles(draftPath);
   const dialog = page.getByRole("alertdialog");
-  await expect(dialog).toContainText('Replace your saved report?');
+  await expect(dialog).toContainText("Replace your saved report?");
   await expect(dialog).toContainText('"Report Two"');
   await dialog.getByRole("button", { name: "Keep my report" }).click();
   await expect(page.getByRole("tab", { name: "Proposal", selected: true })).toBeVisible();
@@ -262,7 +268,9 @@ test("the writer fills the window, and the parts list moves the form and the pag
     .poll(
       () =>
         page.evaluate(() => {
-          const heading = [...document.querySelectorAll(".pd-preview h2")].find((h) => h.textContent?.includes("Budget"));
+          const heading = [...document.querySelectorAll(".pd-preview h2")].find((h) =>
+            h.textContent?.includes("Budget"),
+          );
           const top = heading?.getBoundingClientRect().top ?? -1;
           return top > 0 && top < window.innerHeight;
         }),
@@ -292,7 +300,10 @@ test("the text boxes keep what Word pastes and join what a PDF broke", async ({ 
 
   // A PDF breaks every printed line; the paste is joined back into one paragraph, with a way back.
   const background = page.getByLabel("Problem Statement text");
-  await paste(background, "Many shops still rely on paper tokens and\nverbal calls, which leads to crowded waiting\nrooms and long idle times for everyone in the\nqueue.");
+  await paste(
+    background,
+    "Many shops still rely on paper tokens and\nverbal calls, which leads to crowded waiting\nrooms and long idle times for everyone in the\nqueue.",
+  );
   await expect(page.getByText("Joined the lines the PDF broke")).toBeVisible();
   await expect(background.locator("p")).toHaveCount(1);
   await page.getByRole("button", { name: "Keep as pasted" }).click();
@@ -304,7 +315,10 @@ test("the text boxes keep what Word pastes and join what a PDF broke", async ({ 
   await page.keyboard.type("Build the queue");
   await expect(objectives.locator("ul > li")).toHaveText("Build the queue");
   await page.keyboard.press("Shift+Home");
-  await objectives.locator("xpath=ancestor::div[contains(@class,'grid')][1]").getByRole("button", { name: "Bold" }).click();
+  await objectives
+    .locator("xpath=ancestor::div[contains(@class,'grid')][1]")
+    .getByRole("button", { name: "Bold" })
+    .click();
   await expect(objectives.locator("li strong")).toHaveText("Build the queue");
   await pagesShow(page, "Build the queue");
   await expect(preview(page).locator("li strong", { hasText: "Build the queue" })).toBeVisible();
@@ -336,8 +350,12 @@ test("a report is written in Pokhara University's format, with its emblem on the
 test("a heading never ends a page on its own; it moves over with its text", async ({ page }) => {
   await page.goto("/tools/project-docs");
   await page.getByRole("button", { name: "Start writing" }).click();
-  const words = "Queue management in small shops relies on paper tokens and verbal calls that customers often miss while waiting".split(" ");
-  const filler = (count: number) => Array.from({ length: count }, (_, index) => words[index % words.length]).join(" ") + ".";
+  const words =
+    "Queue management in small shops relies on paper tokens and verbal calls that customers often miss while waiting".split(
+      " ",
+    );
+  const filler = (count: number) =>
+    Array.from({ length: count }, (_, index) => words[index % words.length]).join(" ") + ".";
   await paste(page.getByLabel("Aim and Scope text"), filler(120));
   // Long enough that, without the rule, "4. Study of Previous Systems" fits as page 5's last line and nothing under it does.
   await paste(page.getByLabel("Introduction text"), filler(646));
@@ -345,7 +363,9 @@ test("a heading never ends a page on its own; it moves over with its text", asyn
 
   const lonely = await preview(page).evaluate((pages) => {
     const printed = (sheet: Element) =>
-      [...sheet.querySelectorAll(".pagedjs_page_content :is(h2, h3, h4, p, li, figure, table)")].filter((element) => element.textContent?.trim());
+      [...sheet.querySelectorAll(".pagedjs_page_content :is(h2, h3, h4, p, li, figure, table)")].filter((element) =>
+        element.textContent?.trim(),
+      );
     const all = [...pages.querySelectorAll(".pagedjs_page")];
     return all.slice(0, -1).flatMap((sheet, index) => {
       const last = printed(sheet).at(-1);
@@ -356,7 +376,11 @@ test("a heading never ends a page on its own; it moves over with its text", asyn
     });
   });
   expect(lonely).toEqual([]);
-  await expect(preview(page).locator(".pagedjs_page").filter({ has: page.getByRole("heading", { name: "4. Study of Previous Systems" }) })).toHaveCount(1);
+  await expect(
+    preview(page)
+      .locator(".pagedjs_page")
+      .filter({ has: page.getByRole("heading", { name: "4. Study of Previous Systems" }) }),
+  ).toHaveCount(1);
 });
 
 test("dragging a figure's corner in the pages resizes it", async ({ page }) => {
@@ -378,7 +402,10 @@ test("dragging a figure's corner in the pages resizes it", async ({ page }) => {
     }),
     "base64",
   );
-  await page.locator('input[type=file][accept*="gif"]').first().setInputFiles({ name: "figure.png", mimeType: "image/png", buffer: png });
+  await page
+    .locator('input[type=file][accept*="gif"]')
+    .first()
+    .setInputFiles({ name: "figure.png", mimeType: "image/png", buffer: png });
   const image = preview(page).locator(".pd-figure img").first();
   await expect(image).toBeVisible({ timeout: 20_000 });
   const width = page.getByText("% of the text width").first();
@@ -418,13 +445,17 @@ test("every list follows one list style; the Objectives can have their own", asy
   // Roman numerals for the whole document, from any box's menu.
   await page.getByRole("button", { name: "List style: Numbers" }).first().click();
   await page.getByRole("menuitem", { name: /Roman numerals/ }).click();
-  await expect(preview(page).locator("li", { hasText: "Reports" })).toHaveAttribute("data-marker", "iii.", { timeout: 20_000 });
+  await expect(preview(page).locator("li", { hasText: "Reports" })).toHaveAttribute("data-marker", "iii.", {
+    timeout: 20_000,
+  });
   await expect(preview(page).locator("li", { hasText: "Keep records" })).toHaveAttribute("data-marker", "ii.");
 
   // Bullets for the Objectives only.
   await page.getByRole("button", { name: /^List style for the Objectives/ }).click();
   await page.getByRole("menuitem", { name: /Bullets/ }).click();
-  await expect(preview(page).locator("li", { hasText: "Keep records" })).toHaveAttribute("data-marker", "•", { timeout: 20_000 });
+  await expect(preview(page).locator("li", { hasText: "Keep records" })).toHaveAttribute("data-marker", "•", {
+    timeout: 20_000,
+  });
   await expect(preview(page).locator("li", { hasText: "Reports" })).toHaveAttribute("data-marker", "iii.");
 });
 
@@ -453,7 +484,9 @@ test("the sidebar has the theme switcher, and D flips light and dark except whil
   await expect(html).toHaveAttribute("data-theme", "light");
 });
 
-test("a figure's image comes out with Remove image or with Delete in the pages, and Undo puts it back", async ({ page }) => {
+test("a figure's image comes out with Remove image or with Delete in the pages, and Undo puts it back", async ({
+  page,
+}) => {
   await page.goto("/tools/project-docs");
   await page.getByText("Approved minor project").click();
   await page.getByRole("button", { name: "Start writing" }).click();
@@ -480,7 +513,11 @@ test("a figure's image comes out with Remove image or with Delete in the pages, 
   await expect(image).toHaveCount(0, { timeout: 20_000 });
   await expect(page.getByRole("button", { name: "Remove image" })).toHaveCount(0);
   await expect(page.getByText("Choose image").first()).toBeVisible();
-  await page.locator("[data-sonner-toast]").filter({ hasText: "Image removed" }).getByRole("button", { name: "Undo" }).click();
+  await page
+    .locator("[data-sonner-toast]")
+    .filter({ hasText: "Image removed" })
+    .getByRole("button", { name: "Undo" })
+    .click();
   await expect(image).toBeVisible({ timeout: 20_000 });
 
   // From the pages: click it, then Delete.
@@ -494,7 +531,9 @@ test("a figure's image comes out with Remove image or with Delete in the pages, 
   await expect(page.getByRole("button", { name: "Remove image" })).toHaveCount(0);
 });
 
-test("a table column's remove button shows over the column being written in, and removes only that column", async ({ page }) => {
+test("a table column's remove button shows over the column being written in, and removes only that column", async ({
+  page,
+}) => {
   await page.goto("/tools/project-docs");
   await page.getByText("Approved minor project").click();
   await page.getByRole("button", { name: "Start writing" }).click();
@@ -533,14 +572,27 @@ test("the Gantt chart is a figure the student edits: tasks, steps and weeks, dra
   await expect(page.getByLabel("To week (Planning)").first()).toBeDisabled();
   await expect(chart).toContainText("Scope review", { timeout: 20_000 });
   const bars = (name: string) =>
-    chart.locator("tr", { hasText: name }).first().locator("td").evaluateAll((cells) => cells.slice(1).map((cell) => (cell.classList.contains("pd-bar") ? 1 : 0)).join(""));
+    chart
+      .locator("tr", { hasText: name })
+      .first()
+      .locator("td")
+      .evaluateAll((cells) =>
+        cells
+          .slice(1)
+          .map((cell) => (cell.classList.contains("pd-bar") ? 1 : 0))
+          .join(""),
+      );
   await expect.poll(() => bars("Planning")).toBe("111000000000");
   await expect.poll(() => bars("Scope review")).toBe("011000000000");
 
   // Back to a picture, and Undo brings the chart back as it was.
   await page.getByRole("button", { name: "Use a picture instead" }).first().click();
   await expect(chart).toHaveCount(0, { timeout: 20_000 });
-  await page.locator("[data-sonner-toast]").filter({ hasText: "Gantt chart removed" }).getByRole("button", { name: "Undo" }).click();
+  await page
+    .locator("[data-sonner-toast]")
+    .filter({ hasText: "Gantt chart removed" })
+    .getByRole("button", { name: "Undo" })
+    .click();
   await expect(preview(page).locator(".pd-gantt-figure").first()).toContainText("Scope review", { timeout: 20_000 });
 
   // An empty figure can become one too.

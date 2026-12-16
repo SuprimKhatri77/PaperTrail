@@ -131,12 +131,23 @@ export function Navigator({
                   className={cn(
                     "relative flex w-full items-baseline gap-2 py-1 pr-3 text-left text-[13px] leading-snug text-ink-muted transition-colors hover:bg-sunken hover:text-ink",
                     item.depth === 1 ? "pl-4" : "pl-9",
-                    active === item.id && "bg-sunken text-ink before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-ink",
+                    active === item.id &&
+                      "bg-sunken text-ink before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-ink",
                   )}
                 >
-                  {item.depth === 2 ? <span aria-hidden className="absolute inset-y-0 left-[1.4rem] w-px bg-line" /> : null}
-                  {item.number ? <span className="tabular shrink-0 font-mono text-[11px] text-ink-faint">{item.number}</span> : null}
-                  <span className={cn("min-w-0 flex-1 truncate", item.depth === 1 && "text-ink-soft", active === item.id && "text-ink")}>
+                  {item.depth === 2 ? (
+                    <span aria-hidden className="absolute inset-y-0 left-[1.4rem] w-px bg-line" />
+                  ) : null}
+                  {item.number ? (
+                    <span className="tabular shrink-0 font-mono text-[11px] text-ink-faint">{item.number}</span>
+                  ) : null}
+                  <span
+                    className={cn(
+                      "min-w-0 flex-1 truncate",
+                      item.depth === 1 && "text-ink-soft",
+                      active === item.id && "text-ink",
+                    )}
+                  >
                     {item.label}
                   </span>
                   {item.gap ? (

@@ -5,7 +5,12 @@ import { ProjectDocsEditor } from "@/components/project-docs/editor";
 
 // Metric-compatible with Times New Roman: devices without it (Android, Linux)
 // still lay out the pages as they'll print.
-const tinos = Tinos({ variable: "--font-tinos", subsets: ["latin"], weight: ["400", "700"], style: ["normal", "italic"] });
+const tinos = Tinos({
+  variable: "--font-tinos",
+  subsets: ["latin"],
+  weight: ["400", "700"],
+  style: ["normal", "italic"],
+});
 
 export const metadata: Metadata = {
   title: "Project proposal and report writer",

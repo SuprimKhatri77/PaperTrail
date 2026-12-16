@@ -33,7 +33,12 @@ const recentSection = {
   actions: <ArrowLink href={"/admin/resources" as Route}>All papers and notes</ArrowLink>,
   className: "xl:border-r",
 };
-const recentColumns = [{ label: "Title" }, { label: "Where", bar: "w-40" }, { label: "Status", bar: "w-16" }, { label: "Changed", num: true, bar: "w-20" }];
+const recentColumns = [
+  { label: "Title" },
+  { label: "Where", bar: "w-40" },
+  { label: "Status", bar: "w-16" },
+  { label: "Changed", num: true, bar: "w-20" },
+];
 
 export default function AdminOverviewPage() {
   return (
@@ -150,7 +155,9 @@ async function Overview() {
         <div className="grid content-start">
           <AdminSection title="Needs attention" padded>
             {openTodo.length === 0 ? (
-              <p className="text-[13px] text-ink-muted">Nothing waiting: every subject has uploads and nothing is in drafts.</p>
+              <p className="text-[13px] text-ink-muted">
+                Nothing waiting: every subject has uploads and nothing is in drafts.
+              </p>
             ) : (
               <HoverGlide items="a[href]">
                 <ul className="-mx-2 grid gap-1">

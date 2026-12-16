@@ -4,11 +4,20 @@ import { expect, test } from "@playwright/test";
 
 test("browse from the home page to a subject", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: /Pokhara University/ }).first().click();
+  await page
+    .getByRole("link", { name: /Pokhara University/ })
+    .first()
+    .click();
   await expect(page).toHaveURL(/\/u\/pokhara-university$/);
-  await page.getByRole("link", { name: /BCA|Bachelor of Computer Application/ }).first().click();
+  await page
+    .getByRole("link", { name: /BCA|Bachelor of Computer Application/ })
+    .first()
+    .click();
   await expect(page).toHaveURL(/\/u\/pokhara-university\/bca/);
-  await page.getByRole("link", { name: /Microprocessor/ }).first().click();
+  await page
+    .getByRole("link", { name: /Microprocessor/ })
+    .first()
+    .click();
   await expect(page).toHaveURL(/\/microprocessor$/);
   await expect(page.getByRole("heading", { name: /Microprocessor/ })).toBeVisible();
 });

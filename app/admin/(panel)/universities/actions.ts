@@ -13,24 +13,18 @@ export const createUniversity = adminAction(universityInput, async (input) => {
   return { id: row.id };
 });
 
-export const updateUniversity = adminAction(
-  universityInput.extend({ id: z.uuid() }),
-  async ({ id, ...input }) => {
-    const [row] = await db
-      .update(universities)
-      .set(input)
-      .where(eq(universities.id, id))
-      .returning({ id: universities.id });
-    if (!row) throw new ActionError("This university no longer exists.");
-    return { id: row.id };
-  },
-);
-
-export const deleteUniversity = adminAction(z.object({ id: z.uuid() }), async ({ id }) => {
+export const updateUniversity = adminAction(universityInput.extend({ id: z.uuid() }), async ({ id, ...input }) => {
   const [row] = await db
-    .delete(universities)
+    .update(universities)
+    .set(input)
     .where(eq(universities.id, id))
     .returning({ id: universities.id });
+  if (!row) throw new ActionError("This university no longer exists.");
+  return { id: row.id };
+});
+
+export const deleteUniversity = adminAction(z.object({ id: z.uuid() }), async ({ id }) => {
+  const [row] = await db.delete(universities).where(eq(universities.id, id)).returning({ id: universities.id });
   if (!row) throw new ActionError("This university was already deleted.");
   return null;
 });

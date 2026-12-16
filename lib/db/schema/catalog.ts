@@ -26,13 +26,7 @@ import {
  * silently removes uploads (their stored files must be cleaned up first).
  */
 
-export const programLevel = pgEnum("program_level", [
-  "diploma",
-  "bachelor",
-  "master",
-  "mphil",
-  "phd",
-]);
+export const programLevel = pgEnum("program_level", ["diploma", "bachelor", "master", "mphil", "phd"]);
 
 export const termSystem = pgEnum("term_system", ["semester", "annual"]);
 
@@ -133,9 +127,7 @@ export const subjects = pgTable(
     classId: uuid().references(() => schoolClasses.id, {
       onDelete: "restrict",
     }),
-    search: searchVector(
-      `coalesce(name, '') || ' ' || coalesce(code, '') || ' ' || coalesce(term::text, '')`,
-    ),
+    search: searchVector(`coalesce(name, '') || ' ' || coalesce(code, '') || ' ' || coalesce(term::text, '')`),
     ...timestamps,
   },
   (t) => [
@@ -198,11 +190,7 @@ export const resources = pgTable(
   },
   (t) => [
     uniqueIndex("resources_subject_slug_key").on(t.subjectId, t.slug),
-    index("resources_subject_kind_status_idx").on(
-      t.subjectId,
-      t.kind,
-      t.status,
-    ),
+    index("resources_subject_kind_status_idx").on(t.subjectId, t.kind, t.status),
     // Nulls first, as a plain `order by ... desc` sorts them: Postgres won't
     // use a NULLS LAST index for it, even on a column that's never null.
     index("resources_published_recent_idx")
@@ -218,26 +206,14 @@ export const resources = pgTable(
     // The /papers explorer's `%word%` search (pg_trgm).
     index("resources_title_trgm_idx").using("gin", t.title.op("gin_trgm_ops")),
     index("resources_exam_label_trgm_idx").using("gin", t.examLabel.op("gin_trgm_ops")),
-    check(
-      "resources_paper_has_year",
-      sql`${t.kind} <> 'question_paper' or ${t.year} is not null`,
-    ),
+    check("resources_paper_has_year", sql`${t.kind} <> 'question_paper' or ${t.year} is not null`),
     check(
       "resources_units_only_on_notes",
       sql`${t.kind} = 'note' or (${t.unitNumber} is null and ${t.unitTitle} is null)`,
     ),
-    check(
-      "resources_year_range",
-      sql`${t.year} is null or ${t.year} between 1950 and 2200`,
-    ),
-    check(
-      "resources_unit_positive",
-      sql`${t.unitNumber} is null or ${t.unitNumber} >= 1`,
-    ),
-    check(
-      "resources_published_has_date",
-      sql`${t.status} = 'draft' or ${t.publishedAt} is not null`,
-    ),
+    check("resources_year_range", sql`${t.year} is null or ${t.year} between 1950 and 2200`),
+    check("resources_unit_positive", sql`${t.unitNumber} is null or ${t.unitNumber} >= 1`),
+    check("resources_published_has_date", sql`${t.status} = 'draft' or ${t.publishedAt} is not null`),
   ],
 );
 
@@ -263,10 +239,7 @@ export const resourceFiles = pgTable(
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
-    uniqueIndex("resource_files_resource_position_key").on(
-      t.resourceId,
-      t.position,
-    ),
+    uniqueIndex("resource_files_resource_position_key").on(t.resourceId, t.position),
     check("resource_files_size_positive", sql`${t.sizeBytes} > 0`),
   ],
 );

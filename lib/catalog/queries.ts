@@ -5,14 +5,7 @@ import { cacheLife, cacheTag } from "next/cache";
 import { alias, union } from "drizzle-orm/pg-core";
 
 import { db } from "@/lib/db";
-import {
-  programs,
-  resourceFiles,
-  resources,
-  schoolClasses,
-  subjects,
-  universities,
-} from "@/lib/db/schema";
+import { programs, resourceFiles, resources, schoolClasses, subjects, universities } from "@/lib/db/schema";
 import { matchesSearch } from "@/lib/db/text-search";
 import { FILTER_PAGE_SIZE, type FilterOptionsPage, PAGE_SIZE, pageOffset } from "@/lib/list-params";
 import { CATALOG_TAG } from "./cache";
@@ -187,10 +180,7 @@ export async function getProgram(universitySlug: string, programSlug: string) {
   cacheLife("catalog");
   cacheTag(CATALOG_TAG);
 
-  const matchesProgram = and(
-    eq(universities.slug, universitySlug),
-    eq(programs.slug, programSlug),
-  );
+  const matchesProgram = and(eq(universities.slug, universitySlug), eq(programs.slug, programSlug));
 
   // Both lookups filter by the slugs, so they run in parallel.
   const [programRows, subjectRows] = await Promise.all([
@@ -310,9 +300,7 @@ async function findSubject(path: SubjectPath) {
       })
       .from(subjects)
       .innerJoin(schoolClasses, eq(subjects.classId, schoolClasses.id))
-      .where(
-        and(eq(schoolClasses.slug, path.schoolClass), eq(subjects.slug, path.subject)),
-      )
+      .where(and(eq(schoolClasses.slug, path.schoolClass), eq(subjects.slug, path.subject)))
       .limit(1);
     return row ? { ...row, parent: "class" as const } : null;
   }
@@ -439,11 +427,7 @@ export async function getResource(path: SubjectPath, resourceSlug: string) {
 
   const resource = await db.query.resources.findFirst({
     columns: resourceListColumns,
-    where: and(
-      eq(resources.subjectId, subject.id),
-      eq(resources.slug, resourceSlug),
-      published,
-    ),
+    where: and(eq(resources.subjectId, subject.id), eq(resources.slug, resourceSlug), published),
     with: {
       files: { columns: fileColumns, orderBy: asc(resourceFiles.position) },
     },
@@ -718,7 +702,12 @@ export async function listResourcePage(filters: ExploreFilters) {
     ? await db
         .select({ resourceId: resourceFiles.resourceId, ...fileSelection })
         .from(resourceFiles)
-        .where(inArray(resourceFiles.resourceId, rows.map((row) => row.id)))
+        .where(
+          inArray(
+            resourceFiles.resourceId,
+            rows.map((row) => row.id),
+          ),
+        )
         .orderBy(asc(resourceFiles.resourceId), asc(resourceFiles.position))
     : [];
   const filesOf = new Map<string, typeof files>();
@@ -961,7 +950,6 @@ export async function listSubjectsInPlace(place: { programId: string; term: numb
 
 // ---------------------------------------------------------------- public lists
 
-
 /**
  * One page of the /universities table: universities whose name, short name
  * or programs match every word, optionally only those offering a program
@@ -992,7 +980,10 @@ export async function listUniversityPage({ q, program, page }: { q: string; prog
   const rows = ids.length
     ? await db.query.universities.findMany({
         columns: { id: true, slug: true, name: true, shortName: true, location: true },
-        where: inArray(universities.id, ids.map((row) => row.id)),
+        where: inArray(
+          universities.id,
+          ids.map((row) => row.id),
+        ),
         orderBy: asc(universities.name),
         with: {
           programs: { columns: { id: true, slug: true, name: true, shortName: true }, orderBy: asc(programs.name) },
@@ -1047,7 +1038,13 @@ export async function listClassPage({ q, page }: { q: string; page: number }) {
  * on its own words or its university's, so "PU" finds PU and its programs.
  * Asks for one extra row to tell whether another page follows.
  */
-export async function findPlaceOptions({ q = "", page = 1 }: { q?: string; page?: number }): Promise<FilterOptionsPage> {
+export async function findPlaceOptions({
+  q = "",
+  page = 1,
+}: {
+  q?: string;
+  page?: number;
+}): Promise<FilterOptionsPage> {
   "use cache: remote";
   cacheLife("catalog");
   cacheTag(CATALOG_TAG);

@@ -21,11 +21,7 @@ export function termSlug(system: TermSystem, term: number) {
 }
 
 /** Parses a term slug for a program; null when it does not belong to it. */
-export function parseTermSlug(
-  system: TermSystem,
-  termCount: number,
-  slug: string,
-): number | null {
+export function parseTermSlug(system: TermSystem, termCount: number, slug: string): number | null {
   const match = new RegExp(`^${termSlugPrefix[system]}-(\\d{1,2})$`).exec(slug);
   if (!match) return null;
   const term = Number(match[1]);

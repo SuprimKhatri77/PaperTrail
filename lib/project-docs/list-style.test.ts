@@ -2,7 +2,14 @@ import { describe, expect, test } from "bun:test";
 
 import { newSection } from "./edit";
 import { proposalHtml } from "./html";
-import { documentListStyle, firstListStyle, levelMarker, levelStyle, objectivesListStyle, objectivesSectionIds } from "./list-style";
+import {
+  documentListStyle,
+  firstListStyle,
+  levelMarker,
+  levelStyle,
+  objectivesListStyle,
+  objectivesSectionIds,
+} from "./list-style";
 import { textBlock } from "./model";
 import { newProposal } from "./outlines";
 
@@ -11,14 +18,24 @@ function doc(objectives: string, other: string) {
   const proposal = newProposal("classic");
   proposal.sections = [
     { ...newSection("Introduction"), blocks: [textBlock(other)] },
-    { ...newSection("Objectives"), blocks: [textBlock(objectives)], children: [{ ...newSection("Specific goals"), blocks: [textBlock("")] }] },
+    {
+      ...newSection("Objectives"),
+      blocks: [textBlock(objectives)],
+      children: [{ ...newSection("Specific goals"), blocks: [textBlock("")] }],
+    },
   ];
   return proposal;
 }
 
 describe("levels", () => {
   test("each style nests the way reports do, then cycles bullets like Word", () => {
-    expect([0, 1, 2, 3, 4].map((depth) => levelStyle("disc", depth))).toEqual(["disc", "circle", "square", "disc", "circle"]);
+    expect([0, 1, 2, 3, 4].map((depth) => levelStyle("disc", depth))).toEqual([
+      "disc",
+      "circle",
+      "square",
+      "disc",
+      "circle",
+    ]);
     expect([0, 1, 2, 3].map((depth) => levelStyle("decimal", depth))).toEqual(["decimal", "roman", "disc", "circle"]);
     expect([0, 1, 2].map((depth) => levelStyle("roman", depth))).toEqual(["roman", "alpha", "disc"]);
     expect([0, 1, 2].map((depth) => levelStyle("alpha", depth))).toEqual(["alpha", "roman", "disc"]);
@@ -59,23 +76,37 @@ describe("which style a document uses", () => {
 
   test("Objectives cover the sections under them too", () => {
     const proposal = doc("", "");
-    expect([...objectivesSectionIds(proposal.sections)]).toEqual([proposal.sections[1].id, proposal.sections[1].children[0].id]);
+    expect([...objectivesSectionIds(proposal.sections)]).toEqual([
+      proposal.sections[1].id,
+      proposal.sections[1].children[0].id,
+    ]);
   });
 });
 
 describe("drawn in the document's style, whatever was typed", () => {
   test("preview: bullets typed in a numbered document are numbered; Objectives keep theirs; a typed start stays", () => {
-    const proposal = doc("- Build a queue\n- Notify customers", "1. Functional:\n  - Login\n- Payments\n\nText.\n3. Third\n4. Fourth");
+    const proposal = doc(
+      "- Build a queue\n- Notify customers",
+      "1. Functional:\n  - Login\n- Payments\n\nText.\n3. Third\n4. Fourth",
+    );
     proposal.details.objectivesListStyle = "roman";
     const html = proposalHtml(proposal, new Map());
-    expect(html).toContain('<ol><li data-marker="1."><p class="pd-li">Functional:</p><ol><li data-marker="i."><p class="pd-li">Login</p></li></ol></li><li data-marker="2."><p class="pd-li">Payments</p></li></ol>');
-    expect(html).toContain('<ol><li data-marker="3."><p class="pd-li">Third</p></li><li data-marker="4."><p class="pd-li">Fourth</p></li></ol>');
-    expect(html).toContain('<ol><li data-marker="i."><p class="pd-li">Build a queue</p></li><li data-marker="ii."><p class="pd-li">Notify customers</p></li></ol>');
+    expect(html).toContain(
+      '<ol><li data-marker="1."><p class="pd-li">Functional:</p><ol><li data-marker="i."><p class="pd-li">Login</p></li></ol></li><li data-marker="2."><p class="pd-li">Payments</p></li></ol>',
+    );
+    expect(html).toContain(
+      '<ol><li data-marker="3."><p class="pd-li">Third</p></li><li data-marker="4."><p class="pd-li">Fourth</p></li></ol>',
+    );
+    expect(html).toContain(
+      '<ol><li data-marker="i."><p class="pd-li">Build a queue</p></li><li data-marker="ii."><p class="pd-li">Notify customers</p></li></ol>',
+    );
   });
 
   test("preview: a bulleted document draws numbered lists as bullets, nested o", () => {
     const proposal = doc("", "1. One\n  i. Sub");
     proposal.details.listStyle = "disc";
-    expect(proposalHtml(proposal, new Map())).toContain('<ul><li data-marker="•"><p class="pd-li">One</p><ul><li data-marker="o"><p class="pd-li">Sub</p></li></ul></li></ul>');
+    expect(proposalHtml(proposal, new Map())).toContain(
+      '<ul><li data-marker="•"><p class="pd-li">One</p><ul><li data-marker="o"><p class="pd-li">Sub</p></li></ul></li></ul>',
+    );
   });
 });

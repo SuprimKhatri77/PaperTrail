@@ -81,7 +81,9 @@ export function EmailLayout({
           </Section>
 
           <Section style={{ backgroundColor: colors.panel, border: `1px solid ${colors.line}` }}>
-            <Section style={{ borderBottom: `1px solid ${colors.line}`, padding: "10px 28px", backgroundColor: colors.sunken }}>
+            <Section
+              style={{ borderBottom: `1px solid ${colors.line}`, padding: "10px 28px", backgroundColor: colors.sunken }}
+            >
               <Text style={monoLabel}>{eyebrow}</Text>
             </Section>
             <Section style={{ padding: "28px 28px 8px" }}>{children}</Section>

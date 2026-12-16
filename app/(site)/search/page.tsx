@@ -41,7 +41,12 @@ export default function SearchPage({ searchParams }: PageProps<"/search">) {
                 <TableSkeleton
                   columns={[
                     { label: "Subject", bar: "w-32" },
-                    { label: "Context", className: "hidden md:table-cell", cellClassName: "hidden md:table-cell", bar: "w-36" },
+                    {
+                      label: "Context",
+                      className: "hidden md:table-cell",
+                      cellClassName: "hidden md:table-cell",
+                      bar: "w-36",
+                    },
                     { label: "Papers", num: true, className: "w-20", bar: "w-5" },
                     { label: "Notes", num: true, className: "w-20", bar: "w-5" },
                   ]}
@@ -97,7 +102,10 @@ async function SearchContent({ searchParams }: { searchParams: PageProps<"/searc
         ) : (
           <PageBody>
             {hits.subjects.length ? (
-              <Panel title="Subjects" description={`${hits.subjects.length} ${hits.subjects.length === 1 ? "match" : "matches"}`}>
+              <Panel
+                title="Subjects"
+                description={`${hits.subjects.length} ${hits.subjects.length === 1 ? "match" : "matches"}`}
+              >
                 <DataTable minWidth={560}>
                   <thead>
                     <tr>
@@ -130,7 +138,10 @@ async function SearchContent({ searchParams }: { searchParams: PageProps<"/searc
               </Panel>
             ) : null}
             {hits.resources.length ? (
-              <Panel title="Papers and notes" description={`${hits.resources.length} ${hits.resources.length === 1 ? "match" : "matches"}`}>
+              <Panel
+                title="Papers and notes"
+                description={`${hits.resources.length} ${hits.resources.length === 1 ? "match" : "matches"}`}
+              >
                 <DataTable minWidth={560}>
                   <thead>
                     <tr>
@@ -153,7 +164,9 @@ async function SearchContent({ searchParams }: { searchParams: PageProps<"/searc
                           </span>
                         </Td>
                         <Td>
-                          <Badge>{resource.kind === "question_paper" ? "Paper" : resourceKindLabel[resource.kind]}</Badge>
+                          <Badge>
+                            {resource.kind === "question_paper" ? "Paper" : resourceKindLabel[resource.kind]}
+                          </Badge>
                         </Td>
                       </Tr>
                     ))}

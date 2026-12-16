@@ -1,12 +1,6 @@
 import { after, type NextRequest } from "next/server";
 
-import {
-  type CounterEvent,
-  flushCountersIfDue,
-  isResourceId,
-  recordHit,
-  visitorKey,
-} from "@/lib/catalog/counters";
+import { type CounterEvent, flushCountersIfDue, isResourceId, recordHit, visitorKey } from "@/lib/catalog/counters";
 
 const events = new Set<CounterEvent>(["view", "download"]);
 
@@ -28,9 +22,7 @@ export async function POST(request: NextRequest, ctx: RouteContext<"/api/resourc
 
   // Vercel sets x-real-ip / x-forwarded-for itself; locally both are absent.
   const ip =
-    request.headers.get("x-real-ip") ??
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
-    "local";
+    request.headers.get("x-real-ip") ?? request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
 
   after(async () => {
     await recordHit(event as CounterEvent, id, visitorKey(ip));

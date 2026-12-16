@@ -55,7 +55,8 @@ async function resourceColumns(input: ResourceFields, excludeId?: string) {
 
 async function assertSubjectExists(subjectId: string) {
   const [subject] = await db.select({ id: subjects.id }).from(subjects).where(eq(subjects.id, subjectId));
-  if (!subject) throw new ActionError("That subject no longer exists. Pick another one.", { subjectId: "Pick a subject" });
+  if (!subject)
+    throw new ActionError("That subject no longer exists. Pick another one.", { subjectId: "Pick a subject" });
 }
 
 export const createResource = adminAction(
@@ -120,41 +121,38 @@ export const createResource = adminAction(
   },
 );
 
-export const updateResource = adminAction(
-  z.intersection(resourceInput, z.object({ id: z.uuid() })),
-  async (input) => {
-    const [existing] = await db
-      .select({
-        subjectId: resources.subjectId,
-        kind: resources.kind,
-        status: resources.status,
-        publishedAt: resources.publishedAt,
-      })
-      .from(resources)
-      .where(eq(resources.id, input.id));
-    if (!existing) throw new ActionError("This paper or note no longer exists.");
-    if (existing.subjectId !== input.subjectId) await assertSubjectExists(input.subjectId);
+export const updateResource = adminAction(z.intersection(resourceInput, z.object({ id: z.uuid() })), async (input) => {
+  const [existing] = await db
+    .select({
+      subjectId: resources.subjectId,
+      kind: resources.kind,
+      status: resources.status,
+      publishedAt: resources.publishedAt,
+    })
+    .from(resources)
+    .where(eq(resources.id, input.id));
+  if (!existing) throw new ActionError("This paper or note no longer exists.");
+  if (existing.subjectId !== input.subjectId) await assertSubjectExists(input.subjectId);
 
-    const columns = await resourceColumns(input, input.id);
-    const publishedNow = input.status === "published";
-    // Moved to another subject or kind: it joins that list like a new upload.
-    const moved = existing.subjectId !== input.subjectId || existing.kind !== columns.kind;
-    await db.transaction(async (tx) => {
-      const position = moved ? await joiningPosition(tx, input.subjectId, columns.kind, columns) : undefined;
-      await tx
-        .update(resources)
-        .set({
-          ...columns,
-          subjectId: input.subjectId,
-          ...(position === undefined ? {} : { position }),
-          status: input.status,
-          publishedAt: publishedNow ? (existing.publishedAt ?? new Date()) : null,
-        })
-        .where(eq(resources.id, input.id));
-    });
-    return { id: input.id };
-  },
-);
+  const columns = await resourceColumns(input, input.id);
+  const publishedNow = input.status === "published";
+  // Moved to another subject or kind: it joins that list like a new upload.
+  const moved = existing.subjectId !== input.subjectId || existing.kind !== columns.kind;
+  await db.transaction(async (tx) => {
+    const position = moved ? await joiningPosition(tx, input.subjectId, columns.kind, columns) : undefined;
+    await tx
+      .update(resources)
+      .set({
+        ...columns,
+        subjectId: input.subjectId,
+        ...(position === undefined ? {} : { position }),
+        status: input.status,
+        publishedAt: publishedNow ? (existing.publishedAt ?? new Date()) : null,
+      })
+      .where(eq(resources.id, input.id));
+  });
+  return { id: input.id };
+});
 
 export const setResourceStatus = adminAction(
   z.object({ id: z.uuid(), status: z.enum(["draft", "published"]) }),
@@ -189,7 +187,8 @@ export const reorderResources = adminAction(
     await db.transaction(async (tx) => {
       const current = await lockList(tx, list);
       // The whole list, each once: anything else means it changed since the page loaded.
-      const same = new Set(ids).size === ids.length && ids.length === current.size && ids.every((id) => current.has(id));
+      const same =
+        new Set(ids).size === ids.length && ids.length === current.size && ids.every((id) => current.has(id));
       if (!same) {
         throw new ActionError("This list changed since the page loaded. It now shows the latest; drag again.");
       }

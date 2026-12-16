@@ -1,7 +1,15 @@
 import { describe, expect, test } from "bun:test";
 
 import { parseText, plainText } from "./markup";
-import { docToMarkup, joinWrappedReferences, listMarker, listStyleOf, looksLikePdfText, markupToDoc, type RichNode } from "./rich";
+import {
+  docToMarkup,
+  joinWrappedReferences,
+  listMarker,
+  listStyleOf,
+  looksLikePdfText,
+  markupToDoc,
+  type RichNode,
+} from "./rich";
 
 const roundTrip = (text: string) => docToMarkup(markupToDoc(text));
 
@@ -17,7 +25,8 @@ describe("markup ↔ editor document", () => {
   });
 
   test("nested lists and paragraphs inside an item", () => {
-    const text = "1. Functional Requirements:\n  Functional requirements describe what the system does.\n  i. Authentication\n    - Sign in\n  ii. Shops\n2. Non-Functional";
+    const text =
+      "1. Functional Requirements:\n  Functional requirements describe what the system does.\n  i. Authentication\n    - Sign in\n  ii. Shops\n2. Non-Functional";
     expect(roundTrip(text)).toBe(text);
   });
 
@@ -26,7 +35,9 @@ describe("markup ↔ editor document", () => {
   });
 
   test("the outline's empty starter bullet survives; an empty text is one empty paragraph", () => {
-    expect(markupToDoc("- ").content).toEqual([{ type: "bulletList", content: [{ type: "listItem", content: [{ type: "paragraph" }] }] }]);
+    expect(markupToDoc("- ").content).toEqual([
+      { type: "bulletList", content: [{ type: "listItem", content: [{ type: "paragraph" }] }] },
+    ]);
     expect(roundTrip("- ")).toBe("- ");
     expect(markupToDoc("")).toEqual({ type: "doc", content: [{ type: "paragraph" }] });
     expect(roundTrip("")).toBe("");
@@ -46,7 +57,11 @@ describe("markup ↔ editor document", () => {
           ],
         },
         { type: "paragraph" },
-        { type: "orderedList", attrs: { start: 3, type: "a", suffix: ")" }, content: [{ type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: "x" }] }] }] },
+        {
+          type: "orderedList",
+          attrs: { start: 3, type: "a", suffix: ")" },
+          content: [{ type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: "x" }] }] }],
+        },
       ],
     };
     expect(docToMarkup(doc)).toBe("**Bold** word\nnext\nc) x");
@@ -55,38 +70,66 @@ describe("markup ↔ editor document", () => {
 
 describe("what the student typed stays as typed (review findings)", () => {
   const doc = (...content: RichNode[]): RichNode => ({ type: "doc", content });
-  const text = (value: string, bold = false): RichNode => (bold ? { type: "text", text: value, marks: [{ type: "bold" }] } : { type: "text", text: value });
+  const text = (value: string, bold = false): RichNode =>
+    bold ? { type: "text", text: value, marks: [{ type: "bold" }] } : { type: "text", text: value };
   const para = (...content: RichNode[]): RichNode => ({ type: "paragraph", content });
   const item = (...content: RichNode[]): RichNode => ({ type: "listItem", content });
 
   test("an empty numbered item (Enter in a list) stays an item and prints nothing", () => {
-    const saved = docToMarkup(doc({ type: "orderedList", attrs: { start: 1, type: "1" }, content: [item(para(text("a"))), item({ type: "paragraph" }), item(para(text("c")))] }));
+    const saved = docToMarkup(
+      doc({
+        type: "orderedList",
+        attrs: { start: 1, type: "1" },
+        content: [item(para(text("a"))), item({ type: "paragraph" }), item(para(text("c")))],
+      }),
+    );
     expect(saved).toBe("1. a\n2. \n3. c");
     expect(docToMarkup(markupToDoc(saved))).toBe(saved);
-    expect(parseText(saved)).toEqual([{ kind: "numbered", items: [
-      { marker: "1.", runs: [{ text: "a", bold: false, italic: false }], children: [] },
-      { marker: "3.", runs: [{ text: "c", bold: false, italic: false }], children: [] },
-    ] }]);
+    expect(parseText(saved)).toEqual([
+      {
+        kind: "numbered",
+        items: [
+          { marker: "1.", runs: [{ text: "a", bold: false, italic: false }], children: [] },
+          { marker: "3.", runs: [{ text: "c", bold: false, italic: false }], children: [] },
+        ],
+      },
+    ]);
   });
 
   test("stars the student typed are stars", () => {
     const saved = docToMarkup(doc(para(text("l*w*h and "), text("a*b", true))));
     expect(docToMarkup(markupToDoc(saved))).toBe(saved);
-    expect(parseText(saved)).toEqual([{ kind: "paragraph", runs: [{ text: "l*w*h and ", bold: false, italic: false }, { text: "a*b", bold: true, italic: false }] }]);
+    expect(parseText(saved)).toEqual([
+      {
+        kind: "paragraph",
+        runs: [
+          { text: "l*w*h and ", bold: false, italic: false },
+          { text: "a*b", bold: true, italic: false },
+        ],
+      },
+    ]);
   });
 
   test("a paragraph that starts like a list item stays a paragraph", () => {
     const saved = docToMarkup(doc(para(text("1. Introduction is a paragraph")), para(text("- not a bullet"))));
     expect(parseText(saved).map((block) => block.kind)).toEqual(["paragraph", "paragraph"]);
     expect(docToMarkup(markupToDoc(saved))).toBe(saved);
-    expect(plainText(parseText(saved).map((block) => (block.kind === "paragraph" ? block.runs.map((run) => run.text).join("") : "")).join("|"))).toBe(
-      "1. Introduction is a paragraph|- not a bullet",
-    );
+    expect(
+      plainText(
+        parseText(saved)
+          .map((block) => (block.kind === "paragraph" ? block.runs.map((run) => run.text).join("") : ""))
+          .join("|"),
+      ),
+    ).toBe("1. Introduction is a paragraph|- not a bullet");
   });
 
   test("old drafts' sub-markers typed at the same level join the list (one style; Tab makes sub-items)", () => {
     const old = "1. Foo\na. sub1\nb. sub2\n2. Bar";
-    expect(parseText(old).map((block) => (block.kind === "numbered" ? block.items.map((entry) => entry.marker).join(" ") : block.kind))).toEqual(["1.", "a. b.", "2."]);
+    expect(
+      parseText(old).map((block) =>
+        block.kind === "numbered" ? block.items.map((entry) => entry.marker).join(" ") : block.kind,
+      ),
+    ).toEqual(["1.", "a. b.", "2."]);
     expect(docToMarkup(markupToDoc(old))).toBe("1. Foo\n2. sub1\n3. sub2\n4. Bar");
   });
 
@@ -112,15 +155,26 @@ describe("list styles", () => {
 
 describe("pastes", () => {
   test("text from a PDF is told apart from text with real paragraphs", () => {
-    expect(looksLikePdfText("Traditional queue management relies on\nphysical lines and paper\ntokens that wear out and\nget lost.")).toBe(true);
+    expect(
+      looksLikePdfText(
+        "Traditional queue management relies on\nphysical lines and paper\ntokens that wear out and\nget lost.",
+      ),
+    ).toBe(true);
     expect(looksLikePdfText("First paragraph.\nSecond paragraph.\n- an item\n- another")).toBe(false);
     // Lines typed one per goal, without full stops, aren't a PDF.
-    expect(looksLikePdfText("To build a queue for small shops\nTo let customers wait from home\nTo notify customers by SMS\nTo keep daily records for owners")).toBe(false);
+    expect(
+      looksLikePdfText(
+        "To build a queue for small shops\nTo let customers wait from home\nTo notify customers by SMS\nTo keep daily records for owners",
+      ),
+    ).toBe(false);
   });
 
   test("a reference list copied from a PDF joins each reference's lines", () => {
-    const pasted = "[1] M. K. Al-Sultany, \"Smart Queue\nManagement,\" 2023.\n[2] Next.js Team. Available:\nhttps://nextjs.org/\ndocs.";
-    expect(joinWrappedReferences(pasted)).toBe("[1] M. K. Al-Sultany, \"Smart Queue Management,\" 2023.\n[2] Next.js Team. Available: https://nextjs.org/docs.");
+    const pasted =
+      '[1] M. K. Al-Sultany, "Smart Queue\nManagement," 2023.\n[2] Next.js Team. Available:\nhttps://nextjs.org/\ndocs.';
+    expect(joinWrappedReferences(pasted)).toBe(
+      '[1] M. K. Al-Sultany, "Smart Queue Management," 2023.\n[2] Next.js Team. Available: https://nextjs.org/docs.',
+    );
     expect(joinWrappedReferences("one line only\nanother")).toBe("one line only\nanother");
     expect(joinWrappedReferences("[1] A.\n\n[2] B.\n")).toBe("[1] A.\n\n[2] B.\n");
   });

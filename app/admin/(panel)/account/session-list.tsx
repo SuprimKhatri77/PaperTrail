@@ -53,14 +53,10 @@ export function SessionList({ sessions }: { sessions: Device[] }) {
             <div className="min-w-0 flex-1">
               <p className="flex items-center gap-2 text-sm font-medium text-ink">
                 {session.device}
-                {session.current ? (
-                  <Badge tone="success">This device</Badge>
-                ) : null}
+                {session.current ? <Badge tone="success">This device</Badge> : null}
               </p>
               <p className="mt-0.5 truncate font-mono text-xs text-ink-muted" suppressHydrationWarning>
-                {[session.ipAddress, `active ${lastActiveLabel(session.lastActive)}`]
-                  .filter(Boolean)
-                  .join(" · ")}
+                {[session.ipAddress, `active ${lastActiveLabel(session.lastActive)}`].filter(Boolean).join(" · ")}
               </p>
             </div>
             {session.current ? null : (

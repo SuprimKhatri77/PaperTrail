@@ -16,8 +16,17 @@ export default function NewClassSubjectPage({ params }: PageProps<"/admin/classe
   return (
     <Suspense
       fallback={
-        <PageSkeleton crumbs={[{ label: "School classes", href: "/admin/classes" }, null, { label: "New subject" }]} title="Add a subject" description>
-          <FormSkeleton groups={subjectForm(false)} filled={false} submit="Add subject" aside={["Preview", "After this"]} />
+        <PageSkeleton
+          crumbs={[{ label: "School classes", href: "/admin/classes" }, null, { label: "New subject" }]}
+          title="Add a subject"
+          description
+        >
+          <FormSkeleton
+            groups={subjectForm(false)}
+            filled={false}
+            submit="Add subject"
+            aside={["Preview", "After this"]}
+          />
         </PageSkeleton>
       }
     >
@@ -42,7 +51,14 @@ async function NewClassSubject({ params }: { params: Promise<{ id: string }> }) 
       ]}
     >
       <PageTitle title="Add a subject" description={`A subject in ${schoolClass.name}. Papers and notes come next.`} />
-      <SubjectForm parent={{ kind: "class", classId: schoolClass.id, urlPrefix: `/class/${schoolClass.slug}/`, place: [schoolClass.name] }} />
+      <SubjectForm
+        parent={{
+          kind: "class",
+          classId: schoolClass.id,
+          urlPrefix: `/class/${schoolClass.slug}/`,
+          place: [schoolClass.name],
+        }}
+      />
     </AdminPage>
   );
 }

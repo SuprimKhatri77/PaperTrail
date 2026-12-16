@@ -298,7 +298,15 @@ export function SaveBar({ status, children }: { status?: ReactNode; children: Re
 }
 
 /** A block of the aside with a small mono label. */
-export function AsideSection({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
+export function AsideSection({
+  label,
+  children,
+  className,
+}: {
+  label: string;
+  children: ReactNode;
+  className?: string;
+}) {
   return (
     <section className={cn("border-b border-line px-5 py-5 last:border-b-0", className)}>
       <h2 className="font-mono text-[11px] text-ink-muted">{label}</h2>
@@ -333,7 +341,9 @@ export function NextSteps({ steps }: { steps: ReactNode[] }) {
     <ol className="grid gap-2.5">
       {steps.map((step, index) => (
         <li key={index} className="flex gap-3 text-[13px] leading-snug text-ink-soft">
-          <span className="tabular mt-px font-mono text-[11px] text-ink-muted">{String(index + 1).padStart(2, "0")}</span>
+          <span className="tabular mt-px font-mono text-[11px] text-ink-muted">
+            {String(index + 1).padStart(2, "0")}
+          </span>
           <span>{step}</span>
         </li>
       ))}

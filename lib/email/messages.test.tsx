@@ -6,7 +6,11 @@ import type { RequestDetails } from "./request-details";
 
 const user = { name: "Asha", email: "asha@mail.test" };
 const siteUrl = "https://papertrail.test/";
-const request: RequestDetails = { when: "9 December 2026, 10:42 (Nepal time)", device: "Chrome on macOS", place: "Kathmandu, Nepal" };
+const request: RequestDetails = {
+  when: "9 December 2026, 10:42 (Nepal time)",
+  device: "Chrome on macOS",
+  place: "Kathmandu, Nepal",
+};
 const bare: RequestDetails = { when: request.when, device: null, place: null };
 
 async function both(message: { react: React.ReactElement }) {
@@ -16,12 +20,26 @@ async function both(message: { react: React.ReactElement }) {
 
 describe("verifyEmailMessage", () => {
   test("button, expiry, steps and details", async () => {
-    const message = verifyEmailMessage({ user, url: "https://papertrail.test/verify?token=abc", expiresIn: "24 hours", request, siteUrl });
+    const message = verifyEmailMessage({
+      user,
+      url: "https://papertrail.test/verify?token=abc",
+      expiresIn: "24 hours",
+      request,
+      siteUrl,
+    });
     expect(message.subject).toBe("Confirm your email for PaperTrail admin");
     const { html, text } = await both(message);
     expect(html).toContain('href="https://papertrail.test/verify?token=abc"');
     expect(html).toContain("https://papertrail.test/icon-192.png");
-    for (const part of ["Hi Asha", "asha@mail.test", "24 hours", "what happens next", "Chrome on macOS", "Kathmandu, Nepal (approximate)", "Didn't create an account?"]) {
+    for (const part of [
+      "Hi Asha",
+      "asha@mail.test",
+      "24 hours",
+      "what happens next",
+      "Chrome on macOS",
+      "Kathmandu, Nepal (approximate)",
+      "Didn't create an account?",
+    ]) {
       expect(text).toContain(part);
     }
   });
@@ -29,7 +47,14 @@ describe("verifyEmailMessage", () => {
 
 describe("resetPasswordMessage", () => {
   test("states the password rule and leaves out unknown details", async () => {
-    const message = resetPasswordMessage({ user, url: "https://papertrail.test/reset/abc", expiresIn: "1 hour", minPasswordLength: 10, request: bare, siteUrl });
+    const message = resetPasswordMessage({
+      user,
+      url: "https://papertrail.test/reset/abc",
+      expiresIn: "1 hour",
+      minPasswordLength: 10,
+      request: bare,
+      siteUrl,
+    });
     expect(message.subject).toBe("Reset your PaperTrail password");
     const { text } = await both(message);
     expect(text).toContain("at least 10 characters");

@@ -49,7 +49,11 @@ export default function SubjectPage({ params, searchParams }: PageProps<"/admin/
   return (
     <Suspense
       fallback={
-        <PageSkeleton crumbs={[{ label: "Subjects", href: "/admin/subjects" }, null, null]} meta={3} actions={<LinkSkeleton />}>
+        <PageSkeleton
+          crumbs={[{ label: "Subjects", href: "/admin/subjects" }, null, null]}
+          meta={3}
+          actions={<LinkSkeleton />}
+        >
           <AdminSection
             {...uploadsSection}
             actions={
@@ -142,7 +146,12 @@ async function SubjectDetail({
       { label: schoolClass.name, href: backHref },
       { label: subject.name },
     ];
-    formParent = { kind: "class", classId: schoolClass.id, urlPrefix: `/class/${schoolClass.slug}/`, place: [schoolClass.name] };
+    formParent = {
+      kind: "class",
+      classId: schoolClass.id,
+      urlPrefix: `/class/${schoolClass.slug}/`,
+      place: [schoolClass.name],
+    };
     place = <PlaceLink href={backHref}>{schoolClass.name}</PlaceLink>;
     publicHref = subjectHref({ kind: "class", schoolClass: schoolClass.slug, subject: subject.slug });
   }
@@ -192,7 +201,13 @@ async function SubjectDetail({
           showPlace={false}
           uploadHref={`/admin/resources/new?subject=${subject.id}` as Route}
         />
-        <Pagination pathname={pathname} params={query} page={filters.page} total={uploads.total} className="border-b-0" />
+        <Pagination
+          pathname={pathname}
+          params={query}
+          page={filters.page}
+          total={uploads.total}
+          className="border-b-0"
+        />
       </AdminSection>
 
       {ordered ? (
@@ -209,7 +224,10 @@ async function SubjectDetail({
         <SubjectForm parent={formParent} subject={subject} />
       </AdminSection>
 
-      <DangerZone title="Delete subject" description="Only possible once its papers and notes are deleted, so nothing is lost by accident.">
+      <DangerZone
+        title="Delete subject"
+        description="Only possible once its papers and notes are deleted, so nothing is lost by accident."
+      >
         <DeleteSubject id={subject.id} name={subject.name} backHref={backHref} />
       </DangerZone>
     </AdminPage>

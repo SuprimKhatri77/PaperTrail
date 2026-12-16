@@ -21,13 +21,21 @@ import { ArrowLink } from "@/components/ui/arrow-link";
 import { TableSkeleton } from "@/components/ui/skeletons";
 import { DataTable, EmptyState, NumTd, NumTh, rowLinkClasses, Td, Th, Tr } from "@/components/ui/table";
 import { papersHref } from "@/lib/catalog/explore";
-import { classesHref, classHref, resourceHref, subjectPathOf, universitiesHref, universityHref } from "@/lib/catalog/paths";
+import {
+  classesHref,
+  classHref,
+  resourceHref,
+  subjectPathOf,
+  universitiesHref,
+  universityHref,
+} from "@/lib/catalog/paths";
 import { getDashboard, listRecentResources } from "@/lib/catalog/queries";
 import { termLabel } from "@/lib/catalog/terms";
 
 export const metadata: Metadata = {
   title: "Overview",
-  description: "What is in the PaperTrail library: papers and notes per month, per exam year and per university, and the most viewed and downloaded.",
+  description:
+    "What is in the PaperTrail library: papers and notes per month, per exam year and per university, and the most viewed and downloaded.",
 };
 
 export default function OverviewPage() {
@@ -36,9 +44,7 @@ export default function OverviewPage() {
       <PageTitle
         title="Overview"
         description="Past question papers and notes for university courses and school classes, free to view and download."
-        actions={
-          <ArrowLink href={papersHref}>Browse all papers</ArrowLink>
-        }
+        actions={<ArrowLink href={papersHref}>Browse all papers</ArrowLink>}
       />
       <PageBody className="gap-3">
         <Suspense fallback={<DashboardSkeleton />}>
@@ -96,8 +102,16 @@ async function Dashboard() {
   return (
     <>
       <div className={metricsGrid}>
-        <MetricCard label="Question papers" value={totals.papers} hint={`+${formatCompact(totals.papersRecent)} in the last 30 days`} />
-        <MetricCard label="Notes" value={totals.notes} hint={`+${formatCompact(totals.notesRecent)} in the last 30 days`} />
+        <MetricCard
+          label="Question papers"
+          value={totals.papers}
+          hint={`+${formatCompact(totals.papersRecent)} in the last 30 days`}
+        />
+        <MetricCard
+          label="Notes"
+          value={totals.notes}
+          hint={`+${formatCompact(totals.notesRecent)} in the last 30 days`}
+        />
         <MetricCard
           label="Subjects"
           value={totals.subjects}
@@ -150,7 +164,11 @@ async function Dashboard() {
         <DashCard title="Most downloaded" description="Saved for offline study">
           <BarList unit="Downloads" items={rankedItems(topDownloaded, (item) => item.downloadCount)} />
         </DashCard>
-        <DashCard title="Universities" description="Papers and notes per university" action={<CardLink href={universitiesHref}>View all</CardLink>}>
+        <DashCard
+          title="Universities"
+          description="Papers and notes per university"
+          action={<CardLink href={universitiesHref}>View all</CardLink>}
+        >
           <BarList
             unit="Items"
             empty="No universities yet"
@@ -176,7 +194,11 @@ async function Dashboard() {
             <Recent />
           </Suspense>
         </Panel>
-        <DashCard title="School" description="Papers and notes per class" action={<CardLink href={classesHref}>View all</CardLink>}>
+        <DashCard
+          title="School"
+          description="Papers and notes per class"
+          action={<CardLink href={classesHref}>View all</CardLink>}
+        >
           <BarList
             unit="Items"
             empty="No school papers yet"
@@ -229,7 +251,11 @@ function DashboardSkeleton() {
         <DashCard title="Most downloaded" description="Saved for offline study">
           <BarListSkeleton unit="Downloads" />
         </DashCard>
-        <DashCard title="Universities" description="Papers and notes per university" action={<CardLink href={universitiesHref}>View all</CardLink>}>
+        <DashCard
+          title="Universities"
+          description="Papers and notes per university"
+          action={<CardLink href={universitiesHref}>View all</CardLink>}
+        >
           <BarListSkeleton unit="Items" rows={4} />
         </DashCard>
       </div>
@@ -243,7 +269,11 @@ function DashboardSkeleton() {
         >
           <RecentSkeleton />
         </Panel>
-        <DashCard title="School" description="Papers and notes per class" action={<CardLink href={classesHref}>View all</CardLink>}>
+        <DashCard
+          title="School"
+          description="Papers and notes per class"
+          action={<CardLink href={classesHref}>View all</CardLink>}
+        >
           <BarListSkeleton unit="Items" rows={4} />
         </DashCard>
       </div>
@@ -302,10 +332,16 @@ async function Recent() {
               <span className="block truncate">{placeOf(item)}</span>
             </Td>
             <Td>
-              <Badge tone={item.kind === "note" ? "accent" : "neutral"}>{item.kind === "note" ? "Note" : "Paper"}</Badge>
+              <Badge tone={item.kind === "note" ? "accent" : "neutral"}>
+                {item.kind === "note" ? "Note" : "Paper"}
+              </Badge>
             </Td>
             <NumTd className="whitespace-nowrap">
-              {item.publishedAt ? <time dateTime={item.publishedAt.toISOString()}>{dateFormat.format(item.publishedAt)}</time> : "—"}
+              {item.publishedAt ? (
+                <time dateTime={item.publishedAt.toISOString()}>{dateFormat.format(item.publishedAt)}</time>
+              ) : (
+                "—"
+              )}
             </NumTd>
           </Tr>
         ))}

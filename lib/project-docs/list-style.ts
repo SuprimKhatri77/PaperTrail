@@ -135,7 +135,11 @@ export function documentListStyle(doc: ProjectDoc): ListStyle {
   if (doc.details.listStyle) return doc.details.listStyle;
   const objectives = objectivesSectionIds(doc.sections);
   return (
-    firstIn([...sectionTexts(doc.sections, (section) => !objectives.has(section.id)), doc.acknowledgement, doc.abstract]) ??
+    firstIn([
+      ...sectionTexts(doc.sections, (section) => !objectives.has(section.id)),
+      doc.acknowledgement,
+      doc.abstract,
+    ]) ??
     firstIn(sectionTexts(doc.sections, (section) => objectives.has(section.id))) ??
     "disc"
   );
@@ -148,6 +152,10 @@ export function objectivesListStyle(doc: ProjectDoc): ListStyle {
 
 /** Both, for drawing a document. */
 export function listStylesOf(doc: ProjectDoc) {
-  return { document: documentListStyle(doc), objectives: objectivesListStyle(doc), objectivesIds: objectivesSectionIds(doc.sections) };
+  return {
+    document: documentListStyle(doc),
+    objectives: objectivesListStyle(doc),
+    objectivesIds: objectivesSectionIds(doc.sections),
+  };
 }
 export type DocListStyles = ReturnType<typeof listStylesOf>;

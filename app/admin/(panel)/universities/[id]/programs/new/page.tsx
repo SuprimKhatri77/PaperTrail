@@ -16,7 +16,11 @@ export default function NewProgramPage({ params }: PageProps<"/admin/universitie
   return (
     <Suspense
       fallback={
-        <PageSkeleton crumbs={[{ label: "Universities", href: "/admin/universities" }, null, { label: "New program" }]} title="Add a program" description>
+        <PageSkeleton
+          crumbs={[{ label: "Universities", href: "/admin/universities" }, null, { label: "New program" }]}
+          title="Add a program"
+          description
+        >
           <FormSkeleton groups={programForm} filled={false} submit="Add program" aside={["Preview", "After this"]} />
         </PageSkeleton>
       }

@@ -24,14 +24,26 @@ describe.skipIf(!hasDb)("resource order (database)", () => {
         .returning({ id: universities.id });
       const [program] = await tx
         .insert(programs)
-        .values({ universityId: university.id, slug: "p", name: "P", level: "bachelor", termSystem: "semester", termCount: 8 })
+        .values({
+          universityId: university.id,
+          slug: "p",
+          name: "P",
+          level: "bachelor",
+          termSystem: "semester",
+          termCount: 8,
+        })
         .returning({ id: programs.id });
       const [subject] = await tx
         .insert(subjects)
         .values({ programId: program.id, term: 1, slug: "s", name: "S" })
         .returning({ id: subjects.id });
 
-      async function add(kind: "question_paper" | "note", title: string, year: number | null, unitNumber: number | null = null) {
+      async function add(
+        kind: "question_paper" | "note",
+        title: string,
+        year: number | null,
+        unitNumber: number | null = null,
+      ) {
         const [row] = await tx
           .insert(resources)
           .values({
@@ -76,7 +88,13 @@ describe.skipIf(!hasDb)("resource order (database)", () => {
       await writeResourceOrder(tx, [p2022, p2024, p2024b, p2019]);
       expect(await titles("question_paper")).toEqual(["Paper 2022", "Paper 2024", "Paper 2024 Back", "Paper 2019"]);
       const p2020 = await add("question_paper", "Paper 2020", 2020);
-      expect(await titles("question_paper")).toEqual(["Paper 2022", "Paper 2024", "Paper 2024 Back", "Paper 2020", "Paper 2019"]);
+      expect(await titles("question_paper")).toEqual([
+        "Paper 2022",
+        "Paper 2024",
+        "Paper 2024 Back",
+        "Paper 2020",
+        "Paper 2019",
+      ]);
 
       // The default order back (newest year first).
       expect(await defaultOrderIds(tx, subject.id, "question_paper")).toEqual([p2024, p2024b, p2022, p2020, p2019]);

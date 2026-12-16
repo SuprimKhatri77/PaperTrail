@@ -22,7 +22,9 @@ export default function UploadPage({ searchParams }: PageProps<"/admin/resources
           </ButtonLink>
         }
       />
-      <Suspense fallback={<FormSkeleton groups={uploadForm} filled={false} saveBar={false} aside={["Summary", "Publish"]} />}>
+      <Suspense
+        fallback={<FormSkeleton groups={uploadForm} filled={false} saveBar={false} aside={["Summary", "Publish"]} />}
+      >
         <UploadFormWithSubject searchParams={searchParams} />
       </Suspense>
     </AdminPage>

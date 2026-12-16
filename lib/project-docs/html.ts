@@ -1,9 +1,34 @@
 import { type Paragraph, parseInline, parseReferences, parseText, plainText } from "./markup";
-import { type Block, type Details, type DocKind, type Gantt, type ProjectDoc, studentNumbers, studentsInOrder } from "./model";
-import { captionList, captionText, flattenSections, headingLabel, type NumberedSection, numberSections, startsPage } from "./numbering";
+import {
+  type Block,
+  type Details,
+  type DocKind,
+  type Gantt,
+  type ProjectDoc,
+  studentNumbers,
+  studentsInOrder,
+} from "./model";
+import {
+  captionList,
+  captionText,
+  flattenSections,
+  headingLabel,
+  type NumberedSection,
+  numberSections,
+  startsPage,
+} from "./numbering";
 import { ganttRows, ganttUnitNames } from "./gantt";
 import { figureSize } from "./images";
-import { type DocListStyles, isBullet, joinTouchingLists, levelMarker, levelStyle, type ListStyle, listStart, listStylesOf } from "./list-style";
+import {
+  type DocListStyles,
+  isBullet,
+  joinTouchingLists,
+  levelMarker,
+  levelStyle,
+  type ListStyle,
+  listStart,
+  listStylesOf,
+} from "./list-style";
 import { coverLogoId, logoSourceOf } from "./logos";
 import { universityOf } from "./universities";
 import {
@@ -79,7 +104,9 @@ function ganttHtml(gantt: Gantt) {
   const periods = Array.from({ length: gantt.periods }, (_, index) => index + 1);
   const rows = ganttRows(gantt)
     .map((row) => {
-      const cells = periods.map((period) => (period >= row.start && period <= row.end ? `<td class="pd-bar"></td>` : "<td></td>")).join("");
+      const cells = periods
+        .map((period) => (period >= row.start && period <= row.end ? `<td class="pd-bar"></td>` : "<td></td>"))
+        .join("");
       return `<tr class="${row.step ? "pd-gantt-step" : "pd-gantt-task"}"><td class="pd-gantt-name">${escapeHtml(row.task.name)}</td>${cells}</tr>`;
     })
     .join("");
@@ -102,7 +129,8 @@ function blockHtml(block: Block, label: string | undefined, images: PreviewImage
       const caption = `<figcaption>${escapeHtml(captionText(label ?? "Figure", block.caption, kind))}</figcaption>`;
       const image = block.imageId ? images.get(block.imageId) : undefined;
       const id = `id="b-${escapeHtml(block.id)}"`;
-      if (block.gantt) return `<figure class="pd-figure pd-gantt-figure" ${id}>${ganttHtml(block.gantt)}${caption}</figure>`;
+      if (block.gantt)
+        return `<figure class="pd-figure pd-gantt-figure" ${id}>${ganttHtml(block.gantt)}${caption}</figure>`;
       if (!image) {
         return `<figure class="pd-figure" ${id}><p class="pd-missing">[Image for ${escapeHtml(label ?? "this figure")} goes here]</p>${caption}</figure>`;
       }
@@ -125,21 +153,36 @@ function blockHtml(block: Block, label: string | undefined, images: PreviewImage
   }
 }
 
-function sectionHtml(section: NumberedSection, captions: Map<string, string>, images: PreviewImages, kind: DocKind, lists: DocListStyles): string {
+function sectionHtml(
+  section: NumberedSection,
+  captions: Map<string, string>,
+  images: PreviewImages,
+  kind: DocKind,
+  lists: DocListStyles,
+): string {
   const tag = `h${section.depth + 1}`;
   // The report's chapters (and REFERENCES, APPENDIX) start a new page with the title centred; the proposal's References
   // starts a new page as it is.
   const chapter = startsPage(section, kind) ? (kind === "report" ? ` class="pd-chapter"` : ` class="pd-new-page"`) : "";
   const heading = `<${tag} id="s-${escapeHtml(section.id)}"${chapter}>${escapeHtml(headingLabel(section, kind))}</${tag}>`;
   const style = lists.objectivesIds.has(section.id) ? lists.objectives : lists.document;
-  const blocks = section.blocks.map((block) => ({ block, html: blockHtml(block, captions.get(block.id), images, kind, style) })).filter((entry) => entry.html);
+  const blocks = section.blocks
+    .map((block) => ({ block, html: blockHtml(block, captions.get(block.id), images, kind, style) }))
+    .filter((entry) => entry.html);
   const children = section.children.map((child) => sectionHtml(child, captions, images, kind, lists)).join("");
   // A heading followed straight away by a figure or a table (up to about a page) moves to the next page with it, rather
   // than staying alone at the bottom of this one. Chapters start a page anyway.
   const first = blocks[0]?.block;
   const keep = !chapter && first && (first.type === "figure" || (first.type === "table" && first.rows.length <= 15));
   const head = keep ? `<div class="pd-keep">${heading}${blocks[0].html}</div>` : heading + (blocks[0]?.html ?? "");
-  return head + blocks.slice(1).map((entry) => entry.html).join("") + children;
+  return (
+    head +
+    blocks
+      .slice(1)
+      .map((entry) => entry.html)
+      .join("") +
+    children
+  );
 }
 
 /*
@@ -159,13 +202,17 @@ function coverLine(text: string, label: string, className = "") {
 function coverStudents(details: Details, nameClass: string) {
   const { short } = universityOf(details);
   const numbersLabel = `${short} Reg. No., Exam Roll No.`;
-  const filled = studentsInOrder(details.students).filter((student) => student.name.trim() || student.regNo.trim() || student.rollNo.trim());
+  const filled = studentsInOrder(details.students).filter(
+    (student) => student.name.trim() || student.regNo.trim() || student.rollNo.trim(),
+  );
   if (filled.length === 0) return placeholder("Student name", nameClass) + placeholder(numbersLabel);
   return filled
     .map((student) => {
       const numbers = studentNumbers(short, student.regNo, student.rollNo);
       return (
-        (student.name.trim() ? `<p class="${nameClass}">${escapeHtml(student.name.trim().toUpperCase())}</p>` : placeholder("Student name", nameClass)) +
+        (student.name.trim()
+          ? `<p class="${nameClass}">${escapeHtml(student.name.trim().toUpperCase())}</p>`
+          : placeholder("Student name", nameClass)) +
         (numbers ? `<p class="">${escapeHtml(numbers)}</p>` : placeholder(numbersLabel))
       );
     })
@@ -193,7 +240,9 @@ function coverHtml(details: Details, images: PreviewImages) {
     logoHtml,
     `<p class="pd-bold">Affiliated To:</p>${line(universityOf(details).name, "University", "pd-big")}${line(details.department, "Department")}`,
     line(details.documentLabel, "Line above the title") +
-      (details.title.trim() ? `<p class="pd-bold">"${escapeHtml(plainText(details.title).trim())}"</p>` : placeholder("Project title", "pd-bold")),
+      (details.title.trim()
+        ? `<p class="pd-bold">"${escapeHtml(plainText(details.title).trim())}"</p>`
+        : placeholder("Project title", "pd-bold")),
     `<p class="pd-bold">Submitted To:</p>${line(details.submittedTo, "Submitted to")}${line(details.fulfillment, "Fulfilment line", "pd-italic")}${line(details.degree, "Degree")}`,
     `<p class="pd-bold">Submitted By:</p>${students}`,
     line(details.date, "Date", "pd-bold"),
@@ -219,8 +268,19 @@ function tocHtml(sections: NumberedSection[], kind: DocKind, front: { id: string
 }
 
 const romanDigits: [number, string][] = [
-  [1000, "m"], [900, "cm"], [500, "d"], [400, "cd"], [100, "c"], [90, "xc"],
-  [50, "l"], [40, "xl"], [10, "x"], [9, "ix"], [5, "v"], [4, "iv"], [1, "i"],
+  [1000, "m"],
+  [900, "cm"],
+  [500, "d"],
+  [400, "cd"],
+  [100, "c"],
+  [90, "xc"],
+  [50, "l"],
+  [40, "xl"],
+  [10, "x"],
+  [9, "ix"],
+  [5, "v"],
+  [4, "iv"],
+  [1, "i"],
 ];
 
 /** 4 → "iv", the way the report numbers its front pages. */
@@ -267,7 +327,8 @@ export function proposalHtml(doc: ProjectDoc, images: PreviewImages) {
 
 /** The report's cover, laid out like the approved report's. */
 function reportCoverHtml(details: Details, images: PreviewImages) {
-  const line = (text: string, className = "") => (text.trim() ? `<p class="${className}">${escapeHtml(text.trim())}</p>` : "");
+  const line = (text: string, className = "") =>
+    text.trim() ? `<p class="${className}">${escapeHtml(text.trim())}</p>` : "";
   const logoId = coverLogoId(details);
   const logo = logoId ? images.get(logoId) : undefined;
   // About 1.05 in tall, like the approved report's.
@@ -282,7 +343,9 @@ function reportCoverHtml(details: Details, images: PreviewImages) {
       coverLine(details.faculty, "Faculty", "pd-medium") +
       coverLine(details.college, "College", "pd-medium"),
     logoHtml,
-    (title ? `<p class="pd-bold pd-italic">"${escapeHtml(title)}"</p>` : placeholder("Project title", "pd-bold pd-italic")) +
+    (title
+      ? `<p class="pd-bold pd-italic">"${escapeHtml(title)}"</p>`
+      : placeholder("Project title", "pd-bold pd-italic")) +
       (fulfillment.length ? fulfillment.map((text) => line(text)).join("") : placeholder("Fulfilment line")) +
       coverLine(details.degree, "Degree", "pd-bold pd-gap"),
     `${line("Submitted By:")}${students}`,
@@ -351,14 +414,28 @@ export function reportHtml(doc: ProjectDoc, images: PreviewImages) {
           ? `<img class="pd-letterhead" src="${escapeHtml(letterhead.url)}" width="${letterheadWidth}" height="${Math.round((letterheadWidth * letterhead.height) / Math.max(letterhead.width, 1))}" alt="">`
           : ""
       }<p class="pd-ref-no">Ref. No ……………………</p><p class="pd-front-title pd-center">${frontTitles.approval}</p><p>${runsHtml(approvalRuns(details))}</p><div class="pd-sign-row">${signatureHtml(supervisorSignature(details, true), "pd-sign pd-sign-wide")}${signatureHtml(hodSignature(details), "pd-sign pd-sign-wide")}</div>${signatureHtml([{ text: "External Examiner", bold: false, italic: false }], "pd-sign pd-sign-wide pd-sign-center")}</section>`,
-    acknowledgement: () => frontPage("acknowledgement", frontTitles.acknowledgement, paragraphsHtml(parseText(doc.acknowledgement), lists.document) || placeholder("Acknowledgement: write it in the Acknowledgement box")),
-    abstract: () => frontPage("abstract", frontTitles.abstract, paragraphsHtml(parseText(doc.abstract), lists.document) || placeholder("Abstract: write it in the Abstract box")),
+    acknowledgement: () =>
+      frontPage(
+        "acknowledgement",
+        frontTitles.acknowledgement,
+        paragraphsHtml(parseText(doc.acknowledgement), lists.document) ||
+          placeholder("Acknowledgement: write it in the Acknowledgement box"),
+      ),
+    abstract: () =>
+      frontPage(
+        "abstract",
+        frontTitles.abstract,
+        paragraphsHtml(parseText(doc.abstract), lists.document) ||
+          placeholder("Abstract: write it in the Abstract box"),
+      ),
     abbreviations: () =>
       frontPage(
         "abbreviations",
         frontTitles.abbreviations,
         `<div class="pd-abbr">${parseAbbreviations(doc.abbreviations)
-          .map((item) => `<span>•</span><strong>${escapeHtml(item.short)}</strong><span>${escapeHtml(item.full)}</span>`)
+          .map(
+            (item) => `<span>•</span><strong>${escapeHtml(item.short)}</strong><span>${escapeHtml(item.full)}</span>`,
+          )
           .join("")}</div>`,
       ),
     figures: () => captionListHtml("figures", frontTitles.figures, figures),

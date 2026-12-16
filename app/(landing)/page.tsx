@@ -137,7 +137,10 @@ export default async function LandingPage() {
   const featured = [...universityTotals]
     .sort((a, b) => b.totals.papers + b.totals.notes - (a.totals.papers + a.totals.notes))
     .slice(0, 6);
-  const classTotals = classes.map((schoolClass) => ({ schoolClass, totals: counts.classes[schoolClass.id] ?? noCounts }));
+  const classTotals = classes.map((schoolClass) => ({
+    schoolClass,
+    totals: counts.classes[schoolClass.id] ?? noCounts,
+  }));
 
   // The program with the most subjects stands in for "browse".
   const biggest = universities
@@ -193,7 +196,12 @@ export default async function LandingPage() {
 
   const months = dashboard.months.map((month) => {
     const date = new Date(`${month.month}-01T00:00:00Z`);
-    return { key: month.month, label: monthShort.format(date), title: monthLong.format(date), values: [month.papers, month.notes] };
+    return {
+      key: month.month,
+      label: monthShort.format(date),
+      title: monthLong.format(date),
+      values: [month.papers, month.notes],
+    };
   });
 
   const oldestYear = years.at(-1);
@@ -219,7 +227,8 @@ export default async function LandingPage() {
     {
       id: "peek",
       label: "Peek",
-      summary: "Open a paper beside the list, step through the rest with j and k, and download without leaving the table.",
+      summary:
+        "Open a paper beside the list, step through the rest with j and k, and download without leaving the table.",
       href: peekSubject && topPaperPath ? subjectHref(topPaperPath) : papersHref,
       cta: "Try it on a subject",
       preview: peekSubject ? (
@@ -264,7 +273,8 @@ export default async function LandingPage() {
     {
       id: "overview",
       label: "Overview",
-      summary: "See what the library holds: papers and notes per month and exam year, and what other students open most.",
+      summary:
+        "See what the library holds: papers and notes per month and exam year, and what other students open most.",
       href: "/overview" as Route,
       cta: "Open the overview",
       preview: (
@@ -273,7 +283,11 @@ export default async function LandingPage() {
           metrics={[
             { label: "Question papers", value: totals.papers, hint: `+${totals.papersRecent} in 30 days` },
             { label: "Notes", value: totals.notes, hint: `+${totals.notesRecent} in 30 days` },
-            { label: "Subjects", value: totals.subjects, hint: plural(totals.universities, "university", "universities") },
+            {
+              label: "Subjects",
+              value: totals.subjects,
+              hint: plural(totals.universities, "university", "universities"),
+            },
             { label: "Views", value: totals.views, hint: plural(totals.downloads, "download", "downloads") },
           ]}
         />
@@ -329,7 +343,10 @@ export default async function LandingPage() {
                     const path = subjectPathOf(row);
                     return path ? (
                       <li key={row.id}>
-                        <Link href={resourceHref(path, row.slug)} className="block text-[13px] leading-snug text-ink-soft hover:text-ink">
+                        <Link
+                          href={resourceHref(path, row.slug)}
+                          className="block text-[13px] leading-snug text-ink-soft hover:text-ink"
+                        >
                           {row.subject.name} · {row.title}
                         </Link>
                         <Mono>{formatCompact(row.viewCount)} views</Mono>
@@ -346,7 +363,10 @@ export default async function LandingPage() {
                     const path = subjectPathOf(row);
                     return path ? (
                       <li key={row.id}>
-                        <Link href={resourceHref(path, row.slug)} className="block text-[13px] leading-snug text-ink-soft hover:text-ink">
+                        <Link
+                          href={resourceHref(path, row.slug)}
+                          className="block text-[13px] leading-snug text-ink-soft hover:text-ink"
+                        >
                           {row.subject.name} · {row.title}
                         </Link>
                         <Mono>
@@ -366,7 +386,9 @@ export default async function LandingPage() {
                       <Link href={universityHref(university.slug)} className="truncate text-ink-soft hover:text-ink">
                         {university.name}
                       </Link>
-                      <span className="tabular shrink-0 font-mono text-[11px] text-ink-muted">{place.papers + place.notes}</span>
+                      <span className="tabular shrink-0 font-mono text-[11px] text-ink-muted">
+                        {place.papers + place.notes}
+                      </span>
                     </li>
                   ))}
                 </ul>
@@ -396,7 +418,8 @@ export default async function LandingPage() {
                       <span>
                         <b className="font-semibold text-ink">{totals.universities}</b>{" "}
                         {totals.universities === 1 ? "university" : "universities"} and{" "}
-                        <b className="font-semibold text-ink">{totals.classes}</b> {totals.classes === 1 ? "class" : "classes"}
+                        <b className="font-semibold text-ink">{totals.classes}</b>{" "}
+                        {totals.classes === 1 ? "class" : "classes"}
                       </span>
                     </>
                   )}
@@ -409,8 +432,8 @@ export default async function LandingPage() {
                     <Mark sweep>Past papers and notes, sorted.</Mark>
                   </h1>
                   <p className="mx-auto mt-8 max-w-xl text-[15px] leading-relaxed text-ink-soft sm:text-base">
-                    Every question paper by exam year and every note by unit, for your university course or school class.
-                    Pick your course, open a paper in one click and download it for later. Free, with no sign-up.
+                    Every question paper by exam year and every note by unit, for your university course or school
+                    class. Pick your course, open a paper in one click and download it for later. Free, with no sign-up.
                   </p>
                   <div className="mt-8 flex flex-wrap justify-center gap-3">
                     <KeyLink href={papersHref} shortcut="b" tone="dark">
@@ -462,11 +485,36 @@ export default async function LandingPage() {
               />
               <Flow
                 steps={[
-                  { title: "University", detail: countOr(totals.universities, "university", "universities", "where you study"), example: biggest?.university.shortName ?? "TU" },
-                  { title: "Program", detail: countOr(universities.reduce((sum, university) => sum + university.programs.length, 0), "program", "programs", "your course"), example: biggest ? biggest.program.shortName ?? biggest.program.name : "BCA" },
+                  {
+                    title: "University",
+                    detail: countOr(totals.universities, "university", "universities", "where you study"),
+                    example: biggest?.university.shortName ?? "TU",
+                  },
+                  {
+                    title: "Program",
+                    detail: countOr(
+                      universities.reduce((sum, university) => sum + university.programs.length, 0),
+                      "program",
+                      "programs",
+                      "your course",
+                    ),
+                    example: biggest ? (biggest.program.shortName ?? biggest.program.name) : "BCA",
+                  },
                   { title: "Semester", detail: "semesters or years", example: browse?.term ?? "Semester 1" },
-                  { title: "Subject", detail: countOr(totals.subjects, "subject", "subjects", "your subject"), example: browse?.subjects[0]?.name ?? "Mathematics" },
-                  { title: "Paper", detail: totals.papers + totals.notes ? `${plural(totals.papers, "paper", "papers")}, ${plural(totals.notes, "note", "notes")}` : "papers and notes", example: newestYear ? `${newestYear} papers` : "Notes", highlight: true },
+                  {
+                    title: "Subject",
+                    detail: countOr(totals.subjects, "subject", "subjects", "your subject"),
+                    example: browse?.subjects[0]?.name ?? "Mathematics",
+                  },
+                  {
+                    title: "Paper",
+                    detail:
+                      totals.papers + totals.notes
+                        ? `${plural(totals.papers, "paper", "papers")}, ${plural(totals.notes, "note", "notes")}`
+                        : "papers and notes",
+                    example: newestYear ? `${newestYear} papers` : "Notes",
+                    highlight: true,
+                  },
                 ]}
               />
             </Section>
@@ -507,7 +555,10 @@ export default async function LandingPage() {
                 {featured.map(({ university, totals: place }) => (
                   <Frame key={university.id} className="flex flex-col p-5">
                     <div className="flex items-baseline justify-between gap-3">
-                      <Link href={universityHref(university.slug)} className="text-[15px] font-medium text-ink hover:underline">
+                      <Link
+                        href={universityHref(university.slug)}
+                        className="text-[15px] font-medium text-ink hover:underline"
+                      >
                         {university.name}
                       </Link>
                       <Mono>{university.location}</Mono>
@@ -564,7 +615,10 @@ export default async function LandingPage() {
               />
               <dl className="lp-reveal mt-10 border-t border-lp-line">
                 {[
-                  ["Organised like your syllabus", "University, program, semester or year, then subject: the same path your exams follow."],
+                  [
+                    "Organised like your syllabus",
+                    "University, program, semester or year, then subject: the same path your exams follow.",
+                  ],
                   [
                     "Every year in one place",
                     oldestYear && newestYear
@@ -590,7 +644,10 @@ export default async function LandingPage() {
             <Section id="start" className="pt-4">
               <div className="lp-reveal flex flex-wrap items-end justify-between gap-6">
                 <div>
-                  <h2 id="start-title" className="text-[2.25rem] leading-[1.08] font-medium tracking-[-0.03em] text-ink sm:text-[3.25rem]">
+                  <h2
+                    id="start-title"
+                    className="text-[2.25rem] leading-[1.08] font-medium tracking-[-0.03em] text-ink sm:text-[3.25rem]"
+                  >
                     <Mark>Find your next paper</Mark>
                     <br />
                     in seconds.
@@ -650,25 +707,29 @@ export default async function LandingPage() {
             {/* FAQ */}
             <Section id="faq" className="pt-4">
               <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
-                <h2 id="faq-title" className="lp-reveal text-[2.25rem] leading-[1.08] font-medium tracking-[-0.03em] text-ink">
+                <h2
+                  id="faq-title"
+                  className="lp-reveal text-[2.25rem] leading-[1.08] font-medium tracking-[-0.03em] text-ink"
+                >
                   Questions &amp; <Mark>Answers</Mark>
                 </h2>
                 <div className="border-t border-lp-line">
-                  {faq(universities.map((university) => university.name), classes.map((schoolClass) => schoolClass.name)).map(
-                    ([question, answer], index) => (
-                      <details key={question} className="lp-faq group border-b border-lp-line" open={index === 0}>
-                        <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 text-[15px] text-ink [&::-webkit-details-marker]:hidden">
-                          {question}
-                          <Plus
-                            size={14}
-                            aria-hidden
-                            className="shrink-0 text-ink-muted transition-transform duration-300 ease-out group-open:rotate-45"
-                          />
-                        </summary>
-                        <div className="pb-5 text-[15px] leading-relaxed text-ink-soft">{answer}</div>
-                      </details>
-                    ),
-                  )}
+                  {faq(
+                    universities.map((university) => university.name),
+                    classes.map((schoolClass) => schoolClass.name),
+                  ).map(([question, answer], index) => (
+                    <details key={question} className="lp-faq group border-b border-lp-line" open={index === 0}>
+                      <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 text-[15px] text-ink [&::-webkit-details-marker]:hidden">
+                        {question}
+                        <Plus
+                          size={14}
+                          aria-hidden
+                          className="shrink-0 text-ink-muted transition-transform duration-300 ease-out group-open:rotate-45"
+                        />
+                      </summary>
+                      <div className="pb-5 text-[15px] leading-relaxed text-ink-soft">{answer}</div>
+                    </details>
+                  ))}
                 </div>
               </div>
             </Section>
@@ -690,8 +751,13 @@ export default async function LandingPage() {
 function PlaceTile({ href, mark, name, meta }: { href: Route; mark: string; name: string; meta: string }) {
   return (
     <li className="border-lp-line not-last:border-r max-lg:nth-[2n]:border-r-0 max-sm:border-b">
-      <Link href={href} className="group flex h-full flex-col items-center px-3 py-5 text-center transition-colors hover:bg-lp-bg">
-        <span className="text-[22px] font-semibold tracking-[-0.02em] text-ink/70 transition-colors group-hover:text-ink">{mark}</span>
+      <Link
+        href={href}
+        className="group flex h-full flex-col items-center px-3 py-5 text-center transition-colors hover:bg-lp-bg"
+      >
+        <span className="text-[22px] font-semibold tracking-[-0.02em] text-ink/70 transition-colors group-hover:text-ink">
+          {mark}
+        </span>
         <span className="mt-1 line-clamp-1 text-[11px] text-ink-muted">{name}</span>
         <span className="mt-1.5 font-mono text-[10px] text-ink-muted">{meta}</span>
       </Link>
@@ -702,7 +768,10 @@ function PlaceTile({ href, mark, name, meta }: { href: Route; mark: string; name
 /** A course or class name behind a small dot: plain text, no box. */
 function DotLink({ href, children }: { href: Route; children: ReactNode }) {
   return (
-    <Link href={href} className="inline-flex items-center gap-2 text-[14px] text-ink-soft transition-colors hover:text-ink">
+    <Link
+      href={href}
+      className="inline-flex items-center gap-2 text-[14px] text-ink-soft transition-colors hover:text-ink"
+    >
       <span aria-hidden className="size-1 shrink-0 rounded-full bg-ink/40" />
       {children}
     </Link>
@@ -736,7 +805,9 @@ function Flow({ steps }: { steps: { title: string; detail: string; example: stri
               <Corners />
               <span className="flex items-start justify-between gap-2">
                 <span className="text-[19px] leading-tight font-medium tracking-[-0.02em] text-ink">{step.title}</span>
-                <span className={"mt-1.5 size-1.5 shrink-0 rounded-full " + (step.highlight ? "bg-success" : "bg-ink/25")} />
+                <span
+                  className={"mt-1.5 size-1.5 shrink-0 rounded-full " + (step.highlight ? "bg-success" : "bg-ink/25")}
+                />
               </span>
               <span className="mt-auto pt-4 font-mono text-[10.5px] leading-snug text-ink-muted">
                 {step.example}

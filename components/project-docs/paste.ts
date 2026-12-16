@@ -12,9 +12,28 @@ import { listMarker, listStyleOf } from "@/lib/project-docs/rich";
 
 type Style = { bold: boolean; italic: boolean };
 /** A line before its text is known. */
-type LineHead = { kind: "text"; indent: number } | { kind: "bullets" | "numbered"; indent: number; marker: string | null };
+type LineHead =
+  { kind: "text"; indent: number } | { kind: "bullets" | "numbered"; indent: number; marker: string | null };
 
-const blockTags = new Set(["P", "DIV", "H1", "H2", "H3", "H4", "H5", "H6", "BLOCKQUOTE", "PRE", "TR", "SECTION", "ARTICLE", "HEADER", "FOOTER", "DT", "DD"]);
+const blockTags = new Set([
+  "P",
+  "DIV",
+  "H1",
+  "H2",
+  "H3",
+  "H4",
+  "H5",
+  "H6",
+  "BLOCKQUOTE",
+  "PRE",
+  "TR",
+  "SECTION",
+  "ARTICLE",
+  "HEADER",
+  "FOOTER",
+  "DT",
+  "DD",
+]);
 const skipTags = new Set(["STYLE", "SCRIPT", "META", "TITLE", "HEAD", "TEMPLATE", "svg", "IMG"]);
 
 /** Word's bullets as pasted ("·" from the Symbol font, "o", "§" from Wingdings, …). */
@@ -123,9 +142,11 @@ export function htmlToLines(html: string): Line[] {
       const level = Number(wordList[1]) - 1;
       const marker = wordMarker(element);
       const numbered = marker && !wordBullet.test(marker) ? marker.replace(/[^\w.)]/g, "") : null;
-      startLine(numbered && /^(?:\d{1,3}|[ivxlc]{1,6}|[a-z])[.)]$/i.test(numbered)
-        ? { kind: "numbered", indent: level * 2, marker: numbered.toLowerCase() }
-        : { kind: "bullets", indent: level * 2, marker: null });
+      startLine(
+        numbered && /^(?:\d{1,3}|[ivxlc]{1,6}|[a-z])[.)]$/i.test(numbered)
+          ? { kind: "numbered", indent: level * 2, marker: numbered.toLowerCase() }
+          : { kind: "bullets", indent: level * 2, marker: null },
+      );
       for (const child of element.childNodes) walk(child, own, depth);
       flush();
       pending = { kind: "text", indent: 0 };
@@ -154,7 +175,8 @@ export function htmlToLines(html: string): Line[] {
 function olType(element: Element) {
   const type = element.getAttribute("type");
   if (type) return type === "I" ? "i" : type === "A" ? "a" : type;
-  const css = `${element.getAttribute("style") ?? ""} ${element.querySelector("li")?.getAttribute("style") ?? ""}`.toLowerCase();
+  const css =
+    `${element.getAttribute("style") ?? ""} ${element.querySelector("li")?.getAttribute("style") ?? ""}`.toLowerCase();
   if (/list-style-type:\s*(lower|upper)-roman/.test(css)) return "i";
   if (/list-style-type:\s*(lower|upper)-(alpha|latin)/.test(css)) return "a";
   return "1";
@@ -163,7 +185,8 @@ function olType(element: Element) {
 /** The marker Word put in front of a list paragraph, in its "mso-list: Ignore" span. */
 function wordMarker(element: Element) {
   for (const span of element.querySelectorAll("span")) {
-    if (/mso-list:\s*ignore/i.test(span.getAttribute("style") ?? "")) return (span.textContent ?? "").replace(/[\s ]+/g, "");
+    if (/mso-list:\s*ignore/i.test(span.getAttribute("style") ?? ""))
+      return (span.textContent ?? "").replace(/[\s ]+/g, "");
   }
   return null;
 }

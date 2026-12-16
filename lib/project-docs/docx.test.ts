@@ -7,8 +7,9 @@ import { ganttFigure } from "./gantt";
 import { newDoc, newProposal } from "./outlines";
 
 // A 1x1 transparent PNG.
-const png = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="), (c) =>
-  c.charCodeAt(0),
+const png = Uint8Array.from(
+  atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="),
+  (c) => c.charCodeAt(0),
 );
 
 function find(sections: Section[], title: string): Section | undefined {
@@ -59,7 +60,10 @@ async function build() {
   ];
   doc.abstract = "An abstract.";
   const intro = doc.sections[0];
-  intro.blocks = [textBlock("**Bold** intro\n- item one\ni. first"), { ...tableBlock("Team", 2, 2), rows: [["Name", "Role"], ["*Asha*"]] }];
+  intro.blocks = [
+    textBlock("**Bold** intro\n- item one\ni. first"),
+    { ...tableBlock("Team", 2, 2), rows: [["Name", "Role"], ["*Asha*"]] },
+  ];
   const er = figureBlock("Entity Relationship Diagram");
   er.imageId = "er";
   find(doc.sections, "ER Diagram")!.blocks = [er];
@@ -94,7 +98,11 @@ describe("buildProposalDocument", () => {
 
   test("the References heading starts a new page; other sections run on", async () => {
     const { document } = await build();
-    const breaks = [...document.matchAll(/<w:p>(?:(?!<\/w:p>)[\s\S])*?<w:pageBreakBefore\/>(?:(?!<\/w:p>)[\s\S])*?<w:t[^>]*>([^<]*)<\/w:t>/g)].map((match) => match[1]);
+    const breaks = [
+      ...document.matchAll(
+        /<w:p>(?:(?!<\/w:p>)[\s\S])*?<w:pageBreakBefore\/>(?:(?!<\/w:p>)[\s\S])*?<w:t[^>]*>([^<]*)<\/w:t>/g,
+      ),
+    ].map((match) => match[1]);
     expect(breaks.filter((text) => /^\d+\. /.test(text))).toEqual([expect.stringMatching(/^\d+\. References$/)]);
   });
 
@@ -126,7 +134,9 @@ describe("buildProposalDocument", () => {
     // Numbers typed in a bulleted document: Word's own bullet lists, • then o.
     const bulleted = await xml("disc", "1. One\n  2. Sub");
     expect(bulleted.document).not.toContain(">1.</w:t>");
-    const ids = [...bulleted.document.matchAll(/<w:ilvl w:val="(\d)"\/><w:numId w:val="(\d+)"\/>/g)].map((match) => match.slice(1));
+    const ids = [...bulleted.document.matchAll(/<w:ilvl w:val="(\d)"\/><w:numId w:val="(\d+)"\/>/g)].map((match) =>
+      match.slice(1),
+    );
     expect(ids.map(([level]) => level)).toEqual(["0", "1"]);
     expect(ids[0][1]).not.toBe(ids[1][1]);
     expect(bulleted.numbering).toContain('<w:lvlText w:val="o"/>');
@@ -135,7 +145,11 @@ describe("buildProposalDocument", () => {
   test("the cover lists students A to Z", async () => {
     for (const kind of ["proposal", "report"] as const) {
       const doc = kind === "proposal" ? newProposal("guidelines") : newDoc("report", "guidelines");
-      doc.details.students = [{ ...newStudent(), name: "Nima Lama" }, { ...newStudent(), name: "asha Rai" }, { ...newStudent(), name: "Bikash Thapa" }];
+      doc.details.students = [
+        { ...newStudent(), name: "Nima Lama" },
+        { ...newStudent(), name: "asha Rai" },
+        { ...newStudent(), name: "Bikash Thapa" },
+      ];
       const build = kind === "proposal" ? buildProposalDocument : buildReportDocument;
       const xml = unzip(new Uint8Array(await Packer.toBuffer(build(doc, new Map()))))["word/document.xml"];
       const at = ["ASHA RAI", "BIKASH THAPA", "NIMA LAMA"].map((name) => xml.indexOf(name));
@@ -150,7 +164,9 @@ describe("buildProposalDocument", () => {
     const files = unzip(new Uint8Array(await Packer.toBuffer(buildProposalDocument(doc, new Map()))));
     const levels = [...files["word/document.xml"].matchAll(/<w:ilvl w:val="(\d)"\/>/g)].map((match) => match[1]);
     expect(levels).toEqual(["0", "1", "2", "3", "4"]);
-    expect(files["word/numbering.xml"]).toMatch(/<w:lvl w:ilvl="4"[\s\S]*?<w:lvlText w:val="o"\/>[\s\S]*?<w:ind w:left="2448"/);
+    expect(files["word/numbering.xml"]).toMatch(
+      /<w:lvl w:ilvl="4"[\s\S]*?<w:lvlText w:val="o"\/>[\s\S]*?<w:ind w:left="2448"/,
+    );
   });
 
   test("numbers body pages from 1 and styles headings in Times New Roman 16pt", async () => {
@@ -211,7 +227,9 @@ describe("buildReportDocument", () => {
     const { document } = await buildReport();
     expect(document).toContain('w:fmt="lowerRoman"');
     expect(document).toContain("POKHARA UNIVERSITY");
-    expect(document).toMatch(/<w:pgNumType[^>]*w:fmt="decimal"[^>]*w:start="1"|<w:pgNumType[^>]*w:start="1"[^>]*w:fmt="decimal"/);
+    expect(document).toMatch(
+      /<w:pgNumType[^>]*w:fmt="decimal"[^>]*w:start="1"|<w:pgNumType[^>]*w:start="1"[^>]*w:fmt="decimal"/,
+    );
   });
 
   test("prints chapter headings, the declaration and the front pages", async () => {
@@ -271,7 +289,9 @@ describe("buildReportDocument", () => {
     const report = newDoc("report", "guidelines");
     const files = unzip(new Uint8Array(await (await documentDocxBlob(report, new Map())).arrayBuffer()));
     expect(files["word/document.xml"]).toContain("Student Declaration");
-    const proposal = unzip(new Uint8Array(await (await documentDocxBlob(newProposal("guidelines"), new Map())).arrayBuffer()));
+    const proposal = unzip(
+      new Uint8Array(await (await documentDocxBlob(newProposal("guidelines"), new Map())).arrayBuffer()),
+    );
     expect(proposal["word/document.xml"]).not.toContain("Student Declaration");
   });
 });
@@ -282,7 +302,9 @@ describe("Gantt charts in Word", () => {
     const figure = ganttFigure();
     figure.gantt = { unit: "month", periods: 4, tasks: [{ id: "t1", name: "Design", step: false, start: 2, end: 3 }] };
     doc.sections[0].blocks = [figure];
-    const xml = unzip(new Uint8Array(await Packer.toBuffer(buildProposalDocument(doc, new Map()))))["word/document.xml"];
+    const xml = unzip(new Uint8Array(await Packer.toBuffer(buildProposalDocument(doc, new Map()))))[
+      "word/document.xml"
+    ];
     expect(xml).toContain('<w:gridSpan w:val="4"/>');
     expect(xml).toContain(">Months<");
     const chart = xml.slice(xml.indexOf(">Months<"), xml.indexOf("Figure 1.1: Gantt Chart"));

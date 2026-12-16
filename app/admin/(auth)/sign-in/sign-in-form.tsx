@@ -48,7 +48,10 @@ export function SignInForm() {
       footer={
         <>
           New admin?{" "}
-          <Link href="/admin/sign-up" className="font-medium text-ink underline decoration-ink/35 underline-offset-4 transition-colors hover:decoration-ink">
+          <Link
+            href="/admin/sign-up"
+            className="font-medium text-ink underline decoration-ink/35 underline-offset-4 transition-colors hover:decoration-ink"
+          >
             Create your account
           </Link>
         </>

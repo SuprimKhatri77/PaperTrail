@@ -1,10 +1,27 @@
 import { describe, expect, test } from "bun:test";
 
-import { boldLeadIns, joinBrokenLines, type ListItem, type Paragraph, parseInline, parseReferences, parseText, plainText } from "./markup";
+import {
+  boldLeadIns,
+  joinBrokenLines,
+  type ListItem,
+  type Paragraph,
+  parseInline,
+  parseReferences,
+  parseText,
+  plainText,
+} from "./markup";
 
 const plain = (text: string) => ({ text, bold: false, italic: false });
-const bullet = (text: string, children: Paragraph[] = []): ListItem => ({ marker: null, runs: [plain(text)], children });
-const item = (marker: string, text: string, children: Paragraph[] = []): ListItem => ({ marker, runs: [plain(text)], children });
+const bullet = (text: string, children: Paragraph[] = []): ListItem => ({
+  marker: null,
+  runs: [plain(text)],
+  children,
+});
+const item = (marker: string, text: string, children: Paragraph[] = []): ListItem => ({
+  marker,
+  runs: [plain(text)],
+  children,
+});
 
 describe("parseInline", () => {
   test("bold and italic marks", () => {
@@ -55,7 +72,11 @@ describe("parseText", () => {
   });
 
   test("a sentence that starts with initials is not a list item", () => {
-    for (const line of ["A. P. J. Abdul Kalam inspired this work.", "R. Sharma et al. [3] proposed a model.", "a. B. Thapa wrote"]) {
+    for (const line of [
+      "A. P. J. Abdul Kalam inspired this work.",
+      "R. Sharma et al. [3] proposed a model.",
+      "a. B. Thapa wrote",
+    ]) {
       expect(parseText(line)[0].kind).toBe("paragraph");
     }
     expect(parseText("a) first\nb) second")[0].kind).toBe("numbered");
@@ -65,18 +86,25 @@ describe("parseText", () => {
     expect(parseText("1.2 Scope of the work")).toEqual([{ kind: "paragraph", runs: [plain("1.2 Scope of the work")] }]);
   });
 
-  test("an empty bullet (the starter \"- \") prints nothing", () => {
+  test('an empty bullet (the starter "- ") prints nothing', () => {
     expect(parseText("- ")).toEqual([]);
   });
 
   test("indented list lines are a sub-list of the item above", () => {
-    const text = "1. Functional Requirements:\n\ti. Authentication\n\t\t- Sign in\n\t\t- Sign out\n\tii. Shops\n2. Non-Functional Requirements:";
+    const text =
+      "1. Functional Requirements:\n\ti. Authentication\n\t\t- Sign in\n\t\t- Sign out\n\tii. Shops\n2. Non-Functional Requirements:";
     expect(parseText(text)).toEqual([
       {
         kind: "numbered",
         items: [
           item("1.", "Functional Requirements:", [
-            { kind: "numbered", items: [item("i.", "Authentication", [{ kind: "bullets", items: [bullet("Sign in"), bullet("Sign out")] }]), item("ii.", "Shops")] },
+            {
+              kind: "numbered",
+              items: [
+                item("i.", "Authentication", [{ kind: "bullets", items: [bullet("Sign in"), bullet("Sign out")] }]),
+                item("ii.", "Shops"),
+              ],
+            },
           ]),
           item("2.", "Non-Functional Requirements:"),
         ],
@@ -86,7 +114,13 @@ describe("parseText", () => {
 
   test("an indented line without a marker goes on inside the item; one at the edge ends the list", () => {
     expect(parseText("1. Build it:\n  To develop a web app.\n2. Ship it\nAfter the list.")).toEqual([
-      { kind: "numbered", items: [item("1.", "Build it:", [{ kind: "paragraph", runs: [plain("To develop a web app.")] }]), item("2.", "Ship it")] },
+      {
+        kind: "numbered",
+        items: [
+          item("1.", "Build it:", [{ kind: "paragraph", runs: [plain("To develop a web app.")] }]),
+          item("2.", "Ship it"),
+        ],
+      },
       { kind: "paragraph", runs: [plain("After the list.")] },
     ]);
   });
@@ -106,7 +140,11 @@ describe("parseText", () => {
       { kind: "paragraph", runs: [plain("After the list.")] },
     ]);
     // Numbering that starts again is a new list, and the paragraph stays between them.
-    expect(parseText("1. a\nBetween.\n1. b").map((paragraph) => paragraph.kind)).toEqual(["numbered", "paragraph", "numbered"]);
+    expect(parseText("1. a\nBetween.\n1. b").map((paragraph) => paragraph.kind)).toEqual([
+      "numbered",
+      "paragraph",
+      "numbered",
+    ]);
   });
 
   test("a bullet list then a numbered one at the same depth are two lists", () => {
@@ -137,7 +175,8 @@ describe("parseReferences", () => {
 
 describe("joinBrokenLines", () => {
   test("joins a sentence a PDF copy broke, keeps paragraphs and items", () => {
-    const pasted = "Traditional queue management relies on\nphysical lines and paper\ntokens.\nNew paragraph.\n- an item\n- another";
+    const pasted =
+      "Traditional queue management relies on\nphysical lines and paper\ntokens.\nNew paragraph.\n- an item\n- another";
     expect(joinBrokenLines(pasted)).toBe(
       "Traditional queue management relies on physical lines and paper tokens.\nNew paragraph.\n- an item\n- another",
     );
@@ -164,7 +203,9 @@ describe("joinBrokenLines", () => {
       "and the seats that are left in the course this term (Figure 3.1)",
       "Owners see the queue on any device they have at hand, from phones to laptops",
     ].join("\n");
-    expect(joinBrokenLines(typed).split("\n")[0]).toBe("2. Students submit a request for a course they would like to take next term");
+    expect(joinBrokenLines(typed).split("\n")[0]).toBe(
+      "2. Students submit a request for a course they would like to take next term",
+    );
   });
 
   test("a hyphen at the break joins the word", () => {
@@ -174,7 +215,8 @@ describe("joinBrokenLines", () => {
 
 describe("boldLeadIns", () => {
   test("bolds the words before a colon and short heading lines", () => {
-    const text = "Hardware Requirements\n- Development Machine: Dual-Core CPU.\nF1. User Login: owners sign in.\n1. **Done:** already\nA sentence with a colon later on: not a lead.\nSee https://example.com: link";
+    const text =
+      "Hardware Requirements\n- Development Machine: Dual-Core CPU.\nF1. User Login: owners sign in.\n1. **Done:** already\nA sentence with a colon later on: not a lead.\nSee https://example.com: link";
     expect(boldLeadIns(text)).toBe(
       "**Hardware Requirements**\n- **Development Machine:** Dual-Core CPU.\n**F1. User Login:** owners sign in.\n1. **Done:** already\nA sentence with a colon later on: not a lead.\nSee https://example.com: link",
     );

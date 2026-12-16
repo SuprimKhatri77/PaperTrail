@@ -25,5 +25,7 @@ export function programBranches(
 /** A class's subjects (by name). */
 export function classBranches(schoolClass: { id: string; subjects: Subject[] }): Branch[] {
   if (schoolClass.subjects.length === 0) return [];
-  return [{ place: { classId: schoolClass.id }, subjects: schoolClass.subjects.map(({ slug, name }) => ({ slug, name })) }];
+  return [
+    { place: { classId: schoolClass.id }, subjects: schoolClass.subjects.map(({ slug, name }) => ({ slug, name })) },
+  ];
 }

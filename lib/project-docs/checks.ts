@@ -20,7 +20,8 @@ export function findGaps(doc: ProjectDoc): Gap[] {
     gaps.push({ id: "students", target: "details", message: "Add the students' names" });
   }
   if (doc.kind === "report") {
-    if (!details.supervisor.trim()) gaps.push({ id: "supervisor", target: "details", message: "Add the supervisor's name" });
+    if (!details.supervisor.trim())
+      gaps.push({ id: "supervisor", target: "details", message: "Add the supervisor's name" });
     if (!details.hod.trim()) gaps.push({ id: "hod", target: "details", message: "Add the Head of Department's name" });
     // The declaration prints each student's roll number under their signature.
     if (details.students.some((student) => student.name.trim() && !student.rollNo.trim())) {
@@ -40,7 +41,11 @@ export function findGaps(doc: ProjectDoc): Gap[] {
     for (const section of list) {
       // A parent whose sub-sections carry the writing doesn't need its own.
       if (!hasContent(section)) {
-        gaps.push({ id: `empty-${section.id}`, target: section.id, message: `${headingLabel(section, doc.kind)} is empty` });
+        gaps.push({
+          id: `empty-${section.id}`,
+          target: section.id,
+          message: `${headingLabel(section, doc.kind)} is empty`,
+        });
       }
       for (const block of section.blocks) {
         if (block.type === "figure" && !block.imageId) {

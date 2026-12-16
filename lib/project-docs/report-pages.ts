@@ -142,7 +142,11 @@ export function supervisorSignature(details: Details, withRole: boolean): Signat
 }
 
 export function hodSignature(details: Details): Signature {
-  return [value(details.hod, "Head of Department's name"), plain("Head of Department"), value(details.supervisorDepartment, "Department")];
+  return [
+    value(details.hod, "Head of Department's name"),
+    plain("Head of Department"),
+    value(details.supervisorDepartment, "Department"),
+  ];
 }
 
 export type Abbreviation = { short: string; full: string };
@@ -164,7 +168,10 @@ function splitAtAbbreviationRun(line: string): [string, string] | null {
   let count = 0;
   // The first word can be mixed case (IoT, SaaS); after it only capitals, digits, "/" or "&" go on ("UI / UX"), so the
   // meaning's own capitals ("HTML HyperText …") stay with the meaning.
-  while (count < tokens.length - 1 && (count === 0 ? isAbbreviationToken(tokens[0]) : /^(?:[/&]|[A-Z0-9]*[A-Z][A-Z0-9]*)$/.test(tokens[count])))
+  while (
+    count < tokens.length - 1 &&
+    (count === 0 ? isAbbreviationToken(tokens[0]) : /^(?:[/&]|[A-Z0-9]*[A-Z][A-Z0-9]*)$/.test(tokens[count]))
+  )
     count++;
   if (count === 0) return null;
   return [tokens.slice(0, count).join(" "), tokens.slice(count).join(" ")];

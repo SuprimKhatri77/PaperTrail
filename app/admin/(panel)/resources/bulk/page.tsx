@@ -16,7 +16,11 @@ export default function BulkUploadPage({ searchParams }: PageProps<"/admin/resou
         title="Upload several PDFs"
         description="One subject, one type, many files: each PDF becomes its own paper, note or syllabus."
       />
-      <Suspense fallback={<FormSkeleton groups={bulkUploadForm} filled={false} saveBar={false} aside={["Summary", "Publish"]} />}>
+      <Suspense
+        fallback={
+          <FormSkeleton groups={bulkUploadForm} filled={false} saveBar={false} aside={["Summary", "Publish"]} />
+        }
+      >
         <BulkUploadFormWithSubject searchParams={searchParams} />
       </Suspense>
     </AdminPage>

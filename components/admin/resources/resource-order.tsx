@@ -38,7 +38,10 @@ export function ResourceOrder({
   const hintId = useId();
   return (
     <MotionConfig reducedMotion="user">
-      <p id={hintId} className="flex flex-wrap items-center gap-x-1.5 gap-y-1 border-b border-line px-4 py-2 text-xs text-ink-muted">
+      <p
+        id={hintId}
+        className="flex flex-wrap items-center gap-x-1.5 gap-y-1 border-b border-line px-4 py-2 text-xs text-ink-muted"
+      >
         Drag a row by
         <DotsSixVertical size={14} aria-hidden className="text-ink-soft" />
         <span className="sr-only">its handle</span>

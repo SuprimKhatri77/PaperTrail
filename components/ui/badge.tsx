@@ -17,7 +17,12 @@ const dotted =
   "site:before:size-1 site:before:shrink-0 site:before:rounded-full site:before:bg-current site:before:opacity-45 site:before:content-['']";
 
 /** Small label for facts and states: "Semester-wise", "PDF", "8 semesters". */
-export function Badge({ tone = "neutral", mono = false, className, ...props }: ComponentProps<"span"> & { tone?: Tone; mono?: boolean }) {
+export function Badge({
+  tone = "neutral",
+  mono = false,
+  className,
+  ...props
+}: ComponentProps<"span"> & { tone?: Tone; mono?: boolean }) {
   return (
     <span
       className={cn(

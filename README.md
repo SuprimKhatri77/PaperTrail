@@ -23,28 +23,29 @@ bun run dev                     # http://localhost:3010
 
 Local services use offset ports so they can run next to other projects:
 
-| Service | URL |
-| --- | --- |
-| App | http://localhost:3010 |
-| Postgres | `localhost:5433` (user, password, db: `papertrail`) |
-| Redis REST proxy (Upstash API) | http://localhost:8079 |
-| Mailpit inbox | http://localhost:8026 |
+| Service                        | URL                                                 |
+| ------------------------------ | --------------------------------------------------- |
+| App                            | http://localhost:3010                               |
+| Postgres                       | `localhost:5433` (user, password, db: `papertrail`) |
+| Redis REST proxy (Upstash API) | http://localhost:8079                               |
+| Mailpit inbox                  | http://localhost:8026                               |
 
 ## Scripts
 
-| Script | What it does |
-| --- | --- |
-| `bun run dev` | Dev server on port 3010 |
-| `bun run build` / `bun run start` | Production build and server |
-| `bun run lint` | ESLint |
-| `bun run typecheck` | Route types + `tsc --noEmit` |
-| `bun run test` | Unit tests (Bun test runner) |
-| `bun run db:generate` | Create a migration from schema changes |
-| `bun run db:migrate` | Apply migrations |
-| `bun run db:migrate:deploy` | Vercel build step: migrates on production deploys only |
-| `bun run db:seed` | Seed catalog structure for local development |
-| `bun run db:studio` | Drizzle Studio |
-| `bun run services:up` / `services:down` | Start or stop Docker services |
+| Script                                  | What it does                                                                                |
+| --------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `bun run dev`                           | Dev server on port 3010                                                                     |
+| `bun run build` / `bun run start`       | Production build and server                                                                 |
+| `bun run lint`                          | ESLint                                                                                      |
+| `bun run format` / `format:check`       | Prettier: format everything, or check it (a pre-commit hook formats and lints staged files) |
+| `bun run typecheck`                     | Route types + `tsc --noEmit`                                                                |
+| `bun run test`                          | Unit tests (Bun test runner)                                                                |
+| `bun run db:generate`                   | Create a migration from schema changes                                                      |
+| `bun run db:migrate`                    | Apply migrations                                                                            |
+| `bun run db:migrate:deploy`             | Vercel build step: migrates on production deploys only                                      |
+| `bun run db:seed`                       | Seed catalog structure for local development                                                |
+| `bun run db:studio`                     | Drizzle Studio                                                                              |
+| `bun run services:up` / `services:down` | Start or stop Docker services                                                               |
 
 ## Admin access
 

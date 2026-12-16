@@ -62,7 +62,10 @@ describe.skipIf(!hasDb)("cleanUpAbandonedUploads (database)", () => {
 
   test("keeps the rows when storage does not confirm the delete", async () => {
     const { cleanUpAbandonedUploads } = await import("./cleanup");
-    await seed([["old-a", 2 * day], ["fresh-a", 60 * 60 * 1000]]);
+    await seed([
+      ["old-a", 2 * day],
+      ["fresh-a", 60 * 60 * 1000],
+    ]);
 
     const result = await cleanUpAbandonedUploads({ now, deleteFiles: async () => false });
     expect(result).toEqual({ deleted: 0, failed: true });

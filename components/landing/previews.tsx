@@ -24,7 +24,10 @@ import { cn } from "@/lib/utils";
 
 export function AppWindow({ path, children, className }: { path: string; children: ReactNode; className?: string }) {
   return (
-    <div aria-hidden className={cn("overflow-hidden border border-line bg-paper text-ink shadow-sm select-none", className)}>
+    <div
+      aria-hidden
+      className={cn("overflow-hidden border border-line bg-paper text-ink shadow-sm select-none", className)}
+    >
       <div className="flex h-8 items-center gap-3 border-b border-line bg-sunken/60 px-3">
         <span className="flex gap-1.5">
           {[0, 1, 2].map((dot) => (
@@ -41,7 +44,11 @@ export function AppWindow({ path, children, className }: { path: string; childre
 const cell = "h-7 border-b border-line px-2 first:pl-3 last:pr-3";
 
 function Th({ className, children }: { className?: string; children?: ReactNode }) {
-  return <th className={cn(cell, "text-left text-[10px] font-medium whitespace-nowrap text-ink-muted", className)}>{children}</th>;
+  return (
+    <th className={cn(cell, "text-left text-[10px] font-medium whitespace-nowrap text-ink-muted", className)}>
+      {children}
+    </th>
+  );
 }
 
 function Td({ className, children }: { className?: string; children?: ReactNode }) {
@@ -161,7 +168,10 @@ export function BrowsePreview({ data }: { data: BrowseProgram }) {
             </p>
             <div className="ml-2.5 border-l border-line pl-1.5">
               {data.terms.map((term) => (
-                <p key={term} className={cn("px-1.5 py-[3px]", term === data.term ? "font-medium text-ink" : "text-ink-muted")}>
+                <p
+                  key={term}
+                  className={cn("px-1.5 py-[3px]", term === data.term ? "font-medium text-ink" : "text-ink-muted")}
+                >
                   {term}
                 </p>
               ))}
@@ -190,7 +200,10 @@ export function BrowsePreview({ data }: { data: BrowseProgram }) {
             </thead>
             <tbody>
               <tr>
-                <td colSpan={4} className="h-6 border-b border-line bg-sunken/50 px-3 text-[10px] font-medium text-ink-muted">
+                <td
+                  colSpan={4}
+                  className="h-6 border-b border-line bg-sunken/50 px-3 text-[10px] font-medium text-ink-muted"
+                >
                   {data.term}
                 </td>
               </tr>
@@ -211,7 +224,13 @@ export function BrowsePreview({ data }: { data: BrowseProgram }) {
 }
 
 /** A subject's papers with one open in the side panel. */
-export function PeekPreview({ subject, rows }: { subject: string; rows: { id: string; year: string; exam: string }[] }) {
+export function PeekPreview({
+  subject,
+  rows,
+}: {
+  subject: string;
+  rows: { id: string; year: string; exam: string }[];
+}) {
   const open = rows[1] ?? rows[0];
   return (
     <AppWindow path="/…?peek=…">
@@ -258,7 +277,9 @@ export function PeekPreview({ subject, rows }: { subject: string; rows: { id: st
               ))}
             </div>
           </div>
-          <p className="border-t border-line px-3 py-1.5 font-mono text-[9px] text-ink-muted">j / k to step · esc to close</p>
+          <p className="border-t border-line px-3 py-1.5 font-mono text-[9px] text-ink-muted">
+            j / k to step · esc to close
+          </p>
         </div>
       </div>
     </AppWindow>
@@ -285,7 +306,9 @@ export function SearchPreview({ data }: { data: SearchPreviewData }) {
           <span className="h-3.5 w-px animate-pulse bg-ink" />
         </div>
         <div className="p-1.5">
-          {data.subjects.length ? <p className="px-2 pt-1 pb-1 text-[10px] font-medium text-ink-muted">Subjects</p> : null}
+          {data.subjects.length ? (
+            <p className="px-2 pt-1 pb-1 text-[10px] font-medium text-ink-muted">Subjects</p>
+          ) : null}
           {data.subjects.map((subject, index) => (
             <p
               key={subject.id}
@@ -297,7 +320,9 @@ export function SearchPreview({ data }: { data: SearchPreviewData }) {
               <span className="ml-auto truncate text-[10px] text-ink-muted">{subject.context}</span>
             </p>
           ))}
-          {data.resources.length ? <p className="px-2 pt-2 pb-1 text-[10px] font-medium text-ink-muted">Papers and notes</p> : null}
+          {data.resources.length ? (
+            <p className="px-2 pt-2 pb-1 text-[10px] font-medium text-ink-muted">Papers and notes</p>
+          ) : null}
           {data.resources.map((resource) => {
             const Icon = resource.kind === "note" ? Notebook : resource.kind === "syllabus" ? ListBullets : FilePdf;
             return (

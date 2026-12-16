@@ -19,15 +19,46 @@ import { changedSince, useLatest } from "./undo";
 const rowAction =
   "grid size-6 place-items-center text-ink-muted opacity-0 transition-opacity hover:text-ink focus-visible:opacity-100 group-hover/row:opacity-100 group-focus-within/row:opacity-100 pointer-coarse:opacity-100 disabled:invisible";
 
-function Action({ label, onClick, disabled, danger, children }: { label: string; onClick: () => void; disabled?: boolean; danger?: boolean; children: ReactNode }) {
+function Action({
+  label,
+  onClick,
+  disabled,
+  danger,
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+  danger?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <button type="button" aria-label={label} title={label} disabled={disabled} onClick={onClick} className={cn(rowAction, danger && "hover:text-danger")}>
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      disabled={disabled}
+      onClick={onClick}
+      className={cn(rowAction, danger && "hover:text-danger")}
+    >
       {children}
     </button>
   );
 }
 
-function PeriodSelect({ label, value, periods, disabled, onChange }: { label: string; value: number; periods: number; disabled: boolean; onChange: (value: number) => void }) {
+function PeriodSelect({
+  label,
+  value,
+  periods,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  periods: number;
+  disabled: boolean;
+  onChange: (value: number) => void;
+}) {
   return (
     <select
       aria-label={label}
@@ -59,7 +90,10 @@ export function GanttEditor({ gantt, onChange }: { gantt: Gantt; onChange: (gant
     if (!gone.some((task) => task.name.trim())) return;
     const name = gone[0].name.trim() || (gone[0].step ? "Step" : "Task");
     toast(gone.length > 1 ? `${name} and its steps removed` : `${name} removed`, {
-      action: { label: "Undo", onClick: () => (JSON.stringify(latest.current) === JSON.stringify(next) ? onChange(gantt) : changedSince()) },
+      action: {
+        label: "Undo",
+        onClick: () => (JSON.stringify(latest.current) === JSON.stringify(next) ? onChange(gantt) : changedSince()),
+      },
     });
   }
 
@@ -117,7 +151,9 @@ export function GanttEditor({ gantt, onChange }: { gantt: Gantt; onChange: (gant
                       aria-label={`${row.step ? "Step" : "Task"} ${index + 1}`}
                       value={row.task.name}
                       placeholder={row.step ? "A step of the task above" : "Task"}
-                      onChange={(event) => onChange(ganttEdits.setTask(gantt, row.task.id, { name: event.target.value }))}
+                      onChange={(event) =>
+                        onChange(ganttEdits.setTask(gantt, row.task.id, { name: event.target.value }))
+                      }
                       className={cn(
                         "h-8 w-full min-w-40 bg-transparent px-2 outline-none placeholder:text-ink-muted/70 focus:bg-sunken/70",
                         row.step ? "pl-7" : "font-semibold",
@@ -143,11 +179,18 @@ export function GanttEditor({ gantt, onChange }: { gantt: Gantt; onChange: (gant
                     />
                   </td>
                   <td className="px-2">
-                    <div aria-hidden className="grid h-3 gap-px" style={{ gridTemplateColumns: `repeat(${gantt.periods}, minmax(0, 1fr))` }}>
+                    <div
+                      aria-hidden
+                      className="grid h-3 gap-px"
+                      style={{ gridTemplateColumns: `repeat(${gantt.periods}, minmax(0, 1fr))` }}
+                    >
                       {Array.from({ length: gantt.periods }, (_, period) => (
                         <span
                           key={period}
-                          className={cn("bg-sunken", period + 1 >= row.start && period + 1 <= row.end && (row.step ? "bg-ink/35" : "bg-ink/75"))}
+                          className={cn(
+                            "bg-sunken",
+                            period + 1 >= row.start && period + 1 <= row.end && (row.step ? "bg-ink/35" : "bg-ink/75"),
+                          )}
                         />
                       ))}
                     </div>
@@ -155,23 +198,41 @@ export function GanttEditor({ gantt, onChange }: { gantt: Gantt; onChange: (gant
                   <td className="pl-1">
                     <div className="flex">
                       {row.step ? (
-                        <Action label={`Make ${name} a task of its own`} onClick={() => onChange(ganttEdits.setStep(gantt, row.task.id, false))}>
+                        <Action
+                          label={`Make ${name} a task of its own`}
+                          onClick={() => onChange(ganttEdits.setStep(gantt, row.task.id, false))}
+                        >
                           <TextOutdent size={13} aria-hidden />
                         </Action>
                       ) : (
                         <>
-                          <Action label={`Add a step to ${name}`} onClick={() => onChange(ganttEdits.addStep(gantt, row.task.id))}>
+                          <Action
+                            label={`Add a step to ${name}`}
+                            onClick={() => onChange(ganttEdits.addStep(gantt, row.task.id))}
+                          >
                             <Plus size={12} aria-hidden />
                           </Action>
-                          <Action label={`Make ${name} a step of the task above`} disabled={index === 0} onClick={() => onChange(ganttEdits.setStep(gantt, row.task.id, true))}>
+                          <Action
+                            label={`Make ${name} a step of the task above`}
+                            disabled={index === 0}
+                            onClick={() => onChange(ganttEdits.setStep(gantt, row.task.id, true))}
+                          >
                             <TextIndent size={13} aria-hidden />
                           </Action>
                         </>
                       )}
-                      <Action label={`Move ${name} up`} disabled={index === 0} onClick={() => onChange(ganttEdits.move(gantt, row.task.id, -1))}>
+                      <Action
+                        label={`Move ${name} up`}
+                        disabled={index === 0}
+                        onClick={() => onChange(ganttEdits.move(gantt, row.task.id, -1))}
+                      >
                         <ArrowUp size={12} aria-hidden />
                       </Action>
-                      <Action label={`Move ${name} down`} disabled={index === rows.length - 1} onClick={() => onChange(ganttEdits.move(gantt, row.task.id, 1))}>
+                      <Action
+                        label={`Move ${name} down`}
+                        disabled={index === rows.length - 1}
+                        onClick={() => onChange(ganttEdits.move(gantt, row.task.id, 1))}
+                      >
                         <ArrowDown size={12} aria-hidden />
                       </Action>
                       <Action label={`Remove ${name}`} danger onClick={() => remove(row.task.id)}>
@@ -190,7 +251,9 @@ export function GanttEditor({ gantt, onChange }: { gantt: Gantt; onChange: (gant
         <Button variant="ghost" className="h-7 gap-1 px-2 text-xs" onClick={() => onChange(ganttEdits.addTask(gantt))}>
           <Plus size={12} aria-hidden /> Task
         </Button>
-        <span className="ml-auto text-[11px] text-ink-muted">A task with steps runs from its first step to its last. + on a task adds a step.</span>
+        <span className="ml-auto text-[11px] text-ink-muted">
+          A task with steps runs from its first step to its last. + on a task adds a step.
+        </span>
       </div>
     </div>
   );

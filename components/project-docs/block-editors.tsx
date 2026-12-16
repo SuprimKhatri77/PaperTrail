@@ -47,12 +47,20 @@ export function TextEditor({
       value={block.text}
       onChange={onChange}
       label={label}
-      placeholder={placeholder ?? "Type, or paste from Word, Google Docs or a PDF. Start a line with “- ” or “1. ” for a list."}
+      placeholder={
+        placeholder ?? "Type, or paste from Word, Google Docs or a PDF. Start a line with “- ” or “1. ” for a list."
+      }
     />
   );
 }
 
-export function ReferencesEditor({ block, onChange }: { block: ReferencesBlock; onChange: (patch: Partial<ReferencesBlock>) => void }) {
+export function ReferencesEditor({
+  block,
+  onChange,
+}: {
+  block: ReferencesBlock;
+  onChange: (patch: Partial<ReferencesBlock>) => void;
+}) {
   const current = useLatest(block.text);
   // A list copied from a PDF wraps each reference over several lines: join them, and let the student keep the raw paste.
   function onPaste(event: ClipboardEvent<HTMLTextAreaElement>) {
@@ -67,7 +75,8 @@ export function ReferencesEditor({ block, onChange }: { block: ReferencesBlock; 
     toast("Joined each reference's lines", {
       action: {
         label: "Keep as pasted",
-        onClick: () => (current.current === before + joined + after ? onChange({ text: before + text + after }) : changedSince()),
+        onClick: () =>
+          current.current === before + joined + after ? onChange({ text: before + text + after }) : changedSince(),
       },
     });
   }
@@ -78,7 +87,9 @@ export function ReferencesEditor({ block, onChange }: { block: ReferencesBlock; 
       value={block.text}
       onChange={(event) => onChange({ text: event.target.value })}
       onPaste={onPaste}
-      placeholder={'One source per line, e.g. I. Sommerville, *Software Engineering*, 10th ed. Pearson, 2016.\nThey are numbered [1], [2], … for you. Pasting a list from a PDF or Word is fine.'}
+      placeholder={
+        "One source per line, e.g. I. Sommerville, *Software Engineering*, 10th ed. Pearson, 2016.\nThey are numbered [1], [2], … for you. Pasting a list from a PDF or Word is fine."
+      }
       rows={4}
       className="min-h-24 resize-y text-[13.5px] [field-sizing:content]"
     />
@@ -150,7 +161,10 @@ export function FigureEditor({
           onClick={() => {
             onChange({ gantt: undefined });
             toast("Gantt chart removed", {
-              action: { label: "Undo", onClick: () => (gantt.current === undefined ? onChange({ gantt: chart }) : changedSince()) },
+              action: {
+                label: "Undo",
+                onClick: () => (gantt.current === undefined ? onChange({ gantt: chart }) : changedSince()),
+              },
             });
           }}
         >
@@ -207,7 +221,9 @@ export function FigureEditor({
         <button
           type="button"
           className={switchLink}
-          onClick={() => onChange({ gantt: defaultGantt(), caption: block.caption.trim() ? block.caption : "Gantt Chart" })}
+          onClick={() =>
+            onChange({ gantt: defaultGantt(), caption: block.caption.trim() ? block.caption : "Gantt Chart" })
+          }
         >
           Make a Gantt chart
         </button>
@@ -229,13 +245,25 @@ export function FigureEditor({
             className="accent-ink"
           />
         </label>
-        {error ? <p className="text-xs text-danger" role="alert">{error}</p> : null}
+        {error ? (
+          <p className="text-xs text-danger" role="alert">
+            {error}
+          </p>
+        ) : null}
       </div>
     </div>
   );
 }
 
-export function TableEditor({ block, label, onChange }: { block: TableBlock; label: string; onChange: (patch: Partial<TableBlock>) => void }) {
+export function TableEditor({
+  block,
+  label,
+  onChange,
+}: {
+  block: TableBlock;
+  label: string;
+  onChange: (patch: Partial<TableBlock>) => void;
+}) {
   const id = useId();
   const rows = block.rows;
   const columns = Math.max(...rows.map((row) => row.length), 1);
@@ -348,7 +376,9 @@ export function TableEditor({ block, label, onChange }: { block: TableBlock; lab
         <Button variant="ghost" className={smallButton} onClick={() => setRows(tableEdits.addColumn(rows))}>
           <Plus size={12} aria-hidden /> Column
         </Button>
-        <span className="ml-auto text-[11px] text-ink-muted">The first row is the heading. Paste cells from Excel or Word into any cell.</span>
+        <span className="ml-auto text-[11px] text-ink-muted">
+          The first row is the heading. Paste cells from Excel or Word into any cell.
+        </span>
       </div>
     </div>
   );

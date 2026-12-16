@@ -6,14 +6,20 @@ import { type Gantt, projectDocSchema } from "./model";
 import { newDoc, newProposal } from "./outlines";
 
 function chart(...rows: [name: string, start: number, end: number, step?: boolean][]): Gantt {
-  return { unit: "week", periods: 10, tasks: rows.map(([name, start, end, step = false]) => ({ id: name, name, start, end, step })) };
+  return {
+    unit: "week",
+    periods: 10,
+    tasks: rows.map(([name, start, end, step = false]) => ({ id: name, name, start, end, step })),
+  };
 }
 
 const names = (gantt: Gantt) => gantt.tasks.map((task) => `${task.step ? "  " : ""}${task.name}`);
 
 describe("Gantt chart rows", () => {
   test("a task with steps runs from its first step to its last; on its own it keeps its weeks", () => {
-    const rows = ganttRows(chart(["Design", 1, 1], ["Database", 3, 4, true], ["Interface", 2, 3, true], ["Docs", 2, 9]));
+    const rows = ganttRows(
+      chart(["Design", 1, 1], ["Database", 3, 4, true], ["Interface", 2, 3, true], ["Docs", 2, 9]),
+    );
     expect(rows.map((row) => [row.task.name, row.start, row.end, row.step, row.spansSteps])).toEqual([
       ["Design", 2, 4, false, true],
       ["Database", 3, 4, true, false],
@@ -41,7 +47,8 @@ describe("Gantt chart rows", () => {
 });
 
 describe("Gantt chart edits", () => {
-  const sample = () => chart(["A", 1, 2], ["a1", 1, 1, true], ["a2", 2, 2, true], ["B", 3, 4], ["b1", 3, 4, true], ["C", 5, 6]);
+  const sample = () =>
+    chart(["A", 1, 2], ["a1", 1, 1, true], ["a2", 2, 2, true], ["B", 3, 4], ["b1", 3, 4, true], ["C", 5, 6]);
 
   test("a start after the end moves the end along, and the other way round", () => {
     const gantt = chart(["A", 2, 4]);
@@ -76,7 +83,12 @@ describe("Gantt chart edits", () => {
 
 describe("Gantt chart figures", () => {
   test("new documents start their Gantt chart slots as charts", () => {
-    for (const doc of [newProposal("guidelines"), newProposal("classic"), newDoc("report", "guidelines"), newDoc("report", "classic")]) {
+    for (const doc of [
+      newProposal("guidelines"),
+      newProposal("classic"),
+      newDoc("report", "guidelines"),
+      newDoc("report", "classic"),
+    ]) {
       const figures = JSON.stringify(doc.sections);
       expect(figures).toContain('"caption":"Gantt Chart"');
       expect(figures).toContain('"gantt":');
@@ -93,9 +105,10 @@ describe("Gantt chart figures", () => {
     expect(html).toContain('<figure class="pd-figure pd-gantt-figure"');
     expect(html).toContain('<th colspan="10">Weeks</th>');
     expect(html).toContain("Database &lt;db&gt;");
-    expect(html).toContain(': Gantt Chart</figcaption>');
+    expect(html).toContain(": Gantt Chart</figcaption>");
     // Design spans its one step: week 2 only.
-    const bars = (row: string) => [...row.matchAll(/<td( class="pd-bar")?><\/td>/g)].map((match) => (match[1] ? 1 : 0)).join("");
+    const bars = (row: string) =>
+      [...row.matchAll(/<td( class="pd-bar")?><\/td>/g)].map((match) => (match[1] ? 1 : 0)).join("");
     expect(bars(html.match(/<tr class="pd-gantt-task">.*?<\/tr>/)![0])).toBe("0100000000");
     expect(bars(html.match(/<tr class="pd-gantt-step">.*?<\/tr>/)![0])).toBe("0100000000");
   });

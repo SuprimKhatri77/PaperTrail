@@ -2,13 +2,10 @@ import { uploadLimits } from "./schemas";
 
 type FileLike = { mimeType: string; sizeBytes: number };
 
-export type FileSetCheck =
-  | { ok: true; kind: "pdf" | "image" }
-  | { ok: false; error: string };
+export type FileSetCheck = { ok: true; kind: "pdf" | "image" } | { ok: false; error: string };
 
 const isPdf = (file: FileLike) => uploadLimits.pdfMimeTypes.includes(file.mimeType as "application/pdf");
-const isImage = (file: FileLike) =>
-  (uploadLimits.imageMimeTypes as readonly string[]).includes(file.mimeType);
+const isImage = (file: FileLike) => (uploadLimits.imageMimeTypes as readonly string[]).includes(file.mimeType);
 
 /** A resource holds exactly one PDF, or 1–30 images shown as pages. */
 export function checkFileSet(files: FileLike[]): FileSetCheck {

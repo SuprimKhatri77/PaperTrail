@@ -110,7 +110,9 @@ export function AccountEmail({
                   <Text style={{ ...monoLabel, lineHeight: "20px" }}>{label}</Text>
                 </Column>
                 <Column style={{ padding: "9px 0", verticalAlign: "top" }}>
-                  <Text style={{ fontSize: 14, lineHeight: "20px", color: colors.ink, margin: 0, wordBreak: "break-word" }}>
+                  <Text
+                    style={{ fontSize: 14, lineHeight: "20px", color: colors.ink, margin: 0, wordBreak: "break-word" }}
+                  >
                     {value}
                   </Text>
                 </Column>
@@ -135,7 +137,10 @@ export function AccountEmail({
           <Text style={{ fontSize: 12.5, lineHeight: "19px", color: colors.muted, margin: "0 0 20px" }}>
             Button not working? Copy this link into your browser:
             <br />
-            <Link href={action.url} style={{ color: colors.ink, wordBreak: "break-all", fontFamily: fonts.mono, fontSize: 12 }}>
+            <Link
+              href={action.url}
+              style={{ color: colors.ink, wordBreak: "break-all", fontFamily: fonts.mono, fontSize: 12 }}
+            >
               {action.url}
             </Link>
           </Text>

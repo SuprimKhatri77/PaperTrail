@@ -16,7 +16,12 @@ describe("resourceContextLabel", () => {
 
   test("school subjects show the class", () => {
     expect(
-      resourceContextLabel({ subject: { name: "Science", term: null }, program: null, university: null, schoolClass: { name: "Class 10" } }),
+      resourceContextLabel({
+        subject: { name: "Science", term: null },
+        program: null,
+        university: null,
+        schoolClass: { name: "Class 10" },
+      }),
     ).toBe("Class 10 · Science");
   });
 });

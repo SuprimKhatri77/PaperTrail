@@ -88,7 +88,9 @@ describe("report numbering", () => {
   });
 
   test("only top-level sections can be unnumbered", () => {
-    const { sections } = numberSections([section("Intro", [], [{ ...section("Aside"), unnumbered: true }, section("Next")])]);
+    const { sections } = numberSections([
+      section("Intro", [], [{ ...section("Aside"), unnumbered: true }, section("Next")]),
+    ]);
     expect(flattenSections(sections).map((item) => headingLabel(item))).toEqual(["1. Intro", "1.1 Aside", "1.2 Next"]);
   });
 

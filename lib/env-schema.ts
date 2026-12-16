@@ -13,17 +13,13 @@ export const emailList = z
 
 const serverSchema = z
   .object({
-    NODE_ENV: z
-      .enum(["development", "test", "production"])
-      .default("development"),
+    NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
     SITE_URL: z.url().default("http://localhost:3010"),
     DATABASE_URL: z.url(),
     UPSTASH_REDIS_REST_URL: z.url(),
     UPSTASH_REDIS_REST_TOKEN: z.string().min(1),
 
-    BETTER_AUTH_SECRET: z
-      .string()
-      .min(32, "Use at least 32 characters (openssl rand -base64 32)"),
+    BETTER_AUTH_SECRET: z.string().min(32, "Use at least 32 characters (openssl rand -base64 32)"),
     /** Only these emails can create an admin account or use the admin panel. */
     ADMIN_EMAILS: emailList,
 
@@ -50,10 +46,18 @@ const serverSchema = z
   })
   .superRefine((env, context) => {
     if (env.EMAIL_PROVIDER === "resend" && !env.RESEND_API_KEY) {
-      context.addIssue({ code: "custom", path: ["RESEND_API_KEY"], message: 'Required when EMAIL_PROVIDER is "resend"' });
+      context.addIssue({
+        code: "custom",
+        path: ["RESEND_API_KEY"],
+        message: 'Required when EMAIL_PROVIDER is "resend"',
+      });
     }
     if (Boolean(env.SMTP_USER) !== Boolean(env.SMTP_PASSWORD)) {
-      context.addIssue({ code: "custom", path: ["SMTP_PASSWORD"], message: "Set SMTP_USER and SMTP_PASSWORD together" });
+      context.addIssue({
+        code: "custom",
+        path: ["SMTP_PASSWORD"],
+        message: "Set SMTP_USER and SMTP_PASSWORD together",
+      });
     }
   });
 
@@ -62,9 +66,7 @@ export type ServerEnv = z.infer<typeof serverSchema>;
 export function parseServerEnv(source: Record<string, string | undefined>) {
   const result = serverSchema.safeParse(source);
   if (!result.success) {
-    const problems = result.error.issues
-      .map((issue) => `  ${issue.path.join(".")}: ${issue.message}`)
-      .join("\n");
+    const problems = result.error.issues.map((issue) => `  ${issue.path.join(".")}: ${issue.message}`).join("\n");
     throw new Error(`Invalid environment variables:\n${problems}`);
   }
   return result.data;

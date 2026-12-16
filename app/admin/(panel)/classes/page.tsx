@@ -36,7 +36,10 @@ export default function ClassesPage({ searchParams }: PageProps<"/admin/classes"
       fallback={
         <PageSkeleton crumbs={crumbs} {...head}>
           <ToolbarSkeleton placeholder={search} />
-          <TableSkeleton columns={[{ label: "Class" }, { label: "Grade", num: true }, { label: "Subjects", num: true }]} rows={6} />
+          <TableSkeleton
+            columns={[{ label: "Class" }, { label: "Grade", num: true }, { label: "Subjects", num: true }]}
+            rows={6}
+          />
         </PageSkeleton>
       }
     >

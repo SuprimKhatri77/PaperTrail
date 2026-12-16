@@ -148,7 +148,9 @@ function RailSkeleton({ sections }: { sections: RailSectionSkeleton[] }) {
           <section key={index} className="border-b border-lp-line px-5 py-4 last:border-b-0">
             <div className="mb-3 flex items-baseline justify-between gap-3">
               <h2 className="text-[13px] font-medium text-ink">{section.title ?? <Bone className="w-32" />}</h2>
-              {section.link ? <span className="font-mono text-[11px] text-ink-muted underline underline-offset-2">All</span> : null}
+              {section.link ? (
+                <span className="font-mono text-[11px] text-ink-muted underline underline-offset-2">All</span>
+              ) : null}
             </div>
             <RailRows section={section} />
           </section>
@@ -258,7 +260,8 @@ type PlaceKind = "program" | "class";
 
 /** Breadcrumbs above a subject (and its papers): the list page is known, the rest loads. */
 function subjectCrumbs(kind: PlaceKind, extra = 0): CrumbSkeleton[] {
-  const first = kind === "program" ? { label: "Universities", href: universitiesHref } : { label: "School", href: classesHref };
+  const first =
+    kind === "program" ? { label: "Universities", href: universitiesHref } : { label: "School", href: classesHref };
   // University, program, term, subject; or class, subject.
   return [first, ...Array.from({ length: (kind === "program" ? 4 : 2) + extra }, () => null)];
 }
@@ -372,11 +375,7 @@ export function ResourceViewSkeleton({ kind }: { kind: PlaceKind }) {
         </>
       }
       meta={2}
-      rail={[
-        details,
-        more,
-        ...subjectRail,
-      ]}
+      rail={[details, more, ...subjectRail]}
     >
       <PageBody>
         <div className="min-w-0 lg:min-h-[75vh]">

@@ -79,19 +79,29 @@ function PageStep({ href, direction }: { href: Route | null; direction: "previou
     direction === "previous" ? (
       <>
         <Icon size={12} aria-hidden className="transition-transform group-hover:-translate-x-0.5" />
-        <span className="underline decoration-ink/35 underline-offset-4 group-hover:decoration-transparent">{label}</span>
+        <span className="underline decoration-ink/35 underline-offset-4 group-hover:decoration-transparent">
+          {label}
+        </span>
       </>
     ) : (
       <>
-        <span className="underline decoration-ink/35 underline-offset-4 group-hover:decoration-transparent">{label}</span>
+        <span className="underline decoration-ink/35 underline-offset-4 group-hover:decoration-transparent">
+          {label}
+        </span>
         <Icon size={12} aria-hidden className="transition-transform group-hover:translate-x-0.5" />
       </>
     );
   if (!href) {
-    return <span className="inline-flex h-7 items-center gap-1.5 px-2 text-ink-faint [&_span]:no-underline">{content}</span>;
+    return (
+      <span className="inline-flex h-7 items-center gap-1.5 px-2 text-ink-faint [&_span]:no-underline">{content}</span>
+    );
   }
   return (
-    <Link href={href} rel={direction === "previous" ? "prev" : "next"} className="group inline-flex h-7 items-center gap-1.5 px-2 text-ink">
+    <Link
+      href={href}
+      rel={direction === "previous" ? "prev" : "next"}
+      className="group inline-flex h-7 items-center gap-1.5 px-2 text-ink"
+    >
       {content}
     </Link>
   );

@@ -59,7 +59,9 @@ export function ClassForm({ schoolClass }: { schoolClass?: SchoolClass }) {
         <>
           <AsideSection label="Preview">
             <PreviewCard>
-              <p className="font-mono text-[11px] text-ink-muted">school class{values.grade ? ` · grade ${values.grade}` : ""}</p>
+              <p className="font-mono text-[11px] text-ink-muted">
+                school class{values.grade ? ` · grade ${values.grade}` : ""}
+              </p>
               <p className="mt-2 text-[15px] leading-snug font-medium text-ink">{values.name || "Class name"}</p>
               {values.description ? (
                 <p className="mt-2.5 line-clamp-3 text-[13px] leading-relaxed text-ink-muted">{values.description}</p>
@@ -89,7 +91,13 @@ export function ClassForm({ schoolClass }: { schoolClass?: SchoolClass }) {
           defaultSlug={schoolClass?.slug}
           errors={{ name: fieldError(error, "name"), slug: fieldError(error, "slug") }}
           afterName={
-            <Field label="Grade" htmlFor={ids("grade")} hint="1 to 12, one class each" error={fieldError(error, "grade")} className="sm:col-span-2">
+            <Field
+              label="Grade"
+              htmlFor={ids("grade")}
+              hint="1 to 12, one class each"
+              error={fieldError(error, "grade")}
+              className="sm:col-span-2"
+            >
               <Input
                 id={ids("grade")}
                 name="grade"
@@ -107,8 +115,18 @@ export function ClassForm({ schoolClass }: { schoolClass?: SchoolClass }) {
         />
       </FormGroup>
       <FormGroup title="About" description="Optional. Shown at the top of the class's page.">
-        <Field label="Description" htmlFor={ids("description")} error={fieldError(error, "description")} className="sm:col-span-6">
-          <Textarea id={ids("description")} name="description" defaultValue={schoolClass?.description ?? ""} maxLength={2000} />
+        <Field
+          label="Description"
+          htmlFor={ids("description")}
+          error={fieldError(error, "description")}
+          className="sm:col-span-6"
+        >
+          <Textarea
+            id={ids("description")}
+            name="description"
+            defaultValue={schoolClass?.description ?? ""}
+            maxLength={2000}
+          />
         </Field>
       </FormGroup>
     </AdminForm>

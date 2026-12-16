@@ -112,7 +112,9 @@ function BulkUpload({
     // An edit answers a failed save's error; the upload itself is kept.
     setRows((current) =>
       current.map((row) =>
-        row.id === id ? { ...row, [field]: value, phase: row.phase.name === "failed" ? { name: "ready" } : row.phase } : row,
+        row.id === id
+          ? { ...row, [field]: value, phase: row.phase.name === "failed" ? { name: "ready" } : row.phase }
+          : row,
       ),
     );
   }
@@ -209,7 +211,9 @@ function BulkUpload({
     if (!subjectId) return setProblem("Choose the subject these belong to.");
     if (unsaved.length === 0) return setProblem("Add the PDFs to upload.");
     if (withProblems.length) {
-      return setProblem(`Fix the ${withProblems.length === 1 ? "row" : `${withProblems.length} rows`} marked in red first.`);
+      return setProblem(
+        `Fix the ${withProblems.length === 1 ? "row" : `${withProblems.length} rows`} marked in red first.`,
+      );
     }
 
     runningRef.current = true;
@@ -241,7 +245,9 @@ function BulkUpload({
       toast.success(`${counted(saved.length + savedNow, kind)} ${publish ? "published" : "saved as drafts"}`);
       onDone();
     } else {
-      toast.error(`${unsaved.length - savedNow} didn't save. Fix or retry ${unsaved.length - savedNow === 1 ? "it" : "them"}.`);
+      toast.error(
+        `${unsaved.length - savedNow} didn't save. Fix or retry ${unsaved.length - savedNow === 1 ? "it" : "them"}.`,
+      );
     }
   }
 
@@ -298,8 +304,8 @@ function BulkUpload({
                   {counted(saved.length, kind)} {publish ? "published" : "saved as drafts"}.
                 </p>
                 <p className="mt-1 text-xs text-ink-muted">
-                  Each one went to its place in the subject&apos;s list ({kind === "note" ? "by unit" : "newest year first"}).
-                  Change the order on the subject&apos;s page.
+                  Each one went to its place in the subject&apos;s list (
+                  {kind === "note" ? "by unit" : "newest year first"}). Change the order on the subject&apos;s page.
                 </p>
                 <div className="mt-4 grid gap-2">
                   <ButtonLink href={`/admin/subjects/${subject?.id}` as Route} variant="secondary" className="w-full">
@@ -365,7 +371,11 @@ function BulkUpload({
             <thead>
               <tr>
                 <Th>File</Th>
-                {kind !== "note" ? <Th className={kind === "syllabus" ? "w-32" : "w-20"}>{kind === "syllabus" ? "Year (optional)" : "Year"}</Th> : null}
+                {kind !== "note" ? (
+                  <Th className={kind === "syllabus" ? "w-32" : "w-20"}>
+                    {kind === "syllabus" ? "Year (optional)" : "Year"}
+                  </Th>
+                ) : null}
                 {kind === "question_paper" ? <Th className="w-36">Exam</Th> : null}
                 {kind === "note" ? <Th className="w-24">Unit</Th> : null}
                 <Th className="w-[24%]">Title</Th>
@@ -518,7 +528,10 @@ function RowStatus({ phase, problem }: { phase: Phase; problem: string | null })
         <span className="grid gap-1" role="status">
           <span className="font-mono text-[11px] text-ink-muted">Uploading {phase.progress}%</span>
           <span className="h-px overflow-hidden bg-line-strong">
-            <span className="block h-full bg-ink transition-[width] duration-200" style={{ width: `${phase.progress}%` }} />
+            <span
+              className="block h-full bg-ink transition-[width] duration-200"
+              style={{ width: `${phase.progress}%` }}
+            />
           </span>
         </span>
       );

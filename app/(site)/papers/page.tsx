@@ -128,7 +128,9 @@ function Results({ filters, rows, total }: { filters: ExploreFilters; rows: Row[
         year: row.year,
         viewCount: row.viewCount,
         downloadCount: row.downloadCount,
-        added: row.publishedAt ? { iso: row.publishedAt.toISOString(), text: dateFormat.format(row.publishedAt) } : null,
+        added: row.publishedAt
+          ? { iso: row.publishedAt.toISOString(), text: dateFormat.format(row.publishedAt) }
+          : null,
       },
     ];
   });
@@ -243,7 +245,11 @@ function PagerLink({ href, label, children }: { href: Route | null; label: strin
     );
   }
   return (
-    <Link href={href} className={cn(pagerButton, "transition-colors hover:bg-sunken hover:text-ink")} aria-label={label}>
+    <Link
+      href={href}
+      className={cn(pagerButton, "transition-colors hover:bg-sunken hover:text-ink")}
+      aria-label={label}
+    >
       {children}
     </Link>
   );

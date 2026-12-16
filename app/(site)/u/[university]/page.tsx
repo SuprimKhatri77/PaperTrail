@@ -17,9 +17,7 @@ import { getCatalogCounts, getUniversity, noCounts, sumCounts } from "@/lib/cata
 import { programLevelLabel, termSystemLabel } from "@/lib/catalog/terms";
 import { matchesWords, pageParam, param, type SearchParams, slicePage } from "@/lib/list-params";
 
-export async function generateMetadata({
-  params,
-}: PageProps<"/u/[university]">): Promise<Metadata> {
+export async function generateMetadata({ params }: PageProps<"/u/[university]">): Promise<Metadata> {
   const { university: slug } = await params;
   const university = await getUniversity(slug);
   if (!university) notFound();
@@ -142,68 +140,68 @@ async function UniversityDetail({
         <EmptyState title="No programs yet" description="No programs have been added for this university yet." />
       ) : (
         <>
-        <ListToolbar
-          params={query}
-          total={matching.length}
-          noun={["program", "programs"]}
-          placeholder="Search programs"
-          filters={[
-            {
-              key: "level",
-              label: "Level",
-              allLabel: "Any level",
-              options: distinct(university.programs.map((program) => program.level)).map((level) => ({
-                value: level,
-                label: programLevelLabel[level],
-              })),
-            },
-            {
-              key: "system",
-              label: "System",
-              allLabel: "Any system",
-              options: distinct(university.programs.map((program) => program.termSystem)).map((system) => ({
-                value: system,
-                label: termSystemLabel(system),
-              })),
-            },
-          ]}
-        />
-        {shown.length === 0 ? (
-          <EmptyState title="No programs match" description="Try fewer words, or another filter." />
-        ) : (
-        <DataTable minWidth={760}>
-          <thead>
-            <tr>
-              <Th>Program</Th>
-              <Th className="w-28">Level</Th>
-              <Th className="w-32">System</Th>
-              <NumTh className="w-20">Terms</NumTh>
-              <NumTh className="w-24">Subjects</NumTh>
-              <NumTh className="w-24">Papers</NumTh>
-              <NumTh className="w-24">Notes</NumTh>
-            </tr>
-          </thead>
-          <tbody>
-            {shown.map((program) => (
-              <Tr key={program.id}>
-                <Td>
-                  <Link href={programHref(university.slug, program.slug)} className={rowLinkClasses}>
-                    {program.shortName ?? program.name}
-                  </Link>
-                  {program.shortName ? <span className="ml-2 text-ink-muted">{program.name}</span> : null}
-                </Td>
-                <Td className="text-ink-muted">{programLevelLabel[program.level]}</Td>
-                <Td className="text-ink-muted">{termSystemLabel(program.termSystem)}</Td>
-                <NumTd>{program.termCount}</NumTd>
-                <NumTd>{countsOf(program.id).subjects}</NumTd>
-                <NumTd>{countsOf(program.id).papers}</NumTd>
-                <NumTd>{countsOf(program.id).notes}</NumTd>
-              </Tr>
-            ))}
-          </tbody>
-        </DataTable>
-        )}
-        <Pagination pathname={universityHref(university.slug)} params={query} page={page} total={matching.length} />
+          <ListToolbar
+            params={query}
+            total={matching.length}
+            noun={["program", "programs"]}
+            placeholder="Search programs"
+            filters={[
+              {
+                key: "level",
+                label: "Level",
+                allLabel: "Any level",
+                options: distinct(university.programs.map((program) => program.level)).map((level) => ({
+                  value: level,
+                  label: programLevelLabel[level],
+                })),
+              },
+              {
+                key: "system",
+                label: "System",
+                allLabel: "Any system",
+                options: distinct(university.programs.map((program) => program.termSystem)).map((system) => ({
+                  value: system,
+                  label: termSystemLabel(system),
+                })),
+              },
+            ]}
+          />
+          {shown.length === 0 ? (
+            <EmptyState title="No programs match" description="Try fewer words, or another filter." />
+          ) : (
+            <DataTable minWidth={760}>
+              <thead>
+                <tr>
+                  <Th>Program</Th>
+                  <Th className="w-28">Level</Th>
+                  <Th className="w-32">System</Th>
+                  <NumTh className="w-20">Terms</NumTh>
+                  <NumTh className="w-24">Subjects</NumTh>
+                  <NumTh className="w-24">Papers</NumTh>
+                  <NumTh className="w-24">Notes</NumTh>
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((program) => (
+                  <Tr key={program.id}>
+                    <Td>
+                      <Link href={programHref(university.slug, program.slug)} className={rowLinkClasses}>
+                        {program.shortName ?? program.name}
+                      </Link>
+                      {program.shortName ? <span className="ml-2 text-ink-muted">{program.name}</span> : null}
+                    </Td>
+                    <Td className="text-ink-muted">{programLevelLabel[program.level]}</Td>
+                    <Td className="text-ink-muted">{termSystemLabel(program.termSystem)}</Td>
+                    <NumTd>{program.termCount}</NumTd>
+                    <NumTd>{countsOf(program.id).subjects}</NumTd>
+                    <NumTd>{countsOf(program.id).papers}</NumTd>
+                    <NumTd>{countsOf(program.id).notes}</NumTd>
+                  </Tr>
+                ))}
+              </tbody>
+            </DataTable>
+          )}
+          <Pagination pathname={universityHref(university.slug)} params={query} page={page} total={matching.length} />
         </>
       )}
     </SitePage>

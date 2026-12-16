@@ -46,7 +46,12 @@ export function resourceInitialValues(defaults?: Partial<ResourceDefaults>): For
     ...(kind === "question_paper"
       ? { examLabel: defaults?.examLabel ?? "" }
       : kind === "note"
-        ? { scope, ...(scope === "unit" ? { unitNumber: String(defaults?.unitNumber ?? ""), unitTitle: defaults?.unitTitle ?? "" } : {}) }
+        ? {
+            scope,
+            ...(scope === "unit"
+              ? { unitNumber: String(defaults?.unitNumber ?? ""), unitTitle: defaults?.unitTitle ?? "" }
+              : {}),
+          }
         : {}),
   };
 }
@@ -118,7 +123,13 @@ export function ResourceFields({
                 onChange={(event) => setPreview((value) => ({ ...value, year: event.target.value }))}
               />
             </Field>
-            <Field label="Exam" htmlFor={ids("examLabel")} hint="Optional, e.g. Fall regular or Back" error={errors.examLabel} className="sm:col-span-4">
+            <Field
+              label="Exam"
+              htmlFor={ids("examLabel")}
+              hint="Optional, e.g. Fall regular or Back"
+              error={errors.examLabel}
+              className="sm:col-span-4"
+            >
               <Input
                 id={ids("examLabel")}
                 name="examLabel"
@@ -168,7 +179,13 @@ export function ResourceFields({
               ]}
               className="sm:col-span-4 sm:col-start-1"
             />
-            <Field label="Year" htmlFor={ids("year")} hint="Optional, when written" error={errors.year} className="sm:col-span-2 sm:self-end">
+            <Field
+              label="Year"
+              htmlFor={ids("year")}
+              hint="Optional, when written"
+              error={errors.year}
+              className="sm:col-span-2 sm:self-end"
+            >
               <Input
                 id={ids("year")}
                 name="year"
@@ -196,7 +213,13 @@ export function ResourceFields({
                     onChange={(event) => setPreview((value) => ({ ...value, unitNumber: event.target.value }))}
                   />
                 </Field>
-                <Field label="Unit title" htmlFor={ids("unitTitle")} hint="Optional" error={errors.unitTitle} className="sm:col-span-4">
+                <Field
+                  label="Unit title"
+                  htmlFor={ids("unitTitle")}
+                  hint="Optional"
+                  error={errors.unitTitle}
+                  className="sm:col-span-4"
+                >
                   <Input
                     id={ids("unitTitle")}
                     name="unitTitle"
@@ -216,11 +239,34 @@ export function ResourceFields({
         title="Title and description"
         description="Leave the title empty to use the suggested one."
       >
-        <Field label="Title" htmlFor={ids("title")} hint={`Suggested: ${placeholder}`} error={errors.title} className="sm:col-span-6">
-          <Input id={ids("title")} name="title" maxLength={200} placeholder={placeholder} defaultValue={defaults?.title ?? ""} />
+        <Field
+          label="Title"
+          htmlFor={ids("title")}
+          hint={`Suggested: ${placeholder}`}
+          error={errors.title}
+          className="sm:col-span-6"
+        >
+          <Input
+            id={ids("title")}
+            name="title"
+            maxLength={200}
+            placeholder={placeholder}
+            defaultValue={defaults?.title ?? ""}
+          />
         </Field>
-        <Field label="Description" htmlFor={ids("description")} hint="Optional" error={errors.description} className="sm:col-span-6">
-          <Textarea id={ids("description")} name="description" maxLength={2000} defaultValue={defaults?.description ?? ""} />
+        <Field
+          label="Description"
+          htmlFor={ids("description")}
+          hint="Optional"
+          error={errors.description}
+          className="sm:col-span-6"
+        >
+          <Textarea
+            id={ids("description")}
+            name="description"
+            maxLength={2000}
+            defaultValue={defaults?.description ?? ""}
+          />
         </Field>
       </FormGroup>
     </>

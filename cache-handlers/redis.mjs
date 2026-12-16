@@ -206,9 +206,7 @@ export function createRedisCacheHandler(redis, options = {}) {
  * @returns {typeof fetch}
  */
 function unpatchedFetch() {
-  const current = /** @type {typeof fetch & { _nextOriginalFetch?: typeof fetch }} */ (
-    globalThis.fetch
-  );
+  const current = /** @type {typeof fetch & { _nextOriginalFetch?: typeof fetch }} */ (globalThis.fetch);
   return current._nextOriginalFetch ?? current;
 }
 
@@ -229,9 +227,7 @@ export function createRestClient(url, token, getFetch = unpatchedFetch) {
       body: JSON.stringify(command),
       cache: "no-store",
     });
-    const body = /** @type {{ result?: unknown, error?: string }} */ (
-      await response.json().catch(() => ({}))
-    );
+    const body = /** @type {{ result?: unknown, error?: string }} */ (await response.json().catch(() => ({})));
     if (!response.ok || body.error) {
       throw new Error(`Redis ${command[0]} failed: ${body.error ?? response.status}`);
     }

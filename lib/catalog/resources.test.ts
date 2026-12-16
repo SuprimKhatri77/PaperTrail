@@ -4,7 +4,9 @@ import { dedupeSlug, defaultResourceTitle, formatFileSize, resourceSlug } from "
 
 describe("defaultResourceTitle", () => {
   test("papers use year and exam label", () => {
-    expect(defaultResourceTitle({ kind: "question_paper", year: 2024, examLabel: "Fall regular" })).toBe("2024 Fall regular");
+    expect(defaultResourceTitle({ kind: "question_paper", year: 2024, examLabel: "Fall regular" })).toBe(
+      "2024 Fall regular",
+    );
     expect(defaultResourceTitle({ kind: "question_paper", year: 2023 })).toBe("2023");
   });
 
@@ -22,7 +24,9 @@ describe("defaultResourceTitle", () => {
 
 describe("resourceSlug", () => {
   test("papers slug by year and label", () => {
-    expect(resourceSlug({ kind: "question_paper", title: "x", year: 2024, examLabel: "Spring back" })).toBe("2024-spring-back");
+    expect(resourceSlug({ kind: "question_paper", title: "x", year: 2024, examLabel: "Spring back" })).toBe(
+      "2024-spring-back",
+    );
   });
 
   test("unit notes do not repeat the unit prefix", () => {

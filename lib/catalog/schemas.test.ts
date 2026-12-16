@@ -6,7 +6,12 @@ const uuid = "4f6b3f3e-8a3c-4f5e-9d1a-2b7c9e0a1d23";
 
 describe("catalog input schemas", () => {
   test("empty optional text becomes null", () => {
-    const parsed = universityInput.parse({ name: "Pokhara University", slug: "pokhara-university", shortName: "", website: "" });
+    const parsed = universityInput.parse({
+      name: "Pokhara University",
+      slug: "pokhara-university",
+      shortName: "",
+      website: "",
+    });
     expect(parsed.shortName).toBeNull();
     expect(parsed.website).toBeNull();
   });
@@ -24,16 +29,31 @@ describe("catalog input schemas", () => {
   });
 
   test("subjects belong to a program term or a class", () => {
-    expect(subjectInput.safeParse({ parent: "program", programId: uuid, term: 1, name: "Microprocessor", slug: "microprocessor" }).success).toBe(true);
-    expect(subjectInput.safeParse({ parent: "program", programId: uuid, name: "Microprocessor", slug: "microprocessor" }).success).toBe(false);
-    expect(subjectInput.safeParse({ parent: "class", classId: uuid, name: "Science", slug: "science" }).success).toBe(true);
+    expect(
+      subjectInput.safeParse({
+        parent: "program",
+        programId: uuid,
+        term: 1,
+        name: "Microprocessor",
+        slug: "microprocessor",
+      }).success,
+    ).toBe(true);
+    expect(
+      subjectInput.safeParse({ parent: "program", programId: uuid, name: "Microprocessor", slug: "microprocessor" })
+        .success,
+    ).toBe(false);
+    expect(subjectInput.safeParse({ parent: "class", classId: uuid, name: "Science", slug: "science" }).success).toBe(
+      true,
+    );
   });
 
   test("papers need a year; notes may have a unit", () => {
     expect(resourceInput.safeParse({ kind: "question_paper", subjectId: uuid }).success).toBe(false);
     const paper = resourceInput.parse({ kind: "question_paper", subjectId: uuid, year: "2024" });
     expect(paper.status).toBe("draft");
-    expect(resourceInput.safeParse({ kind: "note", subjectId: uuid, unitNumber: 2, unitTitle: "Memory" }).success).toBe(true);
+    expect(resourceInput.safeParse({ kind: "note", subjectId: uuid, unitNumber: 2, unitTitle: "Memory" }).success).toBe(
+      true,
+    );
   });
 
   test("a syllabus needs no year and drops exam and unit fields", () => {

@@ -14,10 +14,8 @@ const base =
   "disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50";
 
 const variants: Record<Variant, string> = {
-  primary:
-    "bg-primary text-primary-ink hover:bg-primary/90",
-  secondary:
-    "border border-line-strong bg-paper text-ink hover:bg-sunken",
+  primary: "bg-primary text-primary-ink hover:bg-primary/90",
+  secondary: "border border-line-strong bg-paper text-ink hover:bg-sunken",
   ghost: "text-ink-soft hover:bg-sunken hover:text-ink",
   danger: "bg-danger text-white hover:bg-danger/90",
 };
@@ -87,13 +85,7 @@ export function ButtonLink({
   );
 }
 
-function ButtonKbd({
-  variant = "primary",
-  children,
-}: {
-  variant?: Variant;
-  children: ReactNode;
-}) {
+function ButtonKbd({ variant = "primary", children }: { variant?: Variant; children: ReactNode }) {
   return (
     <Kbd className="-mr-1.5" tone={variant === "primary" ? "inverse" : "default"}>
       {children}

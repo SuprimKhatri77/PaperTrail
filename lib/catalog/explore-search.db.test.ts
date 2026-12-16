@@ -24,11 +24,24 @@ describe.skipIf(!hasDb)("explorer search (database)", () => {
         .returning({ id: universities.id });
       const [program] = await tx
         .insert(programs)
-        .values({ universityId: university.id, slug: "p", name: "P", level: "bachelor", termSystem: "semester", termCount: 8 })
+        .values({
+          universityId: university.id,
+          slug: "p",
+          name: "P",
+          level: "bachelor",
+          termSystem: "semester",
+          termCount: 8,
+        })
         .returning({ id: programs.id });
       const [networks] = await tx
         .insert(subjects)
-        .values({ programId: program.id, term: 1, slug: "networks", name: `Computer Networks ${suffix}`, code: "CMP 231" })
+        .values({
+          programId: program.id,
+          term: 1,
+          slug: "networks",
+          name: `Computer Networks ${suffix}`,
+          code: "CMP 231",
+        })
         .returning({ id: subjects.id });
       const [math] = await tx
         .insert(subjects)
@@ -44,11 +57,13 @@ describe.skipIf(!hasDb)("explorer search (database)", () => {
         status: "published" as const,
         publishedAt: new Date(),
       });
-      await tx.insert(resources).values([
-        paper(networks.id, "a", "Fall regular 2023", null),
-        paper(networks.id, "b", "Board exam 2023", "Spring back"),
-        paper(math.id, "c", "Fall regular 2023", "100% model"),
-      ]);
+      await tx
+        .insert(resources)
+        .values([
+          paper(networks.id, "a", "Fall regular 2023", null),
+          paper(networks.id, "b", "Board exam 2023", "Spring back"),
+          paper(math.id, "c", "Fall regular 2023", "100% model"),
+        ]);
 
       // Only this test's rows: everything else in the database is someone else's.
       const mine = [networks.id, math.id];
@@ -56,7 +71,12 @@ describe.skipIf(!hasDb)("explorer search (database)", () => {
         const rows = await tx
           .select({ slug: resources.slug })
           .from(resources)
-          .where(and(inArray(resources.subjectId, mine), ...searchWords(q).map((word) => inArray(resources.id, resourcesMatching(word)))))
+          .where(
+            and(
+              inArray(resources.subjectId, mine),
+              ...searchWords(q).map((word) => inArray(resources.id, resourcesMatching(word))),
+            ),
+          )
           .orderBy(asc(resources.slug));
         return rows.map((row) => row.slug);
       }

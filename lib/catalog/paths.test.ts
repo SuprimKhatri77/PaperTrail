@@ -1,14 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import {
-  classHref,
-  programHref,
-  resourceHref,
-  subjectHref,
-  subjectPathOf,
-  termHref,
-  universityHref,
-} from "./paths";
+import { classHref, programHref, resourceHref, subjectHref, subjectPathOf, termHref, universityHref } from "./paths";
 
 describe("public paths", () => {
   test("browse pages", () => {

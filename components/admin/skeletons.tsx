@@ -66,7 +66,9 @@ export function PageSkeleton({
           description={description === true ? <Bone className="h-3.5 w-96" /> : description}
           actions={actions}
         />
-        {stats ? <StatStrip items={stats.map((label) => ({ label, value: <Bone className="my-[3px] h-4 w-10" /> }))} /> : null}
+        {stats ? (
+          <StatStrip items={stats.map((label) => ({ label, value: <Bone className="my-[3px] h-4 w-10" /> }))} />
+        ) : null}
         {children}
       </div>
     </main>
@@ -161,7 +163,9 @@ export function FormSkeleton({
         <div key={group.title} className="min-w-0 border-b border-line px-4 pt-5 pb-7">
           <span className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
             {group.step ? (
-              <span className="tabular font-mono text-[11px] text-ink-muted">{String(group.step).padStart(2, "0")}</span>
+              <span className="tabular font-mono text-[11px] text-ink-muted">
+                {String(group.step).padStart(2, "0")}
+              </span>
             ) : null}
             <span className="text-sm font-medium text-ink">{group.title}</span>
             {group.description ? <span className="text-[13px] text-ink-muted">{group.description}</span> : null}
@@ -190,7 +194,10 @@ export function FormSkeleton({
     </div>
   );
   return (
-    <div aria-hidden className={cn(aside.length > 0 && "grid lg:grid-cols-[minmax(0,1fr)_19rem] xl:grid-cols-[minmax(0,1fr)_22rem]")}>
+    <div
+      aria-hidden
+      className={cn(aside.length > 0 && "grid lg:grid-cols-[minmax(0,1fr)_19rem] xl:grid-cols-[minmax(0,1fr)_22rem]")}
+    >
       {main}
       {aside.length ? (
         <div className="border-t border-line bg-surface/50 lg:border-t-0 lg:border-l">
@@ -232,7 +239,9 @@ export function Field({ field, filled, className }: { field: FieldSkeleton; fill
               <span className="mt-0.5 size-4 shrink-0 rounded-full border border-line-strong bg-paper" />
               <span className="min-w-0">
                 <span className="block text-sm text-ink-soft">{option.label}</span>
-                {option.hint ? <span className="mt-0.5 block text-[12.5px] leading-snug text-ink-muted">{option.hint}</span> : null}
+                {option.hint ? (
+                  <span className="mt-0.5 block text-[12.5px] leading-snug text-ink-muted">{option.hint}</span>
+                ) : null}
               </span>
             </span>
           ))}
@@ -279,7 +288,9 @@ export function Field({ field, filled, className }: { field: FieldSkeleton; fill
         >
           {field.label}
         </span>
-        <div className={cn("flex border-b border-line-strong", textarea ? "h-24 items-start pt-2.5" : "h-9 items-center")}>
+        <div
+          className={cn("flex border-b border-line-strong", textarea ? "h-24 items-start pt-2.5" : "h-9 items-center")}
+        >
           {filled ? <Bone className={textarea ? "w-2/3" : "w-32"} /> : null}
         </div>
       </div>
@@ -291,7 +302,10 @@ export function Field({ field, filled, className }: { field: FieldSkeleton; fill
 /** "View on the site ↗" while the page's link loads: same size and look, not a link yet. */
 export function LinkSkeleton({ children = "View on the site" }: { children?: ReactNode }) {
   return (
-    <span aria-hidden className="inline-flex items-center gap-1.5 text-[13px] font-medium whitespace-nowrap text-ink-muted">
+    <span
+      aria-hidden
+      className="inline-flex items-center gap-1.5 text-[13px] font-medium whitespace-nowrap text-ink-muted"
+    >
       <span className="underline decoration-ink/20 underline-offset-4">{children}</span>
       <span className="size-[13px]" />
     </span>

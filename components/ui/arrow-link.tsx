@@ -31,12 +31,19 @@ export function ArrowLink({
 }) {
   const Arrow = arrows[direction];
   const arrow = (
-    <Arrow size={13} aria-hidden className={cn("shrink-0 transition-transform duration-200 ease-out", nudge[direction])} />
+    <Arrow
+      size={13}
+      aria-hidden
+      className={cn("shrink-0 transition-transform duration-200 ease-out", nudge[direction])}
+    />
   );
   return (
     <Link
       href={href}
-      className={cn("group inline-flex items-center gap-1.5 text-[13px] font-medium whitespace-nowrap text-ink", className)}
+      className={cn(
+        "group inline-flex items-center gap-1.5 text-[13px] font-medium whitespace-nowrap text-ink",
+        className,
+      )}
     >
       {direction === "left" ? arrow : null}
       <span className="underline decoration-ink/35 underline-offset-4 transition-[text-decoration-color] duration-200 group-hover:decoration-transparent">

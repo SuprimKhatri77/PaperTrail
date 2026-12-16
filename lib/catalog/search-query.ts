@@ -7,7 +7,11 @@ const MAX_WORD_LENGTH = 40;
  * is nothing searchable. Punctuation splits words ("CMP-214" → "cmp 214").
  */
 export function normalizeSearch(input: string) {
-  const words = input.toLowerCase().normalize("NFKC").match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
+  const words =
+    input
+      .toLowerCase()
+      .normalize("NFKC")
+      .match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
   return words
     .slice(0, MAX_WORDS)
     .map((word) => word.slice(0, MAX_WORD_LENGTH))

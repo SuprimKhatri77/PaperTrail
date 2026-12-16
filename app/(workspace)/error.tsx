@@ -4,10 +4,7 @@ import { useEffect } from "react";
 import { ErrorState } from "@/components/error-state";
 import { reportError } from "@/lib/report-error";
 
-export default function WorkspaceError(props: {
-  error: Error & { digest?: string };
-  retry: () => void;
-}) {
+export default function WorkspaceError(props: { error: Error & { digest?: string }; retry: () => void }) {
   const { error } = props;
   useEffect(() => {
     reportError(error);

@@ -59,7 +59,9 @@ export function SubjectForm({ parent, subject }: { parent: SubjectParent; subjec
 
   // The program's URL prefix plus the chosen term: /u/tu/bca/semester-3/
   const urlPrefixFor = (term: string) =>
-    parent.kind === "program" ? `${parent.urlPrefix}${termSlug(parent.termSystem, Number(term) || 1)}/` : parent.urlPrefix;
+    parent.kind === "program"
+      ? `${parent.urlPrefix}${termSlug(parent.termSystem, Number(term) || 1)}/`
+      : parent.urlPrefix;
 
   return (
     <AdminForm
@@ -83,7 +85,11 @@ export function SubjectForm({ parent, subject }: { parent: SubjectParent; subjec
       error={formMessage(error)}
       onDiscard={update.reset}
       submitLabel={subject ? "Save changes" : "Add subject"}
-      cancelHref={(parent.kind === "program" ? `/admin/programs/${parent.programId}` : `/admin/classes/${parent.classId}`) as Route}
+      cancelHref={
+        (parent.kind === "program"
+          ? `/admin/programs/${parent.programId}`
+          : `/admin/classes/${parent.classId}`) as Route
+      }
       idleHint="Name and URL name are required."
       aside={(values) => {
         const termName = parent.kind === "program" ? termLabel(parent.termSystem, Number(values.term) || 1) : null;
@@ -112,13 +118,19 @@ export function SubjectForm({ parent, subject }: { parent: SubjectParent; subjec
             {subject ? (
               <AsideSection label="Good to know">
                 <p className="text-[13px] leading-relaxed text-ink-soft">
-                  The URL name{parent.kind === "program" ? ` and ${parent.termSystem === "annual" ? "year" : "semester"}` : ""} are
+                  The URL name
+                  {parent.kind === "program" ? ` and ${parent.termSystem === "annual" ? "year" : "semester"}` : ""} are
                   part of every paper&apos;s link: changing them breaks links people have saved.
                 </p>
               </AsideSection>
             ) : (
               <AsideSection label="After this">
-                <NextSteps steps={["Upload its past papers, filed by exam year.", "Add notes for the whole subject or one unit."]} />
+                <NextSteps
+                  steps={[
+                    "Upload its past papers, filed by exam year.",
+                    "Add notes for the whole subject or one unit.",
+                  ]}
+                />
               </AsideSection>
             )}
           </>
@@ -131,8 +143,20 @@ export function SubjectForm({ parent, subject }: { parent: SubjectParent; subjec
           defaultSlug={subject?.slug}
           errors={{ name: fieldError(error, "name"), slug: fieldError(error, "slug") }}
           afterName={
-            <Field label="Code" htmlFor={ids("code")} hint="Optional, e.g. CMP 214" error={fieldError(error, "code")} className="sm:col-span-2">
-              <Input id={ids("code")} name="code" defaultValue={subject?.code ?? ""} maxLength={32} className="font-mono" />
+            <Field
+              label="Code"
+              htmlFor={ids("code")}
+              hint="Optional, e.g. CMP 214"
+              error={fieldError(error, "code")}
+              className="sm:col-span-2"
+            >
+              <Input
+                id={ids("code")}
+                name="code"
+                defaultValue={subject?.code ?? ""}
+                maxLength={32}
+                className="font-mono"
+              />
             </Field>
           }
           afterSlug={
@@ -156,8 +180,18 @@ export function SubjectForm({ parent, subject }: { parent: SubjectParent; subjec
         />
       </FormGroup>
       <FormGroup title="About" description="Optional. Shown on the subject's page.">
-        <Field label="Description" htmlFor={ids("description")} error={fieldError(error, "description")} className="sm:col-span-6">
-          <Textarea id={ids("description")} name="description" defaultValue={subject?.description ?? ""} maxLength={2000} />
+        <Field
+          label="Description"
+          htmlFor={ids("description")}
+          error={fieldError(error, "description")}
+          className="sm:col-span-6"
+        >
+          <Textarea
+            id={ids("description")}
+            name="description"
+            defaultValue={subject?.description ?? ""}
+            maxLength={2000}
+          />
         </Field>
       </FormGroup>
     </AdminForm>

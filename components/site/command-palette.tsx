@@ -46,12 +46,19 @@ export function PaletteProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let pressedG = 0;
     function onKeyDown(event: KeyboardEvent) {
-      const plain = !event.metaKey && !event.ctrlKey && !event.altKey && !event.defaultPrevented && !isTypingTarget(event.target);
+      const plain =
+        !event.metaKey && !event.ctrlKey && !event.altKey && !event.defaultPrevented && !isTypingTarget(event.target);
       if (plain && event.key.toLowerCase() === "g" && !event.shiftKey) {
         pressedG = event.timeStamp;
         return;
       }
-      if (plain && event.key.toLowerCase() === "a" && !event.shiftKey && pressedG && event.timeStamp - pressedG < SEQUENCE_MS) {
+      if (
+        plain &&
+        event.key.toLowerCase() === "a" &&
+        !event.shiftKey &&
+        pressedG &&
+        event.timeStamp - pressedG < SEQUENCE_MS
+      ) {
         pressedG = 0;
         event.preventDefault();
         // Asked only now, so visitors who never press it make no request.

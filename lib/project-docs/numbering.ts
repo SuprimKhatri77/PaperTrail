@@ -29,7 +29,13 @@ export function numberSections(sections: Section[]): Numbering {
   const captions = new Map<string, string>();
   const appendix: Counters = { figure: 0, table: 0 };
 
-  function walk(list: Section[], prefix: string | null, depth: number, counters: Counters, top: string): NumberedSection[] {
+  function walk(
+    list: Section[],
+    prefix: string | null,
+    depth: number,
+    counters: Counters,
+    top: string,
+  ): NumberedSection[] {
     let index = 0;
     return list.map((section) => {
       const unnumbered = prefix === null || (depth === 1 && Boolean(section.unnumbered));
@@ -71,7 +77,8 @@ export function startsPage(section: Pick<NumberedSection, "depth" | "blocks">, k
 export function headingLabel(section: Pick<NumberedSection, "number" | "depth" | "title">, kind: DocKind = "proposal") {
   const title = plainText(section.title).trim() || "Untitled section";
   if (!section.number) return title;
-  if (section.depth === 1) return kind === "report" ? `Chapter ${section.number} ${title}` : `${section.number}. ${title}`;
+  if (section.depth === 1)
+    return kind === "report" ? `Chapter ${section.number} ${title}` : `${section.number}. ${title}`;
   return `${section.number} ${title}`;
 }
 
@@ -92,10 +99,17 @@ export function captionText(label: string, caption: string, kind: DocKind = "pro
 }
 
 /** Figures or tables in reading order with their full captions, for the report's lists. */
-export function captionList(sections: NumberedSection[], captions: Map<string, string>, type: "figure" | "table", kind: DocKind) {
+export function captionList(
+  sections: NumberedSection[],
+  captions: Map<string, string>,
+  type: "figure" | "table",
+  kind: DocKind,
+) {
   return flattenSections(sections).flatMap((section) =>
     section.blocks.flatMap((block) =>
-      block.type === type ? [{ id: block.id, text: captionText(captions.get(block.id) ?? "", block.caption, kind) }] : [],
+      block.type === type
+        ? [{ id: block.id, text: captionText(captions.get(block.id) ?? "", block.caption, kind) }]
+        : [],
     ),
   );
 }
