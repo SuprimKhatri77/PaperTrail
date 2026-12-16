@@ -107,18 +107,26 @@ const useCaseDiagramSchema = z.object({
 });
 
 /**
- * A data flow diagram: drawn only on the canvas (from a starter context
- * diagram, lib/project-docs/data-flow-canvas.ts), so there are no lists to
- * keep; the figure's `canvas` is the whole of it.
+ * Diagrams drawn only on the canvas, each from its starter: a data flow
+ * diagram (a context diagram, lib/project-docs/data-flow-canvas.ts), a UML
+ * class diagram and an ER diagram (lib/project-docs/structure-canvas.ts).
+ * There are no lists to keep; the figure's `canvas` is the whole of it.
  */
 const dataFlowDiagramSchema = z.object({ kind: z.literal("dataFlow") });
+const classDiagramSchema = z.object({ kind: z.literal("class") });
+const entityRelationshipDiagramSchema = z.object({ kind: z.literal("entityRelationship") });
 
 /**
  * A diagram; `kind` says which. A use case diagram is drawn from lists the
- * student fills in, and can be changed further on the canvas; a data flow
- * diagram is drawn on the canvas (more to come: class, ER).
+ * student fills in, and can be changed further on the canvas; the others are
+ * drawn on the canvas.
  */
-export const diagramSchema = z.discriminatedUnion("kind", [useCaseDiagramSchema, dataFlowDiagramSchema]);
+export const diagramSchema = z.discriminatedUnion("kind", [
+  useCaseDiagramSchema,
+  dataFlowDiagramSchema,
+  classDiagramSchema,
+  entityRelationshipDiagramSchema,
+]);
 
 /**
  * Most shapes a canvas drawing keeps, and the longest its SVG may be: far
@@ -306,7 +314,8 @@ export type GanttColor = NonNullable<GanttTask["color"]>;
 export type Diagram = z.infer<typeof diagramSchema>;
 export type CanvasDrawing = z.infer<typeof canvasSchema>;
 export type UseCaseDiagram = Extract<Diagram, { kind: "useCase" }>;
-export type DataFlowDiagram = Extract<Diagram, { kind: "dataFlow" }>;
+/** A diagram drawn only on the canvas (not a use case diagram). */
+export type CanvasDiagramKind = Exclude<Diagram["kind"], "useCase">;
 export type UseCaseActor = UseCaseDiagram["actors"][number];
 export type UseCase = UseCaseDiagram["cases"][number];
 export type UseCaseRelation = UseCaseDiagram["relations"][number];

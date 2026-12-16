@@ -16,6 +16,14 @@ import {
 import { newProposal } from "./outlines";
 import { diagramWidth, figureOfUseCases, layOutUseCases, maxDiagramHeight } from "./use-case";
 import { canvasOfUseCases } from "./use-case-canvas";
+import {
+  canvasOfClasses,
+  canvasOfTables,
+  className,
+  maxClassMethods,
+  maxStructureBoxes,
+  methodName,
+} from "./structure-canvas";
 
 const drawing = (svg = '<svg xmlns="http://www.w3.org/2000/svg"><text>Drawn</text></svg>') => ({
   elements: [{ id: "a", type: "rectangle" as const, x: 0, y: 0 }],
@@ -250,5 +258,83 @@ describe("a data flow diagram in the pages", () => {
     expect(proposalHtml(doc, new Map())).toContain("[Image for Figure 1.1 goes here]");
     expect(hasContent(doc.sections[0])).toBe(false);
     expect(findGaps(doc).some((gap) => /no image/.test(gap.message))).toBe(true);
+  });
+});
+
+describe("class and ER diagram starters", () => {
+  type Placed = { id: string; x: number; y: number; width: number; height: number; groupIds: string[] };
+  type Shapes = ReturnType<typeof canvasOfClasses>;
+  const placed = (shape: Shapes[number]) => shape as unknown as Placed;
+  const labelOf = (shape: Shapes[number]) => ("label" in shape && shape.label ? shape.label.text : undefined);
+  const titles = (shapes: Shapes) => shapes.filter((shape) => !placed(shape).id.includes("-part-")).map(labelOf);
+  const actors = [
+    { name: "Library member", cases: ["Borrow a book", "Log in", "log-in", "PDF report"] },
+    { name: "Librarian", cases: [] },
+  ];
+
+  test("names become UML names", () => {
+    expect(className("Library member")).toBe("LibraryMember");
+    expect(className(" -- ")).toBe("Class");
+    expect(methodName("Borrow a book")).toBe("borrowABook");
+    expect(methodName("PDF report")).toBe("pdfReport");
+    expect(methodName("View / search catalogue")).toBe("viewSearchCatalogue");
+  });
+
+  test("a class for each actor: its name, an id and a name, then its use cases as methods", () => {
+    const shapes = canvasOfClasses(actors);
+    expect(titles(shapes)).toEqual(["LibraryMember", "Librarian"]);
+    const parts = (index: number) => shapes.filter((shape) => placed(shape).id.startsWith(`class-${index}-part-`));
+    expect(parts(0).map(labelOf)).toEqual(["- id: int\n- name: String", "+ borrowABook()\n+ logIn()\n+ pdfReport()"]);
+    expect(parts(1).map(labelOf)).toEqual(["- id: int\n- name: String", "+ operation()"]);
+    expect(parts(0)[0]).toMatchObject({ label: { textAlign: "left", verticalAlign: "top" } });
+    const many = canvasOfClasses([{ name: "A", cases: Array.from({ length: 15 }, (_, index) => `Case ${index}`) }]);
+    expect(labelOf(many.at(-1)!)!.split("\n")).toHaveLength(maxClassMethods);
+  });
+
+  test("a class's parts are stacked one under the other, as wide as each other, and grouped", () => {
+    const [title, attributes, methods] = canvasOfClasses(actors).slice(0, 3).map(placed);
+    expect(attributes.y).toBe(title.y + title.height);
+    expect(methods.y).toBe(attributes.y + attributes.height);
+    expect(methods.height).toBeGreaterThan(attributes.height);
+    expect(new Set([title, attributes, methods].map((part) => part.width)).size).toBe(1);
+    expect(new Set([title, attributes, methods].map((part) => part.groupIds.join()))).toEqual(
+      new Set(["class-0-group"]),
+    );
+    expect(title.width).toBeGreaterThan("+ borrowABook()".length * 7);
+  });
+
+  test("an ER table for each actor, with its key, in rows of three that don't overlap", () => {
+    const shapes = canvasOfTables(Array.from({ length: 8 }, (_, index) => ({ name: `Table ${index}`, cases: [] })));
+    expect(titles(shapes)).toHaveLength(maxStructureBoxes);
+    expect(labelOf(shapes[1])).toBe("id (PK)\nname");
+    const boxes = shapes.map(placed).filter((shape) => !shape.id.includes("-part-"));
+    const bodies = shapes.map(placed).filter((shape) => shape.id.includes("-part-"));
+    const whole = boxes.map((box, index) => ({ ...box, height: box.height + bodies[index].height }));
+    for (const [index, a] of whole.entries()) {
+      for (const b of whole.slice(index + 1)) {
+        const apart = a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y;
+        expect(apart).toBe(true);
+      }
+    }
+    expect(new Set(boxes.map((box) => box.y)).size).toBe(2);
+  });
+
+  test("User and Admin when no one is named yet", () => {
+    expect(titles(canvasOfClasses([{ name: " ", cases: [] }]))).toEqual(["User", "Admin"]);
+    expect(titles(canvasOfTables([]))).toEqual(["User", "Admin"]);
+  });
+
+  test("a class or ER diagram shows in the pages once drawn, and is a figure to fill until then", () => {
+    for (const kind of ["class", "entityRelationship"] as const) {
+      const doc = newProposal("guidelines");
+      const block = { ...figureBlock("Diagram"), diagram: { kind } };
+      doc.sections = [{ ...doc.sections[0], blocks: [{ ...block, canvas: drawing() }], children: [] }];
+      expect(projectDocSchema.safeParse(doc).success).toBe(true);
+      expect(proposalHtml(doc, new Map())).toMatch(/<img src="data:image\/svg/);
+      expect(hasContent(doc.sections[0])).toBe(true);
+      doc.sections[0].blocks = [block];
+      expect(hasContent(doc.sections[0])).toBe(false);
+      expect(findGaps(doc).some((gap) => /no image/.test(gap.message))).toBe(true);
+    }
   });
 });

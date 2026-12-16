@@ -20,6 +20,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { canvasFont, canvasFontSize, canvasPrintSize } from "@/lib/project-docs/canvas";
+import { restacked } from "@/lib/project-docs/structure-canvas";
 import {
   type CanvasDrawing,
   canvasElementTypes,
@@ -269,6 +270,9 @@ export default function DiagramCanvas({
             if (openedAt.current === null) {
               if (elements.length > 0) openedAt.current = getSceneVersion(elements);
             } else if (getSceneVersion(elements) !== openedAt.current) edited.current = true;
+            // A class's or table's part grown with its text pushes the parts under it down, in the same undo step.
+            const pushed = api ? restacked(api.getSceneElementsIncludingDeleted()) : null;
+            if (pushed) api?.updateScene({ elements: pushed, captureUpdate: CaptureUpdateAction.EVENTUALLY });
           }}
           initialData={{
             elements: initial.elements ?? [],

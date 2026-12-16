@@ -1,6 +1,6 @@
 import type { ExcalidrawElementSkeleton } from "@excalidraw/excalidraw/data/transform";
 
-import { canvasFont, canvasFontSize, canvasScale } from "./canvas";
+import { canvasFont, canvasFontSize, canvasScale, starterStyle } from "./canvas";
 import type { UseCaseDiagram } from "./model";
 import { layOutUseCases } from "./use-case";
 
@@ -18,15 +18,7 @@ import { layOutUseCases } from "./use-case";
 
 const LABEL_FONT_SIZE = 12;
 
-/** How every shape starts: thin black lines, no sketchiness, like the drawn diagram. */
-const style = {
-  strokeColor: "#000000",
-  backgroundColor: "transparent",
-  fillStyle: "solid",
-  strokeWidth: 1,
-  roughness: 0,
-  roundness: null,
-} as const;
+const style = starterStyle;
 
 type Point = { x: number; y: number };
 const at = (value: number) => Math.round(value * canvasScale * 10) / 10;

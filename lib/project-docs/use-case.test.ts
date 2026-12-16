@@ -9,6 +9,7 @@ import {
   defaultUseCase,
   drawUseCases,
   figureOfUseCases,
+  actorsInDiagrams,
   layOutUseCases,
   namesInDiagrams,
   orderCases,
@@ -320,6 +321,18 @@ describe("use case diagrams in the document", () => {
       },
     ];
     expect(namesInDiagrams(sections)).toEqual(["Admin", "librarian", "Member", "User"]);
+  });
+
+  test("each actor comes with the cases it uses, gathered across diagrams once each", () => {
+    const first = figureOfUseCases();
+    first.diagram = diagram(["Member:left", "Admin:right"], ["Borrow book:Member", "Log in:Member,Admin", " :Member"]);
+    const second = figureOfUseCases();
+    second.diagram = diagram(["member:left"], ["Return book:member", "log in:member", "Unused:"]);
+    const sections: Section[] = [{ id: "s1", title: "One", blocks: [first, second], children: [] }];
+    expect(actorsInDiagrams(sections)).toEqual([
+      { name: "Admin", cases: ["Log in"] },
+      { name: "Member", cases: ["Borrow book", "Log in", "Return book"] },
+    ]);
   });
 
   test("a saved draft with a diagram reads back; one with too many actors doesn't", () => {

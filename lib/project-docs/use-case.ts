@@ -85,28 +85,46 @@ export function figureOfUseCases(caption = "Use Case Diagram"): FigureBlock {
   return { ...figureBlock(caption), width: 100, diagram: defaultUseCase() };
 }
 
+/** An actor the document's use case diagrams name, with the names of the cases it uses there. */
+export type DiagramActor = { name: string; cases: string[] };
+
 /**
- * The names the document's diagrams already use (actors, for now), A to Z:
- * offered when naming an actor, so one diagram's "Librarian" is the next
- * one's too. The data flow and ER diagrams will add their own.
+ * The actors the document's use case diagrams name, A to Z, each once (one
+ * diagram's "Librarian" is the next one's), with the cases it uses across
+ * them: offered when naming an actor, and the starting point of the data
+ * flow, class and ER diagrams drawn on the canvas.
  */
-export function namesInDiagrams(sections: Section[]): string[] {
-  const names = new Map<string, string>();
+export function actorsInDiagrams(sections: Section[]): DiagramActor[] {
+  const actors = new Map<string, { name: string; cases: Map<string, string> }>();
   const walk = (list: Section[]) => {
     for (const section of list) {
       for (const block of section.blocks) {
         if (block.type !== "figure" || block.diagram?.kind !== "useCase") continue;
+        const { cases } = block.diagram;
         for (const item of block.diagram.actors) {
           const name = item.name.trim();
-          if (name && !names.has(name.toLowerCase())) names.set(name.toLowerCase(), name);
+          if (!name) continue;
+          const key = name.toLowerCase();
+          const entry = actors.get(key) ?? { name, cases: new Map<string, string>() };
+          actors.set(key, entry);
+          for (const used of cases) {
+            const caseName = used.name.trim();
+            if (caseName && used.actors.includes(item.id) && !entry.cases.has(caseName.toLowerCase()))
+              entry.cases.set(caseName.toLowerCase(), caseName);
+          }
         }
       }
       walk(section.children);
     }
   };
   walk(sections);
-  return [...names.values()].sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" }));
+  return [...actors.values()]
+    .map((entry) => ({ name: entry.name, cases: [...entry.cases.values()] }))
+    .sort((a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base" }));
 }
+
+/** The names of the document's actors (actorsInDiagrams), A to Z. */
+export const namesInDiagrams = (sections: Section[]) => actorsInDiagrams(sections).map((actor) => actor.name);
 
 /** Edits to a diagram; each returns a new one. */
 export const useCaseEdits = {
