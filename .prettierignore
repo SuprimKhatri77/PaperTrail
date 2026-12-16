@@ -1,0 +1,6 @@
+# Generated: drizzle-kit writes these, next dev rewrites AGENTS.md, bun writes the lockfile.
+drizzle/
+AGENTS.md
+bun.lock
+next-env.d.ts
+public/
