@@ -48,7 +48,8 @@ export function findGaps(doc: ProjectDoc): Gap[] {
         });
       }
       for (const block of section.blocks) {
-        if (block.type === "figure" && !block.imageId) {
+        // A Gantt chart is drawn from what the student filled in; it has no image to miss.
+        if (block.type === "figure" && !block.imageId && !block.gantt) {
           gaps.push({ id: `image-${block.id}`, target: section.id, message: `${captions.get(block.id)} has no image` });
         }
       }

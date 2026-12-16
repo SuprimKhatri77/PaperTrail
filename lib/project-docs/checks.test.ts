@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 
 import { findGaps } from "./checks";
-import { newStudent, textBlock } from "./model";
+import { newStudent, type Section, textBlock } from "./model";
 import { newDoc, newProposal } from "./outlines";
 
 test("a new proposal lists the cover, the abstract, empty sections and missing images", () => {
@@ -45,4 +45,19 @@ test("a new report also asks for the supervisor, HOD, acknowledgement and abbrev
   expect(messages).toContain("List the abbreviations");
   expect(messages).toContain("1.1 Background of the Project is empty");
   expect(messages).toContain("Figure A.1 has no image");
+});
+
+test("a Gantt chart is drawn, not an image, so it isn't listed as missing one", () => {
+  const doc = newProposal("guidelines");
+  const charts: string[] = [];
+  const walk = (sections: Section[]) => {
+    for (const section of sections) {
+      for (const block of section.blocks) if (block.type === "figure" && block.gantt) charts.push(block.id);
+      walk(section.children);
+    }
+  };
+  walk(doc.sections);
+  expect(charts.length).toBeGreaterThan(0);
+  const ids = findGaps(doc).map((gap) => gap.id);
+  for (const id of charts) expect(ids).not.toContain(`image-${id}`);
 });
