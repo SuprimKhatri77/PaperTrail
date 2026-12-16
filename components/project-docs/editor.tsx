@@ -832,38 +832,35 @@ const partsWidth = "15rem";
  */
 function TopBar({ children, parts }: { children?: React.ReactNode; parts?: { open: boolean; onToggle: () => void } }) {
   const label = parts?.open ? "Hide the parts list" : "Show the parts list";
+  const logo = (
+    <Tip label="Back to PaperTrail" side="bottom">
+      <Link href={"/" as Route} aria-label="PaperTrail, home" className="inline-flex shrink-0 items-center text-ink">
+        <LogoMark className="h-5" />
+      </Link>
+    </Tip>
+  );
+  const name = "Proposal & report writer";
   return (
     <header className="flex h-12 shrink-0 items-stretch border-b border-line bg-paper">
-      <div
-        style={parts ? { ["--pd-head" as string]: parts.open ? partsWidth : "6.5rem" } : undefined}
-        className={cn(
-          "flex shrink-0 items-center gap-1.5 pl-3 sm:gap-2.5 sm:pl-4",
-          parts &&
-            "overflow-hidden lg:w-[var(--pd-head)] lg:border-r lg:border-line lg:pr-2 motion-safe:transition-[width] motion-safe:duration-300 motion-safe:ease-out",
-        )}
-      >
-        <Tip label="Back to PaperTrail" side="bottom">
-          <Link
-            href={"/" as Route}
-            aria-label="PaperTrail, home"
-            className="inline-flex shrink-0 items-center text-ink"
-          >
-            <LogoMark className="h-5" />
-          </Link>
-        </Tip>
-        <span aria-hidden className="hidden h-5 w-px shrink-0 bg-line sm:block" />
-        <h1
-          className={cn(
-            "sr-only text-sm font-medium whitespace-nowrap text-ink xl:not-sr-only",
-            // not-sr-only resets white-space and overflow: the name stays on one line, cut short while the bar narrows.
-            parts &&
-              "min-w-0 truncate transition-opacity duration-200 lg:not-sr-only lg:overflow-hidden! lg:whitespace-nowrap!",
-            parts && !parts.open && "pointer-events-none lg:opacity-0",
-          )}
+      {parts ? (
+        // The parts list's head, as wide as the list: the logo and the name go with it when it closes, leaving the
+        // button that opens it again. Below lg there is no list beside the form, so they always show.
+        <div
+          style={{ ["--pd-head" as string]: parts.open ? partsWidth : "3.25rem" }}
+          className="flex shrink-0 items-center overflow-hidden pr-2 pl-3 sm:pl-4 lg:w-[var(--pd-head)] lg:border-r lg:border-line motion-safe:transition-[width] motion-safe:duration-300 motion-safe:ease-out"
         >
-          Proposal &amp; report writer
-        </h1>
-        {parts ? (
+          <div
+            className={cn(
+              "mr-2 flex min-w-0 flex-1 items-center gap-2.5 transition-[opacity,visibility,margin] duration-200",
+              // Closed, the button takes the logo's place.
+              !parts.open && "lg:invisible lg:mr-0 lg:opacity-0",
+            )}
+          >
+            {logo}
+            <h1 className="sr-only min-w-0 truncate text-sm font-medium text-ink lg:not-sr-only lg:overflow-hidden! lg:whitespace-nowrap!">
+              {name}
+            </h1>
+          </div>
           <Tip label={label} side="bottom">
             <Button
               variant="ghost"
@@ -872,13 +869,19 @@ function TopBar({ children, parts }: { children?: React.ReactNode; parts?: { ope
               aria-label={label}
               aria-expanded={parts.open}
               aria-controls="pd-parts"
-              className="ml-auto hidden w-7 shrink-0 px-0 lg:inline-flex"
+              className="hidden w-7 shrink-0 px-0 lg:inline-flex"
             >
               <SidebarSimple size={16} aria-hidden />
             </Button>
           </Tip>
-        ) : null}
-      </div>
+        </div>
+      ) : (
+        <div className="flex shrink-0 items-center gap-1.5 pl-3 sm:gap-2.5 sm:pl-4">
+          {logo}
+          <span aria-hidden className="hidden h-5 w-px shrink-0 bg-line sm:block" />
+          <h1 className="sr-only text-sm font-medium whitespace-nowrap text-ink xl:not-sr-only">{name}</h1>
+        </div>
+      )}
       <div className="flex min-w-0 flex-1 items-center gap-1.5 px-3 sm:gap-3 sm:px-4">{children}</div>
     </header>
   );

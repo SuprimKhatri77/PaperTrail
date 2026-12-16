@@ -677,16 +677,23 @@ test("the parts list slides shut and open, remembers it, and its marker follows 
     .toBe(0);
 
   // The logo and the name head the list: their part of the top bar ends where the list does.
-  const head = page.getByRole("heading", { name: "Proposal & report writer" }).locator("..");
+  const name = page.getByRole("heading", { name: "Proposal & report writer" });
+  const head = page.locator("header > div").first();
   const right = async (locator: Locator) => {
     const box = (await locator.boundingBox())!;
     return Math.round(box.x + box.width);
   };
   await expect.poll(() => right(head)).toBe(await right(parts));
+  // The whole name fits, not cut short.
+  expect(await name.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
 
+  // Closed, the logo and the name go with the list; the button to open it stays.
+  const logo = page.getByRole("link", { name: "PaperTrail, home" });
   await page.getByRole("button", { name: "Hide the parts list" }).click();
   await expect.poll(async () => Math.round((await parts.boundingBox())?.width ?? -1)).toBe(0);
   await expect(parts).toHaveJSProperty("inert", true);
+  await expect(logo).toBeHidden();
+  await expect(page.getByRole("button", { name: "Show the parts list" })).toBeInViewport({ ratio: 1 });
 
   await page.reload();
   await expect(page.getByRole("button", { name: "Show the parts list" })).toBeVisible({ timeout: 20_000 });
@@ -694,6 +701,7 @@ test("the parts list slides shut and open, remembers it, and its marker follows 
   await page.getByRole("button", { name: "Show the parts list" }).click();
   await expect.poll(async () => Math.round((await parts.boundingBox())?.width ?? -1)).toBe(240);
   await expect(parts).toHaveJSProperty("inert", false);
+  await expect(logo).toBeVisible();
 });
 
 test("icon buttons show what they do in a tooltip, on hover and on keyboard focus", async ({ page }) => {
