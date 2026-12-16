@@ -11,7 +11,7 @@ import type { PreviewImages } from "@/lib/project-docs/html";
 import type { FigureBlock, ReferencesBlock, TableBlock, TextBlock } from "@/lib/project-docs/model";
 import { joinWrappedReferences } from "@/lib/project-docs/rich";
 import { cn } from "@/lib/utils";
-import { RichText } from "./rich-text";
+import { type ListsChoice, RichText } from "./rich-text";
 
 /*
  * Editors for the blocks inside a section. Each one gets its block and
@@ -43,15 +43,18 @@ export function TextEditor({
   onChange,
   placeholder,
   label,
+  lists,
 }: {
   block: Pick<TextBlock, "text"> & Partial<Pick<TextBlock, "id">>;
   onChange: (text: string) => void;
   placeholder?: string;
   /** Accessible name of the text box. */
   label: string;
+  lists?: ListsChoice;
 }) {
   return (
     <RichText
+      lists={lists}
       value={block.text}
       onChange={onChange}
       label={label}

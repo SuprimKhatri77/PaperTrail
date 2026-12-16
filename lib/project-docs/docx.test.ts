@@ -108,6 +108,28 @@ describe("buildProposalDocument", () => {
     expect(files.some((f) => f.startsWith("word/media/"))).toBe(true);
   });
 
+  test("lists follow the document's list style, whatever was typed", async () => {
+    const xml = async (listStyle: "alpha" | "disc", text: string) => {
+      const doc = newProposal("guidelines");
+      doc.details.listStyle = listStyle;
+      doc.sections[0].blocks = [textBlock(text)];
+      const files = unzip(new Uint8Array(await Packer.toBuffer(buildProposalDocument(doc, new Map()))));
+      return { document: files["word/document.xml"], numbering: files["word/numbering.xml"] };
+    };
+    // Bullets typed in a lettered document: typed-out letters, no Word bullets.
+    const lettered = await xml("alpha", "- Queue\n- Notify");
+    expect(lettered.document).toContain(">a.</w:t>");
+    expect(lettered.document).toContain(">b.</w:t>");
+    expect(lettered.document).not.toContain("<w:numPr>");
+    // Numbers typed in a bulleted document: Word's own bullet lists, • then o.
+    const bulleted = await xml("disc", "1. One\n  2. Sub");
+    expect(bulleted.document).not.toContain(">1.</w:t>");
+    const ids = [...bulleted.document.matchAll(/<w:ilvl w:val="(\d)"\/><w:numId w:val="(\d+)"\/>/g)].map((match) => match.slice(1));
+    expect(ids.map(([level]) => level)).toEqual(["0", "1"]);
+    expect(ids[0][1]).not.toBe(ids[1][1]);
+    expect(bulleted.numbering).toContain('<w:lvlText w:val="o"/>');
+  });
+
   test("the cover lists students A to Z", async () => {
     for (const kind of ["proposal", "report"] as const) {
       const doc = kind === "proposal" ? newProposal("guidelines") : newDoc("report", "guidelines");

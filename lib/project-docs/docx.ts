@@ -23,7 +23,8 @@ import {
   WidthType,
 } from "docx";
 import { type Paragraph as ParsedParagraph, parseInline, parseReferences, parseText, plainText, type Run } from "./markup";
-import { type Block, type Details, type DocKind, type ProjectDoc, studentNumbers, studentsInOrder } from "./model";
+import { type BulletStyle, bulletGlyphs, type DocListStyles, documentListStyle, isBullet, joinTouchingLists, levelMarker, levelStyle, listStart, listStylesOf } from "./list-style";
+import { type Block, type Details, type DocKind, type ListStyle, type ProjectDoc, studentNumbers, studentsInOrder } from "./model";
 import { captionList, captionText, headingLabel, numberSections, type NumberedSection, startsPage } from "./numbering";
 import {
   acceptanceRuns,
@@ -210,34 +211,37 @@ function coverChildren(details: Details, images: ImageMap) {
 /** Where a list's text starts, in twips: 0.5" at the first level, 0.3" more for each level below. */
 const listIndent = (depth: number) => 720 + depth * 432;
 
-function listParagraphs(paragraphs: ParsedParagraph[], depth: number): Paragraph[] {
-  return paragraphs.flatMap((paragraph) => {
+/** Paragraphs and lists, every list in the document's list style (`style`), `depth` lists down. */
+function listParagraphs(paragraphs: ParsedParagraph[], style: ListStyle, depth: number): Paragraph[] {
+  return joinTouchingLists(paragraphs).flatMap((paragraph) => {
     if (paragraph.kind === "paragraph") {
       // Inside a list item: under the item's text, no marker.
       const indent = depth > 0 ? { left: listIndent(depth - 1) } : undefined;
       return [new Paragraph({ alignment: AlignmentType.JUSTIFIED, indent, children: runs(paragraph.runs) })];
     }
-    return paragraph.items.flatMap((item) => {
-      const first =
-        item.marker === null
-          ? new Paragraph({
-              alignment: AlignmentType.JUSTIFIED,
-              numbering: { reference: "pd-bullets", level: Math.min(depth, bulletLevels - 1) },
-              children: runs(item.runs),
-            })
-          : new Paragraph({
-              alignment: AlignmentType.JUSTIFIED,
-              indent: { left: listIndent(depth), hanging: 432 },
-              tabStops: [{ type: TabStopType.LEFT, position: listIndent(depth) }],
-              children: [new TextRun({ children: [item.marker, new Tab()] }), ...runs(item.runs)],
-            });
-      return [first, ...listParagraphs(item.children, depth + 1)];
+    const level = levelStyle(style, depth);
+    const start = listStart(paragraph);
+    return paragraph.items.flatMap((item, index) => {
+      // Bullets are Word's own list (Enter in Word carries on the list); numbers are typed out, as the student's were.
+      const first = isBullet(level)
+        ? new Paragraph({
+            alignment: AlignmentType.JUSTIFIED,
+            numbering: { reference: `pd-bullet-${level}`, level: Math.min(depth, bulletLevels - 1) },
+            children: runs(item.runs),
+          })
+        : new Paragraph({
+            alignment: AlignmentType.JUSTIFIED,
+            indent: { left: listIndent(depth), hanging: 432 },
+            tabStops: [{ type: TabStopType.LEFT, position: listIndent(depth) }],
+            children: [new TextRun({ children: [levelMarker(level, index, start), new Tab()] }), ...runs(item.runs)],
+          });
+      return [first, ...listParagraphs(item.children, style, depth + 1)];
     });
   });
 }
 
-function bodyParagraphs(text: string) {
-  return listParagraphs(parseText(text), 0);
+function bodyParagraphs(text: string, style: ListStyle) {
+  return listParagraphs(parseText(text), style, 0);
 }
 
 /** The proposal has one caption style; the report keeps figure and table captions apart so the two lists can pick each up. */
@@ -312,8 +316,8 @@ function tableBlock(rows: string[][], captionLabel: string, captionStyle: string
   ];
 }
 
-function blockChildren(block: Block, captions: Map<string, string>, images: ImageMap, kind: DocKind): (Paragraph | Table)[] {
-  if (block.type === "text") return bodyParagraphs(block.text);
+function blockChildren(block: Block, captions: Map<string, string>, images: ImageMap, kind: DocKind, style: ListStyle): (Paragraph | Table)[] {
+  if (block.type === "text") return bodyParagraphs(block.text, style);
 
   if (block.type === "figure") {
     const label = captions.get(block.id) ?? "Figure";
@@ -373,6 +377,7 @@ function sectionChildren(
   captions: Map<string, string>,
   images: ImageMap,
   kind: DocKind,
+  lists: DocListStyles,
 ): (Paragraph | Table)[] {
   return sections.flatMap((section) => [
     new Paragraph({
@@ -380,8 +385,10 @@ function sectionChildren(
       pageBreakBefore: startsPage(section, kind),
       children: [new TextRun(headingLabel(section, kind))],
     }),
-    ...section.blocks.flatMap((block) => blockChildren(block, captions, images, kind)),
-    ...sectionChildren(section.children, captions, images, kind),
+    ...section.blocks.flatMap((block) =>
+      blockChildren(block, captions, images, kind, lists.objectivesIds.has(section.id) ? lists.objectives : lists.document),
+    ),
+    ...sectionChildren(section.children, captions, images, kind, lists),
   ]);
 }
 
@@ -404,26 +411,37 @@ function pageNumberFooter() {
   };
 }
 
-/** Word's nine list levels, cycling •, o, ▪ like Word's own bullets. */
+/** Word's nine list levels. */
 const bulletLevels = 9;
 
+/** A bullet list over Word's nine levels, indented by level; `glyph` for every level, or Word's own •, o, ▪ cycle. */
+function bulletList(reference: string, glyph?: string) {
+  return {
+    reference,
+    levels: Array.from({ length: bulletLevels }, (_, level) => ({
+      level,
+      format: LevelFormat.BULLET,
+      text: glyph ?? ["•", "o", "▪"][level % 3],
+      alignment: AlignmentType.LEFT,
+      style: { paragraph: { indent: { left: listIndent(level), hanging: 360 } } },
+    })),
+  };
+}
+
+/**
+ * "pd-bullets" for the List of Abbreviations; one list per bullet glyph for the body, since the document's list style
+ * decides which glyph a level shows (a numbered style's third level is •, a bulleted one's is ▪).
+ */
 const bulletNumbering = {
   config: [
-    {
-      reference: "pd-bullets",
-      levels: Array.from({ length: bulletLevels }, (_, level) => ({
-        level,
-        format: LevelFormat.BULLET,
-        text: ["•", "o", "▪"][level % 3],
-        alignment: AlignmentType.LEFT,
-        style: { paragraph: { indent: { left: listIndent(level), hanging: 360 } } },
-      })),
-    },
+    bulletList("pd-bullets"),
+    ...(Object.entries(bulletGlyphs) as [BulletStyle, string][]).map(([level, glyph]) => bulletList(`pd-bullet-${level}`, glyph)),
   ],
 };
 
 export function buildProposalDocument(doc: ProjectDoc, images: ImageMap): Document {
   const { sections, captions } = numberSections(doc.sections);
+  const lists = listStylesOf(doc);
   const noPageNumbers = {
     default: new Footer({ children: [new Paragraph({ children: [] })] }),
   };
@@ -486,7 +504,7 @@ export function buildProposalDocument(doc: ProjectDoc, images: ImageMap): Docume
             spacing: { after: 200 },
             children: [new TextRun({ text: "Abstract", bold: true, size: 32 })],
           }),
-          ...bodyParagraphs(doc.abstract),
+          ...bodyParagraphs(doc.abstract, lists.document),
           new Paragraph({
             pageBreakBefore: true,
             alignment: AlignmentType.CENTER,
@@ -507,7 +525,7 @@ export function buildProposalDocument(doc: ProjectDoc, images: ImageMap): Docume
           },
         },
         footers: pageNumberFooter(),
-        children: sectionChildren(sections, captions, images, "proposal"),
+        children: sectionChildren(sections, captions, images, "proposal", lists),
       },
     ],
   });
@@ -730,8 +748,8 @@ function frontChildren(doc: ProjectDoc, images: ImageMap, pages: FrontPage[]) {
       ),
     ],
     approval: () => approvalChildren(doc, images),
-    acknowledgement: () => page(frontTitles.acknowledgement, ...bodyParagraphs(doc.acknowledgement)),
-    abstract: () => page(frontTitles.abstract, ...bodyParagraphs(doc.abstract)),
+    acknowledgement: () => page(frontTitles.acknowledgement, ...bodyParagraphs(doc.acknowledgement, documentListStyle(doc))),
+    abstract: () => page(frontTitles.abstract, ...bodyParagraphs(doc.abstract, documentListStyle(doc))),
     abbreviations: () => page(frontTitles.abbreviations, ...abbreviationChildren(doc.abbreviations)),
     figures: () => page(frontTitles.figures, captionListField("Figure Caption")),
     tables: () => page(frontTitles.tables, captionListField("Table Caption")),
@@ -772,6 +790,7 @@ function captionListField(styleName: string) {
 export function buildReportDocument(doc: ProjectDoc, images: ImageMap): Document {
   const { details } = doc;
   const { sections, captions } = numberSections(doc.sections);
+  const lists = listStylesOf(doc);
   const figures = captionList(sections, captions, "figure", "report");
   const tables = captionList(sections, captions, "table", "report");
   const pages = reportFrontPages(doc, {
@@ -889,7 +908,7 @@ export function buildReportDocument(doc: ProjectDoc, images: ImageMap): Document
           },
         },
         footers: pageNumberFooter(),
-        children: sectionChildren(sections, captions, images, "report"),
+        children: sectionChildren(sections, captions, images, "report", lists),
       },
     ],
   });
