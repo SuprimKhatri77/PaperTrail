@@ -18,6 +18,7 @@ import {
   startsPage,
 } from "./numbering";
 import { ganttRows, ganttUnitNames } from "./gantt";
+import { drawUseCases } from "./use-case";
 import { figureSize } from "./images";
 import {
   type DocListStyles,
@@ -121,7 +122,15 @@ function ganttHtml(gantt: Gantt) {
   );
 }
 
-function blockHtml(block: Block, label: string | undefined, images: PreviewImages, kind: DocKind, style: ListStyle) {
+/** `title` is the project's, naming a use case diagram's system when the diagram doesn't. */
+function blockHtml(
+  block: Block,
+  label: string | undefined,
+  images: PreviewImages,
+  kind: DocKind,
+  style: ListStyle,
+  title: string,
+) {
   switch (block.type) {
     case "text":
       return paragraphsHtml(parseText(block.text), style);
@@ -135,6 +144,8 @@ function blockHtml(block: Block, label: string | undefined, images: PreviewImage
       const id = `id="b-${escapeHtml(block.id)}"`;
       if (block.gantt)
         return `<figure class="pd-figure pd-gantt-figure" ${id}>${ganttHtml(block.gantt)}${caption}</figure>`;
+      if (block.diagram)
+        return `<figure class="pd-figure pd-diagram-figure" ${id}>${drawUseCases(block.diagram, title).svg}${caption}</figure>`;
       if (!image) {
         return `<figure class="pd-figure" ${id}><p class="pd-missing">[Image for ${escapeHtml(label ?? "this figure")} goes here]</p>${caption}</figure>`;
       }
@@ -163,6 +174,7 @@ function sectionHtml(
   images: PreviewImages,
   kind: DocKind,
   lists: DocListStyles,
+  title: string,
 ): string {
   const tag = `h${section.depth + 1}`;
   // The report's chapters (and REFERENCES, APPENDIX) start a new page with the title centred; the proposal's References
@@ -171,9 +183,9 @@ function sectionHtml(
   const heading = `<${tag} id="s-${escapeHtml(section.id)}"${chapter}>${escapeHtml(headingLabel(section, kind))}</${tag}>`;
   const style = lists.objectivesIds.has(section.id) ? lists.objectives : lists.document;
   const blocks = section.blocks
-    .map((block) => ({ block, html: blockHtml(block, captions.get(block.id), images, kind, style) }))
+    .map((block) => ({ block, html: blockHtml(block, captions.get(block.id), images, kind, style, title) }))
     .filter((entry) => entry.html);
-  const children = section.children.map((child) => sectionHtml(child, captions, images, kind, lists)).join("");
+  const children = section.children.map((child) => sectionHtml(child, captions, images, kind, lists, title)).join("");
   // A heading followed straight away by a figure or a table (up to about a page) moves to the next page with it, rather
   // than staying alone at the bottom of this one. Chapters start a page anyway.
   const first = blocks[0]?.block;
@@ -325,7 +337,7 @@ export function proposalHtml(doc: ProjectDoc, images: PreviewImages) {
     ${coverHtml(doc.details, images)}
     <section class="pd-front" id="f-abstract"><p class="pd-front-title pd-center">Abstract</p>${paragraphsHtml(parseText(doc.abstract), lists.document) || placeholder("Abstract: write it in the Abstract box")}</section>
     ${tocHtml(sections, "proposal")}
-    <section class="pd-body">${sections.map((section) => sectionHtml(section, captions, images, "proposal", lists)).join("")}</section>
+    <section class="pd-body">${sections.map((section) => sectionHtml(section, captions, images, "proposal", lists, doc.details.title)).join("")}</section>
   </div>`;
 }
 
@@ -455,7 +467,7 @@ export function reportHtml(doc: ProjectDoc, images: PreviewImages) {
   return `<div class="pd-doc pd-report">
     ${reportCoverHtml(details, images)}
     ${pages.map((page) => html[page]()).join("")}
-    <section class="pd-body">${sections.map((section) => sectionHtml(section, captions, images, "report", lists)).join("")}</section>
+    <section class="pd-body">${sections.map((section) => sectionHtml(section, captions, images, "report", lists, doc.details.title)).join("")}</section>
   </div>`;
 }
 
@@ -535,7 +547,9 @@ export const proposalCss = `
 
 .pd-doc .pd-figure { text-align: center; break-inside: avoid; margin: 6pt 0 12pt; }
 .pd-doc .pd-keep { break-inside: avoid; }
-.pd-doc .pd-figure img { display: block; margin: 0 auto 4pt; }
+.pd-doc .pd-figure img, .pd-doc .pd-diagram-figure svg { display: block; margin: 0 auto 4pt; }
+/* A drawn diagram (lib/project-docs/use-case.ts) writes in the text's font. */
+.pd-doc .pd-diagram-figure text { font-family: ${serif}; }
 .pd-doc figcaption, .pd-doc .pd-caption { font-weight: 700; text-align: center; line-height: 1.3; }
 .pd-doc .pd-table-caption { margin: 6pt 0 6pt; break-after: avoid; }
 .pd-doc .pd-missing { color: #808080; font-style: italic; text-align: center; border: 1px dashed #aaa; padding: 24pt 0; }

@@ -12,6 +12,7 @@ import {
   newStudent,
 } from "./model";
 import { ganttFigure } from "./gantt";
+import { figureOfUseCases } from "./use-case";
 import { isUniversityLogo } from "./logos";
 import { type UniversityKey, universities } from "./universities";
 
@@ -115,11 +116,11 @@ function guidelines(): Draft[] {
     },
     {
       title: "System Design",
-      hint: "One diagram per part; draw them in draw.io or similar and add the image.",
+      hint: "One diagram per part. The use case diagram is drawn from your lists; draw the others in draw.io or similar and add the image.",
       blocks: [],
       children: [
         { title: "ER Diagram", blocks: [figureBlock("Entity Relationship Diagram")] },
-        { title: "Use Case Diagram", blocks: [figureBlock("Use Case Diagram")] },
+        { title: "Use Case Diagram", blocks: [figureOfUseCases()] },
         { title: "Data Flow Diagram", blocks: [figureBlock("Data Flow Diagram")] },
         { title: "UML Class Diagram", blocks: [figureBlock("Class Diagram")] },
       ],
@@ -167,7 +168,7 @@ function classic(): Draft[] {
             {
               title: "Requirement Analysis",
               hint: "Functional and non-functional requirements, and the use case diagram.",
-              blocks: [textBlock(), figureBlock("Use Case Diagram")],
+              blocks: [textBlock(), figureOfUseCases()],
             },
           ],
         },
@@ -293,7 +294,7 @@ function reportGuidelines(): Draft[] {
         {
           title: "Conceptual Models",
           hint: "Use case diagram, data flow diagram or other models of the system.",
-          blocks: [textBlock(), figureBlock("Use Case Diagram")],
+          blocks: [textBlock(), figureOfUseCases()],
         },
       ],
       "Requirements and Analysis",

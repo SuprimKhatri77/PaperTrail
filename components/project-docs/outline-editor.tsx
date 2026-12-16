@@ -12,6 +12,7 @@ import {
   Table,
   Trash,
   TreeStructure,
+  UsersThree,
 } from "@phosphor-icons/react";
 import { AlertDialog } from "radix-ui";
 import { type ReactNode, useState } from "react";
@@ -34,6 +35,7 @@ import {
   updateSection,
 } from "@/lib/project-docs/edit";
 import { ganttFigure, hasGanttChart } from "@/lib/project-docs/gantt";
+import { namesInDiagrams, figureOfUseCases } from "@/lib/project-docs/use-case";
 import type { PreviewImages } from "@/lib/project-docs/html";
 import {
   type Block,
@@ -69,6 +71,8 @@ type Props = {
   onRemoveImage: (blockId: string) => void;
   /** The list style menus: the document's, and the Objectives' for the sections in `objectivesIds`. */
   lists: { document: ListsChoice; objectives: ListsChoice; objectivesIds: ReadonlySet<string> };
+  /** The project's title, naming a use case diagram's system when it has no name of its own. */
+  projectTitle: string;
 };
 
 const iconButton =
@@ -78,6 +82,7 @@ export function OutlineEditor(props: Props) {
   const { numbered, update } = props;
   // A document has one Gantt chart; "Add" offers it only to bring one back.
   const hasGantt = hasGanttChart(numbered);
+  const names = namesInDiagrams(numbered);
   return (
     <div className="grid">
       {numbered.map((section, index) => (
@@ -85,6 +90,7 @@ export function OutlineEditor(props: Props) {
           key={section.id}
           {...props}
           hasGantt={hasGantt}
+          names={names}
           section={section}
           first={index === 0}
           last={index === numbered.length - 1}
@@ -108,9 +114,10 @@ function SectionEditor({
   first,
   last,
   hasGantt,
+  names,
   ...props
-}: Props & { section: NumberedSection; first: boolean; last: boolean; hasGantt: boolean }) {
-  const { kind, captions, images, update, onPickImage, onRemoveImage, lists } = props;
+}: Props & { section: NumberedSection; first: boolean; last: boolean; hasGantt: boolean; names: string[] }) {
+  const { kind, captions, images, update, onPickImage, onRemoveImage, lists, projectTitle } = props;
   // The report prints "Chapter 1" before a numbered top-level title; that is wider than "1.".
   const chapter = kind === "report" && section.depth === 1 && Boolean(section.number);
   const indent = chapter ? "pl-[5.5rem]" : "pl-12";
@@ -137,6 +144,8 @@ function SectionEditor({
             onChange={change}
             onPickImage={(file) => onPickImage(section.id, block.id, file)}
             onRemoveImage={() => onRemoveImage(block.id)}
+            projectTitle={projectTitle}
+            diagramNames={names}
           />
         );
       case "table":
@@ -321,6 +330,7 @@ function SectionEditor({
               key={child.id}
               {...props}
               hasGantt={hasGantt}
+              names={names}
               section={child}
               first={index === 0}
               last={index === section.children.length - 1}
@@ -356,6 +366,7 @@ function AddBlock({ onAdd, gantt }: { onAdd: (block: Block) => void; gantt: bool
     { label: "Figure", icon: <ImageSquare size={13} aria-hidden />, make: () => figureBlock() },
     { label: "Table", icon: <Table size={13} aria-hidden />, make: () => tableBlock() },
     ...(gantt ? [{ label: "Gantt chart", icon: <ChartBar size={13} aria-hidden />, make: () => ganttFigure() }] : []),
+    { label: "Use case diagram", icon: <UsersThree size={13} aria-hidden />, make: () => figureOfUseCases() },
     { label: "References", icon: <ListNumbers size={13} aria-hidden />, make: () => referencesBlock() },
   ];
   return (

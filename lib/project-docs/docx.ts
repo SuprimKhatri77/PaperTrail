@@ -45,6 +45,7 @@ import {
   listStylesOf,
 } from "./list-style";
 import { ganttRows, ganttUnitNames } from "./gantt";
+import { diagramImageKey, drawUseCases } from "./use-case";
 import {
   type Block,
   type Details,
@@ -454,12 +455,22 @@ function ganttTable(gantt: Gantt) {
   });
 }
 
+/** Grey italic text where a figure's picture goes. */
+function placeholderParagraph(text: string) {
+  return new Paragraph({
+    alignment: AlignmentType.CENTER,
+    keepNext: true,
+    children: [new TextRun({ text, italics: true, color: "808080" })],
+  });
+}
+
 function blockChildren(
   block: Block,
   captions: Map<string, string>,
   images: ImageMap,
   kind: DocKind,
   style: ListStyle,
+  title: string,
 ): (Paragraph | Table)[] {
   if (block.type === "text") return bodyParagraphs(block.text, style);
 
@@ -468,21 +479,33 @@ function blockChildren(
     const image = block.imageId ? images.get(block.imageId) : undefined;
     const captionParagraph = caption(captionText(label, block.caption, kind), captionStyles[kind].figure);
     if (block.gantt) return [ganttTable(block.gantt), captionParagraph];
+    if (block.diagram) {
+      // The drawing as SVG, with the PNG the browser drew of it for Word versions that don't show SVG.
+      const drawn = drawUseCases(block.diagram, title);
+      const fallback = images.get(diagramImageKey(block.id));
+      if (fallback) {
+        return [
+          new Paragraph({
+            alignment: AlignmentType.CENTER,
+            keepNext: true,
+            spacing: { line: 240, lineRule: LineRuleType.AUTO },
+            children: [
+              new ImageRun({
+                type: "svg",
+                data: new TextEncoder().encode(drawn.svg),
+                fallback: { type: fallback.type, data: fallback.data },
+                transformation: { width: drawn.width, height: drawn.height },
+              }),
+            ],
+          }),
+          captionParagraph,
+        ];
+      }
+      // No picture of it (the browser couldn't draw one): say so where it goes, rather than print the old image.
+      return [placeholderParagraph(`[Diagram for ${label} goes here]`), captionParagraph];
+    }
     if (!image) {
-      return [
-        new Paragraph({
-          alignment: AlignmentType.CENTER,
-          keepNext: true,
-          children: [
-            new TextRun({
-              text: `[Image for ${label} goes here]`,
-              italics: true,
-              color: "808080",
-            }),
-          ],
-        }),
-        captionParagraph,
-      ];
+      return [placeholderParagraph(`[Image for ${label} goes here]`), captionParagraph];
     }
     return [
       new Paragraph({
@@ -527,6 +550,7 @@ function sectionChildren(
   images: ImageMap,
   kind: DocKind,
   lists: DocListStyles,
+  title: string,
 ): (Paragraph | Table)[] {
   return sections.flatMap((section) => [
     new Paragraph({
@@ -541,9 +565,10 @@ function sectionChildren(
         images,
         kind,
         lists.objectivesIds.has(section.id) ? lists.objectives : lists.document,
+        title,
       ),
     ),
-    ...sectionChildren(section.children, captions, images, kind, lists),
+    ...sectionChildren(section.children, captions, images, kind, lists, title),
   ]);
 }
 
@@ -682,7 +707,7 @@ export function buildProposalDocument(doc: ProjectDoc, images: ImageMap): Docume
           },
         },
         footers: pageNumberFooter(),
-        children: sectionChildren(sections, captions, images, "proposal", lists),
+        children: sectionChildren(sections, captions, images, "proposal", lists, doc.details.title),
       },
     ],
   });
@@ -1076,7 +1101,7 @@ export function buildReportDocument(doc: ProjectDoc, images: ImageMap): Document
           },
         },
         footers: pageNumberFooter(),
-        children: sectionChildren(sections, captions, images, "report", lists),
+        children: sectionChildren(sections, captions, images, "report", lists, details.title),
       },
     ],
   });
