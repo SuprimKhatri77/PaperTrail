@@ -4,6 +4,7 @@ import { buildProposalDocument, buildReportDocument, documentDocxBlob } from "./
 import type { ImageMap } from "./images";
 import { textBlock, tableBlock, figureBlock, newStudent, type ProjectDoc, type Section } from "./model";
 import { ganttFigure } from "./gantt";
+import { diagramImageKey, figureOfUseCases } from "./use-case";
 import { newDoc, newProposal } from "./outlines";
 
 // A 1x1 transparent PNG.
@@ -88,7 +89,9 @@ describe("buildProposalDocument", () => {
     expect(document).toContain("[PU Reg.No- 2022-1-1, Exam Roll No. 24530398]");
     expect(document).toContain("[Exam Roll No. 24530399]");
     expect(document).toContain("Figure 7.1: Entity Relationship Diagram");
-    expect(document).toContain("[Image for Figure 7.2 goes here]");
+    // 7.2 is the drawn use case diagram (its picture for Word comes from the browser); 7.3 waits for an image.
+    expect(document).toContain("[Diagram for Figure 7.2 goes here]");
+    expect(document).toContain("[Image for Figure 7.3 goes here]");
     expect(document).toContain("Table 1.1: Team");
     // Cell marks print as italics, not as asterisks.
     expect(document).not.toContain("*Asha*");
@@ -316,5 +319,34 @@ describe("Gantt charts in Word", () => {
       "word/document.xml"
     ];
     expect(purple.match(/w:fill="7030A0"/g)).toHaveLength(2);
+  });
+});
+
+describe("Use case diagrams in Word", () => {
+  test("a diagram is its SVG with the browser's PNG to fall back on, the project title on its box", async () => {
+    const doc = newProposal("guidelines");
+    doc.details.title = "Library Management System";
+    const figure = figureOfUseCases();
+    doc.sections[0].blocks = [figure];
+    const images: ImageMap = new Map([
+      [diagramImageKey(figure.id), { id: diagramImageKey(figure.id), type: "png", width: 1, height: 1, data: png }],
+    ]);
+    const files = unzip(new Uint8Array(await Packer.toBuffer(buildProposalDocument(doc, images))));
+    const svg = Object.entries(files).find(([name]) => name.startsWith("word/media/") && name.endsWith(".svg"))?.[1];
+    expect(svg).toContain(">Library Management System<");
+    expect(svg).toContain(">Log in<");
+    expect(Object.keys(files).some((name) => name.startsWith("word/media/") && name.endsWith(".png"))).toBe(true);
+    expect(files["word/document.xml"]).toContain("svgBlip");
+    expect(files["word/document.xml"]).toContain("Figure 1.1: Use Case Diagram");
+  });
+
+  test("without the PNG it says where the diagram goes, and never prints the image kept from before", async () => {
+    const doc = newProposal("guidelines");
+    const figure = { ...figureOfUseCases(), imageId: "old" };
+    doc.sections[0].blocks = [figure];
+    const images: ImageMap = new Map([["old", { id: "old", type: "png", width: 1, height: 1, data: png }]]);
+    const files = unzip(new Uint8Array(await Packer.toBuffer(buildProposalDocument(doc, images))));
+    expect(files["word/document.xml"]).toContain("[Diagram for Figure 1.1 goes here]");
+    expect(Object.keys(files).some((name) => name.startsWith("word/media/"))).toBe(false);
   });
 });

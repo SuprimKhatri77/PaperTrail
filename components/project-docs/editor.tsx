@@ -489,7 +489,9 @@ export function ProjectDocsEditor({ fontClassName }: { fontClassName?: string })
     setExporting(true);
     try {
       const { documentDocxBlob } = await import("@/lib/project-docs/docx");
-      download(await documentDocxBlob(doc, await withUniversityLogo(doc, images)), draftFileName(doc, "docx"));
+      const { withDiagramImages } = await import("./diagram-images");
+      const all = await withDiagramImages(doc, await withUniversityLogo(doc, images));
+      download(await documentDocxBlob(doc, all), draftFileName(doc, "docx"));
       toast.success("Word file downloaded", {
         description:
           doc.kind === "report"
@@ -773,6 +775,7 @@ export function ProjectDocsEditor({ fontClassName }: { fontClassName?: string })
             onPickImage={pickFigureImage}
             onRemoveImage={removeFigureImage}
             lists={lists!}
+            projectTitle={doc.details.title}
           />
         </div>
         <div className={cn("min-h-0 min-w-0 overflow-y-auto overscroll-contain", view === "edit" && "hidden xl:block")}>

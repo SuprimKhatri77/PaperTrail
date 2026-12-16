@@ -9,11 +9,13 @@ import { Tip } from "@/components/ui/tooltip";
 import { inputClasses, Textarea } from "@/components/ui/input";
 import { tableEdits } from "@/lib/project-docs/edit";
 import { defaultGantt } from "@/lib/project-docs/gantt";
+import { defaultUseCase } from "@/lib/project-docs/use-case";
 import type { PreviewImages } from "@/lib/project-docs/html";
 import type { FigureBlock, ReferencesBlock, TableBlock, TextBlock } from "@/lib/project-docs/model";
 import { joinWrappedReferences } from "@/lib/project-docs/rich";
 import { cn } from "@/lib/utils";
 import { GanttEditor } from "./gantt-editor";
+import { UseCaseEditor } from "./use-case-editor";
 import { type ListsChoice, RichText } from "./rich-text";
 import { changedSince, useLatest } from "./undo";
 
@@ -104,6 +106,8 @@ export function FigureEditor({
   onChange,
   onPickImage,
   onRemoveImage,
+  projectTitle,
+  diagramNames,
 }: {
   block: FigureBlock;
   /** "Figure 4.1" */
@@ -113,12 +117,17 @@ export function FigureEditor({
   /** Stores the file and sets it as this figure's image (throws with a message for the student). */
   onPickImage: (file: File) => Promise<void>;
   onRemoveImage: () => void;
+  /** Names a use case diagram's system when it has no name of its own. */
+  projectTitle: string;
+  /** Names the document's diagrams use (lib/project-docs/use-case.ts namesInDiagrams). */
+  diagramNames: string[];
 }) {
   const id = useId();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const image = block.imageId ? images.get(block.imageId) : undefined;
   const gantt = useLatest(block.gantt);
+  const diagram = useLatest(block.diagram);
 
   async function pick(file: File | undefined) {
     if (!file) return;
@@ -165,6 +174,36 @@ export function FigureEditor({
               action: {
                 label: "Undo",
                 onClick: () => (gantt.current === undefined ? onChange({ gantt: chart }) : changedSince()),
+              },
+            });
+          }}
+        >
+          Use a picture instead
+        </button>
+      </div>
+    );
+  }
+
+  if (block.diagram) {
+    const drawn = block.diagram;
+    return (
+      <div className="grid gap-4">
+        {captionField}
+        <UseCaseEditor
+          diagram={drawn}
+          onChange={(next) => onChange({ diagram: next })}
+          projectTitle={projectTitle}
+          names={diagramNames}
+        />
+        <button
+          type="button"
+          className={switchLink}
+          onClick={() => {
+            onChange({ diagram: undefined });
+            toast("Use case diagram removed", {
+              action: {
+                label: "Undo",
+                onClick: () => (diagram.current === undefined ? onChange({ diagram: drawn }) : changedSince()),
               },
             });
           }}
@@ -223,6 +262,12 @@ export function FigureEditor({
         {!image && /gantt/i.test(block.caption) ? (
           <button type="button" className={switchLink} onClick={() => onChange({ gantt: defaultGantt() })}>
             Make a Gantt chart
+          </button>
+        ) : null}
+        {/* Likewise, an empty "Use Case Diagram" figure from before diagrams could be drawn. */}
+        {!image && /use[\s-]*case/i.test(block.caption) ? (
+          <button type="button" className={switchLink} onClick={() => onChange({ diagram: defaultUseCase() })}>
+            Draw a use case diagram
           </button>
         ) : null}
       </div>

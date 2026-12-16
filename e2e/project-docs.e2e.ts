@@ -585,8 +585,14 @@ test("the Gantt chart is a figure the student edits: tasks, steps and weeks, dra
   await expect.poll(() => bars("Planning")).toBe("111000000000");
   await expect.poll(() => bars("Scope review")).toBe("011000000000");
 
-  // Back to a picture, and Undo brings the chart back as it was.
-  await page.getByRole("button", { name: "Use a picture instead" }).first().click();
+  // Back to a picture, and Undo brings the chart back as it was. (The use case diagram has the same button.)
+  const toPicture = page
+    .locator("div")
+    .filter({ has: page.getByLabel("Task 1", { exact: true }) })
+    .filter({ has: page.getByRole("button", { name: "Use a picture instead" }) })
+    .last()
+    .getByRole("button", { name: "Use a picture instead" });
+  await toPicture.click();
   await expect(chart).toHaveCount(0, { timeout: 20_000 });
   await page
     .locator("[data-sonner-toast]")
@@ -602,7 +608,7 @@ test("the Gantt chart is a figure the student edits: tasks, steps and weeks, dra
   await expect(addChart).toHaveCount(0);
 
   // Without one, the empty "Gantt Chart" figure offers it again, and so does "Add".
-  await page.getByRole("button", { name: "Use a picture instead" }).first().click();
+  await toPicture.click();
   await expect(preview(page).locator(".pd-gantt-figure")).toHaveCount(0, { timeout: 20_000 });
   await expect(makeChart).toHaveCount(1);
   await expect(addChart.first()).toBeVisible();
@@ -649,6 +655,57 @@ test("a Gantt chart's names can be renamed right in the pages, and its bars reco
   await expect.poll(() => fills("Testing")).toEqual(["rgb(84, 130, 53)"]);
   await expect.poll(() => fills("Unit testing")).toEqual(["rgb(169, 209, 142)"]);
   await expect(page.getByRole("button", { name: "All bars blue" })).toHaveAttribute("aria-pressed", "false");
+});
+
+test("a use case diagram is filled in as lists, drawn in the pages, and goes to Word as a picture", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await page.goto("/tools/project-docs");
+  await page.getByRole("button", { name: "Start writing" }).click();
+  await page.getByLabel("Project title").fill("Online Library Management System");
+  const form = page.getByRole("region", { name: /Use Case Diagram/ });
+  const drawn = preview(page).locator(".pd-diagram-figure").first();
+  // The box takes the project's title until the system has a name of its own.
+  await expect(drawn.locator("svg")).toContainText("Online Library Management System", { timeout: 20_000 });
+
+  await form.getByLabel("Actor 1", { exact: true }).fill("Member");
+  await form.getByRole("button", { name: "Use case", exact: true }).click();
+  await form.getByLabel("Use case 6", { exact: true }).fill("Borrow book");
+  await form.getByLabel("Member uses Borrow book").check();
+  await form.getByRole("button", { name: "Include or extend" }).click();
+  await form.getByLabel("Arrow 1: from").selectOption({ label: "Borrow book" });
+  await form.getByLabel("Arrow 1: to").selectOption({ label: "Log in" });
+  await expect(drawn.locator("svg")).toContainText("Borrow book");
+  await expect(drawn.locator("svg")).toContainText("Member");
+  await expect(drawn.locator("svg")).toContainText("«include»");
+  await expect(drawn).toContainText("Use Case Diagram");
+
+  // Removing an actor can be undone.
+  await form.getByRole("button", { name: "Remove Member" }).click({ force: true });
+  await expect(drawn.locator("svg")).not.toContainText("Member");
+  await page
+    .locator("[data-sonner-toast]")
+    .filter({ hasText: "Member removed" })
+    .getByRole("button", { name: "Undo" })
+    .click();
+  await expect(drawn.locator("svg")).toContainText("Member");
+
+  // Word gets the drawing as SVG, with a PNG the browser drew for readers without SVG.
+  const [word] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Word" }).click()]);
+  const docx = (await readFile((await word.path())!)).toString("latin1");
+  expect(docx).toMatch(/word\/media\/[^/]+\.svg/);
+  expect(docx).toMatch(/word\/media\/[^/]+\.png/);
+
+  // A picture instead, and back.
+  await form.getByRole("button", { name: "Use a picture instead" }).click();
+  await expect(preview(page)).toContainText("[Image for Figure 7.2 goes here]");
+  await page
+    .locator("[data-sonner-toast]")
+    .filter({ hasText: "Use case diagram removed" })
+    .getByRole("button", { name: "Undo" })
+    .click();
+  await expect(drawn.locator("svg")).toContainText("Borrow book");
 });
 
 test("the parts list slides shut and open, remembers it, and its marker follows the part picked", async ({ page }) => {

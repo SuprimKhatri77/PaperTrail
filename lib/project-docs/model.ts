@@ -62,6 +62,53 @@ export const ganttSchema = z.object({
   tasks: z.array(ganttTaskSchema),
 });
 
+/** Most actors and use cases a use case diagram takes: about what fits on a page. */
+export const maxUseCaseActors = 12;
+export const maxUseCases = 30;
+
+export const useCaseSides = ["left", "right"] as const;
+export const useCaseRelationKinds = ["include", "extend"] as const;
+
+/*
+ * A use case diagram (lib/project-docs/use-case.ts lays it out): the system's
+ * box with its use cases, and the actors beside it, each joined to the cases
+ * they use. Drawn the same every time from these lists; there is no free
+ * placing.
+ */
+const useCaseActorSchema = z.object({
+  id: idSchema,
+  name: z.string(),
+  /** Which side of the system it stands on. */
+  side: z.enum(useCaseSides),
+});
+
+const useCaseSchema = z.object({
+  id: idSchema,
+  name: z.string(),
+  /** The actors who use it (ids; ones no longer in the diagram are left out when drawn). */
+  actors: z.array(idSchema),
+});
+
+/** «include»: `from` always does `to` too. «extend»: `from` sometimes adds to `to`. The arrow goes from → to. */
+const useCaseRelationSchema = z.object({
+  id: idSchema,
+  kind: z.enum(useCaseRelationKinds),
+  from: idSchema,
+  to: idSchema,
+});
+
+const useCaseDiagramSchema = z.object({
+  kind: z.literal("useCase"),
+  /** The name on the system's box; empty, the project title is used. */
+  system: z.string(),
+  actors: z.array(useCaseActorSchema).max(maxUseCaseActors),
+  cases: z.array(useCaseSchema).max(maxUseCases),
+  relations: z.array(useCaseRelationSchema),
+});
+
+/** A diagram drawn from lists the student fills in; `kind` says which (more to come: DFD, class, ER). */
+export const diagramSchema = z.discriminatedUnion("kind", [useCaseDiagramSchema]);
+
 const textBlockSchema = z.object({ id: idSchema, type: z.literal("text"), text: z.string() });
 const figureBlockSchema = z.object({
   id: idSchema,
@@ -76,6 +123,8 @@ const figureBlockSchema = z.object({
    * table across the text width). The image stays set, for switching back.
    */
   gantt: ganttSchema.optional(),
+  /** Set, the figure is this diagram instead of the image (drawn across the text width). The image stays set. */
+  diagram: diagramSchema.optional(),
 });
 const tableBlockSchema = z.object({
   id: idSchema,
@@ -193,6 +242,12 @@ export type Gantt = z.infer<typeof ganttSchema>;
 export type GanttTask = Gantt["tasks"][number];
 export type GanttUnit = Gantt["unit"];
 export type GanttColor = NonNullable<GanttTask["color"]>;
+export type Diagram = z.infer<typeof diagramSchema>;
+export type UseCaseDiagram = Extract<Diagram, { kind: "useCase" }>;
+export type UseCaseActor = UseCaseDiagram["actors"][number];
+export type UseCase = UseCaseDiagram["cases"][number];
+export type UseCaseRelation = UseCaseDiagram["relations"][number];
+export type UseCaseSide = UseCaseActor["side"];
 export type TableBlock = z.infer<typeof tableBlockSchema>;
 export type ReferencesBlock = z.infer<typeof referencesBlockSchema>;
 export type Block = z.infer<typeof blockSchema>;
