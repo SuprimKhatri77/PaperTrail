@@ -285,7 +285,7 @@ describe("reportHtml", () => {
     ]);
     doc.abbreviations = "API: Application Programming Interface";
     expect(reportHtml(doc, new Map())).toContain(
-      "<span>•</span><strong>API</strong><span>Application Programming Interface</span>",
+      '<ul class="pd-abbr"><li data-marker="•"><strong>API</strong>\u2002 Application Programming Interface</li></ul>',
     );
   });
 

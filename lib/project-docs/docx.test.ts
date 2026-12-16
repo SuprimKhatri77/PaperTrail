@@ -252,12 +252,17 @@ describe("buildReportDocument", () => {
     expect(document).toContain("Table of Contents");
   });
 
-  test("the letter of approval has 1 inch margins and the numbering carries on", async () => {
+  test("the letter of approval keeps the margins, its text reaching out to 1 inch, and the numbering carries on", async () => {
     const { document } = await buildReport();
-    const approval = document.split("<w:sectPr").find((part) => part.includes('w:left="1440"')) ?? "";
-    expect(approval).toContain('w:left="1440"');
+    const parts = document.split("<w:sectPr");
+    const at = parts.findIndex((part) => part.includes(">Letter of Approval<"));
+    // Its section's properties open the next part.
+    const approval = parts[at + 1].slice(0, parts[at + 1].indexOf("</w:sectPr>"));
+    expect(approval).toContain('w:left="2160"');
     expect(approval).not.toContain("w:start=");
     expect(approval).toContain("lowerRoman");
+    const text = parts[at].split("<w:p>").find((paragraph) => paragraph.includes("Certified that")) ?? "";
+    expect(text).toContain('w:left="-720"');
     // The letterhead and "Ref. No" sit above the title on the same page: the section break starts the page.
     const title = document.split("<w:p>").find((paragraph) => paragraph.includes("Letter of Approval")) ?? "";
     expect(title).toContain("FrontTitle");
@@ -396,11 +401,14 @@ describe("the supervisor log in Word", () => {
     const heading = xml.slice(xml.lastIndexOf("<w:p>", at), at);
     expect(heading).toContain("<w:pageBreakBefore/>");
     expect(heading).toContain('<w:jc w:val="center"/>');
+    // Out of the contents: a heading's look without a heading's outline level.
+    expect(heading).toContain('<w:pStyle w:val="AppendixHeading2"/>');
     const log = xml.slice(at);
     expect(log).toContain("Name of supervisor: ");
     expect(log).toContain("Mr. Sample Supervisor");
     expect(log).toContain("Roll No: (11)");
-    expect(log).toContain("Date (B.S.)");
+    expect(log).toContain(">Date<");
+    expect(log).toContain("Length of session");
     expect(xml).not.toContain("Table A.1");
   });
 });

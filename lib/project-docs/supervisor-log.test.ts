@@ -1,15 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { reportHtml } from "./html";
-import {
-  newStudent,
-  type ProjectDoc,
-  projectDocSchema,
-  type Section,
-  supervisorLogColumns,
-  tableBlock,
-  textBlock,
-} from "./model";
+import { newStudent, projectDocSchema, type Section, supervisorLogColumns, tableBlock, textBlock } from "./model";
 import { captionList, numberSections } from "./numbering";
 import { newDoc } from "./outlines";
 
@@ -43,9 +35,14 @@ describe("the supervisor log", () => {
     const doc = report();
     const html = reportHtml(doc, new Map());
     expect(html).toMatch(/<h3 id="s-[^"]+" class="pd-chapter">Supervisor Log File<\/h3>/);
-    expect(html).toContain('<p class="pd-log-name"><strong>Name of supervisor: </strong>Mr. Sample Supervisor</p>');
+    expect(html).toContain(
+      '<p class="pd-log-name pd-log-first"><strong>Name of supervisor: </strong>Mr. Sample Supervisor</p>',
+    );
     expect(html).toContain("<strong>Name of Project: </strong>&quot;Queue Manager&quot;");
     expect(html).not.toContain("Table A.1");
+    // Not in the contents, which ends at APPENDIX as the approved report's does.
+    expect(html.match(/Supervisor Log File/g)).toHaveLength(1);
+    expect(html).toMatch(/<span>APPENDIX<\/span>/);
     const signs = html.slice(html.indexOf("pd-log-signs"));
     // A to Z, like the cover.
     expect(signs.indexOf("Asha Gurung")).toBeLessThan(signs.indexOf("Sita Rai"));

@@ -66,15 +66,33 @@ function previousContent(element: Element): Element | null {
   return null;
 }
 
+/**
+ * A heading that opens a page starts at its top, as in Word: its space
+ * above is for what comes before it on the same page. Run as pagedjs places
+ * each element, so the page is filled knowing it.
+ */
+export function dropTopMargin(placed: Node) {
+  if (!(placed instanceof HTMLElement) || !placed.matches("h2, h3, h4")) return;
+  const page = placed.closest(".pagedjs_page_content");
+  if (!page) return;
+  const above = document.createRange();
+  above.setStart(page, 0);
+  above.setEndBefore(placed);
+  if (!hasContent(above)) placed.style.marginTop = "0";
+}
+
 let registered = false;
 
-/** Adds the rule to pagedjs (its handlers are global to the module, so once). */
+/** Adds the rules to pagedjs (its handlers are global to the module, so once). */
 export function registerKeepHeadings({ Handler, registerHandlers }: typeof import("pagedjs")) {
   if (registered) return;
   registered = true;
   class KeepHeadings extends Handler {
     onOverflow(overflow: Range | undefined, rendered: Element) {
       return keepHeadingWithText(overflow, rendered);
+    }
+    renderNode(placed: Node) {
+      dropTopMargin(placed);
     }
   }
   registerHandlers(KeepHeadings);
