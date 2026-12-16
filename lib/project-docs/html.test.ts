@@ -16,6 +16,12 @@ describe("proposalHtml", () => {
     expect(html).toContain("<strong>bold</strong>");
   });
 
+  test("the Abstract and contents titles are centred", () => {
+    const html = proposalHtml(newProposal("classic"), new Map());
+    expect(html).toContain('<p class="pd-front-title pd-center">Abstract</p>');
+    expect(html).toContain('<p class="pd-front-title pd-center">Table of Contents</p>');
+  });
+
   test("escapes section ids too (they reach the HTML as id and href)", () => {
     const doc = newProposal("classic");
     doc.sections[0].id = 'x"><img src=x onerror=alert(1)>';
