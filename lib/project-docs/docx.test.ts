@@ -90,6 +90,11 @@ describe("buildProposalDocument", () => {
     expect(document).toMatch(/TOC [^<]*\\o &quot;1-3&quot;/);
   });
 
+  test("the Abstract title is centred", async () => {
+    const { document } = await build();
+    expect(document).toMatch(/<w:jc w:val="center"\/>(?:(?!<\/w:p>)[\s\S])*>Abstract</);
+  });
+
   test("lists and the image are written", async () => {
     const { document, files } = await build();
     expect(document).toContain("<w:numPr>");

@@ -483,7 +483,7 @@ export function buildProposalDocument(doc: ProjectDoc, images: ImageMap): Docume
         footers: noPageNumbers,
         children: [
           new Paragraph({
-            alignment: AlignmentType.LEFT,
+            alignment: AlignmentType.CENTER,
             spacing: { after: 200 },
             children: [new TextRun({ text: "Abstract", bold: true, size: 32 })],
           }),
