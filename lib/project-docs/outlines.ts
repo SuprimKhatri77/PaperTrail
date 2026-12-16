@@ -4,6 +4,7 @@ import {
   newId,
   type ProjectDoc,
   referencesBlock,
+  supervisorLogBlock,
   type Section,
   tableBlock,
   textBlock,
@@ -213,21 +214,8 @@ function reportEnd(): Draft[] {
       children: [
         {
           title: "Supervisor Log File",
-          hint: "One row per meeting with your supervisor; they sign the last column by hand.",
-          blocks: [
-            textBlock("**Name of supervisor:** \n**Name of project:** "),
-            table(
-              "Supervisor Log File",
-              [
-                "Date (B.S.)",
-                "Length of Session",
-                "Method of Supervision",
-                "Feedback from Supervisor",
-                "Signature of Supervisor",
-              ],
-              6,
-            ),
-          ],
+          hint: "On a page of its own: one row per meeting with your supervisor, who signs the last column by hand.",
+          blocks: [supervisorLogBlock()],
         },
       ],
     },

@@ -68,6 +68,8 @@ import {
   hodSignature,
   parseAbbreviations,
   reportFrontPages,
+  supervisorLogNames,
+  supervisorLogSignatures,
   supervisorSignature,
   type FixedRun,
   type FrontPage,
@@ -308,11 +310,12 @@ function caption(text: string, style: string, keepNext = false) {
 const cellFont = { font: FONT, size: 24 };
 const border = { style: BorderStyle.SINGLE, size: 4, color: "000000" };
 
-function tableBlock(rows: string[][], captionLabel: string, captionStyle: string) {
+/** A table under its caption (none for the supervisor log). */
+function tableBlock(rows: string[][], captioned: { label: string; style: string } | null) {
   const columns = Math.max(...rows.map((row) => row.length), 1);
   const columnWidth = Math.floor(TEXT_WIDTH / columns);
   return [
-    caption(captionLabel, captionStyle, true),
+    ...(captioned ? [caption(captioned.label, captioned.style, true)] : []),
     new Table({
       width: { size: TEXT_WIDTH, type: WidthType.DXA },
       columnWidths: Array.from({ length: columns }, () => columnWidth),
@@ -471,8 +474,9 @@ function blockChildren(
   images: ImageMap,
   kind: DocKind,
   style: ListStyle,
-  title: string,
+  details: Details,
 ): (Paragraph | Table)[] {
+  const { title } = details;
   if (block.type === "text") return bodyParagraphs(block.text, style);
 
   if (block.type === "figure") {
@@ -549,11 +553,18 @@ function blockChildren(
   }
 
   if (block.type === "table") {
-    return tableBlock(
-      block.rows,
-      captionText(captions.get(block.id) ?? "Table", block.caption, kind),
-      captionStyles[kind].table,
-    );
+    return tableBlock(block.rows, {
+      label: captionText(captions.get(block.id) ?? "Table", block.caption, kind),
+      style: captionStyles[kind].table,
+    });
+  }
+
+  if (block.type === "supervisorLog") {
+    return [
+      ...supervisorLogNames(details).map((line) => new Paragraph({ spacing: { after: 120 }, children: runs(line) })),
+      ...tableBlock(block.rows, null),
+      signatureGrid(supervisorLogSignatures(details)),
+    ];
   }
 
   return parseReferences(block.text).map(
@@ -574,12 +585,14 @@ function sectionChildren(
   images: ImageMap,
   kind: DocKind,
   lists: DocListStyles,
-  title: string,
+  details: Details,
 ): (Paragraph | Table)[] {
   return sections.flatMap((section) => [
     new Paragraph({
       heading: headingLevels[section.depth - 1],
       pageBreakBefore: startsPage(section, kind),
+      // The supervisor log's title is centred on its page, like the approved report's.
+      ...(section.blocks.some((block) => block.type === "supervisorLog") ? { alignment: AlignmentType.CENTER } : {}),
       children: [new TextRun(headingLabel(section, kind))],
     }),
     ...section.blocks.flatMap((block) =>
@@ -589,10 +602,10 @@ function sectionChildren(
         images,
         kind,
         lists.objectivesIds.has(section.id) ? lists.objectives : lists.document,
-        title,
+        details,
       ),
     ),
-    ...sectionChildren(section.children, captions, images, kind, lists, title),
+    ...sectionChildren(section.children, captions, images, kind, lists, details),
   ]);
 }
 
@@ -731,7 +744,7 @@ export function buildProposalDocument(doc: ProjectDoc, images: ImageMap): Docume
           },
         },
         footers: pageNumberFooter(),
-        children: sectionChildren(sections, captions, images, "proposal", lists, doc.details.title),
+        children: sectionChildren(sections, captions, images, "proposal", lists, doc.details),
       },
     ],
   });
@@ -838,6 +851,26 @@ function signatureParagraphs(
         }),
     ),
   ];
+}
+
+/** Signatures two to a row, in a table without borders, as the supervisor log ends. */
+function signatureGrid(signatures: Signature[]) {
+  const cellWidth = Math.floor(TEXT_WIDTH / 2);
+  const cell = (lines: Signature | undefined) =>
+    new TableCell({
+      width: { size: cellWidth, type: WidthType.DXA },
+      borders: noBorders,
+      children: lines ? signatureParagraphs(lines, { before: 800, wide: true }) : [new Paragraph({ children: [] })],
+    });
+  const rows = Array.from({ length: Math.ceil(signatures.length / 2) }, (_, index) =>
+    signatures.slice(index * 2, index * 2 + 2),
+  );
+  return new Table({
+    width: { size: TEXT_WIDTH, type: WidthType.DXA },
+    columnWidths: [cellWidth, cellWidth],
+    borders: { ...noBorders, insideHorizontal: noBorder, insideVertical: noBorder },
+    rows: rows.map((pair) => new TableRow({ cantSplit: true, children: [cell(pair[0]), cell(pair[1])] })),
+  });
 }
 
 const plainRun = (text: string): FixedRun => ({
@@ -1125,7 +1158,7 @@ export function buildReportDocument(doc: ProjectDoc, images: ImageMap): Document
           },
         },
         footers: pageNumberFooter(),
-        children: sectionChildren(sections, captions, images, "report", lists, details.title),
+        children: sectionChildren(sections, captions, images, "report", lists, details),
       },
     ],
   });
