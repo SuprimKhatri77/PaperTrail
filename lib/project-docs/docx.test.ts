@@ -3,6 +3,7 @@ import { Packer } from "docx";
 import { buildProposalDocument, buildReportDocument, documentDocxBlob } from "./docx";
 import type { ImageMap } from "./images";
 import { textBlock, tableBlock, figureBlock, newStudent, type ProjectDoc, type Section } from "./model";
+import { ganttFigure } from "./gantt";
 import { newDoc, newProposal } from "./outlines";
 
 // A 1x1 transparent PNG.
@@ -272,5 +273,20 @@ describe("buildReportDocument", () => {
     expect(files["word/document.xml"]).toContain("Student Declaration");
     const proposal = unzip(new Uint8Array(await (await documentDocxBlob(newProposal("guidelines"), new Map())).arrayBuffer()));
     expect(proposal["word/document.xml"]).not.toContain("Student Declaration");
+  });
+});
+
+describe("Gantt charts in Word", () => {
+  test("a Gantt chart is a table with the weeks merged over their numbers and the bars shaded, then its caption", async () => {
+    const doc = newProposal("guidelines");
+    const figure = ganttFigure();
+    figure.gantt = { unit: "month", periods: 4, tasks: [{ id: "t1", name: "Design", step: false, start: 2, end: 3 }] };
+    doc.sections[0].blocks = [figure];
+    const xml = unzip(new Uint8Array(await Packer.toBuffer(buildProposalDocument(doc, new Map()))))["word/document.xml"];
+    expect(xml).toContain('<w:gridSpan w:val="4"/>');
+    expect(xml).toContain(">Months<");
+    const chart = xml.slice(xml.indexOf(">Months<"), xml.indexOf("Figure 1.1: Gantt Chart"));
+    expect(chart).toContain(">Design<");
+    expect(chart.match(/w:fill="595959"/g)).toHaveLength(2);
   });
 });

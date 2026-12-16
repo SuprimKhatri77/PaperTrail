@@ -184,7 +184,7 @@ describe("reportHtml", () => {
     expect(html).toMatch(/<h2 id="s-[\w-]+" class="pd-chapter">Chapter 1 Introduction<\/h2>/);
     expect(html).toMatch(/<h2 id="s-[\w-]+" class="pd-chapter">REFERENCES<\/h2>/);
     expect(html).toContain("<figcaption>Figure 3.1 Gantt Chart</figcaption>");
-    const caption = /<figure class="pd-figure" id="b-([\w-]+)">[^]*?Figure 3\.1 Gantt Chart/.exec(html);
+    const caption = /<figure class="pd-figure[^"]*" id="b-([\w-]+)">(?:(?!<figure)[^])*?Figure 3\.1 Gantt Chart/.exec(html);
     expect(caption).not.toBeNull();
     expect(html).toContain(`href="#b-${caption![1]}"><span>Figure 3.1 Gantt Chart</span>`);
   });

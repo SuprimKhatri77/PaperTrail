@@ -122,7 +122,7 @@ export function hasContent(section: Section): boolean {
       block.type === "text" || block.type === "references"
         ? block.text.replace(/^\s*-\s*$/gm, "").trim() !== ""
         : block.type === "figure"
-          ? block.imageId !== null
+          ? block.imageId !== null || block.gantt !== undefined
           : block.rows.slice(1).some((row) => row.some((cell) => cell.trim())),
     ) || section.children.some(hasContent)
   );

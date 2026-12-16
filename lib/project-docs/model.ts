@@ -34,6 +34,29 @@ export const studentSchema = z.object({
   rollNo: z.string(),
 });
 
+/** Most columns a Gantt chart has: about what fits across the page. */
+export const maxGanttPeriods = 30;
+
+export const ganttUnits = ["week", "month", "day"] as const;
+
+/** One row of a Gantt chart: a task, or a step under the task above it (lib/project-docs/gantt.ts). */
+const ganttTaskSchema = z.object({
+  id: idSchema,
+  name: z.string(),
+  /** A step of the task above: indented, with a lighter bar. A task with steps spans them. */
+  step: z.boolean(),
+  /** The first and last column (week, month or day) it runs in, from 1. */
+  start: z.number().int().min(1).max(maxGanttPeriods),
+  end: z.number().int().min(1).max(maxGanttPeriods),
+});
+
+export const ganttSchema = z.object({
+  unit: z.enum(ganttUnits),
+  /** How many weeks (months, days) across. */
+  periods: z.number().int().min(1).max(maxGanttPeriods),
+  tasks: z.array(ganttTaskSchema),
+});
+
 const textBlockSchema = z.object({ id: idSchema, type: z.literal("text"), text: z.string() });
 const figureBlockSchema = z.object({
   id: idSchema,
@@ -43,6 +66,11 @@ const figureBlockSchema = z.object({
   caption: z.string(),
   /** Share of the text width the image takes, 20–100. */
   width: z.number().int().min(20).max(100),
+  /**
+   * Set, the figure is this Gantt chart instead of the image (drawn as a
+   * table across the text width). The image stays set, for switching back.
+   */
+  gantt: ganttSchema.optional(),
 });
 const tableBlockSchema = z.object({
   id: idSchema,
@@ -156,6 +184,9 @@ export const projectDocSchema = z.object({
 export type Student = z.infer<typeof studentSchema>;
 export type TextBlock = z.infer<typeof textBlockSchema>;
 export type FigureBlock = z.infer<typeof figureBlockSchema>;
+export type Gantt = z.infer<typeof ganttSchema>;
+export type GanttTask = Gantt["tasks"][number];
+export type GanttUnit = Gantt["unit"];
 export type TableBlock = z.infer<typeof tableBlockSchema>;
 export type ReferencesBlock = z.infer<typeof referencesBlockSchema>;
 export type Block = z.infer<typeof blockSchema>;

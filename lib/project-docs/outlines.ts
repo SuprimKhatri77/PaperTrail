@@ -11,6 +11,7 @@ import {
   type Block,
   newStudent,
 } from "./model";
+import { ganttFigure } from "./gantt";
 import { isUniversityLogo } from "./logos";
 import { type UniversityKey, universities } from "./universities";
 
@@ -131,7 +132,7 @@ function guidelines(): Draft[] {
     {
       title: "Timeline",
       hint: "Week-by-week plan as a Gantt chart: milestones, time for each phase and some buffer.",
-      blocks: [textBlock(), figureBlock("Gantt Chart")],
+      blocks: [textBlock(), ganttFigure()],
     },
     { title: "Conclusion", hint: "The project's value, expected outcomes and significance." },
     {
@@ -173,7 +174,7 @@ function classic(): Draft[] {
         {
           title: "Feasibility Study",
           hint: "Technical, operational, economic and schedule feasibility, with the Gantt chart.",
-          blocks: [textBlock(), figureBlock("Gantt Chart")],
+          blocks: [textBlock(), ganttFigure()],
         },
         {
           title: "High Level Design",
@@ -250,7 +251,7 @@ function reportGuidelines(): Draft[] {
       {
         title: "Planning and Scheduling",
         hint: "How the work was split over the weeks, with the Gantt chart.",
-        blocks: [textBlock(), figureBlock("Gantt Chart")],
+        blocks: [textBlock(), ganttFigure()],
       },
       {
         title: "Software and Hardware Requirements",
@@ -315,7 +316,7 @@ function reportClassic(): Draft[] {
     ], "Literature Review"),
     leadIn("A short lead-in to the chapter.", [
       { title: "Requirements Specification", hint: "Functional and non-functional requirements." },
-      { title: "Planning and Scheduling", hint: "The plan over the weeks, with the Gantt chart.", blocks: [textBlock(), figureBlock("Gantt Chart")] },
+      { title: "Planning and Scheduling", hint: "The plan over the weeks, with the Gantt chart.", blocks: [textBlock(), ganttFigure()] },
       { title: "System Requirements", hint: "Hardware and software needed to build and run the system." },
       { title: "Preliminary Product Description", hint: "The main functions and how users move through them." },
     ], "Requirements and Analysis"),
