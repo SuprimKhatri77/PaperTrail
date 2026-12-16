@@ -4,6 +4,7 @@ import { type Ref, useEffect, useImperativeHandle, useRef, useState } from "reac
 
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
+import { registerKeepHeadings } from "./keep-headings";
 import { inView, scrollToTarget } from "./scroll";
 
 /*
@@ -171,7 +172,9 @@ export function PagedPreview({
     }
 
     async function render({ html: content, css: styles }: Job) {
-      const { Previewer } = await import("pagedjs");
+      const pagedjs = await import("pagedjs");
+      registerKeepHeadings(pagedjs);
+      const { Previewer } = pagedjs;
       // Off-screen but laid out: pagedjs measures as it splits.
       const stage = document.createElement("div");
       stage.className = cn("pd-stage", fontClassName);

@@ -325,3 +325,25 @@ test("a report's cover starts with Pokhara University's emblem; another universi
   await page.getByRole("group", { name: "Logo on the cover" }).getByText("No logo").click();
   await expect(cover.locator("img.pd-logo")).toHaveCount(0, { timeout: 20_000 });
 });
+
+test("a heading never ends a page on its own; it moves over with its text", async ({ page }) => {
+  await page.goto("/tools/project-docs");
+  await page.getByRole("button", { name: "Start writing" }).click();
+  const words = "Queue management in small shops relies on paper tokens and verbal calls that customers often miss while waiting".split(" ");
+  const filler = (count: number) => Array.from({ length: count }, (_, index) => words[index % words.length]).join(" ") + ".";
+  await paste(page.getByLabel("Aim and Scope text"), filler(120));
+  // Long enough that, without the rule, "4. Study of Previous Systems" fits as page 5's last line and nothing under it does.
+  await paste(page.getByLabel("Introduction text"), filler(646));
+  await pagesShow(page, "Study of Previous Systems");
+
+  const lonely = await preview(page).evaluate((pages) => {
+    const all = [...pages.querySelectorAll(".pagedjs_page")];
+    return all.slice(0, -1).flatMap((sheet, index) => {
+      const printed = [...sheet.querySelectorAll(".pagedjs_page_content :is(h2, h3, h4, p, li, figure, table)")].filter((element) => element.textContent?.trim());
+      const last = printed.at(-1);
+      return last && /^H[2-4]$/.test(last.tagName) ? [`page ${index + 1}: ${last.textContent?.trim()}`] : [];
+    });
+  });
+  expect(lonely).toEqual([]);
+  await expect(preview(page).locator(".pagedjs_page").filter({ has: page.getByRole("heading", { name: "4. Study of Previous Systems" }) })).toHaveCount(1);
+});
