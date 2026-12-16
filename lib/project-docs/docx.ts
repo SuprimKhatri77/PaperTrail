@@ -503,7 +503,7 @@ function blockChildren(
       }
       return [placeholderParagraph(`[Diagram for ${label} goes here]`), captionParagraph];
     }
-    if (block.diagram) {
+    if (block.diagram?.kind === "useCase") {
       // The drawing as SVG, with the PNG the browser drew of it for Word versions that don't show SVG.
       const drawn = drawUseCases(block.diagram, title);
       const fallback = images.get(diagramImageKey(block.id));

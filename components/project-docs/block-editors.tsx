@@ -12,6 +12,7 @@ import { tableEdits } from "@/lib/project-docs/edit";
 import { defaultGantt } from "@/lib/project-docs/gantt";
 import { defaultUseCase } from "@/lib/project-docs/use-case";
 import { canvasOfUseCases } from "@/lib/project-docs/use-case-canvas";
+import { canvasOfDataFlow } from "@/lib/project-docs/data-flow-canvas";
 import type { PreviewImages } from "@/lib/project-docs/html";
 import type { FigureBlock, ReferencesBlock, TableBlock, TextBlock } from "@/lib/project-docs/model";
 import { joinWrappedReferences } from "@/lib/project-docs/rich";
@@ -175,6 +176,54 @@ export function FigureEditor({
 
   const switchLink = "w-fit text-xs text-ink-muted underline underline-offset-4 hover:text-ink";
 
+  // The canvas opens with the drawing, else a starter: the use case diagram's lists as shapes, or a data flow
+  // diagram's context diagram (for a figure that is one, or a picture figure about to become one on Done).
+  const canvas = canvasOpen ? (
+    <DiagramCanvas
+      title={`${label} ${block.caption}`.trim()}
+      start={
+        block.diagram && block.canvas
+          ? { elements: block.canvas.elements }
+          : {
+              skeleton:
+                block.diagram?.kind === "useCase"
+                  ? canvasOfUseCases(block.diagram, projectTitle)
+                  : canvasOfDataFlow(projectTitle, diagramNames),
+            }
+      }
+      onDone={(next) => {
+        onChange({ diagram: block.diagram ?? { kind: "dataFlow" }, canvas: next });
+        setCanvasOpen(false);
+      }}
+      onClose={() => setCanvasOpen(false)}
+    />
+  ) : null;
+
+  const openCanvas = (text: string, variant: "secondary" | "link" = "secondary") =>
+    variant === "link" ? (
+      <button
+        type="button"
+        className={switchLink}
+        onPointerEnter={() => void loadCanvas()}
+        onFocus={() => void loadCanvas()}
+        onClick={() => setCanvasOpen(true)}
+      >
+        {text}
+      </button>
+    ) : (
+      <Button
+        variant="secondary"
+        size="sm"
+        className="w-fit"
+        onPointerEnter={() => void loadCanvas()}
+        onFocus={() => void loadCanvas()}
+        onClick={() => setCanvasOpen(true)}
+      >
+        <PencilSimple size={14} aria-hidden />
+        {text}
+      </Button>
+    );
+
   if (block.gantt) {
     const chart = block.gantt;
     return (
@@ -200,6 +249,39 @@ export function FigureEditor({
     );
   }
 
+  if (block.diagram?.kind === "dataFlow") {
+    const drawn = block.diagram;
+    const onCanvas = block.canvas;
+    return (
+      <div className="grid gap-4">
+        {captionField}
+        <p className="text-xs text-ink-muted">
+          {onCanvas
+            ? "Drawn on the canvas: open it again to change anything."
+            : "Not drawn yet: it starts as a context diagram of your system, to change on the canvas."}
+        </p>
+        {openCanvas(onCanvas ? "Edit on canvas" : "Draw on canvas")}
+        <button
+          type="button"
+          className={switchLink}
+          onClick={() => {
+            onChange({ diagram: undefined, canvas: undefined });
+            toast("Data flow diagram removed", {
+              action: {
+                label: "Undo",
+                onClick: () =>
+                  diagram.current === undefined ? onChange({ diagram: drawn, canvas: onCanvas }) : changedSince(),
+              },
+            });
+          }}
+        >
+          Use a picture instead
+        </button>
+        {canvas}
+      </div>
+    );
+  }
+
   if (block.diagram) {
     const drawn = block.diagram;
     const onCanvas = block.canvas;
@@ -218,17 +300,7 @@ export function FigureEditor({
             names={diagramNames}
           />
         )}
-        <Button
-          variant="secondary"
-          size="sm"
-          className="w-fit"
-          onPointerEnter={() => void loadCanvas()}
-          onFocus={() => void loadCanvas()}
-          onClick={() => setCanvasOpen(true)}
-        >
-          <PencilSimple size={14} aria-hidden />
-          Edit on canvas
-        </Button>
+        {openCanvas("Edit on canvas")}
         {onCanvas ? (
           <button
             type="button"
@@ -266,17 +338,7 @@ export function FigureEditor({
         >
           Use a picture instead
         </button>
-        {canvasOpen ? (
-          <DiagramCanvas
-            title={`${label} ${block.caption}`.trim()}
-            start={onCanvas ? { elements: onCanvas.elements } : { skeleton: canvasOfUseCases(drawn, projectTitle) }}
-            onDone={(next) => {
-              onChange({ canvas: next });
-              setCanvasOpen(false);
-            }}
-            onClose={() => setCanvasOpen(false)}
-          />
-        ) : null}
+        {canvas}
       </div>
     );
   }
@@ -341,6 +403,10 @@ export function FigureEditor({
             Draw a use case diagram
           </button>
         ) : null}
+        {/* A data flow diagram starts on the canvas, and becomes this figure on Done. */}
+        {!image && /data[\s-]*flow|\bdfd\b/i.test(block.caption)
+          ? openCanvas("Draw a data flow diagram", "link")
+          : null}
       </div>
       <div className="grid content-start gap-4">
         {captionField}
@@ -365,6 +431,7 @@ export function FigureEditor({
           </p>
         ) : null}
       </div>
+      {canvas}
     </div>
   );
 }

@@ -41,4 +41,12 @@ export function canvasPrintSize(width: number, height: number) {
  */
 export const drawingOf = (block: Pick<FigureBlock, "diagram" | "canvas">) => (block.diagram ? block.canvas : undefined);
 
+/**
+ * Whether the figure is a diagram that shows in the pages: a use case
+ * diagram always (drawn from its lists if not on the canvas), a data flow
+ * diagram once it's drawn on the canvas.
+ */
+export const figureDrawn = (block: Pick<FigureBlock, "diagram" | "canvas">) =>
+  block.diagram?.kind === "useCase" || drawingOf(block) !== undefined;
+
 export const svgDataUrl = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;

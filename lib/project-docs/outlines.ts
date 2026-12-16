@@ -116,7 +116,7 @@ function guidelines(): Draft[] {
     },
     {
       title: "System Design",
-      hint: "One diagram per part. The use case diagram is drawn from your lists; draw the others in draw.io or similar and add the image.",
+      hint: "One diagram per part. The use case diagram is drawn from your lists and the data flow diagram starts on the canvas; draw the others in draw.io or similar and add the image.",
       blocks: [],
       children: [
         { title: "ER Diagram", blocks: [figureBlock("Entity Relationship Diagram")] },
