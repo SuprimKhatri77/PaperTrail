@@ -493,3 +493,25 @@ test("a figure's image comes out with Remove image or with Delete in the pages, 
   await expect(page.locator("[data-figure-resize]")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Remove image" })).toHaveCount(0);
 });
+
+test("a table column's remove button shows over the column being written in, and removes only that column", async ({ page }) => {
+  await page.goto("/tools/project-docs");
+  await page.getByText("Approved minor project").click();
+  await page.getByRole("button", { name: "Start writing" }).click();
+  await page.getByRole("button", { name: "Table", exact: true }).first().click();
+  await page.getByRole("button", { name: "Column", exact: true }).click();
+  const before = await page.getByLabel(/^Row 1, column \d+ \(heading\)$/).count();
+  const last = page.getByLabel(`Row 1, column ${before} (heading)`);
+  const remove = page.getByRole("button", { name: `Remove column ${before}` });
+
+  // Hidden until the column is in use: the cursor in one of its cells shows it.
+  await expect(remove).toHaveCSS("opacity", "0");
+  await last.click();
+  await expect(remove).toHaveCSS("opacity", "1");
+  await expect(page.getByRole("button", { name: "Remove column 1" })).toHaveCSS("opacity", "0");
+
+  const rows = await page.getByLabel(/^Row \d+, column 1/).count();
+  await remove.click();
+  await expect(page.getByLabel(/^Row 1, column \d+ \(heading\)$/)).toHaveCount(before - 1);
+  await expect(page.getByLabel(/^Row \d+, column 1/)).toHaveCount(rows);
+});
