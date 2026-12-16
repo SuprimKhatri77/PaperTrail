@@ -39,13 +39,76 @@ describe("proposalHtml", () => {
     expect(html).toContain('<ol><li data-marker="1."><p class="pd-li">Functional:</p><ol><li data-marker="i."><p class="pd-li">Login</p></li></ol><p>Owners sign in.</p></li></ol>');
   });
 
-  test("cover lines, skipping empty students and fields", () => {
+  test("cover lines; a student's missing name or numbers show a placeholder", () => {
     const doc = newProposal("classic");
     doc.details.collegeAddress = "";
-    doc.details.students = [{ ...newStudent(), name: "Asha Rai", rollNo: "24530301" }, newStudent()];
+    doc.details.students = [{ ...newStudent(), name: "Asha Rai", rollNo: "24530301" }, { ...newStudent(), name: "Ram Sharma" }, { ...newStudent(), regNo: "7" }, newStudent()];
     const html = proposalHtml(doc, new Map());
-    expect(html).toContain("<p class=\"\">ASHA RAI</p><p class=\"\">[Exam Roll No. 24530301]</p>");
-    expect(html).not.toContain('class="pd-bold"></p>');
+    expect(html).toContain('<p class="">ASHA RAI</p><p class="">[Exam Roll No. 24530301]</p>');
+    // Ram has a name only, the third student numbers only; the fully empty student is skipped.
+    expect(html).toContain('<p class="">RAM SHARMA</p><p class="pd-placeholder">[PU Reg. No., Exam Roll No.]</p>');
+    expect(html).toContain('<p class="pd-placeholder">[Student name]</p><p class="">[PU Reg.No- 7]</p>');
+    expect(html.match(/\[Student name\]/g)).toHaveLength(1);
+    expect(html).toContain('<p class="pd-placeholder pd-bold">[College address]</p>');
+  });
+
+  test("an empty proposal cover shows a placeholder for every detail", () => {
+    const doc = newProposal("classic");
+    doc.details = { ...doc.details, college: "", collegeAddress: "", university: "", department: "", documentLabel: "", title: "", submittedTo: "", fulfillment: "", degree: "", date: "", students: [newStudent()], logoSource: "none" };
+    const html = proposalHtml(doc, new Map());
+    for (const label of ["College", "College address", "University", "Department", "Line above the title", "Project title", "Submitted to", "Fulfilment line", "Degree", "Date", "Student name", "PU Reg. No., Exam Roll No."]) {
+      expect(html).toContain(`>[${label}]</p>`);
+    }
+    expect(html).toContain('<p class="pd-placeholder pd-big">[College]</p>');
+    expect(html).not.toContain("College logo");
+  });
+
+  test("a filled proposal cover has no placeholders", () => {
+    const doc = newProposal("classic");
+    doc.details = { ...doc.details, college: "Sample College", collegeAddress: "Pokhara", university: "Pokhara University", department: "Computing", documentLabel: "A proposal on", title: "Shop", submittedTo: "Dept", fulfillment: "In partial fulfilment", degree: "BCA", date: "2026", students: [{ ...newStudent(), name: "Asha Rai", regNo: "1", rollNo: "2" }], logoSource: "none" };
+    doc.abstract = "About it.";
+    expect(proposalHtml(doc, new Map())).not.toContain("pd-placeholder");
+  });
+
+  test("an empty report cover shows placeholders, including the supervision block", () => {
+    const doc = newDoc("report");
+    doc.details = { ...doc.details, university: "", faculty: "", college: "", title: "", fulfillment: "", degree: "", date: "", supervisor: "", supervisorDepartment: "", students: [newStudent()], logoSource: "none" };
+    const html = reportHtml(doc, new Map());
+    for (const label of ["University", "Faculty", "College", "Project title", "Fulfilment line", "Degree", "Date", "Supervisor", "Supervisor's department", "Student name"]) {
+      expect(html).toContain(`>[${label.replace("'", "&#39;")}]</p>`);
+    }
+    expect(html).toContain("Under the Supervision of");
+    doc.details.supervisor = "Ram Sharma";
+    const withSupervisor = reportHtml(doc, new Map());
+    expect(withSupervisor).not.toContain("[Supervisor]");
+    expect(withSupervisor).toContain(">[Supervisor&#39;s department]</p>");
+    doc.details.supervisorDepartment = "Computing";
+    expect(reportHtml(doc, new Map())).not.toContain("[Supervisor&#39;s department]</p>");
+  });
+
+  test("the logo box shows only for the college's own logo without an image", () => {
+    const doc = newProposal("classic");
+    const own = (logoId: string | null) => ({ ...doc, details: { ...doc.details, logoSource: "own" as const, logoId } });
+    const image = { url: "blob:x", width: 100, height: 100 };
+    expect(proposalHtml(own(null), new Map())).toContain('pd-logo-placeholder" style="height:154px;width:154px">[College logo]</div>');
+    expect(proposalHtml(own("logo-1"), new Map())).toContain("[College logo]");
+    expect(proposalHtml(own("logo-1"), new Map([["logo-1", image]]))).not.toContain("College logo");
+    expect(proposalHtml({ ...doc, details: { ...doc.details, logoSource: "none" } }, new Map())).not.toContain("College logo");
+    expect(proposalHtml({ ...doc, details: { ...doc.details, logoSource: "pu" } }, new Map())).not.toContain("College logo");
+    const report = newDoc("report");
+    expect(reportHtml({ ...report, details: { ...report.details, logoSource: "own", logoId: null } }, new Map())).toContain("height:101px;width:101px");
+  });
+
+  test("an empty abstract and acknowledgement say where to write them", () => {
+    const proposal = newProposal("classic");
+    expect(proposalHtml(proposal, new Map())).toContain("[Abstract: write it in the Abstract box]");
+    expect(proposalHtml({ ...proposal, abstract: "Done." }, new Map())).not.toContain("write it in the Abstract box");
+    const report = newDoc("report");
+    const empty = reportHtml(report, new Map());
+    expect(empty).toContain("[Abstract: write it in the Abstract box]");
+    expect(empty).toContain("[Acknowledgement: write it in the Acknowledgement box]");
+    const filled = reportHtml({ ...report, abstract: "A", acknowledgement: "B" }, new Map());
+    expect(filled).not.toContain("write it in the");
   });
 
   test("the cover lists students A to Z by name, each with their own numbers; unnamed ones last", () => {
@@ -129,8 +192,11 @@ describe("reportHtml", () => {
     doc.details.supervisor = "";
     const html = reportHtml(doc, new Map());
     expect(html).toContain(`<span class="pd-blank">[Supervisor&#39;s name]</span>`);
-    // The cover leaves the supervision lines out until there's a supervisor.
-    expect(html).not.toContain("Under the Supervision of");
+    // The cover shows the supervision block with placeholders until there's a supervisor.
+    // Every line of it is a placeholder, so nothing of it prints.
+    expect(html).toContain('<p class="pd-placeholder">Under the Supervision of</p><p class="pd-placeholder pd-bold">[Supervisor]</p>');
+    doc.details.supervisorDepartment = "Department of Computing";
+    expect(reportHtml(doc, new Map())).toContain('[Supervisor]</p><p class="pd-placeholder">Department of Computing</p>');
   });
 });
 

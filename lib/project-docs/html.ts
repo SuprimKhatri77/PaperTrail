@@ -2,7 +2,7 @@ import { type Paragraph, parseInline, parseReferences, parseText, plainText } fr
 import { type Block, type Details, type DocKind, type ProjectDoc, studentNumbers, studentsInOrder } from "./model";
 import { captionList, captionText, flattenSections, headingLabel, type NumberedSection, numberSections } from "./numbering";
 import { figureSize } from "./images";
-import { coverLogoId } from "./logos";
+import { coverLogoId, logoSourceOf } from "./logos";
 import {
   acceptanceRuns,
   approvalRuns,
@@ -117,28 +117,60 @@ function sectionHtml(section: NumberedSection, captions: Map<string, string>, im
   return head + blocks.slice(1).map((entry) => entry.html).join("") + children;
 }
 
+/*
+ * Where an empty detail would go, shown in the preview only: grey, in square brackets. Printing hides
+ * them (the .pd-placeholder rule in paged-preview.tsx) and the Word file never has them.
+ */
+function placeholder(label: string, className = "") {
+  return `<p class="${`pd-placeholder ${className}`.trim()}">[${escapeHtml(label)}]</p>`;
+}
+
+/** A cover line: the text, or its placeholder when the text is empty. */
+function coverLine(text: string, label: string, className = "") {
+  return text.trim() ? `<p class="${className}">${escapeHtml(text.trim())}</p>` : placeholder(label, className);
+}
+
+/** The cover's students, A to Z. With none filled in, one example of each line shows where they go. */
+function coverStudents(details: Details, nameClass: string) {
+  const numbersLabel = "PU Reg. No., Exam Roll No.";
+  const filled = studentsInOrder(details.students).filter((student) => student.name.trim() || student.regNo.trim() || student.rollNo.trim());
+  if (filled.length === 0) return placeholder("Student name", nameClass) + placeholder(numbersLabel);
+  return filled
+    .map((student) => {
+      const numbers = studentNumbers(student.regNo, student.rollNo);
+      return (
+        (student.name.trim() ? `<p class="${nameClass}">${escapeHtml(student.name.trim().toUpperCase())}</p>` : placeholder("Student name", nameClass)) +
+        (numbers ? `<p class="">${escapeHtml(numbers)}</p>` : placeholder(numbersLabel))
+      );
+    })
+    .join("");
+}
+
+/** The logo's place when the student picked their own image but hasn't added it yet. */
+function logoPlaceholder(details: Details, height: number) {
+  if (logoSourceOf(details) !== "own") return "";
+  return `<div class="pd-placeholder pd-logo-placeholder" style="height:${height}px;width:${height}px">[College logo]</div>`;
+}
+
 function coverHtml(details: Details, images: PreviewImages) {
-  const line = (text: string, className = "") => (text.trim() ? `<p class="${className}">${escapeHtml(text.trim())}</p>` : "");
+  const line = coverLine;
   const logoId = coverLogoId(details);
   const logo = logoId ? images.get(logoId) : undefined;
   // About 1.6 in tall, like the approved cover.
   const logoHtml = logo
     ? `<img class="pd-logo" src="${escapeHtml(logo.url)}" height="154" width="${Math.round((154 * logo.width) / Math.max(logo.height, 1))}" alt="">`
-    : "";
-  const students = studentsInOrder(details.students)
-    .filter((student) => student.name.trim() || student.regNo.trim() || student.rollNo.trim())
-    .map((student) => line(student.name.toUpperCase()) + line(studentNumbers(student.regNo, student.rollNo)))
-    .join("");
+    : logoPlaceholder(details, 154);
+  const students = coverStudents(details, "");
   // Groups spread down the page (flex, space-between), like the approved covers.
   const groups = [
-    line(details.college, "pd-big") + line(details.collegeAddress, "pd-bold"),
+    line(details.college, "College", "pd-big") + line(details.collegeAddress, "College address", "pd-bold"),
     logoHtml,
-    `<p class="pd-bold">Affiliated To:</p>${line(details.university, "pd-big")}${line(details.department)}`,
-    line(details.documentLabel) +
-      (details.title.trim() ? `<p class="pd-bold">"${escapeHtml(plainText(details.title).trim())}"</p>` : ""),
-    `<p class="pd-bold">Submitted To:</p>${line(details.submittedTo)}${line(details.fulfillment, "pd-italic")}${line(details.degree)}`,
+    `<p class="pd-bold">Affiliated To:</p>${line(details.university, "University", "pd-big")}${line(details.department, "Department")}`,
+    line(details.documentLabel, "Line above the title") +
+      (details.title.trim() ? `<p class="pd-bold">"${escapeHtml(plainText(details.title).trim())}"</p>` : placeholder("Project title", "pd-bold")),
+    `<p class="pd-bold">Submitted To:</p>${line(details.submittedTo, "Submitted to")}${line(details.fulfillment, "Fulfilment line", "pd-italic")}${line(details.degree, "Degree")}`,
     `<p class="pd-bold">Submitted By:</p>${students}`,
-    line(details.date, "pd-bold"),
+    line(details.date, "Date", "pd-bold"),
   ];
   return `<section class="pd-cover">${groups
     .filter(Boolean)
@@ -200,7 +232,7 @@ export function proposalHtml(doc: ProjectDoc, images: PreviewImages) {
   const { sections, captions } = numberSections(doc.sections);
   return `<div class="pd-doc">
     ${coverHtml(doc.details, images)}
-    <section class="pd-front" id="f-abstract"><p class="pd-front-title pd-center">Abstract</p>${paragraphsHtml(parseText(doc.abstract))}</section>
+    <section class="pd-front" id="f-abstract"><p class="pd-front-title pd-center">Abstract</p>${paragraphsHtml(parseText(doc.abstract)) || placeholder("Abstract: write it in the Abstract box")}</section>
     ${tocHtml(sections, "proposal")}
     <section class="pd-body">${sections.map((section) => sectionHtml(section, captions, images, "proposal")).join("")}</section>
   </div>`;
@@ -214,25 +246,28 @@ function reportCoverHtml(details: Details, images: PreviewImages) {
   // About 1.05 in tall, like the approved report's.
   const logoHtml = logo
     ? `<img class="pd-logo" src="${escapeHtml(logo.url)}" height="101" width="${Math.round((101 * logo.width) / Math.max(logo.height, 1))}" alt="">`
-    : "";
-  const students = studentsInOrder(details.students)
-    .filter((student) => student.name.trim() || student.regNo.trim() || student.rollNo.trim())
-    .map((student) => line(student.name.toUpperCase(), "pd-bold") + line(studentNumbers(student.regNo, student.rollNo)))
-    .join("");
+    : logoPlaceholder(details, 101);
+  const students = coverStudents(details, "pd-bold");
   const title = plainText(details.title).trim();
+  const fulfillment = fulfillmentLines(details.fulfillment);
   const groups = [
-    line(details.university.toUpperCase(), "pd-big") + line(details.faculty, "pd-medium") + line(details.college, "pd-medium"),
+    coverLine(details.university.toUpperCase(), "University", "pd-big") +
+      coverLine(details.faculty, "Faculty", "pd-medium") +
+      coverLine(details.college, "College", "pd-medium"),
     logoHtml,
-    (title ? `<p class="pd-bold pd-italic">"${escapeHtml(title)}"</p>` : "") +
-      fulfillmentLines(details.fulfillment)
-        .map((text) => line(text))
-        .join("") +
-      line(details.degree, "pd-bold pd-gap"),
+    (title ? `<p class="pd-bold pd-italic">"${escapeHtml(title)}"</p>` : placeholder("Project title", "pd-bold pd-italic")) +
+      (fulfillment.length ? fulfillment.map((text) => line(text)).join("") : placeholder("Fulfilment line")) +
+      coverLine(details.degree, "Degree", "pd-bold pd-gap"),
     `${line("Submitted By:")}${students}`,
     details.supervisor.trim()
-      ? `${line("Under the Supervision of")}${line(details.supervisor, "pd-bold")}${line(details.supervisorDepartment)}`
-      : "",
-    line(details.date),
+      ? `${line("Under the Supervision of")}${line(details.supervisor, "pd-bold")}${coverLine(details.supervisorDepartment, "Supervisor's department")}`
+      : // No supervisor yet: the whole block is a placeholder, so the printed cover doesn't keep a lone "Under the Supervision of".
+        `<p class="pd-placeholder">Under the Supervision of</p>${placeholder("Supervisor", "pd-bold")}${
+          details.supervisorDepartment.trim()
+            ? `<p class="pd-placeholder">${escapeHtml(details.supervisorDepartment.trim())}</p>`
+            : placeholder("Supervisor's department")
+        }`,
+    coverLine(details.date, "Date"),
   ];
   return `<section class="pd-cover pd-report-cover">${groups
     .filter(Boolean)
@@ -288,8 +323,8 @@ export function reportHtml(doc: ProjectDoc, images: PreviewImages) {
           ? `<img class="pd-letterhead" src="${escapeHtml(letterhead.url)}" width="${letterheadWidth}" height="${Math.round((letterheadWidth * letterhead.height) / Math.max(letterhead.width, 1))}" alt="">`
           : ""
       }<p class="pd-ref-no">Ref. No ……………………</p><p class="pd-front-title pd-center">${frontTitles.approval}</p><p>${runsHtml(approvalRuns(details))}</p><div class="pd-sign-row">${signatureHtml(supervisorSignature(details, true), "pd-sign pd-sign-wide")}${signatureHtml(hodSignature(details), "pd-sign pd-sign-wide")}</div>${signatureHtml([{ text: "External Examiner", bold: false, italic: false }], "pd-sign pd-sign-wide pd-sign-center")}</section>`,
-    acknowledgement: () => frontPage("acknowledgement", frontTitles.acknowledgement, paragraphsHtml(parseText(doc.acknowledgement))),
-    abstract: () => frontPage("abstract", frontTitles.abstract, paragraphsHtml(parseText(doc.abstract))),
+    acknowledgement: () => frontPage("acknowledgement", frontTitles.acknowledgement, paragraphsHtml(parseText(doc.acknowledgement)) || placeholder("Acknowledgement: write it in the Acknowledgement box")),
+    abstract: () => frontPage("abstract", frontTitles.abstract, paragraphsHtml(parseText(doc.abstract)) || placeholder("Abstract: write it in the Abstract box")),
     abbreviations: () =>
       frontPage(
         "abbreviations",
@@ -359,6 +394,9 @@ export const proposalCss = `
 .pd-doc .pd-bold { font-weight: 700; }
 .pd-doc .pd-italic { font-style: italic; }
 .pd-doc .pd-logo { display: inline-block; }
+/* Preview only: the print rules in paged-preview.tsx hide these. */
+.pd-doc .pd-placeholder { color: #8a8a8a; }
+.pd-doc .pd-logo-placeholder { font-size: 10pt; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; border: 1px dashed #8a8a8a; align-self: center; }
 
 .pd-doc .pd-front { page: front; break-after: page; }
 .pd-doc .pd-front-title { font-size: 16pt; font-weight: 700; text-align: left; margin: 0 0 10pt; }
