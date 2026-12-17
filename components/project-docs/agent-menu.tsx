@@ -27,8 +27,8 @@ const iconBelowLg = "max-lg:w-7 max-lg:px-0";
 const replyBox = "pd-agent-reply";
 
 const providers = [
-  { name: "ChatGPT", href: "https://chatgpt.com/", site: "chatgpt.com", Logo: ChatGptLogo },
   { name: "Claude", href: "https://claude.ai/new", site: "claude.ai", Logo: ClaudeLogo },
+  { name: "ChatGPT", href: "https://chatgpt.com/", site: "chatgpt.com", Logo: ChatGptLogo },
   { name: "Gemini", href: "https://gemini.google.com/app", site: "gemini.google.com", Logo: GeminiLogo },
 ] as const;
 
