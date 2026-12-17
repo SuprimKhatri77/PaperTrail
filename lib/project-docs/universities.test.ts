@@ -46,7 +46,9 @@ describe("university formats", () => {
     expect(documentCss("proposal", "pu")).toContain("margin: 1in 1in 1in 1.5in;");
     const report = documentCss("report", "pu");
     expect(report).toContain("margin: 0 0 24pt -0.5in;");
-    expect(report).toContain("font-style: italic; }");
+    expect(report).toContain(
+      ".pd-doc.pd-report figcaption, .pd-doc.pd-report .pd-caption { font-weight: 400; font-style: italic; }",
+    );
     expect(textWidthInches(layout)).toBeCloseTo(5.77);
     const doc = newDoc("report", "guidelines");
     doc.abbreviations = "API: Application Programming Interface";

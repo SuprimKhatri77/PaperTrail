@@ -51,6 +51,8 @@ export function DetailsForm({
   const logo = details.logoId ? images.get(details.logoId) : undefined;
   const letterhead = details.letterheadId ? images.get(details.letterheadId) : undefined;
   const university = universityOf(details);
+  // Tribhuvan University's cover heads with the university and faculty, and its letters need no letterhead.
+  const tribhuvan = university.layout.pages === "tribhuvan";
 
   const text = (
     key: Exclude<keyof Details, "university" | "students" | "logoId" | "logoSource" | "letterheadId">,
@@ -84,12 +86,29 @@ export function DetailsForm({
           "sm:col-span-6",
           "Printed in quotes, e.g. QueueUp - Multi-Tenant Digital Queue Management Platform",
         )}
-        {report ? null : text("documentLabel", "Line above the title", "sm:col-span-3")}
+        {tribhuvan
+          ? text("documentLabel", "Line under the title", "sm:col-span-3", "e.g. A PROJECT REPORT")
+          : report
+            ? null
+            : text("documentLabel", "Line above the title", "sm:col-span-3")}
         {text("date", "Date", "sm:col-span-3", "e.g. July, 2026")}
       </FormGroup>
 
       <FormGroup title="College and university">
-        {report ? (
+        {tribhuvan ? (
+          <>
+            {universityField}
+            {text("faculty", "Faculty", "sm:col-span-3", "e.g. Faculty of Humanities and Social Science")}
+            {text("college", "College", "sm:col-span-3", "e.g. Sample Campus")}
+            {text("collegeAddress", "College address", "sm:col-span-3", "e.g. Kirtipur, Kathmandu")}
+            {text(
+              "department",
+              "Submitted to",
+              "sm:col-span-6",
+              "The department, e.g. Department of Computer Application",
+            )}
+          </>
+        ) : report ? (
           <>
             {universityField}
             {text("faculty", "Faculty", "sm:col-span-3", "e.g. Faculty of Science and Technology")}
@@ -105,7 +124,12 @@ export function DetailsForm({
           </>
         )}
         {text("fulfillment", "Fulfilment line", "sm:col-span-4")}
-        {text("degree", "Degree", "sm:col-span-2", report ? "Also in the Supervisor Acceptance" : undefined)}
+        {text(
+          "degree",
+          "Degree",
+          "sm:col-span-2",
+          report ? `Also in the ${tribhuvan ? "letters" : "Supervisor Acceptance"}` : undefined,
+        )}
         <LogoChoice
           emblem={university.logo}
           source={logoSourceOf(details)}
@@ -124,7 +148,24 @@ export function DetailsForm({
         ) : null}
       </FormGroup>
 
-      {report ? (
+      {tribhuvan && !report ? (
+        <FormGroup title="Supervision" description="Printed at the foot of the cover once filled in.">
+          {text("supervisor", "Supervisor", "sm:col-span-6", "e.g. Mr. Ram Sharma")}
+        </FormGroup>
+      ) : null}
+
+      {report && tribhuvan ? (
+        <FormGroup
+          title="Supervision"
+          description="Printed on the cover, the Supervisor's Recommendation and the Letter of Approval."
+        >
+          {text("supervisor", "Supervisor", "sm:col-span-3", "e.g. Mr. Ram Sharma")}
+          {text("supervisorDepartment", "Supervisor's department", "sm:col-span-3")}
+          {text("hod", "Head of Department / Coordinator", "sm:col-span-6")}
+        </FormGroup>
+      ) : null}
+
+      {report && !tribhuvan ? (
         <FormGroup title="Supervision" description="Printed on the letter of approval and the declaration pages.">
           {text("supervisor", "Supervisor", "sm:col-span-3", "e.g. Mr. Ram Sharma")}
           {text("supervisorDepartment", "Supervisor's department", "sm:col-span-3")}
@@ -143,7 +184,7 @@ export function DetailsForm({
 
       <FormGroup
         title="Students"
-        description={`Up to ${maxStudents}, in any order: the pages list them A to Z by name.${report ? " The Exam Roll No. is printed under each signature on the declaration." : ""}`}
+        description={`Up to ${maxStudents}, in any order: the pages list them A to Z by name.${report && !tribhuvan ? " The Exam Roll No. is printed under each signature on the declaration." : ""}`}
       >
         {details.students.map((student, index) => (
           <div

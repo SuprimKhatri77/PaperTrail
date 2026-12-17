@@ -1,26 +1,26 @@
 import {
   type Details,
   type DocKind,
-  newId,
   type ProjectDoc,
   referencesBlock,
   supervisorLogBlock,
   type Section,
-  tableBlock,
   textBlock,
   figureBlock,
-  type Block,
   newStudent,
 } from "./model";
 import { ganttFigure } from "./gantt";
 import { figureOfUseCases } from "./use-case";
 import { isUniversityLogo } from "./logos";
+import { build, type Draft, leadIn, table, testCases } from "./outline-draft";
+import { tuBcaProposal, tuBcaReport } from "./outlines-tu";
 import { type UniversityKey, universities } from "./universities";
 
 /*
- * Starting outlines, Pokhara University's (the only format so far, see
- * universities.ts). Students can rename, add and remove sections
- * afterwards, so these are only a head start.
+ * Starting outlines, each format's own (universities.ts). Students can
+ * rename, add and remove sections afterwards, so these are only a head
+ * start. Tribhuvan University's are in outlines-tu.ts; Pokhara
+ * University's are here.
  * Proposal:
  * - "guidelines": the 11 parts in Pokhara University's BCA project guidelines
  *   (Project II, Crimson College of Technology).
@@ -33,17 +33,21 @@ import { type UniversityKey, universities } from "./universities";
 
 export type OutlineKey = "guidelines" | "classic";
 
-export const outlineChoices: Record<DocKind, { value: OutlineKey; label: string; hint: string }[]> = {
+type OutlineChoice = { value: OutlineKey; label: string; hint: string; drafts: () => Draft[] };
+
+const pokharaChoices: Record<DocKind, OutlineChoice[]> = {
   proposal: [
     {
       value: "guidelines",
       label: "University guidelines",
       hint: "The 11 parts the BCA project guidelines ask for: aim and scope, previous systems, requirements, design diagrams, budget and timeline.",
+      drafts: guidelines,
     },
     {
       value: "classic",
       label: "Approved minor project",
       hint: "Introduction, objectives, literature review, methodology with feasibility and design, conclusion and expected outcomes.",
+      drafts: classic,
     },
   ],
   report: [
@@ -51,32 +55,44 @@ export const outlineChoices: Record<DocKind, { value: OutlineKey; label: string;
       value: "guidelines",
       label: "University guidelines",
       hint: "The seven chapters the BCA project guidelines ask for, from introduction and survey of technologies to testing and conclusions.",
+      drafts: reportGuidelines,
     },
     {
       value: "classic",
       label: "Approved minor project",
       hint: "The chapters of an approved report: literature review, requirements, design, implementation and testing, results, conclusion.",
+      drafts: reportClassic,
     },
   ],
 };
 
-type Draft = { title: string; hint?: string; unnumbered?: boolean; blocks?: Block[]; children?: Draft[] };
+const tribhuvanBcaChoices: Record<DocKind, OutlineChoice[]> = {
+  proposal: [
+    {
+      value: "guidelines",
+      label: "University guidelines",
+      hint: "The seven parts TU's BCA project guidelines prescribe: problem, objectives, methodology with feasibility and design, Gantt chart, expected outcome.",
+      drafts: tuBcaProposal,
+    },
+  ],
+  report: [
+    {
+      value: "guidelines",
+      label: "University guidelines",
+      hint: "The five chapters TU's BCA project guidelines prescribe, from introduction and literature review to analysis and design, testing and conclusion.",
+      drafts: tuBcaReport,
+    },
+  ],
+};
 
-function build(drafts: Draft[]): Section[] {
-  return drafts.map((draft) => ({
-    id: newId(),
-    title: draft.title,
-    hint: draft.hint,
-    ...(draft.unnumbered ? { unnumbered: true } : {}),
-    blocks: draft.blocks ?? [textBlock()],
-    children: build(draft.children ?? []),
-  }));
-}
+const choices: Record<UniversityKey, Record<DocKind, OutlineChoice[]>> = {
+  pu: pokharaChoices,
+  "tu-bca": tribhuvanBcaChoices,
+};
 
-function table(caption: string, header: string[], rows = 2) {
-  const block = tableBlock(caption, header.length, rows + 1);
-  block.rows[0] = [...header];
-  return block;
+/** The outlines a new document of `kind` in `university`'s format can start from, the first its default. */
+export function outlineChoices(university: UniversityKey, kind: DocKind): OutlineChoice[] {
+  return choices[university][kind];
 }
 
 function guidelines(): Draft[] {
@@ -190,12 +206,6 @@ function classic(): Draft[] {
     { title: "References", hint: "One source per line, in IEEE style.", blocks: [referencesBlock()] },
   ];
 }
-
-/** A heading whose writing happens in its sub-sections: a short lead-in at most. */
-const leadIn = (hint: string, children: Draft[], title: string): Draft => ({ title, hint, children });
-
-const testCases = () =>
-  table("Test Cases", ["Test Case", "Description", "Expected Result", "Actual Result", "Status"], 4);
 
 /** The parts every report ends with: REFERENCES and the APPENDIX with the supervisor's log. */
 function reportEnd(): Draft[] {
@@ -493,6 +503,14 @@ export function coverDate(date = new Date()) {
   return `${month}, ${year}`;
 }
 
+/**
+ * Whether a new cover starts on the university's emblem: the report's always; the proposal's in Tribhuvan
+ * University's formats (as its specimen cover), while Pokhara's approved proposals carry the college's own logo.
+ */
+function emblemOnCover(kind: DocKind, university: UniversityKey) {
+  return kind === "report" || universities[university].layout.pages === "tribhuvan";
+}
+
 /** A new document's cover details, in `university`'s wording. */
 export function defaultDetails(kind: DocKind = "proposal", university: UniversityKey = "pu"): Details {
   const format = universities[university];
@@ -506,8 +524,7 @@ export function defaultDetails(kind: DocKind = "proposal", university: Universit
     ...format.wording[kind],
     date: coverDate(),
     logoId: null,
-    // The report's cover has the university's emblem; the proposal's, the college's own logo.
-    logoSource: kind === "report" ? format.logo : "own",
+    logoSource: emblemOnCover(kind, university) ? format.logo : "own",
     students: [newStudent()],
     faculty: format.faculty,
     supervisor: "",
@@ -529,19 +546,25 @@ export function carryDetails(from: Details, kind: DocKind): Details {
     ...from,
     ...universities[from.university].wording[kind],
     date: fresh.date,
-    // A report keeps the university emblem picked for the proposal, else starts on its university's; a proposal goes
-    // back to the college's logo.
-    logoSource: kind === "report" ? (isUniversityLogo(from.logoSource) ? from.logoSource : fresh.logoSource) : "own",
+    // A cover that starts on the emblem keeps the emblem picked before, else starts on its university's; one that
+    // doesn't (a Pokhara proposal) goes back to the college's logo.
+    logoSource: emblemOnCover(kind, from.university)
+      ? isUniversityLogo(from.logoSource)
+        ? from.logoSource
+        : fresh.logoSource
+      : "own",
     faculty: from.faculty || fresh.faculty,
     supervisorDepartment: from.supervisorDepartment || fresh.supervisorDepartment,
   };
 }
 
-export function outlineSections(kind: DocKind, key: OutlineKey): Section[] {
-  if (kind === "report") return build(key === "guidelines" ? reportGuidelines() : reportClassic());
-  return build(key === "guidelines" ? guidelines() : classic());
+/** The sections of outline `key` (the format's first when it has no such outline). */
+export function outlineSections(kind: DocKind, key: OutlineKey, university: UniversityKey = "pu"): Section[] {
+  const offered = outlineChoices(university, kind);
+  return build((offered.find((choice) => choice.value === key) ?? offered[0]).drafts());
 }
 
+/** A new document of `kind` in its details' format, from outline `key`. */
 export function newDoc(
   kind: DocKind,
   key: OutlineKey = "guidelines",
@@ -554,7 +577,7 @@ export function newDoc(
     abstract: "",
     acknowledgement: "",
     abbreviations: "",
-    sections: outlineSections(kind, key),
+    sections: outlineSections(kind, key, details.university),
     updatedAt: new Date().toISOString(),
   };
 }

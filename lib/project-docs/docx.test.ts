@@ -5,7 +5,7 @@ import type { ImageMap } from "./images";
 import { textBlock, tableBlock, figureBlock, newStudent, type ProjectDoc, type Section } from "./model";
 import { ganttFigure } from "./gantt";
 import { diagramImageKey, figureOfUseCases } from "./use-case";
-import { newDoc, newProposal } from "./outlines";
+import { defaultDetails, newDoc, newProposal } from "./outlines";
 
 // A 1x1 transparent PNG.
 const png = Uint8Array.from(
@@ -410,5 +410,55 @@ describe("the supervisor log in Word", () => {
     expect(log).toContain(">Date<");
     expect(log).toContain("Length of session");
     expect(xml).not.toContain("Table A.1");
+  });
+});
+
+describe("Tribhuvan University's BCA format in Word", () => {
+  async function tuFiles(kind: "proposal" | "report", abstract = "") {
+    const doc = newDoc(kind, "guidelines", defaultDetails(kind, "tu-bca"));
+    doc.details.title = "Queue Manager";
+    doc.details.college = "Sample Campus";
+    doc.details.supervisor = "Mr. Sample Supervisor";
+    doc.details.students = [{ ...newStudent(), name: "Sita Rai", regNo: "", rollNo: "11" }];
+    doc.abstract = abstract;
+    const built = kind === "report" ? buildReportDocument(doc, new Map()) : buildProposalDocument(doc, new Map());
+    const files = unzip(new Uint8Array(await Packer.toBuffer(built)));
+    return { document: files["word/document.xml"], styles: files["word/styles.xml"] };
+  }
+
+  test("A4 with a 1.25in binding margin, tables as wide as the text, bold captions", async () => {
+    const { document, styles } = await tuFiles("report");
+    expect(document).toContain('w:left="1800"');
+    expect(document).not.toContain('w:left="2160"');
+    // 8.27in less 1.25in and 1in, in twips.
+    expect(document).toContain('w:w="8666"');
+    const style = styles.match(/<w:style[^>]*w:styleId="FigureCaption"[\s\S]*?<\/w:style>/)?.[0] ?? "";
+    expect(style).toContain("<w:b/>");
+    expect(style).not.toContain("<w:i/>");
+  });
+
+  test("the cover and letters follow TU's specimens; no declaration or letterhead", async () => {
+    const { document } = await tuFiles("report");
+    for (const line of [
+      "TRIBHUVAN UNIVERSITY",
+      "QUEUE MANAGER",
+      "A PROJECT REPORT",
+      "Supervisor&apos;s Recommendation",
+      "I hereby recommend that this project prepared under my supervision by ",
+      "Head of Department / Coordinator",
+      "Internal Examiner",
+      "External Examiner",
+    ])
+      expect(document).toContain(line);
+    expect(document).not.toContain("Student Declaration");
+    expect(document).not.toContain("Ref. No");
+    // The contents comes before the lists, as TU's guidelines order them.
+    expect(document.indexOf(">Table of Contents<")).toBeLessThan(document.indexOf("Figure Caption,1"));
+  });
+
+  test("the proposal has an Abstract only once one is written", async () => {
+    expect((await tuFiles("proposal")).document).not.toContain(">Abstract<");
+    expect((await tuFiles("proposal", "What it does.")).document).toContain(">Abstract<");
+    expect((await tuFiles("proposal")).document).toContain("A PROJECT PROPOSAL");
   });
 });

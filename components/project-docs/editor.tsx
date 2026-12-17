@@ -616,7 +616,7 @@ export function ProjectDocsEditor({ fontClassName }: { fontClassName?: string })
               <DownloadSimple size={14} aria-hidden /> <span className="hidden lg:inline">Draft file</span>
             </Button>
           </Tip>
-          <StartOver kind={kind} onConfirm={(key) => start(key)} />
+          <StartOver kind={kind} university={doc.details.university} onConfirm={(key) => start(key)} />
           <span aria-hidden className="mx-1 hidden h-5 w-px bg-line sm:block" />
           <Tip label="Download as a Word file" side="bottom">
             <Button
@@ -1032,14 +1032,14 @@ const kindChoices: Choice<DocKind>[] = [
   {
     value: "report",
     label: "Final project report",
-    hint: "After you build: the report with the declaration and approval pages, testing and results.",
+    hint: "After you build: the report with its approval pages, testing and results.",
   },
 ];
 
 const universityChoices: Choice<UniversityKey>[] = universityKeys.map((key) => ({
   value: key,
-  label: universities[key].name,
-  hint: `${universities[key].programme} proposal and report, in its format.`,
+  label: `${universities[key].name} · ${universities[key].programme}`,
+  hint: `${universities[key].faculty}: the ${universities[key].programme} proposal and report, in its format.`,
 }));
 
 function StartPanel({
@@ -1066,6 +1066,9 @@ function StartPanel({
   const [key, setKey] = useState<OutlineKey>("guidelines");
   const [university, setUniversity] = useState(initialUniversity);
   const format = universities[university];
+  // The outline picked, or the format's first when it has no such outline (after switching universities).
+  const outlines = outlineChoices(university, kind);
+  const outline = outlines.some((choice) => choice.value === key) ? key : outlines[0].value;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {fileInput}
@@ -1113,13 +1116,13 @@ function StartPanel({
               key={kind}
               name="outline"
               legend="Start from"
-              options={outlineChoices[kind]}
-              value={key}
+              options={outlines}
+              value={outline}
               onChange={setKey}
               className="mt-6"
             />
             <div className="mt-6 flex flex-wrap items-center gap-2">
-              <Button onClick={() => onStart(key, university)}>Start writing</Button>
+              <Button onClick={() => onStart(outline, university)}>Start writing</Button>
               <Button variant="ghost" onClick={onOpen}>
                 <FolderOpen size={14} aria-hidden /> Open a draft file
               </Button>
@@ -1131,8 +1134,17 @@ function StartPanel({
   );
 }
 
-function StartOver({ kind, onConfirm }: { kind: DocKind; onConfirm: (key: OutlineKey) => void }) {
-  const [key, setKey] = useState<OutlineKey>("guidelines");
+function StartOver({
+  kind,
+  university,
+  onConfirm,
+}: {
+  kind: DocKind;
+  university: UniversityKey;
+  onConfirm: (key: OutlineKey) => void;
+}) {
+  const outlines = outlineChoices(university, kind);
+  const [key, setKey] = useState<OutlineKey>(outlines[0].value);
   return (
     <AlertDialog.Root>
       <Tip label={`Start a new ${kind}`} side="bottom">
@@ -1154,7 +1166,7 @@ function StartOver({ kind, onConfirm }: { kind: DocKind; onConfirm: (key: Outlin
           <ChoiceGroup<OutlineKey>
             name="restart-outline"
             legend="Start from"
-            options={outlineChoices[kind]}
+            options={outlines}
             value={key}
             onChange={setKey}
             size="sm"

@@ -6,9 +6,9 @@ import type { Details } from "./model";
  * University's (public/project-docs/logos, 1200 px PNGs drawn from the
  * universities' own vector logos) and starts reports on the emblem of the
  * university whose format they follow (universities.ts). A student can pick
- * that emblem, their college's own image, or none; Tribhuvan's and
- * Kathmandu's are offered only to drafts that picked them before the writer
- * had formats, until those formats exist.
+ * that emblem, their college's own image, or none. Kathmandu's, whose
+ * format the writer doesn't have yet, is offered only to drafts that picked
+ * it before there were formats.
  */
 
 export const universityLogos = {
