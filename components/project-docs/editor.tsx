@@ -2,6 +2,7 @@
 
 import {
   ArrowCounterClockwise,
+  ArrowDown,
   ArrowsInLineVertical,
   ArrowsOutLineVertical,
   CheckCircle,
@@ -82,6 +83,7 @@ import { FormatButton, FormatMenu, FormatPicker } from "./format-picker";
 import { type NavGroup, type NavItem, Navigator } from "./navigator";
 import { usePartsList } from "./use-parts-list";
 import { scrollToTarget } from "./scroll";
+import { fieldOf, nextStop, type Stop, stopsIn } from "./next-gap";
 import { useAutoFold } from "./use-auto-fold";
 import { useCollapsed } from "./use-collapsed";
 import { OutlineEditor } from "./outline-editor";
@@ -193,6 +195,20 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [partsOpen, setPartsOpen]);
+
+  // ⌥N (Alt+N) goes to the next thing to fill in, even while typing: that's when it's wanted. By the key's place, as
+  // on a Mac ⌥N types a character.
+  const goNext = useRef(() => {});
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (!event.altKey || event.metaKey || event.ctrlKey || event.shiftKey || event.code !== "KeyN") return;
+      if (event.defaultPrevented || document.querySelector('[aria-modal="true"]')) return;
+      event.preventDefault();
+      goNext.current();
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, []);
   const [exporting, setExporting] = useState(false);
   const [printing, setPrinting] = useState(false);
   const preview = useRef<PagedPreviewHandle>(null);
@@ -342,8 +358,8 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
   const gaps = useMemo(() => (doc ? findGaps(doc) : []), [doc]);
   const docLists = useMemo(() => (doc ? listStylesOf(doc) : null), [doc]);
   const abbreviationCount = useMemo(() => (doc ? parseAbbreviations(doc.abbreviations).length : 0), [doc]);
-  const navGroups = useMemo(
-    () => (doc && numbering ? navigatorGroups(doc, numbering.sections, gaps) : []),
+  const progress = useMemo(
+    () => (doc && numbering ? fillProgress(doc, numbering.sections, gaps) : { done: 0, total: 0 }),
     [doc, numbering, gaps],
   );
   const toFill = useMemo(
@@ -360,6 +376,10 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
         : [],
     [doc, numbering],
   );
+  const navGroups = useMemo(
+    () => (doc && numbering ? navigatorGroups(doc, numbering.sections, gaps, toFill) : []),
+    [doc, numbering, gaps, toFill],
+  );
   const editPane = useRef<HTMLDivElement>(null);
   // Counts drafts opened in this tab (started, switched to, opened from a file). The abstract and acknowledgement boxes
   // start afresh with each one, so their undo history can't bring back another draft's text.
@@ -374,6 +394,45 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
     const anchor = pane?.querySelector(`[id="edit-${CSS.escape(id)}"]`);
     if (pane && anchor && pane.offsetParent !== null) scrollToTarget(anchor);
   }
+
+  /**
+   * Goes to a thing still to fill in: opens the sections it's in, puts the cursor in its empty box (when it has one)
+   * and scrolls the form there. The scroll waits a moment: leaving a chapter just completed folds it first (on focus
+   * out), which would stop a glide already under way.
+   */
+  function goToStop(stop: Stop) {
+    if (view !== "edit") flushSync(() => setView("edit"));
+    const path = numbering ? sectionPath(numbering.sections, stop.target) : [];
+    if (path.some((each) => collapsed.has(each))) flushSync(() => fold(path, false));
+    const pane = editPane.current;
+    if (!pane) return;
+    const field = fieldOf(stop, pane);
+    field?.focus({ preventScroll: true });
+    window.setTimeout(() => {
+      const anchor = pane.querySelector(`[id="edit-${CSS.escape(stop.target)}"]`);
+      const at = field?.isConnected ? field : anchor;
+      if (!at || pane.offsetParent === null) return;
+      // A box: in sight with the lines above it (its label, its section's heading); a part: at the top.
+      scrollToTarget(at, field ? 120 : 0);
+      if (!field) follow(at);
+    }, 0);
+  }
+
+  /** Goes to the next thing to fill in after the box the student is in (or the top of the form in view). */
+  function goToNext() {
+    // From the pages (on a narrower screen): back to the form first, so "where the student is" is measured in it.
+    if (view !== "edit") flushSync(() => setView("edit"));
+    const pane = editPane.current;
+    if (!pane) return;
+    const active = document.activeElement;
+    // The Next button itself isn't a place in the form.
+    const here = active && pane.contains(active) && !active.closest("[data-fill-bar]") ? active : null;
+    const stop = nextStop(stopsIn(pane, gaps), pane, here);
+    if (stop) goToStop(stop);
+  }
+  useEffect(() => {
+    goNext.current = goToNext;
+  });
 
   /** Scrolls the form and the pages to a part picked in the navigator. */
   function reveal(item: NavItem) {
@@ -823,7 +882,13 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
             view === "preview" && "hidden xl:block",
           )}
         >
-          <Gaps gaps={gaps} onGo={showInForm} />
+          <Gaps
+            gaps={gaps}
+            onGo={(gap) => {
+              const [stop] = editPane.current ? stopsIn(editPane.current, [gap]) : [];
+              if (stop) goToStop(stop);
+            }}
+          />
           <div id="edit-details" className="scroll-mt-2">
             <DetailsForm
               kind={doc.kind}
@@ -922,6 +987,7 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
             onFold={fold}
             toFill={toFill}
           />
+          <FillBar progress={progress} onNext={goToNext} />
         </div>
         <div className={cn("min-h-0 min-w-0 overflow-y-auto overscroll-contain", view === "edit" && "hidden xl:block")}>
           <PagedPreview
@@ -1040,7 +1106,12 @@ function TopBar({ children, parts }: { children?: React.ReactNode; parts?: { ope
 }
 
 /** The navigator's parts: the cover and the front pages the student writes, then the sections two levels deep. */
-function navigatorGroups(doc: ProjectDoc, sections: NumberedSection[], gaps: Gap[]): NavGroup[] {
+function navigatorGroups(
+  doc: ProjectDoc,
+  sections: NumberedSection[],
+  gaps: Gap[],
+  toFill: ReadonlyMap<string, number>,
+): NavGroup[] {
   const targets = new Set(gaps.map((gap) => gap.target));
   const report = doc.kind === "report";
   const front = (id: string, label: string, preview: string): NavItem => ({
@@ -1057,6 +1128,7 @@ function navigatorGroups(doc: ProjectDoc, sections: NumberedSection[], gaps: Gap
     number: section.number || undefined,
     depth,
     gap: hasGap(section),
+    left: depth === 1 ? toFill.get(section.id) : undefined,
     preview: `s-${section.id}`,
   });
   return [
@@ -1074,6 +1146,75 @@ function navigatorGroups(doc: ProjectDoc, sections: NumberedSection[], gaps: Gap
       items: sections.flatMap((section) => [part(section, 1), ...section.children.map((child) => part(child, 2))]),
     },
   ];
+}
+
+/** The parts the student fills in (the cover details, the front pages they write, every section) and how many are done. */
+function fillProgress(doc: ProjectDoc, sections: NumberedSection[], gaps: Gap[]) {
+  const targets = new Set(gaps.map((gap) => gap.target));
+  const report = doc.kind === "report";
+  const ids = ["details", ...(report ? ["acknowledgement"] : []), "abstract", ...(report ? ["abbreviations"] : [])];
+  const walk = (list: NumberedSection[]) => {
+    for (const section of list) {
+      ids.push(section.id);
+      walk(section.children);
+    }
+  };
+  walk(sections);
+  return { done: ids.filter((id) => !targets.has(id)).length, total: ids.length };
+}
+
+/**
+ * Pinned to the bottom of the form: how many parts are filled in, and a button to the next thing that isn't. It keeps
+ * the cursor where it is when pressed (not on itself), so Next goes on from the box the student was in.
+ */
+function FillBar({ progress, onNext }: { progress: { done: number; total: number }; onNext: () => void }) {
+  const { done, total } = progress;
+  const mac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
+  if (total === 0) return null;
+  const all = done === total;
+  const text = `${done} of ${total} parts filled in`;
+  return (
+    <div
+      data-fill-bar
+      className="sticky bottom-0 z-10 flex items-center gap-3 border-t border-line bg-paper/95 px-4 py-2 backdrop-blur-sm"
+    >
+      <div className="min-w-0 flex-1">
+        <p className="tabular text-[12.5px] text-ink-soft">{all ? "Every part is filled in" : text}</p>
+        <div
+          role="progressbar"
+          aria-label="Parts filled in"
+          aria-valuemin={0}
+          aria-valuemax={total}
+          aria-valuenow={done}
+          aria-valuetext={text}
+          className="mt-1 h-0.5 bg-line"
+        >
+          <div
+            className={cn(
+              "h-full motion-safe:transition-[width] motion-safe:duration-300",
+              all ? "bg-success" : "bg-ink",
+            )}
+            style={{ width: `${(done / total) * 100}%` }}
+          />
+        </div>
+      </div>
+      {all ? (
+        <CheckCircle size={16} aria-hidden className="shrink-0 text-success" />
+      ) : (
+        <Tip label="Go to the next thing to fill in" shortcut={mac ? "⌥N" : "Alt+N"}>
+          <Button
+            variant="secondary"
+            size="sm"
+            className="shrink-0 gap-1.5"
+            onPointerDown={(event) => event.preventDefault()}
+            onClick={onNext}
+          >
+            <ArrowDown size={14} aria-hidden /> Next to fill in
+          </Button>
+        </Tip>
+      )}
+    </div>
+  );
 }
 
 /** How many things are left to fill in, by section id, counting its sub-sections'. */
@@ -1127,7 +1268,7 @@ function FoldAll({
   );
 }
 
-function Gaps({ gaps, onGo }: { gaps: ReturnType<typeof findGaps>; onGo: (target: string) => void }) {
+function Gaps({ gaps, onGo }: { gaps: ReturnType<typeof findGaps>; onGo: (gap: Gap) => void }) {
   const [open, setOpen] = useState(false);
   if (gaps.length === 0) {
     return (
@@ -1151,7 +1292,7 @@ function Gaps({ gaps, onGo }: { gaps: ReturnType<typeof findGaps>; onGo: (target
               href={`#edit-${gap.target}`}
               onClick={(event) => {
                 event.preventDefault();
-                onGo(gap.target);
+                onGo(gap);
               }}
               className="text-ink-muted underline decoration-line-strong underline-offset-4 transition-colors hover:text-ink hover:decoration-ink"
             >

@@ -65,7 +65,13 @@ export function DetailsForm({
     hint?: string,
   ) => (
     <Field label={label} htmlFor={ids(key)} hint={hint} className={span}>
-      <Input id={ids(key)} value={details[key]} onChange={(event) => set(key, event.target.value)} autoComplete="off" />
+      <Input
+        id={ids(key)}
+        data-field={key}
+        value={details[key]}
+        onChange={(event) => set(key, event.target.value)}
+        autoComplete="off"
+      />
     </Field>
   );
 
@@ -216,6 +222,7 @@ export function DetailsForm({
             <Field label={`Student ${index + 1} name`} htmlFor={ids(`name-${student.id}`)}>
               <Input
                 id={ids(`name-${student.id}`)}
+                data-field="name"
                 value={student.name}
                 onChange={(event) => setStudent(student.id, { name: event.target.value })}
                 autoComplete="off"
@@ -232,6 +239,7 @@ export function DetailsForm({
             <Field label="Exam Roll No." htmlFor={ids(`roll-${student.id}`)}>
               <Input
                 id={ids(`roll-${student.id}`)}
+                data-field="rollNo"
                 value={student.rollNo}
                 onChange={(event) => setStudent(student.id, { rollNo: event.target.value })}
                 inputMode="numeric"

@@ -1206,6 +1206,50 @@ test("a chapter folds once everything in it is filled in, after the student leav
   await expect(page.getByRole("button", { name: /^1 to fill in · .*, folded$/ })).toBeVisible();
 });
 
+test("Next to fill in goes from one empty box to the next, and the bar counts the parts filled in", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.goto("/tools/project-docs");
+  await page.getByText("Approved minor project").click();
+  await page.getByRole("button", { name: "Start writing" }).click();
+  const bar = page.getByRole("progressbar", { name: "Parts filled in" });
+  await expect(bar).toHaveAttribute("aria-valuetext", /^\d+ of \d+ parts filled in$/);
+  const before = Number(await bar.getAttribute("aria-valuenow"));
+
+  // A chapter in the parts list says how much is left in it.
+  const parts = page.getByRole("navigation", { name: "Document parts" });
+  await expect(parts.getByRole("button", { name: /^1\s*Introduction\s*3 still to fill in$/ })).toBeVisible();
+
+  // From the top: the first missing cover detail, then the next (⌥N / Alt+N works while typing).
+  await page.keyboard.press("Alt+KeyN");
+  await expect(page.getByLabel("Project title")).toBeFocused();
+  await page.keyboard.type("Campus Lost and Found");
+  await page.keyboard.press("Alt+KeyN");
+  const college = page.getByLabel("College", { exact: true });
+  await expect(college).toBeFocused();
+  await page.keyboard.type("Test College of Technology");
+
+  // The button goes on from the box the student was in (it doesn't take the cursor itself).
+  await page.getByRole("button", { name: "Next to fill in" }).click();
+  await expect(page.getByLabel("Student 1 name")).toBeFocused();
+  await page.keyboard.type("Asha Rai");
+  // The cover details are a part, now filled in.
+  await expect(bar).toHaveAttribute("aria-valuenow", String(before + 1));
+
+  await page.keyboard.press("Alt+KeyN");
+  await expect(page.getByLabel("Abstract")).toBeFocused();
+
+  // Into a folded chapter (on from Collapse all, the box last in): it opens, with the cursor in its empty box.
+  await page.getByRole("button", { name: "Collapse all" }).click();
+  await page.keyboard.press("Alt+KeyN");
+  await expect(page.getByLabel("Introduction text")).toBeFocused();
+  await expect(page.getByRole("button", { name: "Collapse 1 Introduction" })).toBeVisible();
+  await page.keyboard.press("Alt+KeyN");
+  await expect(page.getByLabel("Context and Importance text")).toBeFocused();
+  await expect(page.getByLabel("Context and Importance text")).toBeInViewport();
+});
+
 test("icon buttons show what they do in a tooltip, on hover and on keyboard focus", async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto("/tools/project-docs");
