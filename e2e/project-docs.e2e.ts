@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import { expect as baseExpect, type Locator, type Page, test } from "@playwright/test";
 
 /*
  * The project proposal writer (/tools/project-docs): start a draft, fill the
@@ -9,7 +9,23 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
  * Everything runs in the browser; no database.
  */
 
+/*
+ * The pages are laid out again (paged.js) after each change, which takes seconds when the other workers keep the CPU
+ * busy (Excalidraw especially): 5s isn't enough to wait for them, so this file waits up to 15s.
+ */
+const expect = baseExpect.configure({ timeout: 15_000 });
+
 const preview = (page: Page) => page.locator(".pd-preview .pagedjs_pages");
+
+/**
+ * The Undo button of the toast saying `text`, held open: the pointer rests on the toast, which pauses it (a toast lasts
+ * 4s, and checking the pages before pressing Undo can take longer).
+ */
+async function heldUndo(page: Page, text: string) {
+  const toast = page.locator("[data-sonner-toast]").filter({ hasText: text });
+  await toast.hover();
+  return toast.getByRole("button", { name: "Undo" });
+}
 
 /** Pastes into a text box the way the clipboard hands it over: plain text, and the HTML Word or Google Docs adds. */
 async function paste(box: Locator, text: string, html?: string) {
@@ -33,8 +49,9 @@ async function pickFormat(page: Page, university: string, program: string) {
 
 /** Waits until the pages show `text` and the preview says it's up to date. */
 async function pagesShow(page: Page, text: string) {
-  await expect(preview(page)).toContainText(text, { timeout: 20_000 });
-  await expect(page.getByText("Up to date")).toBeVisible();
+  // The first layout of a whole report (20-odd pages) has taken over 20s on a busy CI runner.
+  await expect(preview(page)).toContainText(text, { timeout: 30_000 });
+  await expect(page.getByText("Up to date")).toBeVisible({ timeout: 30_000 });
 }
 
 test("write a proposal, preview its pages, keep and reopen the draft", async ({ page }) => {
@@ -620,14 +637,11 @@ test("a figure's image comes out with Remove image or with Delete in the pages, 
 
   // From the form; the figure and its caption stay.
   await page.getByRole("button", { name: "Remove image" }).click();
+  const undoRemove = await heldUndo(page, "Image removed");
   await expect(image).toHaveCount(0, { timeout: 20_000 });
   await expect(page.getByRole("button", { name: "Remove image" })).toHaveCount(0);
   await expect(page.getByText("Choose image").first()).toBeVisible();
-  await page
-    .locator("[data-sonner-toast]")
-    .filter({ hasText: "Image removed" })
-    .getByRole("button", { name: "Undo" })
-    .click();
+  await undoRemove.click();
   await expect(image).toBeVisible({ timeout: 20_000 });
 
   // From the pages: click it, then Delete.
@@ -703,12 +717,9 @@ test("the Gantt chart is a figure the student edits: tasks, steps and weeks, dra
     .last()
     .getByRole("button", { name: "Use a picture instead" });
   await toPicture.click();
+  const undoPicture = await heldUndo(page, "Gantt chart removed");
   await expect(chart).toHaveCount(0, { timeout: 20_000 });
-  await page
-    .locator("[data-sonner-toast]")
-    .filter({ hasText: "Gantt chart removed" })
-    .getByRole("button", { name: "Undo" })
-    .click();
+  await undoPicture.click();
   await expect(preview(page).locator(".pd-gantt-figure").first()).toContainText("Scope review", { timeout: 20_000 });
 
   // With a chart in the document, other figures and "Add" don't offer one.
@@ -793,12 +804,9 @@ test("a use case diagram is filled in as lists, drawn in the pages, and goes to 
 
   // Removing an actor can be undone.
   await form.getByRole("button", { name: "Remove Member" }).click({ force: true });
+  const undoRemove = await heldUndo(page, "Member removed");
   await expect(drawn.locator("svg")).not.toContainText("Member");
-  await page
-    .locator("[data-sonner-toast]")
-    .filter({ hasText: "Member removed" })
-    .getByRole("button", { name: "Undo" })
-    .click();
+  await undoRemove.click();
   await expect(drawn.locator("svg")).toContainText("Member");
 
   // Word gets the drawing as SVG, with a PNG the browser drew for readers without SVG.
@@ -809,12 +817,9 @@ test("a use case diagram is filled in as lists, drawn in the pages, and goes to 
 
   // A picture instead, and back.
   await form.getByRole("button", { name: "Use a picture instead" }).click();
+  const undoPicture = await heldUndo(page, "Use case diagram removed");
   await expect(preview(page)).toContainText("[Image for Figure 7.2 goes here]");
-  await page
-    .locator("[data-sonner-toast]")
-    .filter({ hasText: "Use case diagram removed" })
-    .getByRole("button", { name: "Undo" })
-    .click();
+  await undoPicture.click();
   await expect(drawn.locator("svg")).toContainText("Borrow book");
 });
 
@@ -878,13 +883,10 @@ test("a use case diagram opens on a canvas to change freely, and the drawing goe
 
   // Starting again from the lists brings them back, and Undo the drawing.
   await form.getByRole("button", { name: "Start again from the lists" }).click();
+  const undoAgain = await heldUndo(page, "Canvas drawing removed");
   await expect(drawn.locator("svg")).toContainText("Online Library Management System");
   await expect(form.getByLabel("Actor 1", { exact: true })).toBeVisible();
-  await page
-    .locator("[data-sonner-toast]")
-    .filter({ hasText: "Canvas drawing removed" })
-    .getByRole("button", { name: "Undo" })
-    .click();
+  await undoAgain.click();
   await expect(drawn.locator("img")).toBeVisible();
 });
 
@@ -920,12 +922,9 @@ test("a data flow diagram starts on the canvas as a context diagram, and Done ma
 
   // A picture instead, and back.
   await form.getByRole("button", { name: "Use a picture instead" }).click();
+  const undoPicture = await heldUndo(page, "Data flow diagram removed");
   await expect(figure).toContainText("[Image for Figure 7.3 goes here]");
-  await page
-    .locator("[data-sonner-toast]")
-    .filter({ hasText: "Data flow diagram removed" })
-    .getByRole("button", { name: "Undo" })
-    .click();
+  await undoPicture.click();
   await expect(figure.locator("img")).toBeVisible();
 });
 
@@ -972,6 +971,7 @@ test("the canvas switches a figure to another diagram: Undo goes back, and Done 
   await page.getByRole("menuitemradio", { name: "ER diagram" }).click();
   await canvas.getByRole("button", { name: "Done" }).click();
   await expect(canvas).toHaveCount(0);
+  const undoSwitch = await heldUndo(page, "Figure 7.2 is now an ER diagram");
   await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Started over" })).toHaveCount(0);
   await expect(caption).toHaveValue("Entity Relationship Diagram");
   await expect(form).toContainText("Drawn on the canvas");
@@ -980,11 +980,7 @@ test("the canvas switches a figure to another diagram: Undo goes back, and Done 
   expect(decodeURIComponent((await figure.locator("img").getAttribute("src"))!)).toContain("Has");
 
   // Undo puts the use case diagram back, lists and all.
-  await page
-    .locator("[data-sonner-toast]")
-    .filter({ hasText: "Figure 7.2 is now an ER diagram" })
-    .getByRole("button", { name: "Undo" })
-    .click();
+  await undoSwitch.click();
   await expect(caption).toHaveValue("Use Case Diagram");
   await expect(form.getByText("Actors: who uses the system")).toBeVisible();
 });
