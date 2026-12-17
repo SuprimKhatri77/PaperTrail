@@ -25,6 +25,12 @@ async function paste(box: Locator, text: string, html?: string) {
   );
 }
 
+/** Picks a format on the start screen: the university, then its program. */
+async function pickFormat(page: Page, university: string, program: string) {
+  await page.getByRole("group", { name: "University" }).getByText(university, { exact: true }).click();
+  await page.getByRole("group", { name: "Program" }).getByText(program, { exact: true }).click();
+}
+
 /** Waits until the pages show `text` and the preview says it's up to date. */
 async function pagesShow(page: Page, text: string) {
   await expect(preview(page)).toContainText(text, { timeout: 20_000 });
@@ -348,8 +354,8 @@ test("a report is written in Pokhara University's format, with its emblem on the
 
 test("a report in Tribhuvan University's BCA format: its cover, letters, margin and outline", async ({ page }) => {
   await page.goto("/tools/project-docs");
-  await page.getByText("Tribhuvan University · BCA").click();
-  await expect(page.getByRole("radio", { name: "Tribhuvan University · BCA" })).toBeChecked();
+  await pickFormat(page, "Tribhuvan University", "BCA");
+  await expect(page.getByRole("group", { name: "Program" }).getByRole("radio", { name: "BCA" })).toBeChecked();
   await page.getByText("Final project report").click();
   // TU has one outline: its guidelines'.
   await expect(page.getByRole("group", { name: "Start from" }).getByRole("radio")).toHaveCount(1);
@@ -391,7 +397,7 @@ test("a BSc CSIT report starts structured or object-oriented, under the Institut
   page,
 }) => {
   await page.goto("/tools/project-docs");
-  await page.getByText("Tribhuvan University · BSc CSIT").click();
+  await pickFormat(page, "Tribhuvan University", "BSc CSIT");
   await page.getByText("Final project report").click();
   const outlines = page.getByRole("group", { name: "Start from" }).getByRole("radio");
   await expect(outlines).toHaveCount(2);
@@ -404,6 +410,37 @@ test("a BSc CSIT report starts structured or object-oriented, under the Institut
   await pagesShow(page, "Sequence Diagram");
   await expect(preview(page).getByText("Chapter 4: System Design").first()).toBeVisible();
   await expect(preview(page).getByText("Head / Program Coordinator")).toBeVisible();
+});
+
+test("a link picks the format; the Format button switches it, keeping what was typed", async ({ page }) => {
+  await page.goto("/tools/project-docs?format=pu-bcsit&kind=report");
+  await expect(page.getByRole("group", { name: "Program" }).getByRole("radio", { name: "BCSIT" })).toBeChecked();
+  await expect(page.getByRole("radio", { name: "Final project report" })).toBeChecked();
+  await page.getByRole("button", { name: "Start writing" }).click();
+
+  const cover = preview(page).locator(".pagedjs_page").first();
+  await expect(cover).toContainText("Bachelor of Computer System and Information Technology (BCSIT)", {
+    timeout: 20_000,
+  });
+  await page.getByLabel("Project title").fill("Queue Manager");
+
+  await page.getByRole("button", { name: /^Format: PU · BCSIT/ }).click();
+  const dialog = page.getByRole("alertdialog", { name: "Change the format" });
+  await pickFormat(page, "Tribhuvan University", "BSc CSIT");
+  await dialog.getByRole("button", { name: "Switch to TU · BSc CSIT" }).click();
+
+  await expect(page.getByRole("button", { name: /^Format: TU · BSc CSIT/ })).toBeVisible();
+  await expect(cover).toContainText("Institute of Science and Technology", { timeout: 20_000 });
+  await expect(cover).toContainText("QUEUE MANAGER");
+  await expect(cover.locator("img.pd-logo")).toHaveAttribute("src", "/project-docs/logos/tu.png");
+  await pagesShow(page, "Supervisor's Recommendation");
+
+  // A link to another format doesn't replace the draft: it offers to switch it.
+  await page.goto("/tools/project-docs?format=pu&kind=report");
+  await expect(page).toHaveURL(/\/tools\/project-docs$/);
+  await page.getByRole("button", { name: "Switch to PU · BCA" }).click();
+  await expect(page.getByRole("alertdialog", { name: "Change the format" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Program" }).getByRole("radio", { name: "BCA" })).toBeChecked();
 });
 
 test("a heading never ends a page on its own; it moves over with its text", async ({ page }) => {
@@ -915,7 +952,7 @@ test("an object-oriented report's UML diagrams start on the canvas, from the use
   test.setTimeout(180_000);
   await page.setViewportSize({ width: 1600, height: 1000 });
   await page.goto("/tools/project-docs");
-  await page.getByText("Tribhuvan University · BSc CSIT").click();
+  await pickFormat(page, "Tribhuvan University", "BSc CSIT");
   await page.getByText("Final project report").click();
   await page.getByText("Object-oriented analysis and design").click();
   await page.getByRole("button", { name: "Start writing" }).click();

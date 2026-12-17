@@ -30,6 +30,7 @@ export function DetailsForm({
   onChange,
   onPickLogo,
   onPickLetterhead,
+  onChangeFormat,
 }: {
   kind: DocKind;
   details: Details;
@@ -39,6 +40,8 @@ export function DetailsForm({
   onPickLogo: (file: File) => Promise<void>;
   /** Same for the report's letterhead. */
   onPickLetterhead: (file: File) => Promise<void>;
+  /** Opens the dialog that moves the document to another university's or programme's format. */
+  onChangeFormat: () => void;
 }) {
   const ids = useFieldIds();
   const report = kind === "report";
@@ -65,12 +68,21 @@ export function DetailsForm({
     </Field>
   );
 
-  // The university comes with the format the document is written in, so it isn't typed.
+  // The university comes with the format the document is written in, so it isn't typed: it's changed with the format.
   const universityField = (
     <Field
       label="University"
       htmlFor={ids("university")}
-      hint="The format these pages follow."
+      hint={`The format these pages follow: ${university.short} ${university.programme}.`}
+      action={
+        <button
+          type="button"
+          onClick={onChangeFormat}
+          className="text-ink-muted underline underline-offset-4 transition-colors hover:text-ink"
+        >
+          Change
+        </button>
+      }
       className="sm:col-span-3"
     >
       <Input id={ids("university")} value={university.name} readOnly className="text-ink-muted" />

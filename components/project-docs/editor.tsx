@@ -42,12 +42,20 @@ import {
   universityLogoId,
   universityLogos,
 } from "@/lib/project-docs/logos";
-import { carryDetails, defaultDetails, newDoc, type OutlineKey, outlineChoices } from "@/lib/project-docs/outlines";
 import {
+  carryDetails,
+  defaultDetails,
+  newDoc,
+  type OutlineKey,
+  outlineChoices,
+  switchFormat,
+} from "@/lib/project-docs/outlines";
+import {
+  formatLabel,
+  parseFormat,
   textWidthInches,
   type UniversityKey,
   universities,
-  universityKeys,
   universityOf,
 } from "@/lib/project-docs/universities";
 import { plainText } from "@/lib/project-docs/markup";
@@ -66,6 +74,7 @@ import {
 import { cn } from "@/lib/utils";
 import { TextEditor } from "./block-editors";
 import { DetailsForm } from "./details-form";
+import { FormatButton, FormatDialog, FormatPicker } from "./format-picker";
 import { type NavGroup, type NavItem, Navigator } from "./navigator";
 import { usePartsList } from "./use-parts-list";
 import { scrollToTarget } from "./scroll";
@@ -127,6 +136,10 @@ export function ProjectDocsEditor({ fontClassName }: { fontClassName?: string })
   // When the open kind has no draft yet: the other kind's cover details it can start from.
   const [carryFrom, setCarryFrom] = useState<Details | null>(null);
   const [switching, setSwitching] = useState(false);
+  // The format dialog, open with the format it starts on picked (null while closed).
+  const [formatOpen, setFormatOpen] = useState<UniversityKey | null>(null);
+  // The format a link (?format=) asks for: the start screen starts on it.
+  const [linkFormat, setLinkFormat] = useState<UniversityKey | null>(null);
   // A draft file waiting for the student's OK to replace the saved draft of the other kind.
   const [replacing, setReplacing] = useState<{ decoded: DecodedDraft; existing: ProjectDoc } | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -191,12 +204,26 @@ export function ProjectDocsEditor({ fontClassName }: { fontClassName?: string })
   useEffect(() => {
     let live = true;
     (async () => {
-      const lastKind = await loadLastKind();
+      // A link can ask for a kind and a format, e.g. ?format=tu-csit&kind=report (the site's pages link here so).
+      const params = new URLSearchParams(window.location.search);
+      const linked = parseFormat(params.get("format"));
+      const askedKind = params.get("kind");
+      const lastKind = askedKind === "proposal" || askedKind === "report" ? askedKind : await loadLastKind();
       const [draft, stored] = await Promise.all([loadDraft(lastKind), loadImages()]);
       const other = draft ? null : await loadDraft(otherKind(lastKind));
       if (!live) return;
+      // Followed once (and only by the run that opens the page): a reload goes by the drafts.
+      if (params.has("format") || params.has("kind")) window.history.replaceState(null, "", window.location.pathname);
       savedDoc.current = draft;
       setKind(lastKind);
+      setLinkFormat(linked);
+      // A draft in another format stays as it is: offer to switch it rather than replace it.
+      if (linked && draft && draft.details.university !== linked) {
+        toast(`Your ${lastKind} is in ${formatLabel(draft.details.university)}'s format.`, {
+          action: { label: `Switch to ${formatLabel(linked)}`, onClick: () => setFormatOpen(linked) },
+          duration: 10000,
+        });
+      }
       setDoc(draft);
       setCarryFrom(other?.details ?? null);
       setImages(new Map([...stored].map(([id, image]) => [id, withUrl(image)])));
@@ -404,9 +431,15 @@ export function ProjectDocsEditor({ fontClassName }: { fontClassName?: string })
     const details = doc
       ? { ...doc.details, title: "" }
       : carryFrom
-        ? carryDetails({ ...carryFrom, university: university ?? carryFrom.university }, kind)
+        ? carryDetails(switchFormat(carryFrom, otherKind(kind), university ?? carryFrom.university), kind)
         : defaultDetails(kind, university);
     setDoc(newDoc(kind, key, details));
+  }
+
+  /** Moves the open document to another format; its writing stays (switchFormat). */
+  function changeFormat(to: UniversityKey) {
+    update((current) => ({ ...current, details: switchFormat(current.details, current.kind, to) }));
+    toast(`Now in ${formatLabel(to)}'s format`);
   }
 
   /** Saves what is open right now (not after the 500 ms wait), then opens the other kind's draft or its start panel. */
@@ -435,6 +468,7 @@ export function ProjectDocsEditor({ fontClassName }: { fontClassName?: string })
       setKind(next);
       setDoc(target);
       setCarryFrom(target ? null : (doc?.details ?? null));
+      setLinkFormat(null);
       setSaveState("idle");
       setView("edit");
     } catch (error) {
@@ -573,7 +607,7 @@ export function ProjectDocsEditor({ fontClassName }: { fontClassName?: string })
       <StartPanel
         kind={kind}
         carriesFrom={carryFrom ? otherKind(kind) : null}
-        university={carryFrom?.university ?? "pu"}
+        university={linkFormat ?? carryFrom?.university ?? "pu"}
         onStart={start}
         onKind={switchKind}
         onOpen={() => opener.current?.click()}
@@ -587,9 +621,22 @@ export function ProjectDocsEditor({ fontClassName }: { fontClassName?: string })
     <div className="flex min-h-0 flex-1 flex-col">
       <style>{pagedPreviewGlobalCss + pageCounterCss}</style>
       {fileInput}
+      <FormatDialog
+        kind={doc.kind}
+        current={doc.details.university}
+        open={formatOpen}
+        onClose={() => setFormatOpen(null)}
+        onSwitch={changeFormat}
+      />
 
       <TopBar parts={{ open: partsOpen, onToggle: () => setPartsOpen(!partsOpen) }}>
         <KindSwitch kind={kind} disabled={switching} onChange={switchKind} />
+        {/* Below sm it sits in the Edit / Preview row, where there's room. */}
+        <FormatButton
+          current={doc.details.university}
+          onOpen={() => setFormatOpen(doc.details.university)}
+          className="max-sm:hidden"
+        />
         {stale ? null : <SaveStatus state={saveState} />}
         <div className="ml-auto flex shrink-0 items-center gap-1">
           <Tip label="Open a draft file" side="bottom">
@@ -653,26 +700,29 @@ export function ProjectDocsEditor({ fontClassName }: { fontClassName?: string })
         </p>
       ) : null}
 
-      <div
-        className="flex h-10 shrink-0 items-stretch border-b border-line px-1 xl:hidden"
-        role="tablist"
-        aria-label="View"
-      >
-        {(["edit", "preview"] as const).map((item) => (
-          <button
-            key={item}
-            type="button"
-            role="tab"
-            aria-selected={view === item}
-            onClick={() => setView(item)}
-            className={cn(
-              "relative px-3 text-sm capitalize text-ink-muted transition-colors hover:text-ink",
-              view === item && "text-ink after:absolute after:inset-x-3 after:-bottom-px after:h-0.5 after:bg-ink",
-            )}
-          >
-            {item}
-          </button>
-        ))}
+      <div className="flex h-10 shrink-0 items-stretch border-b border-line px-1 xl:hidden">
+        <div className="flex items-stretch" role="tablist" aria-label="View">
+          {(["edit", "preview"] as const).map((item) => (
+            <button
+              key={item}
+              type="button"
+              role="tab"
+              aria-selected={view === item}
+              onClick={() => setView(item)}
+              className={cn(
+                "relative px-3 text-sm capitalize text-ink-muted transition-colors hover:text-ink",
+                view === item && "text-ink after:absolute after:inset-x-3 after:-bottom-px after:h-0.5 after:bg-ink",
+              )}
+            >
+              {item}
+            </button>
+          ))}
+        </div>
+        <FormatButton
+          current={doc.details.university}
+          onOpen={() => setFormatOpen(doc.details.university)}
+          className="ml-auto self-center sm:hidden"
+        />
       </div>
 
       {/* The parts list slides shut to give the form and the pages its room: its column narrows to nothing. */}
@@ -708,6 +758,7 @@ export function ProjectDocsEditor({ fontClassName }: { fontClassName?: string })
               onChange={(details) => update((current) => ({ ...current, details }))}
               onPickLogo={pickLogo}
               onPickLetterhead={pickLetterhead}
+              onChangeFormat={() => setFormatOpen(doc.details.university)}
             />
           </div>
           {doc.kind === "report" ? (
@@ -1036,12 +1087,6 @@ const kindChoices: Choice<DocKind>[] = [
   },
 ];
 
-const universityChoices: Choice<UniversityKey>[] = universityKeys.map((key) => ({
-  value: key,
-  label: `${universities[key].name} · ${universities[key].programme}`,
-  hint: `${universities[key].faculty}: the ${universities[key].programme} proposal and report, in its format.`,
-}));
-
 function StartPanel({
   kind,
   university: initialUniversity,
@@ -1096,14 +1141,7 @@ function StartPanel({
                 The cover details (college, students, supervisor, title) carry over from the {carriesFrom}.
               </p>
             ) : null}
-            <ChoiceGroup<UniversityKey>
-              name="university"
-              legend="University"
-              options={universityChoices}
-              value={university}
-              onChange={setUniversity}
-              className="mt-6"
-            />
+            <FormatPicker value={university} onChange={setUniversity} className="mt-6" />
             <ChoiceGroup<DocKind>
               name="kind"
               legend="What are you writing?"

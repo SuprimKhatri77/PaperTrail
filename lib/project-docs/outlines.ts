@@ -118,6 +118,7 @@ const tribhuvanCsitChoices: Record<DocKind, OutlineChoice[]> = {
 
 const choices: Record<UniversityKey, Record<DocKind, OutlineChoice[]>> = {
   pu: pokharaChoices,
+  "pu-bcsit": pokharaChoices,
   "tu-bca": tribhuvanBcaChoices,
   "tu-csit": tribhuvanCsitChoices,
 };
@@ -590,6 +591,32 @@ export function carryDetails(from: Details, kind: DocKind): Details {
     faculty: from.faculty || fresh.faculty,
     supervisorDepartment: from.supervisorDepartment || fresh.supervisorDepartment,
   };
+}
+
+/** The cover lines each format words its own way. */
+const formatWorded = [
+  "documentLabel",
+  "fulfillment",
+  "degree",
+  "department",
+  "faculty",
+  "supervisorDepartment",
+] as const;
+
+/**
+ * Cover details moved to the format `to`. The lines each format words its own way (the degree, the faculty, the
+ * departments) change only where they still read as the old format started them, so whatever the student typed
+ * stays; so does the logo, unless it's still the one the old format started with. Everything else (the title, the
+ * college, the students, the supervisor) carries over.
+ */
+export function switchFormat(details: Details, kind: DocKind, to: UniversityKey): Details {
+  const before = defaultDetails(kind, details.university);
+  const after = defaultDetails(kind, to);
+  const next: Details = { ...details, university: to };
+  for (const key of formatWorded) if (details[key].trim() === before[key].trim()) next[key] = after[key];
+  const ownLogo = details.logoSource === "own" && details.logoId;
+  if (details.logoSource === before.logoSource && !ownLogo) next.logoSource = after.logoSource;
+  return next;
 }
 
 /** The sections of outline `key` (the format's first when it has no such outline). */

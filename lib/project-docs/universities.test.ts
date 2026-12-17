@@ -2,10 +2,17 @@ import { describe, expect, test } from "bun:test";
 
 import { documentCss, proposalHtml, reportHtml } from "./html";
 import { newStudent, projectDocSchema } from "./model";
-import { carryDetails, defaultDetails, newDoc, newProposal } from "./outlines";
+import { carryDetails, defaultDetails, newDoc, newProposal, outlineChoices, switchFormat } from "./outlines";
 import { approvalRuns } from "./report-pages";
 import { reportFrontPages } from "./report-pages";
-import { textWidthInches, universities } from "./universities";
+import {
+  formatForProgramme,
+  formatGroups,
+  formatLabel,
+  parseFormat,
+  textWidthInches,
+  universities,
+} from "./universities";
 
 describe("university formats", () => {
   test("a new document follows Pokhara University's format and wording", () => {
@@ -55,5 +62,83 @@ describe("university formats", () => {
     expect(reportFrontPages(doc, { figures: true, tables: false })).toEqual(
       layout.frontPages.filter((page) => page !== "tables"),
     );
+  });
+});
+
+describe("picking a format", () => {
+  test("the university, then its programmes: Pokhara's BCA and BCSIT, Tribhuvan's BCA and BSc CSIT", () => {
+    expect(formatGroups.map((group) => [group.short, group.formats])).toEqual([
+      ["PU", ["pu", "pu-bcsit"]],
+      ["TU", ["tu-bca", "tu-csit"]],
+    ]);
+    expect(formatLabel("tu-csit")).toBe("TU · BSc CSIT");
+    expect(parseFormat("pu-bcsit")).toBe("pu-bcsit");
+    expect(parseFormat("ku")).toBeNull();
+    expect(parseFormat(null)).toBeNull();
+  });
+
+  test("Pokhara's BCSIT is the BCA's format in its own degree's wording", () => {
+    const { pu, "pu-bcsit": bcsit } = universities;
+    expect(bcsit.layout).toEqual(pu.layout);
+    expect(outlineChoices("pu-bcsit", "report")).toEqual(outlineChoices("pu", "report"));
+    const proposal = proposalHtml(newProposal("guidelines", defaultDetails("proposal", "pu-bcsit")), new Map());
+    expect(proposal).toContain("Computer System and Information Technology");
+    expect(proposal).not.toContain("Computer Application");
+    expect(defaultDetails("report", "pu-bcsit").degree).toBe(
+      "Bachelor of Computer System and Information Technology (BCSIT)",
+    );
+  });
+
+  test("a catalog programme finds its format by short names or slugs", () => {
+    expect(formatForProgramme("PU", "BCA")).toBe("pu");
+    expect(formatForProgramme("pokhara-university", "bcsit")).toBe("pu-bcsit");
+    expect(formatForProgramme("PU", "BCIS")).toBe("pu-bcsit");
+    expect(formatForProgramme("TU", "BCA")).toBe("tu-bca");
+    expect(formatForProgramme("TU", "BSc CSIT")).toBe("tu-csit");
+    expect(formatForProgramme("tribhuvan-university", "bsc-csit")).toBe("tu-csit");
+    expect(formatForProgramme("TU", "BBS")).toBeNull();
+    expect(formatForProgramme("PurU", "BCA")).toBeNull();
+    expect(formatForProgramme("KU", "BE Computer")).toBeNull();
+  });
+});
+
+describe("switching a document's format", () => {
+  test("the lines still as the old format started them take the new one's wording", () => {
+    const moved = switchFormat(defaultDetails("report", "pu"), "report", "tu-csit");
+    const fresh = defaultDetails("report", "tu-csit");
+    expect(moved).toEqual({ ...fresh, date: moved.date, students: moved.students });
+  });
+
+  test("whatever the student typed stays: the title, the people, and lines they changed", () => {
+    const details = {
+      ...defaultDetails("report", "pu"),
+      title: "QueueUp",
+      college: "Sample College",
+      supervisor: "Mina Sharma",
+      supervisorDesignation: "Lecturer",
+      faculty: "Faculty of Our Own Naming",
+      students: [{ ...newStudent(), name: "Asha Rai", regNo: "2024-1", rollNo: "1" }],
+    };
+    const moved = switchFormat(details, "report", "tu-bca");
+    expect(moved.university).toBe("tu-bca");
+    expect(moved.faculty).toBe("Faculty of Our Own Naming");
+    expect(moved.department).toBe(universities["tu-bca"].department);
+    expect(moved.degree).toBe(universities["tu-bca"].wording.report.degree);
+    for (const key of ["title", "college", "supervisor", "supervisorDesignation", "students"] as const) {
+      expect(moved[key]).toEqual(details[key]);
+    }
+    // And back: Pokhara's report has no line above the title.
+    expect(switchFormat(moved, "report", "pu").documentLabel).toBe("");
+  });
+
+  test("the logo follows the university, unless it's the college's own image", () => {
+    expect(switchFormat(defaultDetails("report", "pu"), "report", "tu-bca").logoSource).toBe("tu");
+    // Pokhara's proposal starts on the college's logo; Tribhuvan's on its emblem.
+    expect(switchFormat(defaultDetails("proposal", "pu"), "proposal", "tu-csit").logoSource).toBe("tu");
+    const ownImage = { ...defaultDetails("proposal", "pu"), logoId: "image-1" };
+    expect(switchFormat(ownImage, "proposal", "tu-csit").logoSource).toBe("own");
+    expect(
+      switchFormat({ ...defaultDetails("report", "pu"), logoSource: "none" as const }, "report", "tu-bca").logoSource,
+    ).toBe("none");
   });
 });
