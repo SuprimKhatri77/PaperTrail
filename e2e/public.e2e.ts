@@ -22,6 +22,26 @@ test("browse from the home page to a subject", async ({ page }) => {
   await expect(page.getByRole("heading", { name: /Microprocessor/ })).toBeVisible();
 });
 
+test("the home page and a program's page open the proposal and report writer on their format", async ({ page }) => {
+  await page.goto("/");
+  const section = page.getByRole("region", { name: /Your project proposal and report/ });
+  const csit = section.getByRole("listitem").filter({ hasText: "BSc CSIT" });
+  await csit.getByRole("link", { name: "Write the proposal" }).click();
+  await expect(page).toHaveURL(/\/tools\/project-docs$/);
+  await expect(page.getByRole("group", { name: "University" }).getByRole("radio", { name: /Tribhuvan/ })).toBeChecked();
+  await expect(page.getByRole("group", { name: "Program" }).getByRole("radio", { name: /BSc CSIT/ })).toBeChecked();
+  await expect(page.getByRole("radio", { name: /Project proposal/ })).toBeChecked();
+
+  await page.goto("/u/pokhara-university/bca");
+  await page
+    .getByRole("complementary", { name: "Project proposal and report" })
+    .getByRole("link", { name: "Report" })
+    .click();
+  await expect(page.getByRole("group", { name: "University" }).getByRole("radio", { name: /Pokhara/ })).toBeChecked();
+  await expect(page.getByRole("group", { name: "Program" }).getByRole("radio", { name: /^BCA/ })).toBeChecked();
+  await expect(page.getByRole("radio", { name: /Final project report/ })).toBeChecked();
+});
+
 test("search finds a subject", async ({ page }) => {
   await page.goto("/search?q=microprocessor");
   await expect(page.getByRole("link", { name: /Microprocessor/ }).first()).toBeVisible();

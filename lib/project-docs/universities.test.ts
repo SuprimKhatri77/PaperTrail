@@ -12,6 +12,7 @@ import {
   parseFormat,
   textWidthInches,
   universities,
+  writerHref,
 } from "./universities";
 
 describe("university formats", () => {
@@ -99,6 +100,12 @@ describe("picking a format", () => {
     expect(formatForProgramme("TU", "BBS")).toBeNull();
     expect(formatForProgramme("PurU", "BCA")).toBeNull();
     expect(formatForProgramme("KU", "BE Computer")).toBeNull();
+  });
+
+  test("the site links to the writer on a format and a kind", () => {
+    expect(writerHref()).toBe("/tools/project-docs");
+    expect(writerHref("tu-csit")).toBe("/tools/project-docs?format=tu-csit");
+    expect(writerHref("pu-bcsit", "report")).toBe("/tools/project-docs?format=pu-bcsit&kind=report");
   });
 });
 

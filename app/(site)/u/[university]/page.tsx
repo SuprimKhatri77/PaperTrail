@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -7,6 +7,7 @@ import { formatCompact } from "@/components/site/dashboard";
 import { PageTitle, SitePage, StatStrip } from "@/components/site/page";
 import { activityRail, SitePageSkeleton } from "@/components/site/skeletons";
 import { PlaceActivity, RailLinks, RailSection } from "@/components/site/rail";
+import { writerFormat } from "@/components/site/writer-strip";
 import { Badge } from "@/components/ui/badge";
 import { type ColumnSkeleton, TableSkeleton, ToolbarSkeleton } from "@/components/ui/skeletons";
 import { DataTable, EmptyState, NumTd, NumTh, rowLinkClasses, Td, Th, Tr } from "@/components/ui/table";
@@ -15,6 +16,7 @@ import { Pagination } from "@/components/ui/pagination";
 import { programHref, universitiesHref, universityHref } from "@/lib/catalog/paths";
 import { getCatalogCounts, getUniversity, noCounts, sumCounts } from "@/lib/catalog/queries";
 import { programLevelLabel, termSystemLabel } from "@/lib/catalog/terms";
+import { universities as formats, writerHref } from "@/lib/project-docs/universities";
 import { matchesWords, pageParam, param, type SearchParams, slicePage } from "@/lib/list-params";
 
 export async function generateMetadata({ params }: PageProps<"/u/[university]">): Promise<Metadata> {
@@ -75,6 +77,8 @@ async function UniversityDetail({
   const countsOf = (id: string) => counts.programs[id] ?? noCounts;
   const totals = sumCounts(university.programs.map((program) => counts.programs[program.id]));
   const programCount = university.programs.length;
+  // The programs whose project proposal and report the writer has a format for.
+  const writable = university.programs.flatMap((program) => writerFormat(university, program) ?? []);
 
   // A university's programs come with it (cached); search, filters and
   // pages apply here on the server, from the URL.
@@ -102,6 +106,16 @@ async function UniversityDetail({
                   href: programHref(university.slug, program.slug),
                   label: program.shortName ?? program.name,
                   meta: countsOf(program.id).papers + countsOf(program.id).notes,
+                }))}
+              />
+            </RailSection>
+          ) : null}
+          {writable.length ? (
+            <RailSection title="Proposal & report">
+              <RailLinks
+                links={writable.map((format) => ({
+                  href: writerHref(format) as Route,
+                  label: `Write a ${formats[format].programme} project`,
                 }))}
               />
             </RailSection>
