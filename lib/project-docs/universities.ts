@@ -13,12 +13,16 @@ import type { FrontPage } from "./report-pages";
  * - Tribhuvan University's BCA: "Project Work Details for BCA 4th sem"
  *   (Faculty of Humanities and Social Science, Project I, CACS256), its
  *   report format standards and specimen cover, recommendation and approval.
+ * - Tribhuvan University's BSc CSIT: the Project Work course (CSC412) in the
+ *   Institute of Science and Technology's B.Sc. CSIT syllabus, whose format
+ *   standards are the BCA's; it gives no specimen pages, so the cover and
+ *   letters are the BCA's in its own wording.
  */
 
 /** A4's width, in inches. Every format prints on A4 with 1" top, bottom and right margins. */
 export const pageWidthInches = 8.27;
 
-export const universityKeys = ["pu", "tu-bca"] as const;
+export const universityKeys = ["pu", "tu-bca", "tu-csit"] as const;
 export type UniversityKey = (typeof universityKeys)[number];
 
 /** The wording a new document of each kind starts with (the student can change it). */
@@ -131,6 +135,45 @@ export const universities: Record<UniversityKey, University> = {
         "approval",
         "abstract",
         "acknowledgement",
+        "contents",
+        "abbreviations",
+        "figures",
+        "tables",
+      ],
+      pages: "tribhuvan",
+      proposalAbstract: "written",
+    },
+  },
+  "tu-csit": {
+    name: "Tribhuvan University",
+    short: "TU",
+    programme: "BSc CSIT",
+    hodRole: "Head / Program Coordinator",
+    logo: "tu",
+    wording: {
+      proposal: {
+        documentLabel: "A PROJECT PROPOSAL",
+        fulfillment: "In partial fulfillment of the requirements for the degree of",
+        degree: "Bachelor of Science in Computer Science and Information Technology (B.Sc. CSIT)",
+      },
+      report: {
+        documentLabel: "A PROJECT REPORT",
+        fulfillment: "In partial fulfillment of the requirements for the degree of",
+        degree: "Bachelor of Science in Computer Science and Information Technology (B.Sc. CSIT)",
+      },
+    },
+    department: "Department of Computer Science and Information Technology",
+    faculty: "Institute of Science and Technology",
+    supervisorDepartment: "Department of Computer Science and Information Technology",
+    // The same standards as the BCA's; the syllabus puts the acknowledgement before the abstract.
+    layout: {
+      leftMargin: 1.25,
+      reportCaptions: "bold",
+      frontPages: [
+        "recommendation",
+        "approval",
+        "acknowledgement",
+        "abstract",
         "contents",
         "abbreviations",
         "figures",
