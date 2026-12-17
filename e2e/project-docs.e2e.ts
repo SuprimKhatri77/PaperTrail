@@ -1287,3 +1287,79 @@ test("icon buttons show what they do in a tooltip, on hover and on keyboard focu
   await page.keyboard.press("Shift+Tab");
   await expect(tip).toContainText("Bold");
 });
+
+test("a prompt for the student's own AI agent, and its reply pasted back fills the parts it wrote, with Undo", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.goto("/tools/project-docs");
+  await page.getByRole("button", { name: "Start writing" }).click();
+  await page.getByLabel("Project title").fill("My own title");
+  const bar = page.getByRole("progressbar", { name: "Parts filled in" });
+  await expect(bar).toHaveAttribute("aria-valuetext", /^\d+ of \d+ parts filled in$/);
+  const before = Number(await bar.getAttribute("aria-valuenow"));
+
+  // The prompt is made from this draft's outline, and holds nothing the student typed.
+  await page.getByRole("button", { name: "Write with AI" }).click();
+  const dialog = page.getByRole("dialog", { name: "Write it with your AI agent" });
+  await dialog.getByRole("button", { name: "Copy prompt" }).click();
+  await expect(dialog.getByRole("button", { name: "Copied" })).toBeVisible();
+  const prompt = await page.evaluate(() => navigator.clipboard.readText());
+  expect(prompt).toContain("@@ 6.1 Functional Requirements");
+  expect(prompt).toContain("@@ Table 8.1 Estimated Budget");
+  expect(prompt).not.toContain("My own title");
+
+  // The agent's reply, chat around its code block and all, cut off before the end.
+  const reply = [
+    "Here is your proposal:",
+    "```text",
+    "@@ title",
+    "Smart Queue for Hospital OPDs",
+    "@@ abstract",
+    "Patients at a hospital OPD wait for hours without knowing when their turn will come.",
+    "@@ 1 Introduction",
+    "Hospital outpatient departments in Kathmandu see hundreds of patients a day.",
+    "@@ 3 Objectives",
+    "- To issue tokens by SMS",
+    "- To show each doctor their queue",
+    "@@ Table 8.1 Estimated Budget",
+    "Item | Description | Cost (NPR)",
+    "Laptop | For development | 90,000",
+    "@@ 12 Future Work",
+    "Not in the outline.",
+    "@@ continue",
+    "```",
+    "Say continue for the rest!",
+  ].join("\n");
+  await dialog.getByLabel("2. Paste its reply").fill(reply);
+  const found = dialog.getByRole("region", { name: "What it fills" });
+  await expect(found).toContainText("Fills 4 empty parts. 1 more has your own text:");
+  await expect(found).toContainText("Not in this proposal’s outline, so left out: 12 Future Work.");
+  await expect(found).toContainText("It stopped part-way");
+  // The student's own title stays unless they tick it.
+  const replaceTitle = dialog.getByRole("checkbox", { name: /Replace my title/ });
+  await expect(replaceTitle).not.toBeChecked();
+  await expect(dialog.getByRole("button", { name: "Fill in 4 parts" })).toBeVisible();
+  await replaceTitle.check();
+  await dialog.getByRole("button", { name: "Fill in 5 parts" }).click();
+  await expect(dialog).toHaveCount(0);
+
+  await expect(page.getByLabel("Project title")).toHaveValue("Smart Queue for Hospital OPDs");
+  await expect(page.getByLabel("Introduction text")).toContainText("Hospital outpatient departments in Kathmandu");
+  await expect(page.getByLabel("Objectives text")).toContainText("To show each doctor their queue");
+  await expect(page.getByLabel("Abstract")).toContainText("Patients at a hospital OPD");
+  // What it filled is there to be read: no chapter folds away.
+  await expect(page.getByRole("button", { name: /^Expand / })).toHaveCount(0);
+  expect(Number(await bar.getAttribute("aria-valuenow"))).toBeGreaterThanOrEqual(before + 3);
+  await pagesShow(page, "Hospital outpatient departments in Kathmandu");
+  await expect(preview(page)).toContainText("90,000");
+
+  // Undo puts the draft back as it was.
+  const undo = await heldUndo(page, "Filled in 5 parts from your agent");
+  await undo.click();
+  await expect(page.getByLabel("Project title")).toHaveValue("My own title");
+  await expect(page.getByLabel("Introduction text")).not.toContainText("Hospital outpatient");
+  await expect(bar).toHaveAttribute("aria-valuenow", String(before));
+});

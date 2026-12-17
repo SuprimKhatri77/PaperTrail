@@ -31,6 +31,7 @@ import { Button } from "@/components/ui/button";
 import { type Choice, ChoiceGroup } from "@/components/ui/choice-group";
 import { Textarea } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
+import { applyFills, type Fill } from "@/lib/project-docs/agent";
 import { findGaps, type Gap } from "@/lib/project-docs/checks";
 import { type DecodedDraft, decodeDraft, draftFileName, encodeDraft } from "@/lib/project-docs/draft-file";
 import { documentCss, documentHtml, numberContents, pageCounterCss, type PreviewImage } from "@/lib/project-docs/html";
@@ -77,6 +78,7 @@ import {
   saveLastKind,
 } from "@/lib/project-docs/storage";
 import { cn } from "@/lib/utils";
+import { AgentDialog } from "./agent-dialog";
 import { TextEditor } from "./block-editors";
 import { DetailsForm } from "./details-form";
 import { FormatButton, FormatMenu, FormatPicker } from "./format-picker";
@@ -84,6 +86,7 @@ import { type NavGroup, type NavItem, Navigator } from "./navigator";
 import { usePartsList } from "./use-parts-list";
 import { scrollToTarget } from "./scroll";
 import { fieldOf, nextStop, type Stop, stopsIn } from "./next-gap";
+import { changedSince, useLatest } from "./undo";
 import { useAutoFold } from "./use-auto-fold";
 import { useCollapsed } from "./use-collapsed";
 import { OutlineEditor } from "./outline-editor";
@@ -167,6 +170,8 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
   // The kind that is open; each kind has its own draft (null until one is started).
   const [kind, setKind] = useState<DocKind>("proposal");
   const [doc, setDoc] = useState<ProjectDoc | null>(null);
+  /** The draft as it is now, for a toast's Undo that runs later. */
+  const latestDoc = useLatest(doc);
   // When the open kind has no draft yet: the other kind's cover details it can start from.
   const [carryFrom, setCarryFrom] = useState<Details | null>(null);
   const [switching, setSwitching] = useState(false);
@@ -381,8 +386,9 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
     [doc, numbering, gaps, toFill],
   );
   const editPane = useRef<HTMLDivElement>(null);
-  // Counts drafts opened in this tab (started, switched to, opened from a file). The abstract and acknowledgement boxes
-  // start afresh with each one, so their undo history can't bring back another draft's text.
+  // Counts drafts opened in this tab (started, switched to, opened from a file), and fills from an AI agent's reply.
+  // The abstract and acknowledgement boxes start afresh with each one, so their undo history can't bring back another
+  // draft's text; and what a fill completes isn't folded away (useAutoFold), since it's there to be read.
   const [opened, setOpened] = useState(0);
   useAutoFold({ chapters, toFill, draft: opened, pane: editPane, collapsed, fold });
 
@@ -627,6 +633,33 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
     }
   }
 
+  /** Fills parts from an AI agent's reply (agent-dialog.tsx); Undo puts the draft back as it was, if nothing changed since. */
+  function fillFromAgent(fills: Fill[]) {
+    if (!doc || fills.length === 0) return;
+    const before = doc;
+    const filled = { ...applyFills(doc, fills), updatedAt: new Date().toISOString() };
+    setDoc(filled);
+    setOpened((count) => count + 1);
+    const placeholders = fills
+      .flatMap((fill) => (typeof fill.value === "string" ? [fill.value] : fill.value.flat()))
+      .join("\n")
+      .match(/\[[^\]\n\d][^\]\n]{1,80}\]/g)?.length;
+    toast(`Filled in ${fills.length} ${fills.length === 1 ? "part" : "parts"} from your agent`, {
+      description: placeholders
+        ? `Read it through, and replace the ${placeholders} [placeholders] in square brackets with your own facts.`
+        : "Read it through and make it yours.",
+      duration: 10_000,
+      action: {
+        label: "Undo",
+        onClick: () => {
+          if (latestDoc.current !== filled) return changedSince();
+          setDoc(before);
+          setOpened((count) => count + 1);
+        },
+      },
+    });
+  }
+
   async function openDraft(file: File | undefined) {
     if (!file) return;
     try {
@@ -771,6 +804,7 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
         />
         {stale ? null : <SaveStatus state={saveState} />}
         <div className="ml-auto flex shrink-0 items-center gap-1">
+          <AgentDialog doc={doc} onFill={fillFromAgent} />
           <Tip label="Open a draft file" side="bottom">
             <Button
               variant="ghost"
