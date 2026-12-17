@@ -1,4 +1,5 @@
 import type { Block, ProjectDoc, Section } from "./model";
+import { sectionIdOfBlock } from "./edit";
 import { type NumberedSection, numberSections } from "./numbering";
 import { universityOf } from "./universities";
 
@@ -426,4 +427,78 @@ export function applyFills(doc: ProjectDoc, fills: readonly Fill[]): ProjectDoc 
       children: walk(section.children),
     }));
   return { ...next, sections: walk(next.sections) };
+}
+
+/** The parts with nothing written in them yet. */
+export function emptyParts(doc: ProjectDoc): Part[] {
+  return agentParts(doc).filter((part) => isEmpty(currentOf(doc, part)));
+}
+
+/** Where a part is in the pages, as the preview's reveal and follow take it. */
+export function partAnchor(doc: ProjectDoc, part: Part): string {
+  if (part.kind === "title") return "cover";
+  if (part.kind === "abstract" || part.kind === "acknowledgement" || part.kind === "abbreviations")
+    return `f-${part.kind}`;
+  const section = sectionIdOfBlock(doc.sections, part.key);
+  return section ? `s-${section}` : "cover";
+}
+
+/**
+ * Takes back what `fills` wrote: each part goes back to what it held before, unless the student has changed it
+ * since, which stays. `kept` counts those.
+ */
+export function revertFills(doc: ProjectDoc, fills: readonly Fill[]): { doc: ProjectDoc; kept: number } {
+  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  const back = fills.filter((fill) => same(currentOf(doc, fill.part), fill.value));
+  return {
+    doc: applyFills(
+      doc,
+      back.map((fill) => ({ ...fill, value: fill.current, current: fill.value })),
+    ),
+    kept: fills.length - back.length,
+  };
+}
+
+/**
+ * Reads a reply as it streams in: `push` takes the next piece of text and returns the parts finished by it (a part
+ * is finished when the next "@@" line starts, or at `end`), each as its own reply text for `matchReply`. `writing`
+ * is the part still coming in.
+ */
+export function replyReader() {
+  let pending = "";
+  let current: { marker: string; lines: string[] } | null = null;
+  const finish = (done: string[]) => {
+    if (current) done.push([`@@ ${current.marker}`, ...current.lines].join("\n"));
+    current = null;
+  };
+  const take = (line: string, done: string[]) => {
+    const marker = markerLine.exec(line);
+    if (marker) {
+      finish(done);
+      current = { marker: marker[1].trim(), lines: [] };
+    } else current?.lines.push(line);
+  };
+  return {
+    push(text: string): string[] {
+      const done: string[] = [];
+      const lines = (pending + text.replace(/\r\n?/g, "\n")).split("\n");
+      pending = lines.pop() ?? "";
+      for (const line of lines) take(line, done);
+      return done;
+    },
+    end(): string[] {
+      const done: string[] = [];
+      if (pending) take(pending, done);
+      pending = "";
+      finish(done);
+      return done;
+    },
+    /** The part coming in now: its "@@" line and what has come of its body. */
+    writing(): ReplyPart | null {
+      if (!current) return null;
+      // A line that may yet turn out to be the next "@@" line isn't shown as this part's.
+      const tail = /^[\s>#*_]*@/.test(pending) ? [] : [pending];
+      return { marker: current.marker, body: bodyOf([...current.lines, ...tail]) };
+    },
+  };
 }
