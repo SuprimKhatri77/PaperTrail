@@ -1042,6 +1042,31 @@ test("the parts list slides shut and open, remembers it, and its marker follows 
   await expect(logo).toBeVisible();
 });
 
+test("⌘B / Ctrl+B shows and hides the parts list, except while typing, where it makes text bold", async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.goto("/tools/project-docs");
+  await page.getByText("Approved minor project").click();
+  await page.getByRole("button", { name: "Start writing" }).click();
+  const parts = page.locator("#pd-parts");
+  const width = async () => Math.round((await parts.boundingBox())?.width ?? -1);
+  await expect.poll(width).toBe(240);
+
+  await page.locator("body").click({ position: { x: 5, y: 890 } });
+  await page.keyboard.press("ControlOrMeta+b");
+  await expect.poll(width).toBe(0);
+  await expect(page.getByRole("button", { name: "Show the parts list" })).toBeVisible();
+  await page.keyboard.press("ControlOrMeta+b");
+  await expect.poll(width).toBe(240);
+
+  // In a text box it's bold, and the list stays.
+  const intro = page.getByLabel("Context and Importance text");
+  await intro.click();
+  await page.keyboard.press("ControlOrMeta+b");
+  await page.keyboard.type("Bold");
+  await expect(intro.locator("strong")).toHaveText("Bold");
+  expect(await width()).toBe(240);
+});
+
 test("sections fold shut, stay so after a reload, and open again when a part inside is picked", async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto("/tools/project-docs");

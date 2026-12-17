@@ -43,7 +43,8 @@ function setPreference(preference: ThemePreference) {
   listeners.forEach((listener) => listener());
 }
 
-function typing(target: EventTarget | null) {
+/** Whether a key press lands in a field being typed in (a text box, a menu, a contenteditable). */
+export function typing(target: EventTarget | null) {
   return (
     target instanceof HTMLElement &&
     (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
