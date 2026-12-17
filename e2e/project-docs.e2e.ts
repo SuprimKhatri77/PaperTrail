@@ -559,7 +559,8 @@ test("every list follows one list style; the Objectives can have their own", asy
   });
   await expect(preview(page).locator("li", { hasText: "Keep records" })).toHaveAttribute("data-marker", "ii.");
 
-  // Bullets for the Objectives only.
+  // Bullets for the Objectives only (filled in, it folded when the student left it for the menu above: open it).
+  await page.getByRole("button", { name: "Expand 3 Objectives" }).click();
   await page.getByRole("button", { name: /^List style for the Objectives/ }).click();
   await page.getByRole("menuitem", { name: /Bullets/ }).click();
   await expect(preview(page).locator("li", { hasText: "Keep records" })).toHaveAttribute("data-marker", "•", {

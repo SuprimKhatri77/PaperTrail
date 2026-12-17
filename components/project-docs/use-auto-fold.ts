@@ -44,10 +44,10 @@ export function useAutoFold({
     latest.current = { collapsed, fold };
   });
 
-  /** Folds the waiting chapters the student isn't in (nor busy in a dialog, e.g. the canvas, above them). */
+  /** Folds the waiting chapters the student isn't in (nor busy in a dialog or a menu opened from one). */
   const settle = useRef(() => {
     const root = pane.current;
-    if (!root || waiting.current.size === 0 || document.querySelector('[aria-modal="true"]')) return;
+    if (!root || waiting.current.size === 0 || busyElsewhere()) return;
     for (const [id, label] of waiting.current) {
       const section = root.querySelector(`[id="edit-${CSS.escape(id)}"]`);
       if (!section) {
@@ -98,6 +98,18 @@ export function useAutoFold({
       window.clearTimeout(timer.current);
     };
   }, []);
+}
+
+/**
+ * Whether the student is in a dialog (e.g. the canvas), or in a menu or popover opened from a field: these float
+ * outside the form, and focus goes back to where they were opened from when they close.
+ */
+function busyElsewhere() {
+  if (document.querySelector('[aria-modal="true"]')) return true;
+  const active = document.activeElement;
+  return Boolean(
+    active?.closest('[data-radix-popper-content-wrapper], [role="menu"], [role="dialog"], [role="listbox"]'),
+  );
 }
 
 /**
