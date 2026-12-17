@@ -151,6 +151,43 @@ describe("matchReply", () => {
     ]);
   });
 
+  test("inline code loses its backticks, in text and in table cells", () => {
+    const doc = proposal();
+    const [text, table] = matchReply(
+      doc,
+      [
+        "@@ 2 Aim and Scope",
+        "- A reference number such as `BKC/082/083/1` on each form, kept in `forms`.",
+        "@@ Table 8.1 Estimated Budget",
+        "Item | Description | Cost (NPR)",
+        "Domain | A `.com` or `.edu.np` domain | 2,000",
+      ].join("\n"),
+    ).fills;
+    expect(text.value).toBe("- A reference number such as BKC/082/083/1 on each form, kept in forms.");
+    expect(table.value).toEqual([
+      ["Item", "Description", "Cost (NPR)"],
+      ["Domain", "A .com or .edu.np domain", "2,000"],
+    ]);
+  });
+
+  test("a budget's Total row is added up again, unless a cost isn't a plain number", () => {
+    const doc = proposal();
+    const budget = (rows: string[]) =>
+      matchReply(doc, ["@@ Table 8.1 Estimated Budget", "Item | Description | Cost (NPR)", ...rows].join("\n")).fills[0]
+        .value;
+    expect(budget(["Domain | One year | 1,500", "Hosting | Rs. 3,000 | NPR 3,000", "**Total** | | 4,000"])).toEqual([
+      ["Item", "Description", "Cost (NPR)"],
+      ["Domain", "One year", "1,500"],
+      ["Hosting", "Rs. 3,000", "NPR 3,000"],
+      ["**Total**", "", "4,500"],
+    ]);
+    expect(
+      budget(["Domain | One year | 1,500", "Hosting | Monthly | 500 per month", "Total | | 2,000"]).at(-1),
+    ).toEqual(["Total", "", "2,000"]);
+    expect(agentPrompt(doc)).toContain('Cost (NPR). 3 to 8 rows, then a last row "Total" with the sum of the costs.');
+    expect(agentPrompt(doc)).toContain("Priority | Requirement | Category | Status. 3 to 8 rows.");
+  });
+
   test("a part written again (after continue) takes the later one; the student's own text shows as replaced", () => {
     const doc = proposal();
     sectionTitled(doc.sections, "Introduction").blocks[0] = { id: "intro", type: "text", text: "Mine." };
