@@ -49,7 +49,7 @@ export const drawingOf = (block: Pick<FigureBlock, "diagram" | "canvas">) => (bl
 /**
  * Whether the figure is a diagram that shows in the pages: a use case
  * diagram always (drawn from its lists if not on the canvas), the others
- * (data flow, class, ER) once they're drawn on the canvas.
+ * (data flow, class, ER and the other UML diagrams) once they're drawn on the canvas.
  */
 export const figureDrawn = (block: Pick<FigureBlock, "diagram" | "canvas">) =>
   block.diagram?.kind === "useCase" || drawingOf(block) !== undefined;
