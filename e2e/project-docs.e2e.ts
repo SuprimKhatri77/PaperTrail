@@ -1363,3 +1363,48 @@ test("a prompt for the student's own AI agent, and its reply pasted back fills t
   await expect(page.getByLabel("Introduction text")).not.toContainText("Hospital outpatient");
   await expect(bar).toHaveAttribute("aria-valuenow", String(before));
 });
+
+test("the agent's chat (a demo) streams its reply into the draft part by part, stops when asked, with Undo", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.goto("/tools/project-docs?agent=demo");
+  await page.getByRole("button", { name: "Start writing" }).click();
+  await page.getByLabel("Project title").fill("My own title");
+  // Counted while the chat hides the form (and the bar with it).
+  const bar = page.getByRole("progressbar", { name: "Parts filled in", includeHidden: true });
+  await expect(bar).toHaveAttribute("aria-valuetext", /^\d+ of \d+ parts filled in$/);
+  const before = Number(await bar.getAttribute("aria-valuenow"));
+
+  // The chat takes the form's place, beside the pages.
+  await page.getByRole("button", { name: "Agent", exact: true }).click();
+  const chat = page.getByRole("region", { name: "Agent" });
+  await expect(page.getByLabel("Project title")).toBeHidden();
+
+  // One part on request: it streams, fills, and the pages show it.
+  await chat.getByRole("button", { name: "Write the objectives" }).click();
+  await expect(chat.getByRole("button", { name: "Stop" })).toBeVisible();
+  await expect(chat.getByRole("button", { name: "Undo" })).toBeVisible({ timeout: 30_000 });
+  await pagesShow(page, "To replace the paper token with an online token.");
+  await expect(bar).toHaveAttribute("aria-valuenow", String(before + 1));
+
+  // A whole draft, stopped part-way: the finished parts stay, the student's title is left alone.
+  await chat.getByRole("button", { name: /^Write a first draft/ }).click();
+  await expect(chat.getByText(/^Writing /)).toBeVisible({ timeout: 15_000 });
+  await expect(chat.getByRole("button", { name: /^1 Introduction$/ })).toBeVisible({ timeout: 30_000 });
+  await chat.getByRole("button", { name: "Stop" }).click();
+  await expect(chat.getByText(/^Stopped\. The \d+ parts? I'd finished stay in\./)).toBeVisible();
+  await expect(chat.getByText("Left 1 with your own text alone: the title.")).toBeVisible();
+  await pagesShow(page, "QueueEase");
+
+  // Undo takes back that run only; the objectives from before stay.
+  await chat.getByRole("button", { name: "Undo" }).last().click();
+  await expect(chat.getByText("Undone: put back what was there before.")).toBeVisible();
+  await expect(bar).toHaveAttribute("aria-valuenow", String(before + 1));
+
+  // Back to the form, which has what the agent wrote.
+  await chat.getByRole("button", { name: "Back to the form" }).click();
+  await expect(page.getByLabel("Project title")).toHaveValue("My own title");
+  await expect(page.getByLabel("Objectives text")).toContainText("To replace the paper token with an online token.");
+  await expect(page.getByLabel("Introduction text")).not.toContainText("QueueEase");
+});

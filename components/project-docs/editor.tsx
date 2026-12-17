@@ -5,6 +5,7 @@ import {
   ArrowDown,
   ArrowsInLineVertical,
   ArrowsOutLineVertical,
+  ChatCircleDots,
   CheckCircle,
   DownloadSimple,
   FilePdf,
@@ -31,7 +32,7 @@ import { Button } from "@/components/ui/button";
 import { type Choice, ChoiceGroup } from "@/components/ui/choice-group";
 import { Textarea } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
-import { applyFills, type Fill } from "@/lib/project-docs/agent";
+import { applyFills, type Fill, revertFills } from "@/lib/project-docs/agent";
 import { findGaps, type Gap } from "@/lib/project-docs/checks";
 import { type DecodedDraft, decodeDraft, draftFileName, encodeDraft } from "@/lib/project-docs/draft-file";
 import { documentCss, documentHtml, numberContents, pageCounterCss, type PreviewImage } from "@/lib/project-docs/html";
@@ -78,6 +79,7 @@ import {
   saveLastKind,
 } from "@/lib/project-docs/storage";
 import { cn } from "@/lib/utils";
+import { AgentChat } from "./agent-chat";
 import { AgentDialog } from "./agent-dialog";
 import { TextEditor } from "./block-editors";
 import { DetailsForm } from "./details-form";
@@ -183,6 +185,11 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
   const [images, setImages] = useState(new Map<string, LoadedImage>());
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [view, setView] = useState<"edit" | "preview">("edit");
+  // The agent's chat (a demo with canned replies until there is an AI provider): in development, or with ?agent=demo.
+  const [demoAgent] = useState(() => process.env.NODE_ENV !== "production" || query.get("agent") === "demo");
+  // Open: it takes the form's place. Kept mounted once opened, so going back to the form keeps the conversation.
+  const [agentOpen, setAgentOpen] = useState(false);
+  const [agentShown, setAgentShown] = useState(false);
   const [partsOpen, setPartsOpen] = usePartsList();
   const [collapsed, fold] = useCollapsed();
 
@@ -660,6 +667,28 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
     });
   }
 
+  /** Puts in the parts the agent's chat finished, into the draft as it is now. */
+  function applyFromChat(fills: Fill[]) {
+    update((current) => applyFills(current, fills));
+    // Like a fill from a pasted reply: nothing folds under the student while the agent writes.
+    setOpened((count) => count + 1);
+  }
+
+  /** The chat's Undo: puts back what was there, except parts changed since. Returns how many of those stay. */
+  function revertFromChat(fills: Fill[]) {
+    const { kept } = latestDoc.current ? revertFills(latestDoc.current, fills) : { kept: 0 };
+    update((current) => revertFills(current, fills).doc);
+    setOpened((count) => count + 1);
+    return kept;
+  }
+
+  /** The part the agent just wrote, in the pages; one the student picks in the chat is shown even on a narrow screen. */
+  function showFromChat(anchor: string, pick?: boolean) {
+    if (!pick) return preview.current?.follow(anchor);
+    if (!window.matchMedia("(min-width: 80rem)").matches) flushSync(() => setView("preview"));
+    preview.current?.reveal(anchor);
+  }
+
   async function openDraft(file: File | undefined) {
     if (!file) return;
     try {
@@ -804,6 +833,24 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
         />
         {stale ? null : <SaveStatus state={saveState} />}
         <div className="ml-auto flex shrink-0 items-center gap-1">
+          {demoAgent ? (
+            <Tip label="Chat with the agent (demo)" side="bottom">
+              <Button
+                variant={agentOpen ? "secondary" : "ghost"}
+                size="sm"
+                aria-pressed={agentOpen}
+                onClick={() => {
+                  setAgentOpen(!agentOpen);
+                  setAgentShown(true);
+                  setView("edit");
+                }}
+                aria-label="Agent"
+                className={iconBelowLg}
+              >
+                <ChatCircleDots size={14} aria-hidden /> <span className="hidden lg:inline">Agent</span>
+              </Button>
+            </Tip>
+          ) : null}
           <AgentDialog doc={doc} onFill={fillFromAgent} />
           <Tip label="Open a draft file" side="bottom">
             <Button
@@ -913,7 +960,7 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
           onFocus={(event) => follow(event.target)}
           className={cn(
             "min-h-0 min-w-0 overflow-y-auto overscroll-contain xl:border-r xl:border-line",
-            view === "preview" && "hidden xl:block",
+            agentOpen ? "hidden" : view === "preview" && "hidden xl:block",
           )}
         >
           <Gaps
@@ -1023,6 +1070,17 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
           />
           <FillBar progress={progress} onNext={goToNext} />
         </div>
+        {agentShown ? (
+          <AgentChat
+            key={kind}
+            doc={doc}
+            onApply={applyFromChat}
+            onRevert={revertFromChat}
+            onFollow={showFromChat}
+            onClose={() => setAgentOpen(false)}
+            className={cn("xl:border-r xl:border-line", !agentOpen ? "hidden" : view === "preview" && "hidden xl:flex")}
+          />
+        ) : null}
         <div className={cn("min-h-0 min-w-0 overflow-y-auto overscroll-contain", view === "edit" && "hidden xl:block")}>
           <PagedPreview
             ref={preview}
