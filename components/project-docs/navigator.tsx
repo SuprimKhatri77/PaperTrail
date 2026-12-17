@@ -10,7 +10,8 @@ import { cn } from "@/lib/utils";
  * The writer's left column: every part of the document in order (the cover
  * details, the front pages you write, then the sections two levels deep).
  * Picking one scrolls the form and the pages to it; the part being edited is
- * marked as the form scrolls, and a dot marks parts still to fill in.
+ * marked as the form scrolls, and a dot marks parts still to fill in (a
+ * chapter says how many things are left in it).
  */
 
 export type NavItem = {
@@ -22,6 +23,8 @@ export type NavItem = {
   depth: 1 | 2;
   /** Something in this part (or below it) is still to fill in. */
   gap: boolean;
+  /** How many things are left in it, shown in place of the dot (on chapters). */
+  left?: number;
   /** Where it sits in the preview: an element id, or "cover". */
   preview: string;
 };
@@ -153,7 +156,12 @@ export function Navigator({
                     >
                       {item.label}
                     </span>
-                    {item.gap ? (
+                    {item.gap && item.left ? (
+                      <span className="tabular shrink-0 font-mono text-[11px] text-ink-faint">
+                        {item.left}
+                        <span className="sr-only"> still to fill in</span>
+                      </span>
+                    ) : item.gap ? (
                       <span className="shrink-0 self-center">
                         <span aria-hidden className="block size-1.5 rounded-full border border-ink-faint" />
                         <span className="sr-only">(still to fill in)</span>
