@@ -1,17 +1,32 @@
+import type { FrontPage } from "./report-pages";
+
 /*
  * The universities whose format the writer follows. A document is written
  * for one of them: its name heads the cover, its emblem is the cover logo
- * on offer, its registration number goes under each student, and new
- * documents start from its wording. The page layout and the starting
- * outlines (outlines.ts) are Pokhara University's, the only format so far;
- * they move in here once a second university's format shows what differs.
+ * on offer, its registration number goes under each student, new documents
+ * start from its wording, and its layout sets the page: the binding margin,
+ * how the report's captions look and which front pages it has, in what
+ * order. The starting outlines (outlines.ts) are still Pokhara University's.
  */
+
+/** A4's width, in inches. Every format prints on A4 with 1" top, bottom and right margins. */
+export const pageWidthInches = 8.27;
 
 export const universityKeys = ["pu"] as const;
 export type UniversityKey = (typeof universityKeys)[number];
 
 /** The wording a new document of each kind starts with (the student can change it). */
 type KindWording = { documentLabel: string; fulfillment: string; degree: string };
+
+/** How a format's pages are laid out, where formats differ. */
+export type Layout = {
+  /** The left (binding) margin, in inches. */
+  leftMargin: number;
+  /** The report's figure and table captions. */
+  reportCaptions: "italic" | "bold";
+  /** The report's front pages, in order (a list with nothing in it is left out when printed). */
+  frontPages: readonly FrontPage[];
+};
 
 export type University = {
   name: string;
@@ -25,6 +40,7 @@ export type University = {
   department: string;
   faculty: string;
   supervisorDepartment: string;
+  layout: Layout;
 };
 
 export const universities: Record<UniversityKey, University> = {
@@ -48,10 +64,31 @@ export const universities: Record<UniversityKey, University> = {
     department: "Department of Science and Technology",
     faculty: "Faculty of Science and Technology",
     supervisorDepartment: "Department of Computer Science",
+    // As the approved report prints it: a 1.5" binding margin, italic captions, the lists before the contents.
+    layout: {
+      leftMargin: 1.5,
+      reportCaptions: "italic",
+      frontPages: [
+        "declaration",
+        "acceptance",
+        "approval",
+        "acknowledgement",
+        "abstract",
+        "abbreviations",
+        "figures",
+        "tables",
+        "contents",
+      ],
+    },
   },
 };
 
 /** The university a document's details are written for. */
 export function universityOf(details: { university: UniversityKey }): University {
   return universities[details.university];
+}
+
+/** The width of the text between the side margins, in inches. */
+export function textWidthInches(layout: Layout) {
+  return pageWidthInches - layout.leftMargin - 1;
 }

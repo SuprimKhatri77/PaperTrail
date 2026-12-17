@@ -32,7 +32,7 @@ import {
   listStylesOf,
 } from "./list-style";
 import { coverLogoId, logoSourceOf } from "./logos";
-import { universityOf } from "./universities";
+import { type Layout, textWidthInches, type UniversityKey, universities, universityOf } from "./universities";
 import {
   acceptanceRuns,
   approvalRuns,
@@ -171,7 +171,7 @@ function blockHtml(
       if (!image) {
         return `<figure class="pd-figure" ${id}><p class="pd-missing">[Image for ${escapeHtml(label ?? "this figure")} goes here]</p>${caption}</figure>`;
       }
-      const size = figureSize(image, block.width);
+      const size = figureSize(image, block.width, textWidthInches(universityOf(details).layout));
       return `<figure class="pd-figure" ${id}><img src="${escapeHtml(image.url)}" width="${size.width}" height="${size.height}" data-width="${block.width}" alt="">${caption}</figure>`;
     }
     case "table":
@@ -517,8 +517,8 @@ export const pageCounterCss = `.pagedjs_body_page > .pagedjs_sheet { counter-inc
 const footerCss = `font-family: ${serif}; font-size: 12pt; line-height: 1.725; vertical-align: bottom; padding-bottom: 45.6pt;`;
 
 /** Word's "1.5 lines" for Times New Roman 12pt is 20.7pt from line to line. */
-export const proposalCss = `
-@page { size: A4; margin: 1in 1in 1in 1.5in; }
+export const proposalCss = (layout: Layout) => `
+@page { size: A4; margin: 1in 1in 1in ${layout.leftMargin}in; }
 /* Body pages count on their own counter, so the cover and front matter stay unnumbered and the body starts at 1.
    (pagedjs ignores counter rules in @page, and a counter-reset on the body's first page doesn't reach the pages
    after it in Chrome.) pagedjs merges this reset into its own; the increment is bodyPageCounterCss. */
@@ -604,10 +604,13 @@ export const proposalCss = `
 /**
  * The report on top of the proposal's rules: front pages numbered i, ii, …
  * (the Letter of Approval's letterhead and text reaching out to 1" on the left),
- * chapters on new pages with centred titles, italic captions without a
- * colon, and the signature blocks.
+ * chapters on new pages with centred titles, captions without a colon
+ * (italic or bold, as the format has them), and the signature blocks.
  */
-export const reportCss = `${proposalCss}
+export const reportCss = (layout: Layout) => {
+  // From the margin out to 1" from the page's edge.
+  const out = `-${layout.leftMargin - 1}in`;
+  return `${proposalCss(layout)}
 @page front { @bottom-center { content: counter(pd-front-page, lower-roman); ${footerCss} } }
 @page approval { @bottom-center { content: counter(pd-front-page, lower-roman); ${footerCss} } }
 
@@ -619,9 +622,9 @@ export const reportCss = `${proposalCss}
 .pd-doc .pd-approval { page: approval; break-after: page; }
 /* The approval page keeps the others' margins (its title and number centred like theirs); its letterhead, text and
    signatures reach out to 1" on the left, as the approved report's do. */
-.pd-doc .pd-letterhead { display: block; margin: 0 0 24pt -0.5in; }
-.pd-doc .pd-ref-no { margin: 0 0 18pt -0.5in; font-size: 11pt; }
-.pd-doc .pd-approval .pd-wide, .pd-doc .pd-approval .pd-sign-row { margin-left: -0.5in; }
+.pd-doc .pd-letterhead { display: block; margin: 0 0 24pt ${out}; }
+.pd-doc .pd-ref-no { margin: 0 0 18pt ${out}; font-size: 11pt; }
+.pd-doc .pd-approval .pd-wide, .pd-doc .pd-approval .pd-sign-row { margin-left: ${out}; }
 
 .pd-doc .pd-sign { margin-top: 54pt; text-align: left; }
 .pd-doc .pd-sign::before { content: ""; display: block; width: 1.05in; border-top: 0.75pt solid #000; margin-bottom: 10pt; }
@@ -656,10 +659,11 @@ export const reportCss = `${proposalCss}
 .pd-doc.pd-report .pd-ref { margin: 0 0 3.8pt 0.24in; }
 
 .pd-doc.pd-report .pd-chapter { break-before: page; text-align: center; margin: 0 0 11.5pt; }
-.pd-doc.pd-report figcaption, .pd-doc.pd-report .pd-caption { font-weight: 400; font-style: italic; }
-`;
+${layout.reportCaptions === "italic" ? ".pd-doc.pd-report figcaption, .pd-doc.pd-report .pd-caption { font-weight: 400; font-style: italic; }\n" : ""}`;
+};
 
-/** The CSS for a document of `kind`. */
-export function documentCss(kind: DocKind) {
-  return kind === "report" ? reportCss : proposalCss;
+/** The CSS for a document of `kind` in `university`'s format. */
+export function documentCss(kind: DocKind, university: UniversityKey) {
+  const { layout } = universities[university];
+  return kind === "report" ? reportCss(layout) : proposalCss(layout);
 }
