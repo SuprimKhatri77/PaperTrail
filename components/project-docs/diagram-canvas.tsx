@@ -14,6 +14,8 @@ import {
 import type { ExcalidrawElementSkeleton } from "@excalidraw/excalidraw/data/transform";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
+import { CaretDown, Check } from "@phosphor-icons/react";
+import { DropdownMenu } from "radix-ui";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
@@ -42,6 +44,35 @@ import {
  */
 
 export type CanvasStart = { elements: readonly unknown[] } | { skeleton: ExcalidrawElementSkeleton[] };
+
+/** The diagrams the canvas can switch to, each starting over from its starter. */
+export type CanvasSwitcher = {
+  /** The diagram the figure is now. */
+  current: string;
+  kinds: { key: string; name: string }[];
+  starter: (key: string) => ExcalidrawElementSkeleton[];
+};
+
+type Switch = { to: string; fresh: string[]; before: string[] };
+
+const liveIds = (elements: readonly ExcalidrawElement[]) =>
+  new Set(elements.filter((element) => !element.isDeleted).map((element) => element.id));
+
+/** Whether a switch has been taken back: none of its starter's shapes are left, and some of the old ones are back. */
+const undone = (each: Switch, live: Set<string>) =>
+  !each.fresh.some((id) => live.has(id)) && each.before.some((id) => live.has(id));
+
+/** The toast saying the drawing started over as another diagram (one at a time). */
+const switchToast = "canvas-switched";
+
+/** `element` deleted, as a new version of it, so the canvas's undo can bring it back. */
+const deleted = (element: ExcalidrawElement): ExcalidrawElement => ({
+  ...element,
+  isDeleted: true,
+  version: element.version + 1,
+  versionNonce: Math.floor(Math.random() * 2 ** 31),
+  updated: Date.now(),
+});
 
 /** Space around the drawing in its SVG, in canvas units. */
 const PADDING = 12;
@@ -98,15 +129,29 @@ function remeasured(elements: readonly ExcalidrawElement[], editing: string | un
 export default function DiagramCanvas({
   title,
   start,
+  switcher,
   onDone,
   onClose,
 }: {
   /** "Figure 4.1 Use Case Diagram" */
   title: string;
   start: CanvasStart;
-  onDone: (drawing: CanvasDrawing) => void;
+  switcher?: CanvasSwitcher;
+  /** With the diagram it's drawn as: `switcher.current`, or the one switched to. */
+  onDone: (drawing: CanvasDrawing, kind: string) => void;
   onClose: () => void;
 }) {
+  const [kind, setKind] = useState(switcher?.current ?? "");
+  /**
+   * Each switch: the diagram it started, its starter's shapes and the shapes it took away. A switch the canvas's undo
+   * (or the toast's) has taken back has none of its shapes left and some of the old ones back; the diagram is the
+   * latest one not taken back, so the menu follows undo and redo.
+   */
+  const switches = useRef<Switch[]>([]);
+  const diagramOf = (elements: readonly ExcalidrawElement[]) => {
+    const live = liveIds(elements);
+    return switches.current.findLast((each) => !undone(each, live))?.to ?? switcher?.current ?? "";
+  };
   const [api, setApi] = useState<ExcalidrawImperativeAPI | null>(null);
   const [saving, setSaving] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
@@ -161,6 +206,9 @@ export default function DiagramCanvas({
     onClose();
   }, [initial.elements, onClose]);
 
+  // Its Undo works on this canvas only: it goes when the canvas does.
+  useEffect(() => () => void toast.dismiss(switchToast), []);
+
   // The page behind doesn't scroll while the canvas covers it.
   useEffect(() => {
     const overflow = document.body.style.overflow;
@@ -169,6 +217,55 @@ export default function DiagramCanvas({
       document.body.style.overflow = overflow;
     };
   }, []);
+
+  /** Starts the drawing over as another diagram; the canvas's undo, or Undo in the toast, brings the old one back. */
+  function switchTo(next: string) {
+    if (!api || !switcher || next === kind) return;
+    let fresh: ExcalidrawElement[];
+    try {
+      fresh = convertToExcalidrawElements(switcher.starter(next));
+    } catch (error) {
+      console.error("Couldn't start that diagram", error);
+      toast.error("Couldn't start that diagram");
+      return;
+    }
+    const scene = api.getSceneElementsIncludingDeleted();
+    const before = new Set(scene.filter((element) => !element.isDeleted).map((element) => element.id));
+    // Switches taken back can't come again once this one is made (the canvas's redo is cleared too).
+    const live = liveIds(scene);
+    while (switches.current.length && undone(switches.current.at(-1)!, live)) switches.current.pop();
+    switches.current.push({ to: next, fresh: fresh.map((element) => element.id), before: [...before] });
+    api.updateScene({
+      elements: [...scene.map((element) => (before.has(element.id) ? deleted(element) : element)), ...fresh],
+      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+    });
+    api.scrollToContent(fresh);
+    setKind(next);
+    edited.current = true;
+    const name = switcher.kinds.find((each) => each.key === next)?.name ?? "diagram";
+    toast(`Started over as: ${name}`, {
+      id: switchToast,
+      description: "Done makes the figure this diagram.",
+      action: {
+        label: "Undo",
+        // Everything on the canvas now goes, and what was there before the switch comes back.
+        onClick: () => {
+          const elements = api
+            .getSceneElementsIncludingDeleted()
+            .map((element) =>
+              before.has(element.id)
+                ? { ...deleted(element), isDeleted: false }
+                : element.isDeleted
+                  ? element
+                  : deleted(element),
+            );
+          api.updateScene({ elements, captureUpdate: CaptureUpdateAction.IMMEDIATELY });
+          api.scrollToContent();
+          setKind(diagramOf(elements));
+        },
+      },
+    });
+  }
 
   function leave() {
     if (edited.current && !confirmLeave) setConfirmLeave(true);
@@ -205,11 +302,15 @@ export default function DiagramCanvas({
         return tooBig();
       }
       if (elements.length < all.length) toast.warning("Pictures and web embeds on the canvas were left out");
-      onDone({
-        elements: elements.map((element) => ({ ...element })),
-        svg,
-        ...canvasPrintSize(width, height),
-      });
+      onDone(
+        {
+          elements: elements.map((element) => ({ ...element })),
+          svg,
+          ...canvasPrintSize(width, height),
+        },
+        // As the drawing stands, whatever undo did since the menu last changed.
+        diagramOf(api.getSceneElementsIncludingDeleted()),
+      );
     } catch (error) {
       console.error("Couldn't save the canvas", error);
       toast.error("Couldn't save the drawing", { description: "Try Done again." });
@@ -232,6 +333,54 @@ export default function DiagramCanvas({
             Move, add or change anything. Done puts it in your document.
           </p>
         </div>
+        {switcher && !confirmLeave ? (
+          <DropdownMenu.Root>
+            <DropdownMenu.Trigger asChild>
+              <Button size="sm" variant="ghost" className="gap-1" disabled={!api || !measured || saving}>
+                <span className="text-ink-muted">Diagram:</span>
+                {switcher.kinds.find((each) => each.key === kind)?.name.replace(/ diagram$/, "") ?? "Other"}
+                <CaretDown size={12} aria-hidden className="text-ink-muted" />
+              </Button>
+            </DropdownMenu.Trigger>
+            <DropdownMenu.Portal>
+              <DropdownMenu.Content
+                // Back to the drawing, not the menu's button: the canvas's keys (Ctrl+Z among them) work only there.
+                onCloseAutoFocus={(event) => {
+                  event.preventDefault();
+                  document.querySelector<HTMLElement>(".excalidraw-container")?.focus();
+                }}
+                align="end"
+                sideOffset={4}
+                collisionPadding={8}
+                className="z-[60] w-64 border border-line bg-surface p-1 shadow-float animate-fade"
+              >
+                <DropdownMenu.Label className="px-2.5 pt-1.5 pb-1 font-mono text-[11px] text-ink-muted">
+                  Switch to
+                </DropdownMenu.Label>
+                <DropdownMenu.RadioGroup value={kind} onValueChange={switchTo}>
+                  {switcher.kinds.map((each) => (
+                    <DropdownMenu.RadioItem
+                      key={each.key}
+                      value={each.key}
+                      className="flex cursor-default items-center gap-2.5 px-2.5 py-1.5 text-[13px] text-ink outline-none data-[highlighted]:bg-sunken"
+                    >
+                      <span className="grid size-4 shrink-0 place-items-center">
+                        <DropdownMenu.ItemIndicator>
+                          <Check size={13} weight="bold" aria-hidden />
+                        </DropdownMenu.ItemIndicator>
+                      </span>
+                      {each.name}
+                    </DropdownMenu.RadioItem>
+                  ))}
+                </DropdownMenu.RadioGroup>
+                <DropdownMenu.Separator className="my-1 h-px bg-line" />
+                <p className="px-2.5 py-1.5 text-xs leading-snug text-ink-muted">
+                  Starts the drawing over from that diagram&rsquo;s starter. Undo (or Ctrl+Z) brings this one back.
+                </p>
+              </DropdownMenu.Content>
+            </DropdownMenu.Portal>
+          </DropdownMenu.Root>
+        ) : null}
         {confirmLeave ? (
           <>
             <span className="text-xs text-ink-soft">Leave without your changes?</span>
@@ -265,6 +414,10 @@ export default function DiagramCanvas({
             // diagram's 1 and N) follows that end: in the same undo step as what moved them.
             if (!api) return;
             const scene = api.getSceneElementsIncludingDeleted();
+            if (switches.current.length) {
+              const now = diagramOf(scene);
+              if (now !== kind) setKind(now);
+            }
             const pushed = restacked(scene);
             const moved = followed(pushed ?? scene);
             if (pushed || moved) {

@@ -928,6 +928,66 @@ test("a data flow diagram starts on the canvas as a context diagram, and Done ma
   await expect(figure.locator("img")).toBeVisible();
 });
 
+test("the canvas switches a figure to another diagram: Undo goes back, and Done makes the figure it", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await page.goto("/tools/project-docs");
+  await page.getByRole("button", { name: "Start writing" }).click();
+  const form = page.getByRole("region", { name: /Use Case Diagram/ });
+  const caption = form.getByLabel("Caption (Figure 7.2)");
+  await expect(caption).toHaveValue("Use Case Diagram");
+
+  const canvas = page.getByRole("dialog", { name: /canvas$/ });
+  await form.getByRole("button", { name: "Edit on canvas" }).click();
+  await expect(canvas.locator("canvas").first()).toBeVisible({ timeout: 30_000 });
+  const menu = canvas.getByRole("button", { name: /^Diagram:/ });
+  await expect(menu).toHaveText(/Use case/);
+  await expect(menu).toBeEnabled({ timeout: 20_000 });
+
+  // Switching starts the drawing over; the toast's Undo brings the use case diagram back.
+  await menu.click();
+  await page.getByRole("menuitemradio", { name: "ER diagram" }).click();
+  await expect(menu).toHaveText(/ER/);
+  await page
+    .locator("[data-sonner-toast]")
+    .filter({ hasText: "Started over as: ER diagram" })
+    .getByRole("button", { name: "Undo" })
+    .click();
+  await expect(menu).toHaveText(/Use case/);
+
+  // The canvas's own undo and redo take the menu with them.
+  await menu.click();
+  await page.getByRole("menuitemradio", { name: "State diagram" }).click();
+  await expect(menu).toHaveText(/State/);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(menu).toHaveText(/Use case/);
+  await page.keyboard.press("ControlOrMeta+Shift+z");
+  await expect(menu).toHaveText(/State/);
+
+  // Done as an ER diagram: the figure becomes one, its caption follows, and the canvas's toast goes with it.
+  await menu.click();
+  await page.getByRole("menuitemradio", { name: "ER diagram" }).click();
+  await canvas.getByRole("button", { name: "Done" }).click();
+  await expect(canvas).toHaveCount(0);
+  await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Started over" })).toHaveCount(0);
+  await expect(caption).toHaveValue("Entity Relationship Diagram");
+  await expect(form).toContainText("Drawn on the canvas");
+  const figure = preview(page).locator("figure").filter({ hasText: "Figure 7.2" });
+  await expect(figure.locator("img")).toHaveAttribute("src", /^data:image\/svg\+xml/, { timeout: 20_000 });
+  expect(decodeURIComponent((await figure.locator("img").getAttribute("src"))!)).toContain("Has");
+
+  // Undo puts the use case diagram back, lists and all.
+  await page
+    .locator("[data-sonner-toast]")
+    .filter({ hasText: "Figure 7.2 is now an ER diagram" })
+    .getByRole("button", { name: "Undo" })
+    .click();
+  await expect(caption).toHaveValue("Use Case Diagram");
+  await expect(form.getByText("Actors: who uses the system")).toBeVisible();
+});
+
 test("class and ER diagrams start on the canvas from the use case diagram's actors", async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1600, height: 1000 });
