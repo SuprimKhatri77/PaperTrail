@@ -1,3 +1,4 @@
+import type { DocKind } from "./model";
 import type { FrontPage } from "./report-pages";
 
 /*
@@ -266,4 +267,13 @@ export function formatForProgramme(university: string, programme: string): Unive
   if (tribhuvan && course === "bca") return "tu-bca";
   if (tribhuvan && (course === "bsccsit" || course === "csit")) return "tu-csit";
   return null;
+}
+
+/** The writer's address, opening on a format and a kind (the site's pages link to it so). */
+export function writerHref(format?: UniversityKey, kind?: DocKind) {
+  const query = new URLSearchParams();
+  if (format) query.set("format", format);
+  if (kind) query.set("kind", kind);
+  const search = query.toString();
+  return `/tools/project-docs${search ? `?${search}` : ""}`;
 }

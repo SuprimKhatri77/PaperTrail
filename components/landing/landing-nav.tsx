@@ -9,6 +9,7 @@ import {
   GraduationCap,
   List,
   MagnifyingGlass,
+  PencilLine,
   X,
 } from "@phosphor-icons/react";
 import type { Route } from "next";
@@ -40,6 +41,12 @@ const browse = [
   { href: "/universities", label: "Universities", text: "Courses, semesters and subjects", Icon: Buildings },
   { href: "/classes", label: "School classes", text: "Board papers by class and subject", Icon: GraduationCap },
   { href: "/search", label: "Search", text: "Subjects, codes, years and exams", Icon: MagnifyingGlass },
+  {
+    href: "/tools/project-docs",
+    label: "Proposal & report",
+    text: "Write it in your university's format",
+    Icon: PencilLine,
+  },
 ] as const;
 
 const triggerClasses =
@@ -243,6 +250,7 @@ export function LandingNav({
               </NavigationMenu.Item>
 
               {[
+                ["/tools/project-docs", "Proposal & report"],
                 ["/#how", "How it works"],
                 ["/#why", "Why PaperTrail"],
                 ["/#faq", "FAQ"],

@@ -18,6 +18,7 @@ import {
 import { SiteFooter } from "@/components/landing/site-footer";
 import { SiteNav } from "@/components/landing/site-nav";
 import { ToolTabs } from "@/components/landing/tool-tabs";
+import { ArrowLink } from "@/components/ui/arrow-link";
 import { HoverGlide } from "@/components/ui/hover-glide";
 import { formatCompact } from "@/components/site/dashboard";
 import { JsonLd } from "@/components/site/json-ld";
@@ -40,6 +41,7 @@ import {
 import { searchCatalog } from "@/lib/catalog/search";
 import { searchContext } from "@/lib/catalog/search-results";
 import { termLabel, termNumbers } from "@/lib/catalog/terms";
+import { formatGroups, universities as formats, writerHref } from "@/lib/project-docs/universities";
 import { absoluteUrl, site } from "@/lib/site";
 
 const description =
@@ -68,6 +70,7 @@ const sections = [
   { id: "top", label: "Every paper" },
   { id: "how", label: "How it works" },
   { id: "tools", label: "Tools" },
+  { id: "write", label: "Proposal & report" },
   { id: "places", label: "Universities and classes" },
   { id: "why", label: "Why PaperTrail" },
   { id: "start", label: "Get started" },
@@ -447,6 +450,15 @@ export default async function LandingPage() {
                       Search
                     </SearchKeyButton>
                   </div>
+                  <p className="mt-6 text-[13px] text-ink-muted">
+                    <span className="mr-2 bg-lp-mark px-1 font-mono text-[10px] text-ink">new</span>
+                    <Link
+                      href={"/#write" as Route}
+                      className="text-ink-soft underline underline-offset-4 hover:text-ink"
+                    >
+                      Write your project proposal and report in PU or TU format
+                    </Link>
+                  </p>
                 </div>
                 {universityTotals.length || classes.length ? (
                   <ul className="grid grid-cols-2 border-t border-lp-line sm:grid-cols-3 lg:grid-cols-5">
@@ -532,6 +544,64 @@ export default async function LandingPage() {
               />
               <Frame className="lp-reveal mt-10">
                 <ToolTabs tabs={tabs} />
+              </Frame>
+            </Section>
+
+            {/* Proposal and report writer */}
+            <Section id="write" className="pt-4">
+              <SectionHead
+                id="write"
+                title={
+                  <>
+                    Your project proposal and report, <Mark>in your university&rsquo;s format.</Mark>
+                  </>
+                }
+                lede="Fill in the cover once and write each chapter. The pages come out ready to hand in: the cover, the approval letters, the contents, numbered headings and captions. Download a PDF or a Word file. Free, with no sign-up, and your draft stays in your browser."
+              />
+              <Frame className="lp-reveal mt-10">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-lp-line px-5 py-3">
+                  <span className="text-[13px] text-ink-muted">Pick your university and program</span>
+                  <ArrowLink href={writerHref() as Route}>Open the writer</ArrowLink>
+                </div>
+                <ul className="grid sm:grid-cols-2">
+                  {formatGroups.flatMap((group) =>
+                    group.formats.map((key) => (
+                      <li
+                        key={key}
+                        className="flex flex-col border-b border-lp-line p-5 sm:nth-[odd]:border-r sm:nth-last-[-n+2]:border-b-0 max-sm:last:border-b-0"
+                      >
+                        <Mono>{group.name}</Mono>
+                        <p className="mt-2 text-[15px] font-medium text-ink">{formats[key].programme}</p>
+                        <p className="mt-0.5 text-[13px] text-ink-soft">{formats[key].programmeName}</p>
+                        <HoverGlide items="a[href]" pad={6} className="mt-auto flex flex-wrap gap-x-5 gap-y-2 pt-4">
+                          <DotLink href={writerHref(key, "proposal") as Route}>Write the proposal</DotLink>
+                          <DotLink href={writerHref(key, "report") as Route}>Write the report</DotLink>
+                        </HoverGlide>
+                      </li>
+                    )),
+                  )}
+                </ul>
+                <dl className="grid border-t border-lp-line sm:grid-cols-3">
+                  {[
+                    [
+                      "The pages, done for you",
+                      "Cover, approval letters, contents, and lists of figures and tables, numbered as you write.",
+                    ],
+                    [
+                      "Diagrams as you type",
+                      "Gantt chart, use case and data flow diagrams, and UML that starts on a canvas.",
+                    ],
+                    ["PDF and Word", "Save as PDF or download a Word file; a draft file carries it to another device."],
+                  ].map(([term, detail]) => (
+                    <div
+                      key={term}
+                      className="border-b border-lp-line px-5 py-4 last:border-b-0 sm:border-r sm:border-b-0 sm:last:border-r-0"
+                    >
+                      <dt className="text-[14px] text-ink">{term}</dt>
+                      <dd className="mt-1 text-[13px] leading-relaxed text-ink-soft">{detail}</dd>
+                    </div>
+                  ))}
+                </dl>
               </Frame>
             </Section>
 
@@ -860,6 +930,18 @@ function faq(universities: string[], classes: string[]): [string, ReactNode][] {
       "A free library of past question papers and notes for university courses and school classes. Papers are sorted by university, program, semester or year, subject and exam year, so you can find the exact paper you need.",
     ],
     ["Do I need an account?", "No. Everything is open: browse, view and download without signing up."],
+    [
+      "Can PaperTrail help with my project proposal or report?",
+      <>
+        Yes. The{" "}
+        <Link href={writerHref() as Route} className="text-ink underline underline-offset-2">
+          proposal and report writer
+        </Link>{" "}
+        lays out your project in Pokhara University&rsquo;s BCA or BCSIT format, or Tribhuvan University&rsquo;s BCA or
+        BSc CSIT format: the cover, the approval pages, the contents and numbered captions. Download it as a PDF or a
+        Word file.
+      </>,
+    ],
     [
       "Which universities and classes are covered?",
       <>

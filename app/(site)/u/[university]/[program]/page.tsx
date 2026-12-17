@@ -10,6 +10,7 @@ import { PageTitle, SitePage, StatStrip } from "@/components/site/page";
 import { PlaceActivity, RailLinks, RailSection, termLinks } from "@/components/site/rail";
 import { activityRail, SitePageSkeleton, SubjectTableSkeleton } from "@/components/site/skeletons";
 import { GroupedSubjectTable } from "@/components/site/subject-list";
+import { WriterStrip, writerFormat } from "@/components/site/writer-strip";
 import { Badge } from "@/components/ui/badge";
 import { subjectHref, termHref, universitiesHref, universityHref } from "@/lib/catalog/paths";
 import { getCatalogCounts, getProgram, noCounts } from "@/lib/catalog/queries";
@@ -62,6 +63,7 @@ async function ProgramDetail({
   const { university, termSystem } = program;
   const totals = counts.programs[program.id] ?? noCounts;
   const termsWithSubjects = new Set(program.subjects.map((subject) => subject.term)).size;
+  const format = writerFormat(university, program);
 
   const groups = termNumbers(program.termCount).map((term) => ({
     key: term,
@@ -123,6 +125,7 @@ async function ProgramDetail({
           },
         ]}
       />
+      {format ? <WriterStrip format={format} /> : null}
 
       <GroupedSubjectTable
         params={query}
