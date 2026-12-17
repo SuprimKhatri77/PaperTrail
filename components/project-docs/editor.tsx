@@ -43,7 +43,13 @@ import {
   universityLogos,
 } from "@/lib/project-docs/logos";
 import { carryDetails, defaultDetails, newDoc, type OutlineKey, outlineChoices } from "@/lib/project-docs/outlines";
-import { type UniversityKey, universities, universityKeys } from "@/lib/project-docs/universities";
+import {
+  textWidthInches,
+  type UniversityKey,
+  universities,
+  universityKeys,
+  universityOf,
+} from "@/lib/project-docs/universities";
 import { plainText } from "@/lib/project-docs/markup";
 import { parseAbbreviations } from "@/lib/project-docs/report-pages";
 import {
@@ -790,7 +796,8 @@ export function ProjectDocsEditor({ fontClassName }: { fontClassName?: string })
           <PagedPreview
             ref={preview}
             html={html}
-            css={documentCss(doc.kind)}
+            css={documentCss(doc.kind, doc.details.university)}
+            textWidth={textWidthInches(universityOf(doc.details).layout)}
             fontClassName={fontClassName}
             onRendered={numberContents}
             onResizeFigure={resizeFigure}
@@ -1077,8 +1084,8 @@ function StartPanel({
             <h2 className="text-lg font-medium tracking-[-0.01em] text-ink">Start a project {kind}</h2>
             <p className="mt-1 text-sm leading-relaxed text-ink-soft">
               {kind === "report"
-                ? `Fill in the cover once and write each chapter; the pages come out in ${format.name}'s format: A4, Times New Roman, 1.5" binding margin, the declaration and approval pages, front pages numbered i, ii, …, and lists of figures and tables.`
-                : `Fill in the cover once and write each section; the pages come out in ${format.name}'s format (A4, Times New Roman, 1.5" binding margin, numbered headings and captions).`}{" "}
+                ? `Fill in the cover once and write each chapter; the pages come out in ${format.name}'s format: A4, Times New Roman, ${format.layout.leftMargin}" binding margin, the declaration and approval pages, front pages numbered i, ii, …, and lists of figures and tables.`
+                : `Fill in the cover once and write each section; the pages come out in ${format.name}'s format (A4, Times New Roman, ${format.layout.leftMargin}" binding margin, numbered headings and captions).`}{" "}
               Your draft stays in this browser.
             </p>
             {carriesFrom ? (

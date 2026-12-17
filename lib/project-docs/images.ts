@@ -22,15 +22,18 @@ export function mimeOf(type: ImageType) {
   return type === "png" ? "image/png" : "image/jpeg";
 }
 
-/** Width of the text column on A4 with 1.5" + 1" side margins: 5.77 in. */
-export const textWidthInches = 8.27 - 1.5 - 1;
-
 /**
  * Printed size of a figure in CSS pixels (96 per inch): `percent` of the text
- * width, never taller than `maxHeightInches`, aspect ratio kept.
+ * width (`textWidth` inches, the format's: universities.ts), never taller than
+ * `maxHeightInches`, aspect ratio kept.
  */
-export function figureSize(image: Pick<StoredImage, "width" | "height">, percent: number, maxHeightInches = 7.5) {
-  let width = (textWidthInches * 96 * percent) / 100;
+export function figureSize(
+  image: Pick<StoredImage, "width" | "height">,
+  percent: number,
+  textWidth: number,
+  maxHeightInches = 7.5,
+) {
+  let width = (textWidth * 96 * percent) / 100;
   let height = (width * image.height) / Math.max(image.width, 1);
   const maxHeight = maxHeightInches * 96;
   if (height > maxHeight) {

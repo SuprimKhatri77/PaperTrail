@@ -1,10 +1,11 @@
 import { describe, expect, test } from "bun:test";
 
-import { proposalHtml, reportHtml } from "./html";
+import { documentCss, proposalHtml, reportHtml } from "./html";
 import { newStudent, projectDocSchema } from "./model";
 import { carryDetails, defaultDetails, newDoc, newProposal } from "./outlines";
 import { approvalRuns } from "./report-pages";
-import { universities } from "./universities";
+import { reportFrontPages } from "./report-pages";
+import { textWidthInches, universities } from "./universities";
 
 describe("university formats", () => {
   test("a new document follows Pokhara University's format and wording", () => {
@@ -38,5 +39,19 @@ describe("university formats", () => {
         .map((run) => run.text)
         .join(""),
     ).toContain("PU Reg. No.: 2024-1-53-0101");
+  });
+
+  test("the page follows the format's layout: Pokhara's binding margin, italic captions and front pages", () => {
+    const { layout } = universities.pu;
+    expect(documentCss("proposal", "pu")).toContain("margin: 1in 1in 1in 1.5in;");
+    const report = documentCss("report", "pu");
+    expect(report).toContain("margin: 0 0 24pt -0.5in;");
+    expect(report).toContain("font-style: italic; }");
+    expect(textWidthInches(layout)).toBeCloseTo(5.77);
+    const doc = newDoc("report", "guidelines");
+    doc.abbreviations = "API: Application Programming Interface";
+    expect(reportFrontPages(doc, { figures: true, tables: false })).toEqual(
+      layout.frontPages.filter((page) => page !== "tables"),
+    );
   });
 });

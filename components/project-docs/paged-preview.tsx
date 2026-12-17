@@ -78,6 +78,7 @@ const pageWidth = 794;
 export function PagedPreview({
   html,
   css,
+  textWidth,
   fontClassName,
   onRendered,
   onResizeFigure,
@@ -88,6 +89,8 @@ export function PagedPreview({
 }: {
   html: string;
   css: string;
+  /** The text's width in inches (its format's), which a figure's width is a share of. */
+  textWidth: number;
   /** Runs on the new pages before they're shown (e.g. to fill in contents page numbers). */
   onRendered?: (pages: HTMLElement) => void;
   /** Class that defines the fallback serif font's CSS variable. */
@@ -387,7 +390,7 @@ export function PagedPreview({
       // Screen pixels to page pixels. The image is centred, so both its edges move: twice the pointer's way.
       const wide = startWidth + (2 * side * (next.clientX - startX)) / scale;
       latest = resizedPercent(startPercent, startWidth, wide);
-      const size = figureSize({ width: image.naturalWidth, height: image.naturalHeight }, latest);
+      const size = figureSize({ width: image.naturalWidth, height: image.naturalHeight }, latest, textWidth);
       image.width = size.width;
       image.height = size.height;
       setPercent(latest);

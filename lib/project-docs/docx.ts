@@ -77,7 +77,7 @@ import {
 } from "./report-pages";
 import { figureSize, type ImageMap } from "./images";
 import { coverLogoId } from "./logos";
-import { universityOf } from "./universities";
+import { textWidthInches, universityOf } from "./universities";
 
 /*
  * Builds the proposal as a Word file the way the Pokhara University BCA
@@ -98,22 +98,30 @@ const FONT = {
   cs: "Times New Roman",
   eastAsia: "Times New Roman",
 };
-const TEXT_WIDTH = 11906 - 2160 - 1440; // A4 minus left and right margins, in twips
 const BODY = { line: 360, lineRule: LineRuleType.AUTO } as const;
 
-const pageProperties = {
-  page: {
-    size: { width: 11906, height: 16838 },
-    margin: {
-      top: 1440,
-      right: 1440,
-      bottom: 1440,
-      left: 2160,
-      header: 720,
-      footer: 720,
+/** The page's left (binding) margin and the text's width between the margins, in twips: its format's (universities.ts). */
+function pageOf(details: Details) {
+  const left = Math.round(universityOf(details).layout.leftMargin * 1440);
+  return { left, textWidth: 11906 - left - 1440 };
+}
+
+/** A4 with 1" margins, the left one as wide as the format has it. */
+function pagePropertiesOf(details: Details) {
+  return {
+    page: {
+      size: { width: 11906, height: 16838 },
+      margin: {
+        top: 1440,
+        right: 1440,
+        bottom: 1440,
+        left: pageOf(details).left,
+        header: 720,
+        footer: 720,
+      },
     },
-  },
-};
+  };
+}
 
 function headingStyle(
   id: string,
@@ -315,17 +323,22 @@ const border = { style: BorderStyle.SINGLE, size: 4, color: "000000" };
  * A table under its caption (none for the supervisor log). The report's
  * cells have Word's usual space under their text, as the approved report's.
  */
-function tableBlock(rows: string[][], captioned: { label: string; style: string } | null, kind: DocKind) {
+function tableBlock(
+  rows: string[][],
+  captioned: { label: string; style: string } | null,
+  kind: DocKind,
+  textWidth: number,
+) {
   const spacing =
     kind === "report"
       ? { line: 276, lineRule: LineRuleType.AUTO, before: 0, after: 160 }
       : { line: 240, lineRule: LineRuleType.AUTO, before: 0, after: 0 };
   const columns = Math.max(...rows.map((row) => row.length), 1);
-  const columnWidth = Math.floor(TEXT_WIDTH / columns);
+  const columnWidth = Math.floor(textWidth / columns);
   return [
     ...(captioned ? [caption(captioned.label, captioned.style, true)] : []),
     new Table({
-      width: { size: TEXT_WIDTH, type: WidthType.DXA },
+      width: { size: textWidth, type: WidthType.DXA },
       columnWidths: Array.from({ length: columns }, () => columnWidth),
       margins: { top: 60, bottom: 60, left: 100, right: 100 },
       borders: {
@@ -380,9 +393,9 @@ const ganttFont = { font: FONT, size: 20 };
  * column per week with the weeks each runs in shaded. Every row keeps with
  * the next, so the chart stays on one page with its caption.
  */
-function ganttTable(gantt: Gantt) {
-  const nameWidth = Math.round(TEXT_WIDTH * 0.34);
-  const periodWidth = Math.floor((TEXT_WIDTH - nameWidth) / gantt.periods);
+function ganttTable(gantt: Gantt, textWidth: number) {
+  const nameWidth = Math.round(textWidth * 0.34);
+  const periodWidth = Math.floor((textWidth - nameWidth) / gantt.periods);
   const periods = Array.from({ length: gantt.periods }, (_, index) => index + 1);
   const cell = (
     text: string,
@@ -480,13 +493,14 @@ function blockChildren(
   details: Details,
 ): (Paragraph | Table)[] {
   const { title } = details;
+  const { textWidth } = pageOf(details);
   if (block.type === "text") return bodyParagraphs(block.text, style);
 
   if (block.type === "figure") {
     const label = captions.get(block.id) ?? "Figure";
     const image = block.imageId ? images.get(block.imageId) : undefined;
     const captionParagraph = caption(captionText(label, block.caption, kind), captionStyles[kind].figure);
-    if (block.gantt) return [ganttTable(block.gantt), captionParagraph];
+    if (block.gantt) return [ganttTable(block.gantt, textWidth), captionParagraph];
     const drawing = drawingOf(block);
     if (drawing) {
       // Only the PNG the browser drew of it: the canvas's fonts are inside its SVG, and Word wouldn't use them.
@@ -547,7 +561,7 @@ function blockChildren(
           new ImageRun({
             type: image.type,
             data: image.data,
-            transformation: figureSize(image, block.width),
+            transformation: figureSize(image, block.width, textWidthInches(universityOf(details).layout)),
           }),
         ],
       }),
@@ -563,14 +577,15 @@ function blockChildren(
         style: captionStyles[kind].table,
       },
       kind,
+      textWidth,
     );
   }
 
   if (block.type === "supervisorLog") {
     return [
       ...supervisorLogNames(details).map((line) => new Paragraph({ spacing: { after: 120 }, children: runs(line) })),
-      ...tableBlock(block.rows, null, kind),
-      signatureGrid(supervisorLogSignatures(details)),
+      ...tableBlock(block.rows, null, kind, textWidth),
+      signatureGrid(supervisorLogSignatures(details), textWidth),
     ];
   }
 
@@ -673,6 +688,7 @@ const bulletNumbering = {
 export function buildProposalDocument(doc: ProjectDoc, images: ImageMap): Document {
   const { sections, captions } = numberSections(doc.sections);
   const lists = listStylesOf(doc);
+  const pageProperties = pagePropertiesOf(doc.details);
   const noPageNumbers = {
     default: new Footer({ children: [new Paragraph({ children: [] })] }),
   };
@@ -866,9 +882,9 @@ function signatureParagraphs(
 }
 
 /** Signatures two to a row, in a table without borders, as the supervisor log ends. */
-function signatureGrid(signatures: Signature[]) {
+function signatureGrid(signatures: Signature[], textWidth: number) {
   // The second column starts 3.53" in, where the approved report's does.
-  const widths = [5083, TEXT_WIDTH - 5083];
+  const widths = [5083, textWidth - 5083];
   const cell = (lines: Signature | undefined, column: number) =>
     new TableCell({
       width: { size: widths[column], type: WidthType.DXA },
@@ -879,7 +895,7 @@ function signatureGrid(signatures: Signature[]) {
     signatures.slice(index * 2, index * 2 + 2),
   );
   return new Table({
-    width: { size: TEXT_WIDTH, type: WidthType.DXA },
+    width: { size: textWidth, type: WidthType.DXA },
     columnWidths: widths,
     borders: { ...noBorders, insideHorizontal: noBorder, insideVertical: noBorder },
     rows: rows.map((pair) => new TableRow({ cantSplit: true, children: [cell(pair[0], 0), cell(pair[1], 1)] })),
@@ -897,7 +913,7 @@ function approvalChildren(doc: ProjectDoc, images: ImageMap) {
   const letterhead = details.letterheadId ? images.get(details.letterheadId) : undefined;
   // The page keeps the others' margins, so its title and number sit like theirs; the letterhead, text and signatures
   // reach out to 1" on the left (`out`), as the approved report's do. The letterhead spans 1" to 1" (6.27 in).
-  const out = { left: -720 };
+  const out = { left: -(pageOf(details).left - 1440) };
   const width = Math.round(6.27 * 96);
   const cellWidth = Math.floor((A4_WIDTH - 2880) / 2);
   const signatureCell = (lines: Signature) =>
@@ -1060,6 +1076,7 @@ export function buildReportDocument(doc: ProjectDoc, images: ImageMap): Document
     tables: tables.length > 0,
   });
   const front = frontChildren(doc, images, pages);
+  const pageProperties = pagePropertiesOf(details);
 
   const roman = { formatType: NumberFormat.LOWER_ROMAN };
   const frontPage = (margin: { top: number; right: number; bottom: number; left: number }, start?: number) => ({
@@ -1070,7 +1087,7 @@ export function buildReportDocument(doc: ProjectDoc, images: ImageMap): Document
       pageNumbers: start ? { ...roman, start } : roman,
     },
   });
-  const normalMargin = { top: 1440, right: 1440, bottom: 1440, left: 2160 };
+  const normalMargin = { top: 1440, right: 1440, bottom: 1440, left: pageOf(details).left };
 
   return new Document({
     creator: "PaperTrail",
@@ -1117,8 +1134,8 @@ export function buildReportDocument(doc: ProjectDoc, images: ImageMap): Document
           run: {
             font: FONT,
             size: 24,
-            bold: false,
-            italics: true,
+            bold: universityOf(details).layout.reportCaptions === "bold",
+            italics: universityOf(details).layout.reportCaptions === "italic",
             color: "000000",
           },
           paragraph: {

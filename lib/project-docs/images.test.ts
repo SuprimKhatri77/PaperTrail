@@ -20,7 +20,7 @@ describe("resizedPercent", () => {
   });
 
   test("a figure held back by the height cap doesn't jump when the drag starts", () => {
-    const shown = figureSize({ width: 100, height: 400 }, 100);
+    const shown = figureSize({ width: 100, height: 400 }, 100, 5.77);
     expect(shown.height).toBe(720);
     expect(resizedPercent(100, shown.width, shown.width)).toBe(100);
   });

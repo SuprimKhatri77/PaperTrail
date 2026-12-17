@@ -24,7 +24,7 @@ function value(text: string, label: string, style: (text: string) => FixedRun = 
   return trimmed ? style(trimmed) : blank(label);
 }
 
-/** Titles of the report's front pages, in order; the contents lists them too. */
+/** Titles of the report's front pages; the contents lists them too. Each format orders its own (universities.ts). */
 export const frontTitles = {
   declaration: "Student Declaration",
   acceptance: "Supervisor Acceptance",
@@ -209,9 +209,9 @@ export function parseAbbreviations(text: string): Abbreviation[] {
     });
 }
 
-/** Front pages the report prints, in order: a list with nothing in it is left out. */
+/** Front pages the report prints, in its format's order: a list with nothing in it is left out. */
 export function reportFrontPages(doc: ProjectDoc, has: { figures: boolean; tables: boolean }): FrontPage[] {
-  return (Object.keys(frontTitles) as FrontPage[]).filter((page) => {
+  return universityOf(doc.details).layout.frontPages.filter((page) => {
     if (page === "abbreviations") return parseAbbreviations(doc.abbreviations).length > 0;
     if (page === "figures") return has.figures;
     if (page === "tables") return has.tables;
