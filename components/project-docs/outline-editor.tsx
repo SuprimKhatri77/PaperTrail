@@ -80,6 +80,8 @@ type Props = {
   collapsed: ReadonlySet<string>;
   /** Folds sections shut, or opens them. */
   onFold: (ids: readonly string[], shut: boolean) => void;
+  /** How many things are left to fill in, by section id (counting its sub-sections'), for a folded one's summary. */
+  toFill: ReadonlyMap<string, number>;
 };
 
 const iconButton =
@@ -135,7 +137,8 @@ function SectionEditor({
   hasLog: boolean;
   actors: DiagramActor[];
 }) {
-  const { kind, captions, images, update, onPickImage, onRemoveImage, lists, projectTitle, collapsed, onFold } = props;
+  const { kind, captions, images, update, onPickImage, onRemoveImage, lists, projectTitle, collapsed, onFold, toFill } =
+    props;
   // The report prints "Chapter 1" before a numbered top-level title; that is wider than "1.".
   const chapter = kind === "report" && section.depth === 1 && Boolean(section.number);
   // Under the title from sm; on a phone just in from the fold toggle, to leave the writing its width.
@@ -320,7 +323,7 @@ function SectionEditor({
               indent,
             )}
           >
-            {foldedSummary(section)}
+            {foldedSummary(section, toFill.get(section.id) ?? 0)}
           </button>
         ) : null}
         {section.hint && !shut ? (
@@ -412,17 +415,21 @@ function SectionEditor({
   );
 }
 
-/** Whether a block of `type` is anywhere in the sections. */
-/** What a folded section holds, e.g. "2 blocks · 3 sub-sections", in place of them. */
-function foldedSummary(section: Section) {
+/**
+ * What a folded section holds, in place of it: whether anything in it is left to fill in, then its parts, e.g.
+ * "2 to fill in · 2 blocks · 3 sub-sections, folded" or "Filled in · 1 block, folded".
+ */
+function foldedSummary(section: Section, toFill: number) {
   const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
   const parts = [
+    toFill ? `${toFill} to fill in` : "Filled in",
     section.blocks.length ? count(section.blocks.length, "block") : "",
     section.children.length ? count(section.children.length, "sub-section") : "",
   ].filter(Boolean);
-  return parts.length ? `${parts.join(" · ")}, folded` : "Empty, folded";
+  return `${parts.join(" · ")}, folded`;
 }
 
+/** Whether a block of `type` is anywhere in the sections. */
 function hasBlock(sections: Section[], type: Block["type"]): boolean {
   return sections.some(
     (section) => section.blocks.some((block) => block.type === type) || hasBlock(section.children, type),

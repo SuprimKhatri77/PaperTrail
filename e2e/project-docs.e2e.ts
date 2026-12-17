@@ -559,7 +559,8 @@ test("every list follows one list style; the Objectives can have their own", asy
   });
   await expect(preview(page).locator("li", { hasText: "Keep records" })).toHaveAttribute("data-marker", "ii.");
 
-  // Bullets for the Objectives only.
+  // Bullets for the Objectives only (filled in, it folded when the student left it for the menu above: open it).
+  await page.getByRole("button", { name: "Expand 3 Objectives" }).click();
   await page.getByRole("button", { name: /^List style for the Objectives/ }).click();
   await page.getByRole("menuitem", { name: /Bullets/ }).click();
   await expect(preview(page).locator("li", { hasText: "Keep records" })).toHaveAttribute("data-marker", "•", {
@@ -1160,6 +1161,49 @@ test("sections fold shut, stay so after a reload, and open again when a part ins
   await page.getByRole("button", { name: "Expand all" }).click();
   await expect(intro).toBeVisible();
   await expect(page.getByRole("button", { name: /^Expand \d/ })).toHaveCount(0);
+});
+
+test("a chapter folds once everything in it is filled in, after the student leaves it", async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.goto("/tools/project-docs");
+  await page.getByText("Approved minor project").click();
+  await page.getByRole("button", { name: "Start writing" }).click();
+  const context = page.getByLabel("Context and Importance text");
+  const problem = page.getByLabel("Problem Statement text");
+  const objectives = page.getByLabel("Objectives text");
+  await expect(context).toBeVisible();
+
+  await context.click();
+  await page.keyboard.type("Students lose time formatting reports.");
+  await problem.click();
+  await page.keyboard.type("Formatting");
+  // Complete now, but the student is still writing in it: it stays open.
+  await page.waitForTimeout(300);
+  await expect(problem).toBeVisible();
+  await page.keyboard.type(" by hand is slow.");
+
+  // Leaving it folds it, says so, and the line in its place says it's filled in; the form doesn't jump.
+  await objectives.scrollIntoViewIfNeeded();
+  const before = await objectives.boundingBox();
+  await objectives.click();
+  await expect(problem).toBeHidden();
+  await expect(page.getByText("1. Introduction is filled in, so it's folded")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Filled in · .*, folded$/ })).toBeVisible();
+  await expect(objectives).toBeFocused();
+  const after = await objectives.boundingBox();
+  expect(Math.abs(after!.y - before!.y)).toBeLessThan(2);
+
+  // Undone (or opened again), it stays open while it has nothing left to fill in.
+  await page.locator("[data-sonner-toast]").getByRole("button", { name: "Undo" }).click();
+  await expect(problem).toBeVisible();
+  await problem.click();
+  await objectives.click();
+  await page.waitForTimeout(300);
+  await expect(problem).toBeVisible();
+
+  // Folded by hand, a chapter's line says how much is left in it.
+  await page.getByRole("button", { name: "Collapse 2 Objectives" }).click();
+  await expect(page.getByRole("button", { name: /^1 to fill in · .*, folded$/ })).toBeVisible();
 });
 
 test("icon buttons show what they do in a tooltip, on hover and on keyboard focus", async ({ page }) => {
