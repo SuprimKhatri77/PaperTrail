@@ -6,6 +6,7 @@ import {
   ArrowsInLineVertical,
   ArrowsOutLineVertical,
   CheckCircle,
+  DotsThree,
   DownloadSimple,
   FilePdf,
   FileText,
@@ -15,7 +16,7 @@ import {
 } from "@phosphor-icons/react";
 import type { Route } from "next";
 import Link from "next/link";
-import { AlertDialog } from "radix-ui";
+import { AlertDialog, DropdownMenu } from "radix-ui";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -192,6 +193,8 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
   const [promptByHand, setPromptByHand] = useState(false);
   // The chat stays mounted once opened, so going back to the form keeps the conversation.
   const [chatShown, setChatShown] = useState(false);
+  // New's dialog, which the More menu opens too (below md, where New folds into it).
+  const [startingOver, setStartingOver] = useState(false);
   const [partsOpen, setPartsOpen] = usePartsList();
   const [collapsed, fold] = useCollapsed();
 
@@ -744,6 +747,11 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
     }
   }
 
+  function downloadDraft() {
+    if (!doc) return;
+    download(new Blob([encodeDraft(doc, images)], { type: "application/json" }), draftFileName(doc, "json"));
+  }
+
   async function exportWord() {
     if (!doc) return;
     setExporting(true);
@@ -849,31 +857,42 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
             onShowPrompt={() => openAside("paste", true)}
             onChat={demoAgent ? () => openAside("chat") : undefined}
           />
+          {/* Below md, Open, Draft file and New fold into More, so Word and Save as PDF stay on a phone's screen. */}
+          <MoreMenu
+            kind={kind}
+            onOpen={() => opener.current?.click()}
+            onDownload={downloadDraft}
+            onStartOver={() => setStartingOver(true)}
+          />
           <Tip label="Open a draft file" side="bottom">
             <Button
               variant="ghost"
               size="sm"
               onClick={() => opener.current?.click()}
               aria-label="Open"
-              className={iconBelowLg}
+              className={cn(iconBelowXl, "max-md:hidden")}
             >
-              <FolderOpen size={14} aria-hidden /> <span className="hidden lg:inline">Open</span>
+              <FolderOpen size={14} aria-hidden /> <span className="hidden xl:inline">Open</span>
             </Button>
           </Tip>
           <Tip label="Download a draft file to continue on another device" side="bottom">
             <Button
               variant="ghost"
               size="sm"
-              onClick={() =>
-                download(new Blob([encodeDraft(doc, images)], { type: "application/json" }), draftFileName(doc, "json"))
-              }
+              onClick={downloadDraft}
               aria-label="Draft file"
-              className={iconBelowLg}
+              className={cn(iconBelowXl, "max-md:hidden")}
             >
-              <DownloadSimple size={14} aria-hidden /> <span className="hidden lg:inline">Draft file</span>
+              <DownloadSimple size={14} aria-hidden /> <span className="hidden xl:inline">Draft file</span>
             </Button>
           </Tip>
-          <StartOver kind={kind} university={doc.details.university} onConfirm={(key) => start(key)} />
+          <StartOver
+            kind={kind}
+            university={doc.details.university}
+            open={startingOver}
+            onOpenChange={setStartingOver}
+            onConfirm={(key) => start(key)}
+          />
           <span aria-hidden className="mx-1 hidden h-5 w-px bg-line sm:block" />
           <Tip label="Download as a Word file" side="bottom">
             <Button
@@ -887,8 +906,15 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
               <FileText size={14} aria-hidden /> <span className="hidden sm:inline">Word</span>
             </Button>
           </Tip>
-          <Button size="sm" onClick={exportPdf} pending={printing} aria-label="Save as PDF">
-            <FilePdf size={14} aria-hidden /> <span className="sm:hidden">PDF</span>
+          {/* Under 360px (the smallest phones) the bar has room for its icon only. */}
+          <Button
+            size="sm"
+            onClick={exportPdf}
+            pending={printing}
+            aria-label="Save as PDF"
+            className="max-[22.5rem]:w-7 max-[22.5rem]:px-0"
+          >
+            <FilePdf size={14} aria-hidden /> <span className="max-[22.5rem]:hidden sm:hidden">PDF</span>
             <span className="hidden sm:inline">Save as PDF</span>
           </Button>
         </div>
@@ -1419,7 +1445,8 @@ function Gaps({ gaps, onGo }: { gaps: ReturnType<typeof findGaps>; onGo: (gap: G
 }
 
 /** Top-bar buttons that show only their icon below lg: square, like the icon size. */
-const iconBelowLg = "max-lg:w-7 max-lg:px-0";
+// Open, Draft file and New keep their words for xl: at lg the parts list's head takes the room.
+const iconBelowXl = "max-xl:w-7 max-xl:px-0";
 
 const kindLabels: Record<DocKind, string> = { proposal: "Proposal", report: "Report" };
 
@@ -1557,20 +1584,24 @@ function StartPanel({
 function StartOver({
   kind,
   university,
+  open,
+  onOpenChange,
   onConfirm,
 }: {
   kind: DocKind;
   university: UniversityKey;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   onConfirm: (key: OutlineKey) => void;
 }) {
   const outlines = outlineChoices(university, kind);
   const [key, setKey] = useState<OutlineKey>(outlines[0].value);
   return (
-    <AlertDialog.Root>
+    <AlertDialog.Root open={open} onOpenChange={onOpenChange}>
       <Tip label={`Start a new ${kind}`} side="bottom">
         <AlertDialog.Trigger asChild>
-          <Button variant="ghost" size="sm" aria-label="New" className={iconBelowLg}>
-            <ArrowCounterClockwise size={14} aria-hidden /> <span className="hidden lg:inline">New</span>
+          <Button variant="ghost" size="sm" aria-label="New" className={cn(iconBelowXl, "max-md:hidden")}>
+            <ArrowCounterClockwise size={14} aria-hidden /> <span className="hidden xl:inline">New</span>
           </Button>
         </AlertDialog.Trigger>
       </Tip>
@@ -1605,6 +1636,64 @@ function StartOver({
         </AlertDialog.Content>
       </AlertDialog.Portal>
     </AlertDialog.Root>
+  );
+}
+
+const menuItem =
+  "flex cursor-default items-center gap-2.5 px-2.5 py-2 text-[13px] text-ink outline-none data-[highlighted]:bg-sunken";
+
+/** Below md, where the bar has no room for them: Open, Draft file and New, in one menu. */
+function MoreMenu({
+  kind,
+  onOpen,
+  onDownload,
+  onStartOver,
+}: {
+  kind: DocKind;
+  onOpen: () => void;
+  onDownload: () => void;
+  onStartOver: () => void;
+}) {
+  // Starting over opens a dialog, which takes the focus: the menu doesn't hand it back to its button.
+  const toDialog = useRef(false);
+  return (
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger asChild>
+        <Button variant="ghost" size="sm" aria-label="More" className="w-7 px-0 md:hidden">
+          <DotsThree size={16} weight="bold" aria-hidden />
+        </Button>
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content
+          align="end"
+          sideOffset={4}
+          collisionPadding={8}
+          className="z-50 w-60 border border-line bg-surface p-1 shadow-float animate-fade"
+          onCloseAutoFocus={(event) => {
+            if (!toDialog.current) return;
+            toDialog.current = false;
+            event.preventDefault();
+          }}
+        >
+          <DropdownMenu.Item className={menuItem} onSelect={onOpen}>
+            <FolderOpen size={16} aria-hidden className="shrink-0 text-ink-soft" /> Open a draft file
+          </DropdownMenu.Item>
+          <DropdownMenu.Item className={menuItem} onSelect={onDownload}>
+            <DownloadSimple size={16} aria-hidden className="shrink-0 text-ink-soft" /> Download a draft file
+          </DropdownMenu.Item>
+          <DropdownMenu.Separator className="my-1 h-px bg-line" />
+          <DropdownMenu.Item
+            className={menuItem}
+            onSelect={() => {
+              toDialog.current = true;
+              onStartOver();
+            }}
+          >
+            <ArrowCounterClockwise size={16} aria-hidden className="shrink-0 text-ink-soft" /> Start a new {kind}…
+          </DropdownMenu.Item>
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
   );
 }
 
