@@ -1042,6 +1042,41 @@ test("the parts list slides shut and open, remembers it, and its marker follows 
   await expect(logo).toBeVisible();
 });
 
+test("sections fold shut, stay so after a reload, and open again when a part inside is picked", async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.goto("/tools/project-docs");
+  await page.getByText("Approved minor project").click();
+  await page.getByRole("button", { name: "Start writing" }).click();
+  const intro = page.getByLabel("Context and Importance text");
+  await expect(intro).toBeVisible();
+
+  // Folding a section hides what's in it, its sub-sections too, and says what's there.
+  const fold = page.getByRole("button", { name: "Collapse 1 Introduction" });
+  await fold.click();
+  await expect(intro).toBeHidden();
+  await expect(page.getByRole("button", { name: "Expand 1 Introduction" })).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByRole("button", { name: /sub-sections?, folded$/ }).first()).toBeVisible();
+
+  // It stays folded after a reload; picking a part inside it in the parts list opens it.
+  await expect(page.getByText("Saved in this browser")).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Expand 1 Introduction" })).toBeVisible({ timeout: 20_000 });
+  await expect(intro).toBeHidden();
+  await page
+    .getByRole("navigation", { name: "Document parts" })
+    .getByRole("button", { name: /Context and Importance/ })
+    .click();
+  await expect(intro).toBeVisible();
+  await expect(intro).toBeInViewport();
+
+  // Collapse all folds every chapter; Expand all opens everything.
+  await page.getByRole("button", { name: "Collapse all" }).click();
+  await expect(page.getByRole("button", { name: /^Collapse / })).toHaveCount(0);
+  await page.getByRole("button", { name: "Expand all" }).click();
+  await expect(intro).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Expand \d/ })).toHaveCount(0);
+});
+
 test("icon buttons show what they do in a tooltip, on hover and on keyboard focus", async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto("/tools/project-docs");

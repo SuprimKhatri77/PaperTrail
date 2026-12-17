@@ -2,6 +2,8 @@
 
 import {
   ArrowCounterClockwise,
+  ArrowsInLineVertical,
+  ArrowsOutLineVertical,
   CheckCircle,
   DownloadSimple,
   FilePdf,
@@ -15,6 +17,7 @@ import Link from "next/link";
 import { AlertDialog } from "radix-ui";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { toast } from "sonner";
 
 import { FormGroup } from "@/components/admin/form";
@@ -79,6 +82,7 @@ import { FormatButton, FormatMenu, FormatPicker } from "./format-picker";
 import { type NavGroup, type NavItem, Navigator } from "./navigator";
 import { usePartsList } from "./use-parts-list";
 import { scrollToTarget } from "./scroll";
+import { useCollapsed } from "./use-collapsed";
 import { OutlineEditor } from "./outline-editor";
 import { PagedPreview, type PagedPreviewHandle, pagedPreviewGlobalCss } from "./paged-preview";
 
@@ -172,6 +176,7 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [view, setView] = useState<"edit" | "preview">("edit");
   const [partsOpen, setPartsOpen] = usePartsList();
+  const [collapsed, fold] = useCollapsed();
   const [exporting, setExporting] = useState(false);
   const [printing, setPrinting] = useState(false);
   const preview = useRef<PagedPreviewHandle>(null);
@@ -330,11 +335,18 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
   // start afresh with each one, so their undo history can't bring back another draft's text.
   const [opened, setOpened] = useState(0);
 
-  /** Scrolls the form (when it's showing) and the pages to a part picked in the navigator. */
-  function reveal(item: NavItem) {
+  /** Opens the folded sections a part sits in (and the part), then scrolls the form to it (when it's showing). */
+  function showInForm(id: string) {
+    const path = numbering ? sectionPath(numbering.sections, id) : [];
+    if (path.some((each) => collapsed.has(each))) flushSync(() => fold(path, false));
     const pane = editPane.current;
-    const anchor = pane?.querySelector(`[id="edit-${CSS.escape(item.id)}"]`);
+    const anchor = pane?.querySelector(`[id="edit-${CSS.escape(id)}"]`);
     if (pane && anchor && pane.offsetParent !== null) scrollToTarget(anchor);
+  }
+
+  /** Scrolls the form and the pages to a part picked in the navigator. */
+  function reveal(item: NavItem) {
+    showInForm(item.id);
     preview.current?.reveal(item.preview);
   }
 
@@ -780,7 +792,7 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
             view === "preview" && "hidden xl:block",
           )}
         >
-          <Gaps gaps={gaps} />
+          <Gaps gaps={gaps} onGo={showInForm} />
           <div id="edit-details" className="scroll-mt-2">
             <DetailsForm
               kind={doc.kind}
@@ -856,11 +868,14 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
               </div>
             </FormGroup>
           ) : null}
-          <div className="border-b border-line px-4 pt-5 pb-1">
-            <h2 className="text-sm font-medium text-ink">Sections</h2>
-            <p className="mt-0.5 text-[13px] text-ink-muted">
-              Numbered for you. Rename, reorder, add or remove parts to match what your supervisor asks for.
-            </p>
+          <div className="flex items-start gap-3 border-b border-line px-4 pt-5 pb-1">
+            <div className="min-w-0 flex-1">
+              <h2 className="text-sm font-medium text-ink">Sections</h2>
+              <p className="mt-0.5 text-[13px] text-ink-muted">
+                Numbered for you. Rename, reorder, add or remove parts to match what your supervisor asks for.
+              </p>
+            </div>
+            <FoldAll sections={numbering.sections} collapsed={collapsed} onFold={fold} />
           </div>
           <OutlineEditor
             kind={doc.kind}
@@ -872,6 +887,8 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
             onRemoveImage={removeFigureImage}
             lists={lists!}
             projectTitle={doc.details.title}
+            collapsed={collapsed}
+            onFold={fold}
           />
         </div>
         <div className={cn("min-h-0 min-w-0 overflow-y-auto overscroll-contain", view === "edit" && "hidden xl:block")}>
@@ -1025,7 +1042,44 @@ function navigatorGroups(doc: ProjectDoc, sections: NumberedSection[], gaps: Gap
   ];
 }
 
-function Gaps({ gaps }: { gaps: ReturnType<typeof findGaps> }) {
+/** The ids of the sections from the top down to `id` (empty when no section has it). */
+function sectionPath(sections: NumberedSection[], id: string): string[] {
+  for (const section of sections) {
+    if (section.id === id) return [id];
+    const below = sectionPath(section.children, id);
+    if (below.length) return [section.id, ...below];
+  }
+  return [];
+}
+
+/** Folds every chapter (top-level section) shut, or opens every section when they all are. */
+function FoldAll({
+  sections,
+  collapsed,
+  onFold,
+}: {
+  sections: NumberedSection[];
+  collapsed: ReadonlySet<string>;
+  onFold: (ids: readonly string[], shut: boolean) => void;
+}) {
+  const top = sections.map((section) => section.id);
+  const allShut = top.length > 0 && top.every((id) => collapsed.has(id));
+  const all = (list: NumberedSection[]): string[] => list.flatMap((section) => [section.id, ...all(section.children)]);
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      className="mt-0.5 h-7 shrink-0 gap-1 px-2 text-xs text-ink-muted"
+      disabled={top.length === 0}
+      onClick={() => (allShut ? onFold(all(sections), false) : onFold(top, true))}
+    >
+      {allShut ? <ArrowsOutLineVertical size={14} aria-hidden /> : <ArrowsInLineVertical size={14} aria-hidden />}
+      {allShut ? "Expand all" : "Collapse all"}
+    </Button>
+  );
+}
+
+function Gaps({ gaps, onGo }: { gaps: ReturnType<typeof findGaps>; onGo: (target: string) => void }) {
   const [open, setOpen] = useState(false);
   if (gaps.length === 0) {
     return (
@@ -1047,6 +1101,10 @@ function Gaps({ gaps }: { gaps: ReturnType<typeof findGaps> }) {
           <li key={gap.id}>
             <a
               href={`#edit-${gap.target}`}
+              onClick={(event) => {
+                event.preventDefault();
+                onGo(gap.target);
+              }}
               className="text-ink-muted underline decoration-line-strong underline-offset-4 transition-colors hover:text-ink hover:decoration-ink"
             >
               {gap.message}
