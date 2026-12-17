@@ -5,7 +5,6 @@ import {
   ArrowDown,
   ArrowsInLineVertical,
   ArrowsOutLineVertical,
-  ChatCircleDots,
   CheckCircle,
   DownloadSimple,
   FilePdf,
@@ -80,7 +79,7 @@ import {
 } from "@/lib/project-docs/storage";
 import { cn } from "@/lib/utils";
 import { AgentChat } from "./agent-chat";
-import { AgentDialog } from "./agent-dialog";
+import { AgentMenu, PastePanel } from "./agent-menu";
 import { TextEditor } from "./block-editors";
 import { DetailsForm } from "./details-form";
 import { FormatButton, FormatMenu, FormatPicker } from "./format-picker";
@@ -187,9 +186,12 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
   const [view, setView] = useState<"edit" | "preview">("edit");
   // The agent's chat (a demo with canned replies until there is an AI provider): in development, or with ?agent=demo.
   const [demoAgent] = useState(() => process.env.NODE_ENV !== "production" || query.get("agent") === "demo");
-  // Open: it takes the form's place. Kept mounted once opened, so going back to the form keeps the conversation.
-  const [agentOpen, setAgentOpen] = useState(false);
-  const [agentShown, setAgentShown] = useState(false);
+  // What takes the form's place beside the pages: the panel to paste an agent's reply into, or the agent's chat.
+  const [aside, setAside] = useState<"paste" | "chat" | null>(null);
+  // The paste panel was opened to copy the prompt by hand (the browser wouldn't).
+  const [promptByHand, setPromptByHand] = useState(false);
+  // The chat stays mounted once opened, so going back to the form keeps the conversation.
+  const [chatShown, setChatShown] = useState(false);
   const [partsOpen, setPartsOpen] = usePartsList();
   const [collapsed, fold] = useCollapsed();
 
@@ -667,6 +669,14 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
     });
   }
 
+  /** Puts the paste panel or the agent's chat in the form's place, and shows it on a narrow screen too. */
+  function openAside(which: "paste" | "chat", byHand = false) {
+    setAside(which);
+    setPromptByHand(byHand);
+    if (which === "chat") setChatShown(true);
+    setView("edit");
+  }
+
   /** Puts in the parts the agent's chat finished, into the draft as it is now. */
   function applyFromChat(fills: Fill[]) {
     update((current) => applyFills(current, fills));
@@ -833,25 +843,12 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
         />
         {stale ? null : <SaveStatus state={saveState} />}
         <div className="ml-auto flex shrink-0 items-center gap-1">
-          {demoAgent ? (
-            <Tip label="Chat with the agent (demo)" side="bottom">
-              <Button
-                variant={agentOpen ? "secondary" : "ghost"}
-                size="sm"
-                aria-pressed={agentOpen}
-                onClick={() => {
-                  setAgentOpen(!agentOpen);
-                  setAgentShown(true);
-                  setView("edit");
-                }}
-                aria-label="Agent"
-                className={iconBelowLg}
-              >
-                <ChatCircleDots size={14} aria-hidden /> <span className="hidden lg:inline">Agent</span>
-              </Button>
-            </Tip>
-          ) : null}
-          <AgentDialog doc={doc} onFill={fillFromAgent} />
+          <AgentMenu
+            doc={doc}
+            onPaste={() => openAside("paste")}
+            onShowPrompt={() => openAside("paste", true)}
+            onChat={demoAgent ? () => openAside("chat") : undefined}
+          />
           <Tip label="Open a draft file" side="bottom">
             <Button
               variant="ghost"
@@ -960,7 +957,7 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
           onFocus={(event) => follow(event.target)}
           className={cn(
             "min-h-0 min-w-0 overflow-y-auto overscroll-contain xl:border-r xl:border-line",
-            agentOpen ? "hidden" : view === "preview" && "hidden xl:block",
+            aside ? "hidden" : view === "preview" && "hidden xl:block",
           )}
         >
           <Gaps
@@ -1070,15 +1067,30 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
           />
           <FillBar progress={progress} onNext={goToNext} />
         </div>
-        {agentShown ? (
+        {aside === "paste" ? (
+          <PastePanel
+            doc={doc}
+            showPrompt={promptByHand}
+            onFill={(fills) => {
+              fillFromAgent(fills);
+              setAside(null);
+            }}
+            onClose={() => setAside(null)}
+            className={cn("xl:border-r xl:border-line", view === "preview" && "hidden xl:flex")}
+          />
+        ) : null}
+        {chatShown ? (
           <AgentChat
             key={kind}
             doc={doc}
             onApply={applyFromChat}
             onRevert={revertFromChat}
             onFollow={showFromChat}
-            onClose={() => setAgentOpen(false)}
-            className={cn("xl:border-r xl:border-line", !agentOpen ? "hidden" : view === "preview" && "hidden xl:flex")}
+            onClose={() => setAside(null)}
+            className={cn(
+              "xl:border-r xl:border-line",
+              aside !== "chat" ? "hidden" : view === "preview" && "hidden xl:flex",
+            )}
           />
         ) : null}
         <div className={cn("min-h-0 min-w-0 overflow-y-auto overscroll-contain", view === "edit" && "hidden xl:block")}>

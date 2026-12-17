@@ -1288,7 +1288,7 @@ test("icon buttons show what they do in a tooltip, on hover and on keyboard focu
   await expect(tip).toContainText("Bold");
 });
 
-test("a prompt for the student's own AI agent, and its reply pasted back fills the parts it wrote, with Undo", async ({
+test("Write with AI copies a prompt for the student's own agent, and its reply pasted beside the pages fills the parts it wrote, with Undo", async ({
   page,
   context,
 }) => {
@@ -1302,10 +1302,15 @@ test("a prompt for the student's own AI agent, and its reply pasted back fills t
   const before = Number(await bar.getAttribute("aria-valuenow"));
 
   // The prompt is made from this draft's outline, and holds nothing the student typed.
+  // Each agent's item copies it and opens the agent's site in a new tab; "Copy prompt only" copies it for any other.
   await page.getByRole("button", { name: "Write with AI" }).click();
-  const dialog = page.getByRole("dialog", { name: "Write it with your AI agent" });
-  await dialog.getByRole("button", { name: "Copy prompt" }).click();
-  await expect(dialog.getByRole("button", { name: "Copied" })).toBeVisible();
+  const chatGpt = page.getByRole("menuitem", { name: /^ChatGPT/ });
+  await expect(chatGpt).toHaveAttribute("href", "https://chatgpt.com/");
+  await expect(chatGpt).toHaveAttribute("target", "_blank");
+  await expect(page.getByRole("menuitem", { name: /^Claude/ })).toHaveAttribute("href", "https://claude.ai/new");
+  await expect(page.getByRole("menuitem", { name: /^Gemini/ })).toHaveAttribute("href", /gemini\.google\.com/);
+  await page.getByRole("menuitem", { name: /^Copy prompt only/ }).click();
+  await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Prompt copied" })).toBeVisible();
   const prompt = await page.evaluate(() => navigator.clipboard.readText());
   expect(prompt).toContain("@@ 6.1 Functional Requirements");
   expect(prompt).toContain("@@ Table 8.1 Estimated Budget");
@@ -1333,7 +1338,13 @@ test("a prompt for the student's own AI agent, and its reply pasted back fills t
     "```",
     "Say continue for the rest!",
   ].join("\n");
-  await dialog.getByLabel("2. Paste its reply").fill(reply);
+  // Pasted in a panel in the form's place, beside the pages.
+  await page.getByRole("button", { name: "Write with AI" }).click();
+  await page.getByRole("menuitem", { name: "Paste its reply" }).click();
+  const dialog = page.getByRole("region", { name: "Paste your agent's reply" });
+  await expect(dialog.getByLabel("Its reply")).toBeFocused();
+  await expect(page.getByLabel("Project title")).toBeHidden();
+  await dialog.getByLabel("Its reply").fill(reply);
   const found = dialog.getByRole("region", { name: "What it fills" });
   await expect(found).toContainText("Fills 4 empty parts. 1 more has your own text:");
   await expect(found).toContainText("Not in this proposal’s outline, so left out: 12 Future Work.");
@@ -1377,7 +1388,8 @@ test("the agent's chat (a demo) streams its reply into the draft part by part, s
   const before = Number(await bar.getAttribute("aria-valuenow"));
 
   // The chat takes the form's place, beside the pages.
-  await page.getByRole("button", { name: "Agent", exact: true }).click();
+  await page.getByRole("button", { name: "Write with AI" }).click();
+  await page.getByRole("menuitem", { name: /^Chat with the agent/ }).click();
   const chat = page.getByRole("region", { name: "Agent" });
   await expect(page.getByLabel("Project title")).toBeHidden();
 
