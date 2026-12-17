@@ -51,15 +51,6 @@ const isKept = <T extends ExcalidrawElement>(
   element: T,
 ): element is Extract<T, { type: (typeof canvasElementTypes)[number] }> => kept.has(element.type);
 
-/** The starter's shapes, with free-standing centred text moved to its middle (see use-case-canvas.ts). */
-function fromSkeleton(skeleton: ExcalidrawElementSkeleton[]): ExcalidrawElement[] {
-  return convertToExcalidrawElements(skeleton).map((element) =>
-    element.type === "text" && !element.containerId && element.textAlign === "center"
-      ? { ...element, x: element.x - element.width / 2 }
-      : element,
-  );
-}
-
 /**
  * Resolves once the canvas's own font has loaded (Excalidraw adds its fonts
  * to the page as it opens), or false after `wait` ms without it.
@@ -124,7 +115,7 @@ export default function DiagramCanvas({
     try {
       const elements =
         "skeleton" in start
-          ? fromSkeleton(start.skeleton)
+          ? convertToExcalidrawElements(start.skeleton)
           : restoreElements(start.elements as ExcalidrawElement[], null);
       return { elements, dark };
     } catch (error) {

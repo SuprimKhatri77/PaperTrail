@@ -48,8 +48,9 @@ function pathPoints(d: string): Point[] {
 
 /**
  * The diagram's shapes for the canvas. Free-standing text is placed by its
- * middle (`x` is where it's centred): only the browser can measure it, so
- * the canvas moves it left by half its width once it has.
+ * middle (`x` is where it's centred, with textAlign "center"): only the
+ * browser can measure it, and Excalidraw moves it left by half its width as
+ * it does.
  */
 export function canvasOfUseCases(diagram: UseCaseDiagram, title: string): ExcalidrawElementSkeleton[] {
   const layout = layOutUseCases(diagram, title);
