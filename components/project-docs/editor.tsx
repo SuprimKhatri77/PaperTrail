@@ -13,7 +13,8 @@ import {
 import type { Route } from "next";
 import Link from "next/link";
 import { AlertDialog } from "radix-ui";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { FormGroup } from "@/components/admin/form";
@@ -130,6 +131,32 @@ function withUrl(image: StoredImage): LoadedImage {
 }
 
 export function ProjectDocsEditor({ fontClassName }: { fontClassName?: string }) {
+  // Reading the link's query (useSearchParams) suspends while the page is prerendered: it opens as it does in the
+  // browser, before the drafts load.
+  return (
+    <Suspense fallback={<Opening />}>
+      <Editor fontClassName={fontClassName} />
+    </Suspense>
+  );
+}
+
+/** While the drafts are read from this browser. */
+function Opening() {
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <TopBar />
+      <div className="flex flex-1 items-center justify-center gap-2 text-sm text-ink-muted">
+        <Spinner /> Opening your draft…
+      </div>
+    </div>
+  );
+}
+
+function Editor({ fontClassName }: { fontClassName?: string }) {
+  // What the link that opened the page asks for, read once: e.g. ?format=tu-csit&kind=report (the site links here so).
+  // Not window.location: on a link within the site the address changes after this page's first effects run.
+  const query = useSearchParams();
+  const link = useRef({ format: parseFormat(query.get("format")), kind: query.get("kind"), path: usePathname() });
   // The kind that is open; each kind has its own draft (null until one is started).
   const [kind, setKind] = useState<DocKind>("proposal");
   const [doc, setDoc] = useState<ProjectDoc | null>(null);
@@ -204,16 +231,14 @@ export function ProjectDocsEditor({ fontClassName }: { fontClassName?: string })
   useEffect(() => {
     let live = true;
     (async () => {
-      // A link can ask for a kind and a format, e.g. ?format=tu-csit&kind=report (the site's pages link here so).
-      const params = new URLSearchParams(window.location.search);
-      const linked = parseFormat(params.get("format"));
-      const askedKind = params.get("kind");
+      const { format: linked, kind: askedKind, path } = link.current;
       const lastKind = askedKind === "proposal" || askedKind === "report" ? askedKind : await loadLastKind();
       const [draft, stored] = await Promise.all([loadDraft(lastKind), loadImages()]);
       const other = draft ? null : await loadDraft(otherKind(lastKind));
       if (!live) return;
-      // Followed once (and only by the run that opens the page): a reload goes by the drafts.
-      if (params.has("format") || params.has("kind")) window.history.replaceState(null, "", window.location.pathname);
+      // Followed once (and only by the run that opens the page): a reload goes by the drafts. Only once the address
+      // is this page's, so the page linked from keeps its own.
+      if (window.location.pathname === path && window.location.search) window.history.replaceState(null, "", path);
       savedDoc.current = draft;
       setKind(lastKind);
       setLinkFormat(linked);
@@ -566,16 +591,7 @@ export function ProjectDocsEditor({ fontClassName }: { fontClassName?: string })
     }
   }
 
-  if (!loaded) {
-    return (
-      <div className="flex min-h-0 flex-1 flex-col">
-        <TopBar />
-        <div className="flex flex-1 items-center justify-center gap-2 text-sm text-ink-muted">
-          <Spinner /> Opening your draft…
-        </div>
-      </div>
-    );
-  }
+  if (!loaded) return <Opening />;
 
   const fileInput = (
     <>
