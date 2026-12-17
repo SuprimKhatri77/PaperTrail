@@ -16,7 +16,8 @@ import {
   universityLogos,
 } from "@/lib/project-docs/logos";
 import { type DocKind, type Details, newStudent, type Student } from "@/lib/project-docs/model";
-import { universityOf } from "@/lib/project-docs/universities";
+import { type UniversityKey, universityOf } from "@/lib/project-docs/universities";
+import { FormatMenu } from "./format-picker";
 import { cn } from "@/lib/utils";
 
 /** Most teams are 3–4; the guidelines cap them at 5. */
@@ -30,7 +31,7 @@ export function DetailsForm({
   onChange,
   onPickLogo,
   onPickLetterhead,
-  onChangeFormat,
+  onSwitchFormat,
 }: {
   kind: DocKind;
   details: Details;
@@ -40,8 +41,8 @@ export function DetailsForm({
   onPickLogo: (file: File) => Promise<void>;
   /** Same for the report's letterhead. */
   onPickLetterhead: (file: File) => Promise<void>;
-  /** Opens the dialog that moves the document to another university's or programme's format. */
-  onChangeFormat: () => void;
+  /** Moves the document to another university's or program's format (picked from FormatMenu). */
+  onSwitchFormat: (to: UniversityKey) => void;
 }) {
   const ids = useFieldIds();
   const report = kind === "report";
@@ -75,13 +76,20 @@ export function DetailsForm({
       htmlFor={ids("university")}
       hint={`The format these pages follow: ${university.short} ${university.programme}.`}
       action={
-        <button
-          type="button"
-          onClick={onChangeFormat}
-          className="text-ink-muted underline underline-offset-4 transition-colors hover:text-ink"
-        >
-          Change
-        </button>
+        <FormatMenu
+          current={details.university}
+          onSwitch={onSwitchFormat}
+          align="end"
+          trigger={
+            <button
+              type="button"
+              aria-label={`Change the format (${university.short} ${university.programme})`}
+              className="text-ink-muted underline underline-offset-4 transition-colors hover:text-ink"
+            >
+              Change
+            </button>
+          }
+        />
       }
       className="sm:col-span-3"
     >

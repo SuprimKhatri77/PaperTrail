@@ -75,7 +75,7 @@ import {
 import { cn } from "@/lib/utils";
 import { TextEditor } from "./block-editors";
 import { DetailsForm } from "./details-form";
-import { FormatButton, FormatDialog, FormatPicker } from "./format-picker";
+import { FormatButton, FormatMenu, FormatPicker } from "./format-picker";
 import { type NavGroup, type NavItem, Navigator } from "./navigator";
 import { usePartsList } from "./use-parts-list";
 import { scrollToTarget } from "./scroll";
@@ -163,8 +163,6 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
   // When the open kind has no draft yet: the other kind's cover details it can start from.
   const [carryFrom, setCarryFrom] = useState<Details | null>(null);
   const [switching, setSwitching] = useState(false);
-  // The format dialog, open with the format it starts on picked (null while closed).
-  const [formatOpen, setFormatOpen] = useState<UniversityKey | null>(null);
   // The format a link (?format=) asks for: the start screen starts on it.
   const [linkFormat, setLinkFormat] = useState<UniversityKey | null>(null);
   // A draft file waiting for the student's OK to replace the saved draft of the other kind.
@@ -244,8 +242,15 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
       setLinkFormat(linked);
       // A draft in another format stays as it is: offer to switch it rather than replace it.
       if (linked && draft && draft.details.university !== linked) {
+        const opened = generation.current;
         toast(`Your ${lastKind} is in ${formatLabel(draft.details.university)}'s format.`, {
-          action: { label: `Switch to ${formatLabel(linked)}`, onClick: () => setFormatOpen(linked) },
+          action: {
+            label: `Switch to ${formatLabel(linked)}`,
+            // Only while that draft is still the one open.
+            onClick: () => {
+              if (generation.current === opened) changeFormat(draft.details.university, linked);
+            },
+          },
           duration: 10000,
         });
       }
@@ -265,6 +270,9 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
     return () => {
       live = false;
     };
+    // Once, on opening. changeFormat (the link's toast) works through setDoc's updater and refs, so this render's
+    // copy is as good as a later one.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   /** Saves a draft now and tells other tabs, so they know they're out of date. */
@@ -462,9 +470,22 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
   }
 
   /** Moves the open document to another format; its writing stays (switchFormat). */
-  function changeFormat(to: UniversityKey) {
-    update((current) => ({ ...current, details: switchFormat(current.details, current.kind, to) }));
-    toast(`Now in ${formatLabel(to)}'s format`);
+  function changeFormat(from: UniversityKey, to: UniversityKey) {
+    if (from === to) return;
+    const opened = generation.current;
+    const move = (format: UniversityKey) =>
+      update((current) => ({ ...current, details: switchFormat(current.details, current.kind, format) }));
+    move(to);
+    // Undo moves it back the same way, so what was typed since stays.
+    toast(`Now in ${formatLabel(to)}'s format`, {
+      duration: 8000,
+      action: {
+        label: "Undo",
+        onClick: () => {
+          if (generation.current === opened) move(from);
+        },
+      },
+    });
   }
 
   /** Saves what is open right now (not after the 500 ms wait), then opens the other kind's draft or its start panel. */
@@ -637,21 +658,14 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
     <div className="flex min-h-0 flex-1 flex-col">
       <style>{pagedPreviewGlobalCss + pageCounterCss}</style>
       {fileInput}
-      <FormatDialog
-        kind={doc.kind}
-        current={doc.details.university}
-        open={formatOpen}
-        onClose={() => setFormatOpen(null)}
-        onSwitch={changeFormat}
-      />
 
       <TopBar parts={{ open: partsOpen, onToggle: () => setPartsOpen(!partsOpen) }}>
         <KindSwitch kind={kind} disabled={switching} onChange={switchKind} />
         {/* Below sm it sits in the Edit / Preview row, where there's room. */}
-        <FormatButton
+        <FormatMenu
           current={doc.details.university}
-          onOpen={() => setFormatOpen(doc.details.university)}
-          className="max-sm:hidden"
+          onSwitch={(to) => changeFormat(doc.details.university, to)}
+          trigger={<FormatButton current={doc.details.university} className="max-sm:hidden" />}
         />
         {stale ? null : <SaveStatus state={saveState} />}
         <div className="ml-auto flex shrink-0 items-center gap-1">
@@ -734,10 +748,11 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
             </button>
           ))}
         </div>
-        <FormatButton
+        <FormatMenu
           current={doc.details.university}
-          onOpen={() => setFormatOpen(doc.details.university)}
-          className="ml-auto self-center sm:hidden"
+          onSwitch={(to) => changeFormat(doc.details.university, to)}
+          align="end"
+          trigger={<FormatButton current={doc.details.university} className="ml-auto self-center sm:hidden" />}
         />
       </div>
 
@@ -774,7 +789,7 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
               onChange={(details) => update((current) => ({ ...current, details }))}
               onPickLogo={pickLogo}
               onPickLetterhead={pickLetterhead}
-              onChangeFormat={() => setFormatOpen(doc.details.university)}
+              onSwitchFormat={(to) => changeFormat(doc.details.university, to)}
             />
           </div>
           {doc.kind === "report" ? (
