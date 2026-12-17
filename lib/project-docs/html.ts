@@ -36,13 +36,19 @@ import { type Layout, textWidthInches, type UniversityKey, universities, univers
 import {
   acceptanceRuns,
   approvalRuns,
+  approvingSignatures,
   declarationRuns,
   declarationSignatures,
+  evaluatedRuns,
   type FixedRun,
   frontTitles,
   fulfillmentLines,
   hodSignature,
+  letterHeading,
   parseAbbreviations,
+  proposalHasAbstract,
+  recommendationRuns,
+  recommendingSignature,
   reportFrontPages,
   type Signature,
   supervisorLogNames,
@@ -53,9 +59,9 @@ import {
 /*
  * The proposal and the report as HTML + CSS for the paged preview (pagedjs
  * splits it into A4 pages; the browser's "Save as PDF" prints them). Same
- * rules as the Word file (docx.ts): A4, margins 1" with 1.5" on the left,
- * Times New Roman, titles 16pt, sub-titles 14pt, body 12pt justified at 1.5
- * lines.
+ * rules as the Word file (docx.ts): A4, margins 1" with the format's binding
+ * margin on the left (universities.ts), Times New Roman, titles 16pt,
+ * sub-titles 14pt, body 12pt justified at 1.5 lines.
  *
  * pagedjs adds this CSS to the whole page, so every rule is scoped under
  * .pd-doc; @page rules only reach the pages pagedjs draws.
@@ -359,9 +365,10 @@ export function numberContents(pages: HTMLElement) {
 export function proposalHtml(doc: ProjectDoc, images: PreviewImages) {
   const { sections, captions } = numberSections(doc.sections);
   const lists = listStylesOf(doc);
+  const tribhuvan = universityOf(doc.details).layout.pages === "tribhuvan";
   return `<div class="pd-doc">
-    ${coverHtml(doc.details, images)}
-    <section class="pd-front" id="f-abstract"><p class="pd-front-title pd-center">Abstract</p>${paragraphsHtml(parseText(doc.abstract), lists.document) || placeholder("Abstract: write it in the Abstract box")}</section>
+    ${tribhuvan ? tribhuvanCoverHtml(doc.details, images) : coverHtml(doc.details, images)}
+    ${proposalHasAbstract(doc) ? `<section class="pd-front" id="f-abstract"><p class="pd-front-title pd-center">Abstract</p>${paragraphsHtml(parseText(doc.abstract), lists.document) || placeholder("Abstract: write it in the Abstract box")}</section>` : ""}
     ${tocHtml(sections, "proposal")}
     <section class="pd-body">${sections.map((section) => sectionHtml(section, captions, images, "proposal", lists, doc.details)).join("")}</section>
   </div>`;
@@ -407,6 +414,49 @@ function reportCoverHtml(details: Details, images: PreviewImages) {
     .join("")}</section>`;
 }
 
+/**
+ * Tribhuvan University's cover, laid out as its specimen: the university and
+ * the faculty, the emblem, the title in capitals over "A PROJECT REPORT" (or
+ * PROPOSAL), whom it's submitted to, the degree, the students, the date and
+ * the supervisor.
+ */
+function tribhuvanCoverHtml(details: Details, images: PreviewImages) {
+  const logoId = coverLogoId(details);
+  const logo = logoId ? images.get(logoId) : undefined;
+  const logoHtml = logo
+    ? `<img class="pd-logo" src="${escapeHtml(logo.url)}" height="101" width="${Math.round((101 * logo.width) / Math.max(logo.height, 1))}" alt="">`
+    : logoPlaceholder(details, 101);
+  const title = plainText(details.title).trim();
+  const address = details.collegeAddress.trim();
+  const groups = [
+    coverLine(universityOf(details).name.toUpperCase(), "University", "pd-big") +
+      coverLine(details.faculty, "Faculty", "pd-medium"),
+    logoHtml,
+    (title ? `<p class="pd-big">${escapeHtml(title.toUpperCase())}</p>` : placeholder("Project title", "pd-big")) +
+      coverLine(details.documentLabel, "Line under the title", "pd-bold pd-gap"),
+    `<p class="">Submitted to</p>${coverLine(details.department, "Department", "pd-bold")}${coverLine(details.college, "College", "pd-bold")}${address ? `<p class="">${escapeHtml(address)}</p>` : ""}`,
+    coverLine(details.fulfillment, "Fulfilment line", "pd-italic") + coverLine(details.degree, "Degree", "pd-bold"),
+    `<p class="">Submitted by</p>${coverStudents(details, "pd-bold")}`,
+    coverLine(details.date, "Date"),
+    details.supervisor.trim()
+      ? `<p class="">Under the Supervision of</p><p class="pd-bold">${escapeHtml(details.supervisor.trim())}</p>`
+      : // No supervisor yet: the whole block is a placeholder, so the printed cover doesn't keep a lone line.
+        `<p class="pd-placeholder">Under the Supervision of</p>${placeholder("Supervisor", "pd-bold")}`,
+  ];
+  return `<section class="pd-cover pd-report-cover">${groups
+    .filter(Boolean)
+    .map((group) => `<div>${group}</div>`)
+    .join("")}</section>`;
+}
+
+/** A Tribhuvan University letter: under the university's, faculty's and college's names, its title, then its text. */
+function letterHtml(details: Details, id: string, title: string, text: FixedRun[], signatures: string) {
+  const heading = letterHeading(details)
+    .map((run) => `<p class="">${runsHtml([run])}</p>`)
+    .join("");
+  return `<section class="pd-front pd-letter" id="f-${id}"><div class="pd-letter-head">${heading}</div><p class="pd-front-title pd-center">${escapeHtml(title)}</p><p class="pd-wide">${runsHtml(text)}</p>${signatures}</section>`;
+}
+
 function signatureHtml(lines: Signature, className = "pd-sign") {
   return `<div class="${className}">${lines.map((run) => `<p class="pd-sign-line">${runsHtml([run])}</p>`).join("")}</div>`;
 }
@@ -429,6 +479,7 @@ export function reportHtml(doc: ProjectDoc, images: PreviewImages) {
   const figures = captionList(sections, captions, "figure", "report");
   const tables = captionList(sections, captions, "table", "report");
   const pages = reportFrontPages(doc, { figures: figures.length > 0, tables: tables.length > 0 });
+  const tribhuvan = universityOf(details).layout.pages === "tribhuvan";
   const letterhead = details.letterheadId ? images.get(details.letterheadId) : undefined;
   // The letterhead spans the approval page from 1" to 1" (6.27 in on A4).
   const letterheadWidth = Math.round(6.27 * 96);
@@ -450,12 +501,30 @@ export function reportHtml(doc: ProjectDoc, images: PreviewImages) {
           .map((runs) => `<p>${runsHtml(runs)}</p>`)
           .join("") + signatureHtml(supervisorSignature(details, false), "pd-sign pd-sign-wide pd-sign-far"),
       ),
+    recommendation: () =>
+      letterHtml(
+        details,
+        "recommendation",
+        frontTitles.recommendation,
+        recommendationRuns(details),
+        signatureHtml(recommendingSignature(details), "pd-sign pd-sign-wide pd-sign-far"),
+      ),
     approval: () =>
-      `<section class="pd-approval" id="f-approval">${
-        letterhead
-          ? `<img class="pd-letterhead" src="${escapeHtml(letterhead.url)}" width="${letterheadWidth}" height="${Math.round((letterheadWidth * letterhead.height) / Math.max(letterhead.width, 1))}" alt="">`
-          : ""
-      }<p class="pd-ref-no">Ref. No ……………………</p><p class="pd-front-title pd-center">${frontTitles.approval}</p><p class="pd-wide">${runsHtml(approvalRuns(details))}</p><div class="pd-sign-row">${signatureHtml(supervisorSignature(details, true), "pd-sign pd-sign-wide")}${signatureHtml(hodSignature(details), "pd-sign pd-sign-wide")}</div>${signatureHtml([{ text: "External Examiner", bold: false, italic: false }], "pd-sign pd-sign-wide pd-sign-center")}</section>`,
+      tribhuvan
+        ? letterHtml(
+            details,
+            "approval",
+            frontTitles.approval,
+            evaluatedRuns(details),
+            `<div class="pd-sign-grid">${approvingSignatures(details)
+              .map((lines) => signatureHtml(lines, "pd-sign pd-sign-wide"))
+              .join("")}</div>`,
+          )
+        : `<section class="pd-approval" id="f-approval">${
+            letterhead
+              ? `<img class="pd-letterhead" src="${escapeHtml(letterhead.url)}" width="${letterheadWidth}" height="${Math.round((letterheadWidth * letterhead.height) / Math.max(letterhead.width, 1))}" alt="">`
+              : ""
+          }<p class="pd-ref-no">Ref. No ……………………</p><p class="pd-front-title pd-center">${frontTitles.approval}</p><p class="pd-wide">${runsHtml(approvalRuns(details))}</p><div class="pd-sign-row">${signatureHtml(supervisorSignature(details, true), "pd-sign pd-sign-wide")}${signatureHtml(hodSignature(details), "pd-sign pd-sign-wide")}</div>${signatureHtml([{ text: "External Examiner", bold: false, italic: false }], "pd-sign pd-sign-wide pd-sign-center")}</section>`,
     acknowledgement: () =>
       frontPage(
         "acknowledgement",
@@ -492,7 +561,7 @@ export function reportHtml(doc: ProjectDoc, images: PreviewImages) {
   };
 
   return `<div class="pd-doc pd-report">
-    ${reportCoverHtml(details, images)}
+    ${tribhuvan ? tribhuvanCoverHtml(details, images) : reportCoverHtml(details, images)}
     ${pages.map((page) => html[page]()).join("")}
     <section class="pd-body">${sections.map((section) => sectionHtml(section, captions, images, "report", lists, doc.details)).join("")}</section>
   </div>`;
@@ -517,6 +586,19 @@ export const pageCounterCss = `.pagedjs_body_page > .pagedjs_sheet { counter-inc
 const footerCss = `font-family: ${serif}; font-size: 12pt; line-height: 1.725; vertical-align: bottom; padding-bottom: 45.6pt;`;
 
 /** Word's "1.5 lines" for Times New Roman 12pt is 20.7pt from line to line. */
+/**
+ * Tribhuvan University's cover and letters: the cover's sub-heading size, and
+ * each letter's heading of names and its signatures two to a row.
+ */
+const tribhuvanCss = `
+.pd-doc .pd-medium { font-size: 14pt; font-weight: 700; }
+.pd-doc .pd-gap { margin-top: 6pt; }
+.pd-doc .pd-letter-head { text-align: center; font-weight: 700; margin: 0 0 24pt; }
+.pd-doc .pd-letter-head p { margin: 0; }
+.pd-doc .pd-sign-grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 0.4in; }
+.pd-doc .pd-sign-grid .pd-sign { margin-top: 60pt; break-inside: avoid; }
+`;
+
 export const proposalCss = (layout: Layout) => `
 @page { size: A4; margin: 1in 1in 1in ${layout.leftMargin}in; }
 /* Body pages count on their own counter, so the cover and front matter stay unnumbered and the body starts at 1.
@@ -599,7 +681,7 @@ export const proposalCss = (layout: Layout) => `
 .pd-doc .pd-gantt .pd-gantt-step .pd-gantt-name { padding-left: 14pt; }
 /* The bar's colour is on each cell (lib/project-docs/gantt.ts). */
 .pd-doc .pd-gantt .pd-bar { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-`;
+${layout.pages === "tribhuvan" ? tribhuvanCss : ""}`;
 
 /**
  * The report on top of the proposal's rules: front pages numbered i, ii, …

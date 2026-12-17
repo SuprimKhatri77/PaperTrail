@@ -326,7 +326,6 @@ test("the text boxes keep what Word pastes and join what a PDF broke", async ({ 
 
 test("a report is written in Pokhara University's format, with its emblem on the cover", async ({ page }) => {
   await page.goto("/tools/project-docs");
-  await expect(page.getByRole("group", { name: "University", exact: true }).getByRole("radio")).toHaveCount(1);
   await expect(page.getByRole("radio", { name: "Pokhara University" })).toBeChecked();
   await page.getByText("Final project report").click();
   await page.getByRole("button", { name: "Start writing" }).click();
@@ -345,6 +344,43 @@ test("a report is written in Pokhara University's format, with its emblem on the
 
   await logos.getByText("No logo").click();
   await expect(cover.locator("img.pd-logo")).toHaveCount(0, { timeout: 20_000 });
+});
+
+test("a report in Tribhuvan University's BCA format: its cover, letters, margin and outline", async ({ page }) => {
+  await page.goto("/tools/project-docs");
+  await page.getByText("Tribhuvan University · BCA").click();
+  await expect(page.getByRole("radio", { name: "Tribhuvan University · BCA" })).toBeChecked();
+  await page.getByText("Final project report").click();
+  // TU has one outline: its guidelines'.
+  await expect(page.getByRole("group", { name: "Start from" }).getByRole("radio")).toHaveCount(1);
+  await page.getByRole("button", { name: "Start writing" }).click();
+
+  const cover = preview(page).locator(".pagedjs_page").first();
+  await expect(cover.locator("img.pd-logo")).toHaveAttribute("src", "/project-docs/logos/tu.png", { timeout: 20_000 });
+  await expect(cover).toContainText("TRIBHUVAN UNIVERSITY");
+  await expect(cover).toContainText("A PROJECT REPORT");
+  await expect(page.getByLabel("TU Reg. No.")).toHaveCount(1);
+  await expect(page.getByLabel("College letterhead")).toHaveCount(0);
+
+  await page.getByLabel("Project title").fill("Queue Manager");
+  await page.getByLabel("Student 1 name").fill("Sita Rai");
+  await page.getByLabel("Head of Department / Coordinator").fill("Ms. Sample Head");
+  await expect(cover).toContainText("QUEUE MANAGER", { timeout: 20_000 });
+  await pagesShow(page, "Supervisor's Recommendation");
+  await expect(preview(page).getByText("SITA RAI entitled", { exact: false }).first()).toBeVisible();
+  await expect(preview(page).getByText("Internal Examiner")).toBeVisible();
+  await expect(preview(page).getByText("Student Declaration")).toHaveCount(0);
+  await expect(preview(page).getByText("Chapter 3 System Analysis and Design").first()).toBeVisible();
+
+  // The text starts 1.25in from the page's left edge.
+  const left = await preview(page)
+    .locator(".pagedjs_page")
+    .nth(1)
+    .evaluate((sheet) => {
+      const area = sheet.querySelector(".pagedjs_page_content")!.getBoundingClientRect();
+      return (area.left - sheet.getBoundingClientRect().left) / (sheet.getBoundingClientRect().width / 8.27);
+    });
+  expect(left).toBeCloseTo(1.25, 1);
 });
 
 test("a heading never ends a page on its own; it moves over with its text", async ({ page }) => {

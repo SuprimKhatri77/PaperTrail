@@ -61,12 +61,18 @@ import { captionList, captionText, headingLabel, numberSections, type NumberedSe
 import {
   acceptanceRuns,
   approvalRuns,
+  approvingSignatures,
   declarationRuns,
   declarationSignatures,
+  evaluatedRuns,
   frontTitles,
   fulfillmentLines,
   hodSignature,
+  letterHeading,
   parseAbbreviations,
+  proposalHasAbstract,
+  recommendationRuns,
+  recommendingSignature,
   reportFrontPages,
   supervisorLogNames,
   supervisorLogSignatures,
@@ -80,10 +86,11 @@ import { coverLogoId } from "./logos";
 import { textWidthInches, universityOf } from "./universities";
 
 /*
- * Builds the proposal as a Word file the way the Pokhara University BCA
- * guidelines ask for it: A4 with a wider binding margin, Times New Roman 12pt,
- * 1.5 line spacing, a cover page, an abstract and table of contents without
- * page numbers, then the body with numbers from 1. Headings use Word's real
+ * Builds the proposal as a Word file the way its format's guidelines ask for
+ * it (universities.ts): A4 with a wider binding margin, Times New Roman 12pt,
+ * 1.5 line spacing, a cover page, an abstract (when the format has one) and
+ * the table of contents without page numbers, then the body with numbers
+ * from 1. Headings use Word's real
  * heading styles so the table of contents field picks them up; the abstract
  * and contents titles deliberately don't, to stay out of it. The report
  * (buildReportDocument, below) prints the same pages as its HTML preview:
@@ -740,20 +747,27 @@ export function buildProposalDocument(doc: ProjectDoc, images: ImageMap): Docume
     sections: [
       {
         properties: pageProperties,
-        children: coverChildren(doc.details, images),
+        children:
+          universityOf(doc.details).layout.pages === "tribhuvan"
+            ? tribhuvanCoverChildren(doc.details, images)
+            : coverChildren(doc.details, images),
       },
       {
         properties: pageProperties,
         footers: noPageNumbers,
         children: [
+          ...(proposalHasAbstract(doc)
+            ? [
+                new Paragraph({
+                  alignment: AlignmentType.CENTER,
+                  spacing: { after: 200 },
+                  children: [new TextRun({ text: "Abstract", bold: true, size: 32 })],
+                }),
+                ...bodyParagraphs(doc.abstract, lists.document),
+              ]
+            : []),
           new Paragraph({
-            alignment: AlignmentType.CENTER,
-            spacing: { after: 200 },
-            children: [new TextRun({ text: "Abstract", bold: true, size: 32 })],
-          }),
-          ...bodyParagraphs(doc.abstract, lists.document),
-          new Paragraph({
-            pageBreakBefore: true,
+            pageBreakBefore: proposalHasAbstract(doc),
             alignment: AlignmentType.CENTER,
             children: [new TextRun({ text: "Table of Contents", bold: true, size: 32 })],
           }),
@@ -834,6 +848,42 @@ function reportCoverChildren(details: Details, images: ImageMap) {
   return spreadCover(groups, logo, 101);
 }
 
+/** Tribhuvan University's cover: the groups of the preview (html.ts), spread down the page. */
+function tribhuvanCoverChildren(details: Details, images: ImageMap) {
+  const logoId = coverLogoId(details);
+  const logo = logoId ? images.get(logoId) : undefined;
+  const title = plainText(details.title).trim();
+  const students = studentsInOrder(details.students)
+    .filter((student) => student.name.trim() || student.regNo.trim() || student.rollNo.trim())
+    .flatMap((student) =>
+      coverLines(
+        { text: student.name.toUpperCase(), bold: true },
+        { text: studentNumbers(universityOf(details).short, student.regNo, student.rollNo) },
+      ),
+    );
+  const groups: (CoverLine[] | "logo")[] = [
+    coverLines(
+      { text: universityOf(details).name.toUpperCase(), bold: true, size: 32 },
+      { text: details.faculty, bold: true, size: 28 },
+    ),
+    ...(logo ? ["logo" as const] : []),
+    coverLines({ text: title.toUpperCase(), bold: true, size: 32 }, { text: details.documentLabel, bold: true }),
+    coverLines(
+      { text: "Submitted to" },
+      { text: details.department, bold: true },
+      { text: details.college, bold: true },
+      { text: details.collegeAddress },
+    ),
+    coverLines({ text: details.fulfillment, italics: true }, { text: details.degree, bold: true }),
+    [{ text: "Submitted by" }, ...students],
+    coverLines({ text: details.date }),
+    details.supervisor.trim()
+      ? coverLines({ text: "Under the Supervision of" }, { text: details.supervisor, bold: true })
+      : [],
+  ].filter((group) => group === "logo" || group.length > 0);
+  return spreadCover(groups, logo, 101);
+}
+
 /**
  * A front page's title: 16pt bold, centred, in a style of its own so the
  * contents can list it. It starts a new page, except on the letter of
@@ -881,10 +931,13 @@ function signatureParagraphs(
   ];
 }
 
-/** Signatures two to a row, in a table without borders, as the supervisor log ends. */
-function signatureGrid(signatures: Signature[], textWidth: number) {
-  // The second column starts 3.53" in, where the approved report's does.
-  const widths = [5083, textWidth - 5083];
+/**
+ * Signatures two to a row, in a table without borders: as the supervisor log ends (the second column 3.53" in,
+ * where the approved report's starts), or in two equal columns.
+ */
+function signatureGrid(signatures: Signature[], textWidth: number, even = false) {
+  const first = even ? Math.floor(textWidth / 2) : 5083;
+  const widths = [first, textWidth - first];
   const cell = (lines: Signature | undefined, column: number) =>
     new TableCell({
       width: { size: widths[column], type: WidthType.DXA },
@@ -980,6 +1033,23 @@ function approvalChildren(doc: ProjectDoc, images: ImageMap) {
   ];
 }
 
+/** A Tribhuvan University letter: the university's, faculty's and college's names, its title, its text, then `signatures`. */
+function letterChildren(details: Details, title: string, text: FixedRun[], newPage: boolean) {
+  return [
+    ...letterHeading(details).map(
+      (run, index) =>
+        new Paragraph({
+          alignment: AlignmentType.CENTER,
+          pageBreakBefore: newPage && index === 0,
+          spacing: { ...BODY, before: 0, after: index === 2 ? 480 : 0 },
+          children: runs([run]),
+        }),
+    ),
+    frontTitle(title, false),
+    new Paragraph({ alignment: AlignmentType.JUSTIFIED, children: runs(text) }),
+  ];
+}
+
 /** The list of abbreviations: each a bullet, the short form bold, the full form after it (as the approved report's). */
 function abbreviationChildren(text: string) {
   return parseAbbreviations(text).map(
@@ -1024,7 +1094,18 @@ function frontChildren(doc: ProjectDoc, images: ImageMap, pages: FrontPage[]) {
         }),
       ),
     ],
-    approval: () => approvalChildren(doc, images),
+    recommendation: () => [
+      ...letterChildren(details, frontTitles.recommendation, recommendationRuns(details), true),
+      ...signatureParagraphs(recommendingSignature(details), { before: 2800, wide: true }),
+    ],
+    approval: () =>
+      universityOf(details).layout.pages === "tribhuvan"
+        ? [
+            // A section of its own (below), so it starts a page without a break.
+            ...letterChildren(details, frontTitles.approval, evaluatedRuns(details), false),
+            signatureGrid(approvingSignatures(details), pageOf(details).textWidth, true),
+          ]
+        : approvalChildren(doc, images),
     acknowledgement: () =>
       page(frontTitles.acknowledgement, ...bodyParagraphs(doc.acknowledgement, documentListStyle(doc))),
     abstract: () => page(frontTitles.abstract, ...bodyParagraphs(doc.abstract, documentListStyle(doc))),
@@ -1156,7 +1237,10 @@ export function buildReportDocument(doc: ProjectDoc, images: ImageMap): Document
         footers: {
           default: new Footer({ children: [new Paragraph({ children: [] })] }),
         },
-        children: reportCoverChildren(details, images),
+        children:
+          universityOf(details).layout.pages === "tribhuvan"
+            ? tribhuvanCoverChildren(details, images)
+            : reportCoverChildren(details, images),
       },
       ...(front.before.length
         ? [
