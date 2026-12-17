@@ -26,6 +26,7 @@ import {
 import type { PreviewImages } from "@/lib/project-docs/html";
 import type {
   CanvasDiagramKind,
+  Diagram,
   FigureBlock,
   ReferencesBlock,
   SupervisorLogBlock,
@@ -53,6 +54,8 @@ const canvasDiagrams: Record<
   CanvasDiagramKind,
   {
     name: string;
+    /** The caption a figure takes when it's switched to this diagram on the canvas. */
+    title: string;
     /** Offered on an empty picture figure whose caption matches. */
     caption: RegExp;
     draw: string;
@@ -65,6 +68,7 @@ const canvasDiagrams: Record<
 > = {
   dataFlow: {
     name: "Data flow diagram",
+    title: "Data Flow Diagram",
     caption: /data[\s-]*flow|\bdfd\b/i,
     draw: "Draw a data flow diagram",
     starts: "a context diagram of your system",
@@ -76,6 +80,7 @@ const canvasDiagrams: Record<
   },
   class: {
     name: "Class diagram",
+    title: "Class Diagram",
     caption: /\bclass[\s-]*diagram/i,
     draw: "Draw a class diagram",
     starts: "a class for each actor of your use case diagram, its use cases as methods",
@@ -83,6 +88,7 @@ const canvasDiagrams: Record<
   },
   entityRelationship: {
     name: "ER diagram",
+    title: "Entity Relationship Diagram",
     caption: /entity[\s-]*relationship|\be[\s-]?r\b|\berd\b/i,
     draw: "Draw an ER diagram",
     starts: "an entity for each actor of your use case diagram, with its attributes, joined by relationships",
@@ -91,6 +97,7 @@ const canvasDiagrams: Record<
   },
   sequence: {
     name: "Sequence diagram",
+    title: "Sequence Diagram",
     caption: /\bsequence[\s-]*diagram/i,
     draw: "Draw a sequence diagram",
     starts:
@@ -100,6 +107,7 @@ const canvasDiagrams: Record<
   },
   activity: {
     name: "Activity diagram",
+    title: "Activity Diagram",
     caption: /\bactivity[\s-]*diagram/i,
     draw: "Draw an activity diagram",
     starts: "logging in, then your use case diagram's main actor's use cases as actions, to logging out",
@@ -108,6 +116,7 @@ const canvasDiagrams: Record<
   },
   state: {
     name: "State diagram",
+    title: "State Diagram",
     caption: /\bstate[\s-]*(machine[\s-]*|chart[\s-]*|transition[\s-]*)?diagram|\bstatechart/i,
     draw: "Draw a state diagram",
     starts: "a record's states, from created to approved or rejected",
@@ -116,6 +125,7 @@ const canvasDiagrams: Record<
   },
   component: {
     name: "Component diagram",
+    title: "Component Diagram",
     caption: /\bcomponent[\s-]*diagram/i,
     draw: "Draw a component diagram",
     starts: "an interface for each actor of your use case diagram, the application server and the database",
@@ -124,6 +134,7 @@ const canvasDiagrams: Record<
   },
   deployment: {
     name: "Deployment diagram",
+    title: "Deployment Diagram",
     caption: /\bdeployment[\s-]*diagram/i,
     draw: "Draw a deployment diagram",
     starts: "the client device, the web server and the database server, joined by HTTPS and TCP/IP",
@@ -131,6 +142,22 @@ const canvasDiagrams: Record<
     starter: () => canvasOfDeployment(),
   },
 };
+
+type DiagramKind = Diagram["kind"];
+
+/** Every diagram the canvas can switch a figure to, in the order its menu lists them. */
+const switchKinds: { key: DiagramKind; name: string }[] = [
+  { key: "useCase", name: "Use case diagram" },
+  ...(Object.keys(canvasDiagrams) as CanvasDiagramKind[]).map((key) => ({ key, name: canvasDiagrams[key].name })),
+];
+const useCaseCaption = /use[\s-]*case/i;
+
+/** A figure's caption once it's switched from one diagram to another: the new one's title, if it named the old one. */
+function switchedCaption(caption: string, from: DiagramKind, to: DiagramKind) {
+  const named = from === "useCase" ? useCaseCaption : canvasDiagrams[from].caption;
+  if (caption.trim() && !named.test(caption)) return caption;
+  return to === "useCase" ? "Use Case Diagram" : canvasDiagrams[to].title;
+}
 
 // The canvas (Excalidraw, large) loads when a canvas first opens, or earlier when the pointer or focus reaches the
 // button that opens it.
@@ -285,9 +312,36 @@ export function FigureEditor({
   // diagram drawn only on the canvas (for a figure that is one, or a picture figure about to become one on Done: a
   // picture figure always opens it with `becomes`, so the data flow fallback is never used).
   const becomes = canvasOpen?.becomes;
+  const startKind: DiagramKind = block.diagram?.kind ?? becomes ?? "dataFlow";
+  /** A diagram's starter, for switching to it on the canvas: the use case diagram from the figure's lists if it has them. */
+  const starterOf = (kind: DiagramKind) =>
+    kind === "useCase"
+      ? canvasOfUseCases(block.diagram?.kind === "useCase" ? block.diagram : defaultUseCase(), projectTitle)
+      : canvasDiagrams[kind].starter(projectTitle, diagramActors);
+
+  /** Done on a canvas switched to another diagram: the figure becomes it, the caption follows, and Undo goes back. */
+  function becomeDiagram(kind: DiagramKind, drawn: NonNullable<FigureBlock["canvas"]>) {
+    const before = { diagram: block.diagram, canvas: block.canvas, caption: block.caption };
+    const next: Diagram =
+      kind === "useCase" ? (block.diagram?.kind === "useCase" ? block.diagram : defaultUseCase()) : { kind };
+    onChange({ diagram: next, canvas: drawn, caption: switchedCaption(block.caption, startKind, kind) });
+    // "a use case diagram", "an ER diagram", "an activity diagram"
+    const name = switchKinds
+      .find((each) => each.key === kind)!
+      .name.replace(/^([A-Z])(?=[a-z])/, (c) => c.toLowerCase());
+    toast(`${label} is now ${/^(ER|a)/.test(name) ? "an" : "a"} ${name}`, {
+      description: startKind === "useCase" ? "Its use case lists are gone with it; Undo brings them back." : undefined,
+      action: {
+        label: "Undo",
+        onClick: () => (diagram.current === next ? onChange(before) : changedSince()),
+      },
+    });
+  }
+
   const canvas = canvasOpen ? (
     <DiagramCanvas
       title={`${label} ${block.caption}`.trim()}
+      switcher={{ current: startKind, kinds: switchKinds, starter: (key) => starterOf(key as DiagramKind) }}
       start={
         block.diagram && block.canvas
           ? { elements: block.canvas.elements }
@@ -298,8 +352,9 @@ export function FigureEditor({
                   : canvasDiagrams[block.diagram?.kind ?? becomes ?? "dataFlow"].starter(projectTitle, diagramActors),
             }
       }
-      onDone={(next) => {
-        onChange({ diagram: block.diagram ?? { kind: becomes ?? "dataFlow" }, canvas: next });
+      onDone={(next, kind) => {
+        if (kind !== startKind) becomeDiagram(kind as DiagramKind, next);
+        else onChange({ diagram: block.diagram ?? { kind: startKind as CanvasDiagramKind }, canvas: next });
         setCanvasOpen(null);
       }}
       onClose={() => setCanvasOpen(null)}
