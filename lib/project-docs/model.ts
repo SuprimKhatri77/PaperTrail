@@ -109,12 +109,18 @@ const useCaseDiagramSchema = z.object({
 /**
  * Diagrams drawn only on the canvas, each from its starter: a data flow
  * diagram (a context diagram, lib/project-docs/data-flow-canvas.ts), a UML
- * class diagram (class-canvas.ts) and an ER diagram (er-canvas.ts).
+ * class diagram (class-canvas.ts), an ER diagram (er-canvas.ts), and UML's
+ * sequence, activity, state, component and deployment diagrams (uml-canvas.ts).
  * There are no lists to keep; the figure's `canvas` is the whole of it.
  */
 const dataFlowDiagramSchema = z.object({ kind: z.literal("dataFlow") });
 const classDiagramSchema = z.object({ kind: z.literal("class") });
 const entityRelationshipDiagramSchema = z.object({ kind: z.literal("entityRelationship") });
+const sequenceDiagramSchema = z.object({ kind: z.literal("sequence") });
+const activityDiagramSchema = z.object({ kind: z.literal("activity") });
+const stateDiagramSchema = z.object({ kind: z.literal("state") });
+const componentDiagramSchema = z.object({ kind: z.literal("component") });
+const deploymentDiagramSchema = z.object({ kind: z.literal("deployment") });
 
 /**
  * A diagram; `kind` says which. A use case diagram is drawn from lists the
@@ -126,6 +132,11 @@ export const diagramSchema = z.discriminatedUnion("kind", [
   dataFlowDiagramSchema,
   classDiagramSchema,
   entityRelationshipDiagramSchema,
+  sequenceDiagramSchema,
+  activityDiagramSchema,
+  stateDiagramSchema,
+  componentDiagramSchema,
+  deploymentDiagramSchema,
 ]);
 
 /**

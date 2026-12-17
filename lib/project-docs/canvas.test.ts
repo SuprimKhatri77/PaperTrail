@@ -318,8 +318,16 @@ describe("class and ER diagram starters", () => {
     expect(titles(canvasOfClasses([{ name: " ", cases: [] }]))).toEqual(["User", "Admin"]);
   });
 
-  test("a class or ER diagram shows in the pages once drawn, and is a figure to fill until then", () => {
-    for (const kind of ["class", "entityRelationship"] as const) {
+  test("a diagram drawn on the canvas shows in the pages once drawn, and is a figure to fill until then", () => {
+    for (const kind of [
+      "class",
+      "entityRelationship",
+      "sequence",
+      "activity",
+      "state",
+      "component",
+      "deployment",
+    ] as const) {
       const doc = newProposal("guidelines");
       const block = { ...figureBlock("Diagram"), diagram: { kind } };
       doc.sections = [{ ...doc.sections[0], blocks: [{ ...block, canvas: drawing() }], children: [] }];

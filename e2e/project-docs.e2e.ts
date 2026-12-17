@@ -909,6 +909,36 @@ test("class and ER diagrams start on the canvas from the use case diagram's acto
   }
 });
 
+test("an object-oriented report's UML diagrams start on the canvas, from the use case diagram's main actor", async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await page.goto("/tools/project-docs");
+  await page.getByText("Tribhuvan University · BSc CSIT").click();
+  await page.getByText("Final project report").click();
+  await page.getByText("Object-oriented analysis and design").click();
+  await page.getByRole("button", { name: "Start writing" }).click();
+  await expect(preview(page)).toContainText("Sequence Diagram", { timeout: 20_000 });
+  for (const [caption, link, shows] of [
+    ["Sequence Diagram", "Draw a sequence diagram", ":Database"],
+    ["Activity Diagram", "Draw an activity diagram", "Log out"],
+    ["State Diagram", "Draw a state diagram", "Rejected"],
+    ["Component Diagram", "Draw a component diagram", "Application Server"],
+    ["Deployment Diagram", "Draw a deployment diagram", "TCP/IP"],
+  ] as const) {
+    const figure = preview(page).locator("figure").filter({ hasText: caption }).first();
+    await expect(figure).toContainText("goes here]");
+    await page.getByRole("button", { name: link }).click();
+    const canvas = page.getByRole("dialog", { name: /canvas/ });
+    await expect(canvas.locator("canvas").first()).toBeVisible({ timeout: 30_000 });
+    await canvas.getByRole("button", { name: "Done" }).click();
+    await expect(canvas).toHaveCount(0);
+    await expect(figure.locator("img")).toHaveAttribute("src", /^data:image\/svg\+xml/, { timeout: 20_000 });
+    expect(decodeURIComponent((await figure.locator("img").getAttribute("src"))!)).toContain(shows);
+  }
+});
+
 test("the parts list slides shut and open, remembers it, and its marker follows the part picked", async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto("/tools/project-docs");

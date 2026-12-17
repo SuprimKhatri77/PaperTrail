@@ -16,6 +16,13 @@ import { canvasOfUseCases } from "@/lib/project-docs/use-case-canvas";
 import { canvasOfDataFlow } from "@/lib/project-docs/data-flow-canvas";
 import { canvasOfEntities } from "@/lib/project-docs/er-canvas";
 import { canvasOfClasses } from "@/lib/project-docs/class-canvas";
+import {
+  canvasOfActivity,
+  canvasOfComponents,
+  canvasOfDeployment,
+  canvasOfSequence,
+  canvasOfStates,
+} from "@/lib/project-docs/uml-canvas";
 import type { PreviewImages } from "@/lib/project-docs/html";
 import type {
   CanvasDiagramKind,
@@ -81,6 +88,47 @@ const canvasDiagrams: Record<
     starts: "an entity for each actor of your use case diagram, with its attributes, joined by relationships",
     tip: "Rename the relationships and their 1 and N to what's true, and add your other entities.",
     starter: (_, actors) => canvasOfEntities(actors),
+  },
+  sequence: {
+    name: "Sequence diagram",
+    caption: /\bsequence[\s-]*diagram/i,
+    draw: "Draw a sequence diagram",
+    starts:
+      "your use case diagram's main actor doing its first use case, through the interface, the server and the database",
+    tip: "Rename the messages for what really passes, and draw one for each main use case.",
+    starter: (_, actors) => canvasOfSequence(actors),
+  },
+  activity: {
+    name: "Activity diagram",
+    caption: /\bactivity[\s-]*diagram/i,
+    draw: "Draw an activity diagram",
+    starts: "logging in, then your use case diagram's main actor's use cases as actions, to logging out",
+    tip: "Add the steps and decisions in between, in the order they happen.",
+    starter: (_, actors) => canvasOfActivity(actors),
+  },
+  state: {
+    name: "State diagram",
+    caption: /\bstate[\s-]*(machine[\s-]*|chart[\s-]*|transition[\s-]*)?diagram|\bstatechart/i,
+    draw: "Draw a state diagram",
+    starts: "a record's states, from created to approved or rejected",
+    tip: "Rename the states and events for one object of your system, such as an order or a booking.",
+    starter: () => canvasOfStates(),
+  },
+  component: {
+    name: "Component diagram",
+    caption: /\bcomponent[\s-]*diagram/i,
+    draw: "Draw a component diagram",
+    starts: "an interface for each actor of your use case diagram, the application server and the database",
+    tip: "Rename the components for your system's parts, and add the ones it has besides.",
+    starter: (_, actors) => canvasOfComponents(actors),
+  },
+  deployment: {
+    name: "Deployment diagram",
+    caption: /\bdeployment[\s-]*diagram/i,
+    draw: "Draw a deployment diagram",
+    starts: "the client device, the web server and the database server, joined by HTTPS and TCP/IP",
+    tip: "Rename the nodes and what runs on them for where your system really runs.",
+    starter: () => canvasOfDeployment(),
   },
 };
 
@@ -464,7 +512,7 @@ export function FigureEditor({
             Draw a use case diagram
           </button>
         ) : null}
-        {/* A data flow, class or ER diagram starts on the canvas, and becomes this figure on Done. */}
+        {/* A diagram drawn only on the canvas (data flow, class, ER, UML) starts there, and becomes this figure on Done. */}
         {image
           ? null
           : (Object.keys(canvasDiagrams) as CanvasDiagramKind[])
