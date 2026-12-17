@@ -23,7 +23,7 @@ import { toast } from "sonner";
 import { FormGroup } from "@/components/admin/form";
 import { Corners } from "@/components/landing/frame";
 import { LogoMark } from "@/components/logo";
-import { ThemeSwitcher } from "@/components/theme-switcher";
+import { ThemeSwitcher, typing } from "@/components/theme-switcher";
 import { Tip } from "@/components/ui/tooltip";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -177,6 +177,21 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
   const [view, setView] = useState<"edit" | "preview">("edit");
   const [partsOpen, setPartsOpen] = usePartsList();
   const [collapsed, fold] = useCollapsed();
+
+  // ⌘B (Ctrl+B) shows or hides the parts list, where there is one (lg and wider). Not while typing, where it makes
+  // text bold, nor while a dialog or the canvas covers the page.
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey || event.repeat) return;
+      if (event.key !== "b" && event.key !== "B") return;
+      if (event.defaultPrevented || typing(event.target) || document.querySelector('[aria-modal="true"]')) return;
+      if (!window.matchMedia("(min-width: 64rem)").matches) return;
+      event.preventDefault();
+      setPartsOpen(!partsOpen);
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [partsOpen, setPartsOpen]);
   const [exporting, setExporting] = useState(false);
   const [printing, setPrinting] = useState(false);
   const preview = useRef<PagedPreviewHandle>(null);
@@ -949,6 +964,8 @@ const partsWidth = "15rem";
  */
 function TopBar({ children, parts }: { children?: React.ReactNode; parts?: { open: boolean; onToggle: () => void } }) {
   const label = parts?.open ? "Hide the parts list" : "Show the parts list";
+  // The parts list's button shows only once a draft has loaded in the browser, never in the prerendered page.
+  const mac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
   const logo = (
     <Tip label="Back to PaperTrail" side="bottom">
       <Link href={"/" as Route} aria-label="PaperTrail, home" className="inline-flex shrink-0 items-center text-ink">
@@ -979,7 +996,7 @@ function TopBar({ children, parts }: { children?: React.ReactNode; parts?: { ope
               {name}
             </h1>
           </div>
-          <Tip label={label} side="bottom">
+          <Tip label={label} side="bottom" shortcut={mac ? "⌘B" : "Ctrl+B"}>
             <Button
               variant="ghost"
               size="sm"
