@@ -10,6 +10,8 @@ import type { FrontPage } from "./report-pages";
  * pages it has, in what order.
  * - Pokhara University's BCA: its project guidelines, with the spacing
  *   measured on an approved report.
+ * - Pokhara University's BCSIT: the BCA's format (the same university's
+ *   guidelines) in its own degree's wording.
  * - Tribhuvan University's BCA: "Project Work Details for BCA 4th sem"
  *   (Faculty of Humanities and Social Science, Project I, CACS256), its
  *   report format standards and specimen cover, recommendation and approval.
@@ -22,7 +24,7 @@ import type { FrontPage } from "./report-pages";
 /** A4's width, in inches. Every format prints on A4 with 1" top, bottom and right margins. */
 export const pageWidthInches = 8.27;
 
-export const universityKeys = ["pu", "tu-bca", "tu-csit"] as const;
+export const universityKeys = ["pu", "pu-bcsit", "tu-bca", "tu-csit"] as const;
 export type UniversityKey = (typeof universityKeys)[number];
 
 /** The wording a new document of each kind starts with (the student can change it). */
@@ -52,8 +54,10 @@ export type University = {
   name: string;
   /** Before "Reg. No." on the cover and the declaration, e.g. "PU". */
   short: string;
-  /** Shown on the start screen, e.g. "BCA". */
+  /** Shown on the start screen and the format button, e.g. "BCA". */
   programme: string;
+  /** The programme's full name, as the format picker shows it. */
+  programmeName: string;
   /** Under the head of department's signature on the letter of approval. */
   hodRole: string;
   /** Its emblem among the built-in cover logos (logos.ts). */
@@ -65,52 +69,74 @@ export type University = {
   layout: Layout;
 };
 
+/** Pokhara University's BCA, as its guidelines and an approved report lay it out. */
+const pokharaBca: University = {
+  name: "Pokhara University",
+  short: "PU",
+  programme: "BCA",
+  programmeName: "Bachelor of Computer Application",
+  hodRole: "Head of Department",
+  logo: "pu",
+  wording: {
+    proposal: {
+      documentLabel: "A MINOR PROJECT PROPOSAL ON",
+      fulfillment: "In Partial Fulfillment of the Requirement for the Bachelor's Degree of",
+      degree: "Computer Application",
+    },
+    report: {
+      documentLabel: "",
+      fulfillment: "A Project Report Submitted in Partial Fulfillment of the Requirements for the Degree of",
+      degree: "Bachelor of Computer Application (BCA)",
+    },
+  },
+  department: "Department of Science and Technology",
+  faculty: "Faculty of Science and Technology",
+  supervisorDepartment: "Department of Computer Science",
+  // As the approved report prints it: a 1.5" binding margin, italic captions, the lists before the contents.
+  layout: {
+    leftMargin: 1.5,
+    reportCaptions: "italic",
+    frontPages: [
+      "declaration",
+      "acceptance",
+      "approval",
+      "acknowledgement",
+      "abstract",
+      "abbreviations",
+      "figures",
+      "tables",
+      "contents",
+    ],
+    pages: "pokhara",
+    proposalAbstract: "always",
+    chapterHeading: "space",
+  },
+};
+
 export const universities: Record<UniversityKey, University> = {
-  pu: {
-    name: "Pokhara University",
-    short: "PU",
-    programme: "BCA",
-    hodRole: "Head of Department",
-    logo: "pu",
+  pu: pokharaBca,
+  // The same university's guidelines: the BCA's pages, in the BCSIT's wording. Its faculty and departments are
+  // starting values the student can change.
+  "pu-bcsit": {
+    ...pokharaBca,
+    programme: "BCSIT",
+    programmeName: "Bachelor of Computer System and Information Technology",
     wording: {
-      proposal: {
-        documentLabel: "A MINOR PROJECT PROPOSAL ON",
-        fulfillment: "In Partial Fulfillment of the Requirement for the Bachelor's Degree of",
-        degree: "Computer Application",
-      },
+      proposal: { ...pokharaBca.wording.proposal, degree: "Computer System and Information Technology" },
       report: {
-        documentLabel: "",
-        fulfillment: "A Project Report Submitted in Partial Fulfillment of the Requirements for the Degree of",
-        degree: "Bachelor of Computer Application (BCA)",
+        ...pokharaBca.wording.report,
+        degree: "Bachelor of Computer System and Information Technology (BCSIT)",
       },
     },
-    department: "Department of Science and Technology",
-    faculty: "Faculty of Science and Technology",
-    supervisorDepartment: "Department of Computer Science",
-    // As the approved report prints it: a 1.5" binding margin, italic captions, the lists before the contents.
-    layout: {
-      leftMargin: 1.5,
-      reportCaptions: "italic",
-      frontPages: [
-        "declaration",
-        "acceptance",
-        "approval",
-        "acknowledgement",
-        "abstract",
-        "abbreviations",
-        "figures",
-        "tables",
-        "contents",
-      ],
-      pages: "pokhara",
-      proposalAbstract: "always",
-      chapterHeading: "space",
-    },
+    department: "Department of Computer System and Information Technology",
+    faculty: "Faculty of Management",
+    supervisorDepartment: "Department of Computer System and Information Technology",
   },
   "tu-bca": {
     name: "Tribhuvan University",
     short: "TU",
     programme: "BCA",
+    programmeName: "Bachelor of Computer Application",
     hodRole: "Head of Department / Coordinator",
     logo: "tu",
     wording: {
@@ -152,6 +178,7 @@ export const universities: Record<UniversityKey, University> = {
     name: "Tribhuvan University",
     short: "TU",
     programme: "BSc CSIT",
+    programmeName: "Bachelor of Science in Computer Science and Information Technology",
     hodRole: "Head / Program Coordinator",
     logo: "tu",
     wording: {
@@ -198,4 +225,45 @@ export function universityOf(details: { university: UniversityKey }): University
 /** The width of the text between the side margins, in inches. */
 export function textWidthInches(layout: Layout) {
   return pageWidthInches - layout.leftMargin - 1;
+}
+
+/** A format's short name, e.g. "TU · BSc CSIT". */
+export function formatLabel(key: UniversityKey) {
+  return `${universities[key].short} · ${universities[key].programme}`;
+}
+
+/** The universities the writer has formats for, each with its programmes' formats, in the order they're offered. */
+export const formatGroups: { name: string; short: string; formats: UniversityKey[] }[] = universityKeys.reduce(
+  (groups, key) => {
+    const { name, short } = universities[key];
+    const group = groups.find((item) => item.name === name);
+    if (group) group.formats.push(key);
+    else groups.push({ name, short, formats: [key] });
+    return groups;
+  },
+  [] as { name: string; short: string; formats: UniversityKey[] }[],
+);
+
+/** A format key from a link (`?format=`), or null when it names none. */
+export function parseFormat(value: string | null | undefined): UniversityKey | null {
+  return (universityKeys as readonly string[]).includes(value ?? "") ? (value as UniversityKey) : null;
+}
+
+const squash = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+/**
+ * The format for a programme in the catalog, by the university's and the programme's short names (or slugs), so its
+ * pages can offer the writer: e.g. TU and "BSc CSIT" (or "bsc-csit") is "tu-csit". BCIS is what Pokhara's BCSIT was
+ * called before.
+ */
+export function formatForProgramme(university: string, programme: string): UniversityKey | null {
+  const place = squash(university);
+  const course = squash(programme);
+  const tribhuvan = place === "tu" || place.startsWith("tribhuvan");
+  const pokhara = place === "pu" || place.startsWith("pokhara");
+  if (pokhara && course === "bca") return "pu";
+  if (pokhara && (course === "bcsit" || course === "bcis")) return "pu-bcsit";
+  if (tribhuvan && course === "bca") return "tu-bca";
+  if (tribhuvan && (course === "bsccsit" || course === "csit")) return "tu-csit";
+  return null;
 }
