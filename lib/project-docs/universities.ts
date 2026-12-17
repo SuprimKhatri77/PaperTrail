@@ -116,8 +116,9 @@ const pokharaBca: University = {
 
 export const universities: Record<UniversityKey, University> = {
   pu: pokharaBca,
-  // The same university's guidelines: the BCA's pages, in the BCSIT's wording. Its faculty and departments are
-  // starting values the student can change.
+  // The BCA's pages, in the BCSIT's wording, until PU's own BCSIT project guidelines are in hand (none is published
+  // online). The faculty is the one PU's 2023 BCSIT curriculum names; the departments are starting values the
+  // student can change, not checked against a BCSIT report.
   "pu-bcsit": {
     ...pokharaBca,
     programme: "BCSIT",
@@ -130,7 +131,7 @@ export const universities: Record<UniversityKey, University> = {
       },
     },
     department: "Department of Computer System and Information Technology",
-    faculty: "Faculty of Management",
+    faculty: "Faculty of Management Studies",
     supervisorDepartment: "Department of Computer System and Information Technology",
   },
   "tu-bca": {
