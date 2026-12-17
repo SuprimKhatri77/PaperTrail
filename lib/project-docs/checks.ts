@@ -45,7 +45,7 @@ export function findGaps(doc: ProjectDoc): Gap[] {
         gaps.push({
           id: `empty-${section.id}`,
           target: section.id,
-          message: `${headingLabel(section, doc.kind)} is empty`,
+          message: `${headingLabel(section, doc.kind, doc.details.university)} is empty`,
         });
       }
       for (const block of section.blocks) {

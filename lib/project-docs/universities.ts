@@ -44,6 +44,8 @@ export type Layout = {
   pages: "pokhara" | "tribhuvan";
   /** Whether the proposal always has an Abstract page, or only once one is written (its guidelines don't ask for one). */
   proposalAbstract: "always" | "written";
+  /** The report's chapter headings: "Chapter 1 Introduction" (the approved report) or "Chapter 1: Introduction" (Tribhuvan's chapter list). */
+  chapterHeading: "space" | "colon";
 };
 
 export type University = {
@@ -102,6 +104,7 @@ export const universities: Record<UniversityKey, University> = {
       ],
       pages: "pokhara",
       proposalAbstract: "always",
+      chapterHeading: "space",
     },
   },
   "tu-bca": {
@@ -142,6 +145,7 @@ export const universities: Record<UniversityKey, University> = {
       ],
       pages: "tribhuvan",
       proposalAbstract: "written",
+      chapterHeading: "colon",
     },
   },
   "tu-csit": {
@@ -181,6 +185,7 @@ export const universities: Record<UniversityKey, University> = {
       ],
       pages: "tribhuvan",
       proposalAbstract: "written",
+      chapterHeading: "colon",
     },
   },
 };

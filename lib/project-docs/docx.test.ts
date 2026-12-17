@@ -448,6 +448,7 @@ describe("Tribhuvan University's BCA format in Word", () => {
       "Head of Department / Coordinator",
       "Internal Examiner",
       "External Examiner",
+      ">Chapter 1: Introduction<",
     ])
       expect(document).toContain(line);
     expect(document).not.toContain("Student Declaration");

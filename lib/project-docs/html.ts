@@ -210,7 +210,7 @@ function sectionHtml(
   // The report's chapters (and REFERENCES, APPENDIX) start a new page with the title centred; the proposal's References
   // starts a new page as it is.
   const chapter = startsPage(section, kind) ? (kind === "report" ? ` class="pd-chapter"` : ` class="pd-new-page"`) : "";
-  const heading = `<${tag} id="s-${escapeHtml(section.id)}"${chapter}>${escapeHtml(headingLabel(section, kind))}</${tag}>`;
+  const heading = `<${tag} id="s-${escapeHtml(section.id)}"${chapter}>${escapeHtml(headingLabel(section, kind, details.university))}</${tag}>`;
   const style = lists.objectivesIds.has(section.id) ? lists.objectives : lists.document;
   const blocks = section.blocks
     .map((block) => ({ block, html: blockHtml(block, captions.get(block.id), images, kind, style, details) }))
@@ -304,13 +304,18 @@ function tocEntry(href: string, text: string, className: string) {
   return `<a class="${className}" href="#${escapeHtml(href)}"><span>${escapeHtml(text)}</span><span class="pd-dots"></span></a>`;
 }
 
-function tocHtml(sections: NumberedSection[], kind: DocKind, front: { id: string; title: string }[] = []) {
+function tocHtml(
+  sections: NumberedSection[],
+  kind: DocKind,
+  university: UniversityKey,
+  front: { id: string; title: string }[] = [],
+) {
   return `<section class="pd-front pd-toc" id="f-contents"><p class="pd-front-title pd-center">${frontTitles.contents}</p>
     ${front.map((page) => tocEntry(page.id, page.title, "pd-toc-1")).join("")}
     ${flattenSections(sections)
       // What's under an unnumbered part (the appendix's pages) isn't listed: the approved report's contents ends at APPENDIX.
       .filter((section) => section.depth === 1 || section.number)
-      .map((section) => tocEntry(`s-${section.id}`, headingLabel(section, kind), `pd-toc-${section.depth}`))
+      .map((section) => tocEntry(`s-${section.id}`, headingLabel(section, kind, university), `pd-toc-${section.depth}`))
       .join("")}
   </section>`;
 }
@@ -369,7 +374,7 @@ export function proposalHtml(doc: ProjectDoc, images: PreviewImages) {
   return `<div class="pd-doc">
     ${tribhuvan ? tribhuvanCoverHtml(doc.details, images) : coverHtml(doc.details, images)}
     ${proposalHasAbstract(doc) ? `<section class="pd-front" id="f-abstract"><p class="pd-front-title pd-center">Abstract</p>${paragraphsHtml(parseText(doc.abstract), lists.document) || placeholder("Abstract: write it in the Abstract box")}</section>` : ""}
-    ${tocHtml(sections, "proposal")}
+    ${tocHtml(sections, "proposal", doc.details.university)}
     <section class="pd-body">${sections.map((section) => sectionHtml(section, captions, images, "proposal", lists, doc.details)).join("")}</section>
   </div>`;
 }
@@ -556,6 +561,7 @@ export function reportHtml(doc: ProjectDoc, images: PreviewImages) {
       tocHtml(
         sections,
         "report",
+        details.university,
         pages.filter((page) => page !== "contents").map((page) => ({ id: `f-${page}`, title: frontTitles[page] })),
       ),
   };

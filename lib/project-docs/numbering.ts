@@ -1,5 +1,6 @@
 import { plainText } from "./markup";
 import type { DocKind, Section } from "./model";
+import { type UniversityKey, universities } from "./universities";
 
 /*
  * Numbers for headings ("4.", "4.1", "4.1.1"; in the report "Chapter 4",
@@ -60,10 +61,6 @@ export function numberSections(sections: Section[]): Numbering {
 }
 
 /**
- * The heading as printed: "1. Introduction", "1.1 Context and Importance";
- * in the report "Chapter 1 Introduction". Unnumbered sections print the title alone.
- */
-/**
  * Whether the section opens a new page: every chapter of the report (and its
  * REFERENCES, APPENDIX), and the proposal's References (the top-level section
  * holding the reference list). The proposal's numbered sections run on, like
@@ -76,11 +73,23 @@ export function startsPage(section: Pick<NumberedSection, "depth" | "blocks">, k
   return kind === "report" || section.blocks.some((block) => block.type === "references");
 }
 
-export function headingLabel(section: Pick<NumberedSection, "number" | "depth" | "title">, kind: DocKind = "proposal") {
+/**
+ * The heading as printed: "1. Introduction", "1.1 Context and Importance";
+ * in the report "Chapter 1 Introduction", or "Chapter 1: Introduction" in a
+ * format whose chapters have the colon. Unnumbered sections print the title alone.
+ */
+export function headingLabel(
+  section: Pick<NumberedSection, "number" | "depth" | "title">,
+  kind: DocKind = "proposal",
+  university: UniversityKey = "pu",
+) {
   const title = plainText(section.title).trim() || "Untitled section";
   if (!section.number) return title;
-  if (section.depth === 1)
-    return kind === "report" ? `Chapter ${section.number} ${title}` : `${section.number}. ${title}`;
+  if (section.depth === 1) {
+    if (kind === "proposal") return `${section.number}. ${title}`;
+    const colon = universities[university].layout.chapterHeading === "colon";
+    return `Chapter ${section.number}${colon ? ":" : ""} ${title}`;
+  }
   return `${section.number} ${title}`;
 }
 

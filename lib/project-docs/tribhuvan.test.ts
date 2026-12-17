@@ -139,6 +139,16 @@ describe("Tribhuvan University's BCA format", () => {
     expect(text(evaluatedRuns(doc.details))).toContain("has been evaluated. In our opinion it is satisfactory");
   });
 
+  test('the report\'s chapters read "Chapter 1: Introduction", in the text and the contents', () => {
+    const html = reportHtml(tuDoc("report"), new Map());
+    expect(html).toContain('class="pd-chapter">Chapter 1: Introduction</h2>');
+    expect(html).toContain("<span>Chapter 1: Introduction</span>");
+    expect(html).toContain("<span>Chapter 5: Conclusion and Future Recommendations</span>");
+    expect(html).not.toContain("Chapter 1 Introduction");
+    // The proposal's parts are numbered as before.
+    expect(proposalHtml(tuDoc("proposal"), new Map())).toContain(">1. Introduction</h2>");
+  });
+
   test("the proposal has an Abstract page only once one is written", () => {
     const doc = tuDoc("proposal");
     expect(proposalHtml(doc, new Map())).not.toContain('id="f-abstract"');
@@ -150,6 +160,8 @@ describe("Tribhuvan University's BCA format", () => {
   test("Pokhara's documents keep their own outlines and pages", () => {
     expect(outlineChoices("pu", "report").map((choice) => choice.value)).toEqual(["guidelines", "classic"]);
     expect(universities.pu.layout.pages).toBe("pokhara");
+    const report = newDoc("report", "guidelines", defaultDetails("report", "pu"));
+    expect(reportHtml(report, new Map())).toContain(">Chapter 1 Introduction</h2>");
   });
 });
 
@@ -215,6 +227,7 @@ describe("Tribhuvan University's BSc CSIT format", () => {
     expect(ids.slice(0, 5)).toEqual(["recommendation", "approval", "acknowledgement", "abstract", "contents"]);
     expect(html).toContain("Head / Program Coordinator");
     expect(html).toContain("Institute of Science and Technology");
+    expect(html).toContain(">Chapter 1: Introduction</h2>");
     expect(documentCss("report", "tu-csit")).toContain("margin: 1in 1in 1in 1.25in;");
   });
 });

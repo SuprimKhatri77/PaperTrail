@@ -370,7 +370,7 @@ test("a report in Tribhuvan University's BCA format: its cover, letters, margin 
   await expect(preview(page).getByText("SITA RAI entitled", { exact: false }).first()).toBeVisible();
   await expect(preview(page).getByText("Internal Examiner")).toBeVisible();
   await expect(preview(page).getByText("Student Declaration")).toHaveCount(0);
-  await expect(preview(page).getByText("Chapter 3 System Analysis and Design").first()).toBeVisible();
+  await expect(preview(page).getByText("Chapter 3: System Analysis and Design").first()).toBeVisible();
 
   // The text starts 1.25in from the page's left edge.
   const left = await preview(page)
@@ -398,7 +398,7 @@ test("a BSc CSIT report starts structured or object-oriented, under the Institut
   await expect(cover).toContainText("Institute of Science and Technology", { timeout: 20_000 });
   await expect(cover).toContainText("Bachelor of Science in Computer Science and Information Technology (B.Sc. CSIT)");
   await pagesShow(page, "Sequence Diagram");
-  await expect(preview(page).getByText("Chapter 4 System Design").first()).toBeVisible();
+  await expect(preview(page).getByText("Chapter 4: System Design").first()).toBeVisible();
   await expect(preview(page).getByText("Head / Program Coordinator")).toBeVisible();
 });
 

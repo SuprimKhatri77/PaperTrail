@@ -627,7 +627,7 @@ function sectionChildren(
       pageBreakBefore: startsPage(section, kind),
       // The supervisor log's title is centred on its page, like the approved report's.
       ...(section.blocks.some((block) => block.type === "supervisorLog") ? { alignment: AlignmentType.CENTER } : {}),
-      children: [new TextRun(headingLabel(section, kind))],
+      children: [new TextRun(headingLabel(section, kind, details.university))],
     }),
     ...section.blocks.flatMap((block) =>
       blockChildren(
