@@ -105,7 +105,8 @@ function sectionLines(section: NumberedSection, captions: Map<string, string>): 
     const caption = plain(block.caption);
     const marker = `${label} ${caption}`.trim();
     const header = block.rows[0] ?? [];
-    const note = `A table with these columns, in this order: ${header.map((cell) => plain(cell) || "(no name)").join(" | ")}. 3 to 8 rows.`;
+    const total = costColumn(header) >= 0 ? ', then a last row "Total" with the sum of the costs' : "";
+    const note = `A table with these columns, in this order: ${header.map((cell) => plain(cell) || "(no name)").join(" | ")}. 3 to 8 rows${total}.`;
     lines.push({
       marker,
       note,
@@ -172,7 +173,7 @@ Then write the whole ${kind}, every part in the outline below, for their project
 - Reply with one code block (\`\`\`text … \`\`\`) holding the whole ${kind}, and nothing else after it.
 - Start each part on its own line with "@@ ", then its number and title exactly as in the outline, e.g. "@@ ${exampleMarker(doc)}". Keep the outline's order and write every part that starts with "@@" in the outline; the lines without it are only there to show where things are.
 - Under that line, the part's text: one paragraph per line, with a blank line between paragraphs.
-- A bullet line starts with "- ". A numbered line starts with "1. ", "2. ", … You may use **bold** and *italic*. Nothing else: no "#" headings, no sub-headings of your own, no code blocks, no horizontal rules.
+- A bullet line starts with "- ". A numbered line starts with "1. ", "2. ", … You may use **bold** and *italic*. Nothing else: no "#" headings, no sub-headings of your own, no code blocks, no \`inline code\` (codes, IDs and file names as plain text), no horizontal rules.
 - A table: under its "@@ Table …" line, one row per line with " | " between the cells, the header row first, with the columns given (name placeholder columns such as "System A" after real systems).
 - If you can't fit everything in one reply, stop at the end of a part and write "@@ continue" as the last line. When the student says "continue", write the parts after it in a new code block, in the same format.
 
@@ -302,11 +303,19 @@ function findPart(marker: string, parts: Part[]): Part | null | "ignore" {
   return byTitle(texts) ?? null;
 }
 
-/** A part's body as the editor's text: blank lines out, a "#" heading made bold, rules dropped. */
+/** Inline code (`x`): the pages have no code font, so its backticks would print as they are. */
+const unticked = (text: string) => text.replace(/`([^`\n]+)`/g, "$1");
+
+/** Which column of a table holds costs (a budget's "Cost (NPR)"), or -1. */
+function costColumn(header: string[]) {
+  return header.findIndex((cell) => /\b(cost|amount|price)\b/i.test(plain(cell)));
+}
+
+/** A part's body as the editor's text: blank lines out, a "#" heading made bold, rules dropped, no inline code. */
 function textValue(body: string) {
   return body
     .split("\n")
-    .map((line) => line.replace(/\s+$/, ""))
+    .map((line) => unticked(line).replace(/\s+$/, ""))
     .filter((line) => line.trim() && !/^\s*([-*_])(\s*\1){2,}\s*$/.test(line))
     .map((line) => {
       const heading = /^\s*#{1,6}\s+(.*)$/.exec(line);
@@ -331,7 +340,7 @@ function tableValue(body: string, header: string[]): string[][] | null {
         .replace(/^\|/, "")
         .replace(/\|$/, "")
         .split("|")
-        .map((cell) => cell.trim()),
+        .map((cell) => unticked(cell).trim()),
     );
   const columns = Math.max(header.length, 1);
   const [head, ...cells] = rows;
@@ -341,7 +350,26 @@ function tableValue(body: string, header: string[]): string[][] | null {
       ? [...row.slice(0, columns - 1), row.slice(columns - 1).join(", ")]
       : [...row, ...Array.from({ length: columns - row.length }, () => "")],
   );
-  return [head.length === columns ? head.map(plain) : [...header], ...fitted];
+  return [head.length === columns ? head.map(plain) : [...header], ...withTotal(fitted, costColumn(header))];
+}
+
+/**
+ * A cost table's "Total" row, added up again: agents get sums wrong. Left as the agent wrote it when a cost above it
+ * isn't a plain number (e.g. "Free" or "5,000 per month").
+ */
+function withTotal(rows: string[][], column: number) {
+  const last = rows.at(-1);
+  if (column < 0 || !last || !/^\**total\b/i.test(last[0] ?? "")) return rows;
+  const costs = rows.slice(0, -1).map((row) => {
+    const cost = (row[column] ?? "")
+      .replace(/^\s*(?:NPR|Rs\.?|रु\.?)\s*/i, "")
+      .replace(/,/g, "")
+      .trim();
+    return /^\d+(?:\.\d+)?$/.test(cost) ? Number(cost) : Number.NaN;
+  });
+  if (costs.length === 0 || costs.some(Number.isNaN)) return rows;
+  const sum = costs.reduce((a, b) => a + b, 0).toLocaleString("en-US", { maximumFractionDigits: 2 });
+  return [...rows.slice(0, -1), last.map((cell, index) => (index === column ? sum : cell))];
 }
 
 function currentOf(doc: ProjectDoc, part: Part): string | string[][] {
