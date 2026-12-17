@@ -1,0 +1,429 @@
+import type { Block, ProjectDoc, Section } from "./model";
+import { type NumberedSection, numberSections } from "./numbering";
+import { universityOf } from "./universities";
+
+/*
+ * Writing with the student's own AI agent (ChatGPT, Claude, Gemini): a prompt
+ * built from the open draft's outline, which the student pastes into the
+ * agent with their project's topic; the agent replies with every part in one
+ * code block, each under a "@@ <number> <title>" line; pasted back, the reply
+ * is matched to the draft's parts and fills them.
+ *
+ * Tagged parts rather than JSON: long prose breaks JSON (a quote left in,
+ * a reply cut off), while a cut-off reply here still fills what came, and
+ * the rest comes after "continue". The body is the editor's own text format
+ * (markup.ts), which is what agents write anyway: "- " bullets, "1." items,
+ * **bold**. The prompt holds no personal data: no names, college or roll
+ * numbers, only the format and the outline.
+ */
+
+export type PartKind = "title" | "abstract" | "acknowledgement" | "abbreviations" | "text" | "table";
+
+/** Something the agent writes and the reply fills. */
+export type Part = {
+  /** Unique: the kind for the front parts, else the block's id. */
+  key: string;
+  kind: PartKind;
+  /** What heads it in the reply, after "@@ ": "title", "2.1 Functional Requirements", "Table 6.1 Budget". */
+  marker: string;
+  /** What to write, for the prompt. */
+  hint: string;
+  /** For a section's text: its number ("2.1"; "" unnumbered) and plain title, to find it by. */
+  number?: string;
+  title?: string;
+  /** For a table: its label's number ("6.1") and caption, and the header row it keeps. */
+  header?: string[];
+};
+
+/** A line of the outline in the prompt: a part to write, or a heading for context that gets nothing. */
+type OutlineLine = { marker: string; note: string; part?: Part };
+
+const plain = (text: string) => text.replace(/\*+/g, "").replace(/\s+/g, " ").trim();
+
+/** The outline, in reading order: the front parts, then each heading with its text and tables. */
+function outline(doc: ProjectDoc): OutlineLine[] {
+  const lines: OutlineLine[] = [];
+  const front = (kind: PartKind, hint: string) => lines.push({ marker: kind, note: hint, part: frontPart(kind, hint) });
+  front("title", "The project's title, in title case, on one line.");
+  // A proposal whose guidelines don't ask for an abstract gets none: writing one would add its page.
+  if (doc.kind === "report" || universityOf(doc.details).layout.proposalAbstract === "always") {
+    front(
+      "abstract",
+      "One paragraph of 150 to 250 words: the problem, what the system does, how it is built, and the outcome.",
+    );
+  }
+  if (doc.kind === "report") {
+    front(
+      "acknowledgement",
+      "Two or three short paragraphs thanking the supervisor, the Head of Department, the college and family and friends. Use [Supervisor's name], [Head of Department's name] and [College name] as placeholders.",
+    );
+    front(
+      "abbreviations",
+      "One per line, as 'API: Application Programming Interface'. Only the ones your text uses, A to Z.",
+    );
+  }
+  const { sections, captions } = numberSections(doc.sections);
+  const walk = (list: NumberedSection[]) => {
+    for (const section of list) {
+      lines.push(...sectionLines(section, captions));
+      walk(section.children);
+    }
+  };
+  walk(sections);
+  return lines;
+}
+
+function frontPart(kind: PartKind, hint: string): Part {
+  return { key: kind, kind, marker: kind, hint };
+}
+
+function sectionLines(section: NumberedSection, captions: Map<string, string>): OutlineLine[] {
+  const title = plain(section.title) || "Untitled section";
+  const heading = section.number ? `${section.number} ${title}` : title;
+  // A bibliography is a list of sources, like the references: the student's own.
+  const text = /^bibliography$/i.test(title) ? undefined : section.blocks.find((block) => block.type === "text");
+  const hint = (section.hint ?? "").trim();
+  const lines: OutlineLine[] = [];
+  if (text) {
+    const lead =
+      section.children.length > 0 && !/lead-in/i.test(hint)
+        ? " A short lead-in of one or two sentences: the parts below hold the rest."
+        : "";
+    const note = `${hint}${lead}`.trim();
+    lines.push({
+      marker: heading,
+      note,
+      part: { key: text.id, kind: "text", marker: heading, hint: note, number: section.number, title },
+    });
+  } else {
+    lines.push({ marker: heading, note: skipReason(section.blocks, title) });
+  }
+  for (const block of section.blocks) {
+    if (block.type !== "table") continue;
+    const label = captions.get(block.id) ?? "Table";
+    const caption = plain(block.caption);
+    const marker = `${label} ${caption}`.trim();
+    const header = block.rows[0] ?? [];
+    const note = `A table with these columns, in this order: ${header.map((cell) => plain(cell) || "(no name)").join(" | ")}. 3 to 8 rows.`;
+    lines.push({
+      marker,
+      note,
+      part: {
+        key: block.id,
+        kind: "table",
+        marker,
+        hint: note,
+        number: label.replace(/^Table\s+/, ""),
+        title: caption,
+        header,
+      },
+    });
+  }
+  return lines;
+}
+
+function skipReason(blocks: Block[], title: string) {
+  if (blocks.some((block) => block.type === "references") || /^bibliography$/i.test(title))
+    return "The student adds their real sources here.";
+  if (blocks.some((block) => block.type === "supervisorLog")) return "The student's log of meetings.";
+  if (blocks.some((block) => block.type === "figure")) return "A figure the student draws or adds.";
+  if (blocks.some((block) => block.type === "table")) return "Only its table below.";
+  return "Its sub-parts below hold the writing.";
+}
+
+/** The parts the reply can fill, in the outline's order. */
+export function agentParts(doc: ProjectDoc): Part[] {
+  return outline(doc).flatMap((line) => (line.part ? [line.part] : []));
+}
+
+/** The prompt for the student's agent. */
+export function agentPrompt(doc: ProjectDoc): string {
+  const university = universityOf(doc.details);
+  const kind = doc.kind;
+  const tense =
+    kind === "proposal"
+      ? 'It is a proposal: the system isn\'t built yet, so describe it in the future tense ("the system will …").'
+      : "It is the final report: the system is built, so describe the work done in the past tense and the system in the present tense.";
+  // A heading that gets no writing is there for its number and place only: no "@@", so nothing is written under it.
+  const outlineText = outline(doc)
+    .map((line) =>
+      line.part
+        ? `@@ ${line.marker}${line.note ? `\n   (${line.note})` : ""}`
+        : `   ${line.marker} (no text: ${line.note})`,
+    )
+    .join("\n");
+  return `You are helping a student write the ${kind} for their ${university.name} ${university.programme} project. They will tell you about their project below. If they haven't yet, ask them what the project is (its topic, who uses it, what it does, and the technology if they know it), and wait for the answer before writing.
+
+Then write the whole ${kind}, every part in the outline below, for their project. The student pastes your reply into PaperTrail, which reads it by the format rules and lays it out in the university's format, so keep to those rules exactly.
+
+## How to write it
+- Formal academic English, in the third person ("the system", "this project"); no "I" or "we" outside the acknowledgement.
+- ${tense}
+- Make it about this project: its users, its features, its data, its technology. No filler that would fit any project.
+- Write the way a careful student writes, not the way a chatbot does: plain, specific words, and sentences of different lengths. None of the stock phrases ("in today's fast-paced world", "delve", "seamless", "robust", "leverage", "plays a crucial role", "a testament to"), no paragraph opening with "Moreover", "Furthermore" or "Additionally", and no strings of three adjectives. Don't use em dashes (—): a comma, a colon or a new sentence does it.
+- Placeholders in square brackets only for facts from outside the project that you can't know: survey results, the people's names, the college, e.g. [number of users surveyed]. Decide what is the project's own to decide (response times, how many weeks a phase takes, how many test users) and write sensible values. Costs in a budget are realistic estimates in NPR.
+- Don't ask for the students', supervisor's or college's names: the student fills those in PaperTrail.
+- No citations and no references: the student adds real sources in PaperTrail. Don't write [1] or (Author, Year) in the text. Name an existing system only when it is well known and you are sure it exists; otherwise describe it by its kind.
+- Figures, diagrams and the Gantt chart are drawn in PaperTrail: don't write placeholders or descriptions standing in for them. The text may refer to them ("the use case diagram shows …").
+- Each part: one to three paragraphs (about 80 to 250 words), unless its note says otherwise. Bullets where the note asks for them.
+
+## Format rules
+- Reply with one code block (\`\`\`text … \`\`\`) holding the whole ${kind}, and nothing else after it.
+- Start each part on its own line with "@@ ", then its number and title exactly as in the outline, e.g. "@@ ${exampleMarker(doc)}". Keep the outline's order and write every part that starts with "@@" in the outline; the lines without it are only there to show where things are.
+- Under that line, the part's text: one paragraph per line, with a blank line between paragraphs.
+- A bullet line starts with "- ". A numbered line starts with "1. ", "2. ", … You may use **bold** and *italic*. Nothing else: no "#" headings, no sub-headings of your own, no code blocks, no horizontal rules.
+- A table: under its "@@ Table …" line, one row per line with " | " between the cells, the header row first, with the columns given (name placeholder columns such as "System A" after real systems).
+- If you can't fit everything in one reply, stop at the end of a part and write "@@ continue" as the last line. When the student says "continue", write the parts after it in a new code block, in the same format.
+
+## Outline
+${outlineText}
+
+## The student's project
+`;
+}
+
+function exampleMarker(doc: ProjectDoc) {
+  return agentParts(doc).find((part) => part.kind === "text" && part.number?.includes("."))?.marker ?? "1.1 Background";
+}
+
+/** A part of the reply: its "@@" line (without "@@") and the lines under it. */
+export type ReplyPart = { marker: string; body: string };
+
+const markerLine = /^[\s>#*_]*@@\s*(.*?)[\s*_#]*$/;
+
+/**
+ * The parts of a pasted reply. Only what's inside code blocks counts when it has any (the agent's chat around them
+ * doesn't), and a code block cut off before its closing fence still counts. Several replies pasted one under the
+ * other are read in turn.
+ */
+export function parseReply(reply: string): ReplyPart[] {
+  const text = reply.replace(/\r\n?/g, "\n");
+  const fenced = [...text.matchAll(/^[ \t]*(`{3,}|~{3,})[^\n]*\n([\s\S]*?)(?:^[ \t]*\1[ \t]*$|(?![\s\S]))/gm)].map(
+    (match) => match[2],
+  );
+  const source = fenced.some((block) => markerLine.test(block.split("\n").find((line) => line.trim()) ?? ""))
+    ? fenced.join("\n")
+    : text;
+  const parts: ReplyPart[] = [];
+  let current: { marker: string; lines: string[] } | null = null;
+  for (const line of source.split("\n")) {
+    const marker = markerLine.exec(line);
+    if (marker) {
+      if (current) parts.push({ marker: current.marker, body: bodyOf(current.lines) });
+      current = { marker: marker[1].trim(), lines: [] };
+    } else if (current) {
+      current.lines.push(line);
+    }
+  }
+  if (current) parts.push({ marker: current.marker, body: bodyOf(current.lines) });
+  return parts;
+}
+
+/** A part's lines, without the blank ones around them. */
+function bodyOf(lines: string[]) {
+  return lines
+    .join("\n")
+    .replace(/^(?:[ \t]*\n)+/, "")
+    .trimEnd();
+}
+
+/** What one part of the reply puts where. */
+export type Fill = {
+  part: Part;
+  value: string | string[][];
+  /** What's there now. */
+  current: string | string[][];
+  /** "new": nothing there yet; "replaces": the student's own text would go; "same": no change. */
+  state: "new" | "replaces" | "same";
+};
+
+export type Matched = {
+  fills: Fill[];
+  /** The reply's parts that match nothing in the draft, by their "@@" line. */
+  unplaced: string[];
+  /** The draft's parts the reply has nothing for (yet: after "continue", perhaps). */
+  missing: Part[];
+};
+
+const words = (text: string) =>
+  plain(text)
+    .toLowerCase()
+    .replace(/[^a-z0-9\s-]/g, " ")
+    .split(/[\s-]+/)
+    .filter((word) => word && !["and", "of", "the", "a", "an", "for", "to", "in"].includes(word));
+
+/** How alike two titles are: the share of their words they have in common, out of the longer one's. */
+function likeness(a: string, b: string) {
+  const left = words(a);
+  const right = new Set(words(b));
+  if (left.length === 0 || right.size === 0) return 0;
+  const shared = left.filter((word) => right.has(word) || right.has(word.replace(/s$/, "")) || right.has(`${word}s`));
+  return shared.length / Math.max(left.length, right.size);
+}
+
+/** The draft's part for a reply's "@@" line, or null. */
+function findPart(marker: string, parts: Part[]): Part | null | "ignore" {
+  const line = plain(marker).replace(/^[[(]|[\])]$/g, "");
+  const lower = line.toLowerCase();
+  if (/^(continue|end|done)\b/.test(lower)) return "ignore";
+  for (const kind of ["title", "abstract", "acknowledgement", "abbreviations"] as const) {
+    const pattern =
+      kind === "acknowledgement"
+        ? /^acknowledge?ments?\b/
+        : kind === "abbreviations"
+          ? /^(list of )?abbreviations?\b/
+          : new RegExp(`^${kind}\\b`);
+    if (pattern.test(lower)) return parts.find((part) => part.kind === kind) ?? null;
+  }
+  const tables = parts.filter((part) => part.kind === "table");
+  const texts = parts.filter((part) => part.kind === "text");
+  const table = /^table\s+([a-z]?\d+(?:\.\d+)*)[.:]?\s*(.*)$/i.exec(line);
+  if (table) {
+    return (
+      tables.find((part) => part.number === table[1]) ??
+      tables.find((part) => likeness(table[2], part.title ?? "") >= 0.6) ??
+      null
+    );
+  }
+  const numbered = /^(?:chapter\s+)?(\d+(?:\.\d+)*)\.?:?\s*(.*)$/i.exec(line);
+  const title = numbered ? numbered[2] : line;
+  const byTitle = (pool: Part[]) =>
+    pool
+      .map((part) => ({ part, score: likeness(title, part.title ?? "") }))
+      .filter((each) => each.score >= 0.6)
+      .sort((a, b) => b.score - a.score)[0]?.part;
+  if (numbered) {
+    const byNumber = texts.find((part) => part.number === numbered[1]);
+    if (byNumber && (!title || likeness(title, byNumber.title ?? "") >= 0.5)) return byNumber;
+    // Numbered differently from the outline: the title knows better, and failing that, the number.
+    return byTitle(texts) ?? byNumber ?? null;
+  }
+  return byTitle(texts) ?? null;
+}
+
+/** A part's body as the editor's text: blank lines out, a "#" heading made bold, rules dropped. */
+function textValue(body: string) {
+  return body
+    .split("\n")
+    .map((line) => line.replace(/\s+$/, ""))
+    .filter((line) => line.trim() && !/^\s*([-*_])(\s*\1){2,}\s*$/.test(line))
+    .map((line) => {
+      const heading = /^\s*#{1,6}\s+(.*)$/.exec(line);
+      return heading ? `**${plain(heading[1])}**` : line;
+    })
+    .join("\n")
+    .trim();
+}
+
+/**
+ * A table's rows from " | " lines. The first row is its header, as the prompt asks: the agent's when it has the
+ * draft's number of columns (it may name a comparison's "System A" after a real one), else the draft's own. Rows are
+ * fitted to that many columns, extra cells joined into the last.
+ */
+function tableValue(body: string, header: string[]): string[][] | null {
+  const rows = body
+    .split("\n")
+    .filter((line) => line.includes("|") && !/^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(line))
+    .map((line) =>
+      line
+        .trim()
+        .replace(/^\|/, "")
+        .replace(/\|$/, "")
+        .split("|")
+        .map((cell) => cell.trim()),
+    );
+  const columns = Math.max(header.length, 1);
+  const [head, ...cells] = rows;
+  if (!head || cells.length === 0) return null;
+  const fitted = cells.map((row) =>
+    row.length > columns
+      ? [...row.slice(0, columns - 1), row.slice(columns - 1).join(", ")]
+      : [...row, ...Array.from({ length: columns - row.length }, () => "")],
+  );
+  return [head.length === columns ? head.map(plain) : [...header], ...fitted];
+}
+
+function currentOf(doc: ProjectDoc, part: Part): string | string[][] {
+  if (part.kind === "title") return doc.details.title;
+  if (part.kind === "abstract" || part.kind === "acknowledgement" || part.kind === "abbreviations")
+    return doc[part.kind];
+  const block = findBlock(doc.sections, part.key);
+  if (!block) return "";
+  return block.type === "table" ? block.rows : "text" in block ? block.text : "";
+}
+
+function findBlock(sections: Section[], id: string): Block | null {
+  for (const section of sections) {
+    const block = section.blocks.find((each) => each.id === id) ?? findBlock(section.children, id);
+    if (block) return block;
+  }
+  return null;
+}
+
+const isEmpty = (value: string | string[][]) =>
+  typeof value === "string"
+    ? value.replace(/^\s*-\s*$/gm, "").trim() === ""
+    : value.slice(1).every((row) => row.every((cell) => !cell.trim()));
+
+/** A pasted reply matched to the draft's parts. A part written twice (a "continue" that went back) takes the later. */
+export function matchReply(doc: ProjectDoc, reply: string): Matched {
+  const parts = agentParts(doc);
+  const fills = new Map<string, Fill>();
+  const unplaced: string[] = [];
+  for (const { marker, body } of parseReply(reply)) {
+    const part = findPart(marker, parts);
+    if (part === "ignore") continue;
+    if (!part) {
+      if (body.trim()) unplaced.push(marker);
+      continue;
+    }
+    const value =
+      part.kind === "table"
+        ? tableValue(body, part.header ?? [])
+        : part.kind === "title"
+          ? plain(textValue(body).split("\n")[0] ?? "")
+              .replace(/^(?:project\s+)?title\s*:\s*/i, "")
+              .replace(/^["“]|["”]$/g, "")
+          : textValue(body);
+    if (value === null || value === "") {
+      if (body.trim()) unplaced.push(marker);
+      continue;
+    }
+    const current = currentOf(doc, part);
+    const state = isEmpty(current) ? "new" : JSON.stringify(current) === JSON.stringify(value) ? "same" : "replaces";
+    fills.delete(part.key);
+    fills.set(part.key, { part, value, current, state });
+  }
+  const ordered = parts.flatMap((part) => {
+    const fill = fills.get(part.key);
+    return fill ? [fill] : [];
+  });
+  return { fills: ordered, unplaced, missing: parts.filter((part) => !fills.has(part.key)) };
+}
+
+/** The draft with `fills` put in. */
+export function applyFills(doc: ProjectDoc, fills: readonly Fill[]): ProjectDoc {
+  const blocks = new Map<string, Fill>();
+  let next: ProjectDoc = { ...doc };
+  for (const fill of fills) {
+    const { kind } = fill.part;
+    if (kind === "title") next = { ...next, details: { ...next.details, title: fill.value as string } };
+    else if (kind === "abstract" || kind === "acknowledgement" || kind === "abbreviations")
+      next = { ...next, [kind]: fill.value as string };
+    else blocks.set(fill.part.key, fill);
+  }
+  if (blocks.size === 0) return next;
+  const walk = (sections: Section[]): Section[] =>
+    sections.map((section) => ({
+      ...section,
+      blocks: section.blocks.map((block) => {
+        const fill = blocks.get(block.id);
+        if (!fill) return block;
+        if (block.type === "table") return { ...block, rows: fill.value as string[][] };
+        if (block.type === "text") return { ...block, text: fill.value as string };
+        return block;
+      }),
+      children: walk(section.children),
+    }));
+  return { ...next, sections: walk(next.sections) };
+}
