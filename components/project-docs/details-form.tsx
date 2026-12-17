@@ -160,8 +160,10 @@ export function DetailsForm({
           description="Printed on the cover, the Supervisor's Recommendation and the Letter of Approval."
         >
           {text("supervisor", "Supervisor", "sm:col-span-3", "e.g. Mr. Ram Sharma")}
-          {text("supervisorDepartment", "Supervisor's department", "sm:col-span-3")}
-          {text("hod", "Head of Department / Coordinator", "sm:col-span-6")}
+          {text("supervisorDesignation", "Supervisor's academic designation", "sm:col-span-3", "e.g. Lecturer")}
+          {text("supervisorDepartment", "Supervisor's department", "sm:col-span-6")}
+          {text("hod", "Head of Department / Coordinator", "sm:col-span-3")}
+          {text("hodDesignation", "Head's academic designation", "sm:col-span-3", "e.g. Associate Professor")}
         </FormGroup>
       ) : null}
 

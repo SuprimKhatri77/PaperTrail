@@ -222,16 +222,33 @@ function collegeLine(details: Details) {
   return college ? plain(address ? `${college}, ${address}` : college) : blank("College");
 }
 
-/** The supervisor's signature on Tribhuvan University's letters: name, role, department, college. */
+/*
+ * Tribhuvan University's signatures, as its specimens sign them: the name,
+ * the role, the academic designation, the department, then the college.
+ */
+
+/** The supervisor's signature on Tribhuvan University's letters. */
 export function recommendingSignature(details: Details): Signature {
-  return [...supervisorSignature(details, true), collegeLine(details)];
+  return [
+    value(details.supervisor, "Supervisor's name"),
+    plain("Supervisor"),
+    value(details.supervisorDesignation, "Academic designation"),
+    value(details.supervisorDepartment, "Department"),
+    collegeLine(details),
+  ];
 }
 
 /** The four who sign Tribhuvan University's letter of approval, two to a row. */
 export function approvingSignatures(details: Details): Signature[] {
   return [
     recommendingSignature(details),
-    [...hodSignature(details), collegeLine(details)],
+    [
+      value(details.hod, "Head of Department's name"),
+      plain(universityOf(details).hodRole),
+      value(details.hodDesignation, "Academic designation"),
+      value(details.supervisorDepartment, "Department"),
+      collegeLine(details),
+    ],
     [plain("Internal Examiner")],
     [plain("External Examiner")],
   ];

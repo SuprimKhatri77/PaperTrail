@@ -294,10 +294,14 @@ export const detailsSchema = z.object({
   /** The line under the university, e.g. "Faculty of Science and Technology". */
   faculty: z.string().default(""),
   supervisor: z.string().default(""),
+  /** The supervisor's academic designation, e.g. "Lecturer" (Tribhuvan's letters print it). */
+  supervisorDesignation: z.string().default(""),
   /** The supervisor's department, e.g. "Department of Computer Science". */
   supervisorDepartment: z.string().default(""),
   /** Head of Department, who signs the letter of approval. */
   hod: z.string().default(""),
+  /** The head of department's academic designation (Tribhuvan's letter of approval prints it). */
+  hodDesignation: z.string().default(""),
   /** Key of the college letterhead (top of the letter of approval) in storage. */
   letterheadId: idSchema.nullable().default(null),
 });

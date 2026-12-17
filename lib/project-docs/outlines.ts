@@ -560,8 +560,10 @@ export function defaultDetails(kind: DocKind = "proposal", university: Universit
     students: [newStudent()],
     faculty: format.faculty,
     supervisor: "",
+    supervisorDesignation: "",
     supervisorDepartment: format.supervisorDepartment,
     hod: "",
+    hodDesignation: "",
     letterheadId: null,
   };
 }

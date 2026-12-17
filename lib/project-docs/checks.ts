@@ -2,6 +2,7 @@ import { figureDrawn } from "./canvas";
 import { hasContent } from "./edit";
 import type { ProjectDoc } from "./model";
 import { headingLabel, type NumberedSection, numberSections } from "./numbering";
+import { universityOf } from "./universities";
 
 /*
  * What's still missing before the proposal or report can be submitted, in
@@ -24,6 +25,21 @@ export function findGaps(doc: ProjectDoc): Gap[] {
     if (!details.supervisor.trim())
       gaps.push({ id: "supervisor", target: "details", message: "Add the supervisor's name" });
     if (!details.hod.trim()) gaps.push({ id: "hod", target: "details", message: "Add the Head of Department's name" });
+    // Tribhuvan's letters print each signer's academic designation.
+    if (universityOf(details).layout.pages === "tribhuvan") {
+      if (!details.supervisorDesignation.trim())
+        gaps.push({
+          id: "supervisorDesignation",
+          target: "details",
+          message: "Add the supervisor's academic designation",
+        });
+      if (!details.hodDesignation.trim())
+        gaps.push({
+          id: "hodDesignation",
+          target: "details",
+          message: "Add the Head of Department's academic designation",
+        });
+    }
     // The declaration prints each student's roll number under their signature.
     if (details.students.some((student) => student.name.trim() && !student.rollNo.trim())) {
       gaps.push({ id: "roll", target: "details", message: "Add every student's Exam Roll No." });
@@ -45,7 +61,7 @@ export function findGaps(doc: ProjectDoc): Gap[] {
         gaps.push({
           id: `empty-${section.id}`,
           target: section.id,
-          message: `${headingLabel(section, doc.kind)} is empty`,
+          message: `${headingLabel(section, doc.kind, doc.details.university)} is empty`,
         });
       }
       for (const block of section.blocks) {

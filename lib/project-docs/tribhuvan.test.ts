@@ -3,7 +3,8 @@ import { describe, expect, test } from "bun:test";
 import { documentCss, proposalHtml, reportHtml } from "./html";
 import { newStudent, projectDocSchema } from "./model";
 import { carryDetails, defaultDetails, newDoc, outlineChoices } from "./outlines";
-import { evaluatedRuns, recommendationRuns } from "./report-pages";
+import { findGaps } from "./checks";
+import { approvingSignatures, evaluatedRuns, recommendationRuns, recommendingSignature } from "./report-pages";
 import { universities } from "./universities";
 
 const text = (runs: { text: string }[]) => runs.map((run) => run.text).join("");
@@ -139,6 +140,49 @@ describe("Tribhuvan University's BCA format", () => {
     expect(text(evaluatedRuns(doc.details))).toContain("has been evaluated. In our opinion it is satisfactory");
   });
 
+  test("each signature has the signer's academic designation under the role, asked for while it's empty", () => {
+    const doc = tuDoc("report");
+    const lines = (signature: { text: string; blank?: boolean }[]) => signature.map((run) => run.text);
+    expect(lines(recommendingSignature(doc.details))).toEqual([
+      "Mr. Sample Supervisor",
+      "Supervisor",
+      "[Academic designation]",
+      "Department of Computer Application",
+      "Sample Campus, Kirtipur",
+    ]);
+    const gaps = () => findGaps(doc).map((gap) => gap.id);
+    expect(gaps()).toEqual(expect.arrayContaining(["supervisorDesignation", "hodDesignation"]));
+
+    doc.details.supervisorDesignation = "Lecturer";
+    doc.details.hodDesignation = "Associate Professor";
+    const [supervisor, head] = approvingSignatures(doc.details);
+    expect(lines(supervisor)[2]).toBe("Lecturer");
+    expect(lines(head)).toEqual([
+      "Ms. Sample Head",
+      "Head of Department / Coordinator",
+      "Associate Professor",
+      "Department of Computer Application",
+      "Sample Campus, Kirtipur",
+    ]);
+    expect(gaps()).not.toContain("supervisorDesignation");
+    expect(gaps()).not.toContain("hodDesignation");
+    const html = reportHtml(doc, new Map());
+    expect(html.slice(html.indexOf('id="f-recommendation"'), html.indexOf('id="f-approval"'))).toContain("Lecturer");
+    expect(html.slice(html.indexOf('id="f-approval"'), html.indexOf('id="f-abstract"'))).toContain(
+      "Associate Professor",
+    );
+  });
+
+  test('the report\'s chapters read "Chapter 1: Introduction", in the text and the contents', () => {
+    const html = reportHtml(tuDoc("report"), new Map());
+    expect(html).toContain('class="pd-chapter">Chapter 1: Introduction</h2>');
+    expect(html).toContain("<span>Chapter 1: Introduction</span>");
+    expect(html).toContain("<span>Chapter 5: Conclusion and Future Recommendations</span>");
+    expect(html).not.toContain("Chapter 1 Introduction");
+    // The proposal's parts are numbered as before.
+    expect(proposalHtml(tuDoc("proposal"), new Map())).toContain(">1. Introduction</h2>");
+  });
+
   test("the proposal has an Abstract page only once one is written", () => {
     const doc = tuDoc("proposal");
     expect(proposalHtml(doc, new Map())).not.toContain('id="f-abstract"');
@@ -150,6 +194,10 @@ describe("Tribhuvan University's BCA format", () => {
   test("Pokhara's documents keep their own outlines and pages", () => {
     expect(outlineChoices("pu", "report").map((choice) => choice.value)).toEqual(["guidelines", "classic"]);
     expect(universities.pu.layout.pages).toBe("pokhara");
+    const report = newDoc("report", "guidelines", defaultDetails("report", "pu"));
+    expect(reportHtml(report, new Map())).toContain(">Chapter 1 Introduction</h2>");
+    // Its letters don't print a designation, so it isn't asked for.
+    expect(findGaps(report).map((gap) => gap.id)).not.toContain("supervisorDesignation");
   });
 });
 
@@ -215,6 +263,7 @@ describe("Tribhuvan University's BSc CSIT format", () => {
     expect(ids.slice(0, 5)).toEqual(["recommendation", "approval", "acknowledgement", "abstract", "contents"]);
     expect(html).toContain("Head / Program Coordinator");
     expect(html).toContain("Institute of Science and Technology");
+    expect(html).toContain(">Chapter 1: Introduction</h2>");
     expect(documentCss("report", "tu-csit")).toContain("margin: 1in 1in 1in 1.25in;");
   });
 });

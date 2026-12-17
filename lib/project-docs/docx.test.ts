@@ -419,6 +419,8 @@ describe("Tribhuvan University's BCA format in Word", () => {
     doc.details.title = "Queue Manager";
     doc.details.college = "Sample Campus";
     doc.details.supervisor = "Mr. Sample Supervisor";
+    doc.details.supervisorDesignation = "Lecturer";
+    doc.details.hodDesignation = "Associate Professor";
     doc.details.students = [{ ...newStudent(), name: "Sita Rai", regNo: "", rollNo: "11" }];
     doc.abstract = abstract;
     const built = kind === "report" ? buildReportDocument(doc, new Map()) : buildProposalDocument(doc, new Map());
@@ -446,8 +448,11 @@ describe("Tribhuvan University's BCA format in Word", () => {
       "Supervisor&apos;s Recommendation",
       "I hereby recommend that this project prepared under my supervision by ",
       "Head of Department / Coordinator",
+      "Lecturer",
+      "Associate Professor",
       "Internal Examiner",
       "External Examiner",
+      ">Chapter 1: Introduction<",
     ])
       expect(document).toContain(line);
     expect(document).not.toContain("Student Declaration");
