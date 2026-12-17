@@ -109,6 +109,33 @@ test("write a proposal, preview its pages, keep and reopen the draft", async ({ 
   await expect(page.getByLabel("Context and Importance text")).toContainText("students lose things");
 });
 
+test("on a phone the top bar fits the screen: Open, Draft file and New are under More", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/tools/project-docs");
+  await page.getByRole("button", { name: "Start writing" }).click();
+  await expect(page.getByLabel("Project title")).toBeVisible();
+  const header = page.locator("header");
+  expect(await header.evaluate((bar) => bar.scrollWidth <= bar.clientWidth)).toBe(true);
+  await expect(page.getByRole("button", { name: "Save as PDF" })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("button", { name: "Open", exact: true })).toBeHidden();
+
+  await page.getByRole("button", { name: "More" }).click();
+  const [draft] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("menuitem", { name: "Download a draft file" }).click(),
+  ]);
+  expect(draft.suggestedFilename()).toMatch(/\.json$/);
+
+  await page.getByLabel("Project title").fill("Campus Lost and Found");
+  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: "Start a new proposal…" }).click();
+  const dialog = page.getByRole("alertdialog", { name: "Start a new proposal?" });
+  await expect(dialog.getByRole("button", { name: "Keep my draft" })).toBeFocused();
+  await dialog.getByRole("button", { name: "Start over" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByLabel("Project title")).toHaveValue("");
+});
+
 test("removing a section with writing in it asks first", async ({ page }) => {
   await page.goto("/tools/project-docs");
   await page.getByRole("button", { name: "Start writing" }).click();
