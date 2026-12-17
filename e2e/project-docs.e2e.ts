@@ -412,7 +412,9 @@ test("a BSc CSIT report starts structured or object-oriented, under the Institut
   await expect(preview(page).getByText("Head / Program Coordinator")).toBeVisible();
 });
 
-test("a link picks the format; the Format button switches it, keeping what was typed", async ({ page }) => {
+test("a link picks the format; the format menu switches it, keeping what was typed, and Undo goes back", async ({
+  page,
+}) => {
   await page.goto("/tools/project-docs?format=pu-bcsit&kind=report");
   await expect(page.getByRole("group", { name: "Program" }).getByRole("radio", { name: "BCSIT" })).toBeChecked();
   await expect(page.getByRole("radio", { name: "Final project report" })).toBeChecked();
@@ -424,10 +426,10 @@ test("a link picks the format; the Format button switches it, keeping what was t
   });
   await page.getByLabel("Project title").fill("Queue Manager");
 
+  // University, then its program, in a menu under the format button; picking one switches straight away.
   await page.getByRole("button", { name: /^Format: PU · BCSIT/ }).click();
-  const dialog = page.getByRole("alertdialog", { name: "Change the format" });
-  await pickFormat(page, "Tribhuvan University", "BSc CSIT");
-  await dialog.getByRole("button", { name: "Switch to TU · BSc CSIT" }).click();
+  await page.getByRole("menuitem", { name: /Tribhuvan University/ }).click();
+  await page.getByRole("menuitemradio", { name: /BSc CSIT/ }).click();
 
   await expect(page.getByRole("button", { name: /^Format: TU · BSc CSIT/ })).toBeVisible();
   await expect(cover).toContainText("Institute of Science and Technology", { timeout: 20_000 });
@@ -435,12 +437,23 @@ test("a link picks the format; the Format button switches it, keeping what was t
   await expect(cover.locator("img.pd-logo")).toHaveAttribute("src", "/project-docs/logos/tu.png");
   await pagesShow(page, "Supervisor's Recommendation");
 
+  // Undo goes back (the text boxes have Undo buttons too: this one is the toast's).
+  await page.getByRole("button", { name: /^Format: TU · BSc CSIT/ }).click();
+  await page.getByRole("menuitem", { name: /Pokhara University/ }).click();
+  await page.getByRole("menuitemradio", { name: /^BCA/ }).click();
+  await expect(page.getByRole("button", { name: /^Format: PU · BCA/ })).toBeVisible();
+  await page.locator("[data-sonner-toast]", { hasText: "PU · BCA" }).getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByRole("button", { name: /^Format: TU · BSc CSIT/ })).toBeVisible();
+  await expect(cover).toContainText("Institute of Science and Technology", { timeout: 20_000 });
+  // Saved a moment after the change: wait, so the link below finds the draft in TU's format.
+  await expect(page.getByText("Saved in this browser")).toBeVisible();
+
   // A link to another format doesn't replace the draft: it offers to switch it.
   await page.goto("/tools/project-docs?format=pu&kind=report");
   await expect(page).toHaveURL(/\/tools\/project-docs$/);
   await page.getByRole("button", { name: "Switch to PU · BCA" }).click();
-  await expect(page.getByRole("alertdialog", { name: "Change the format" })).toBeVisible();
-  await expect(page.getByRole("group", { name: "Program" }).getByRole("radio", { name: "BCA" })).toBeChecked();
+  await expect(page.getByRole("button", { name: /^Format: PU · BCA/ })).toBeVisible();
+  await expect(page.getByLabel("Project title")).toHaveValue("Queue Manager");
 });
 
 test("a heading never ends a page on its own; it moves over with its text", async ({ page }) => {
