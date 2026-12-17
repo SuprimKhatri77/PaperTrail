@@ -38,7 +38,7 @@ import { findBlock, patchBlock, sectionIdOfBlock } from "@/lib/project-docs/edit
 import { ganttEdits } from "@/lib/project-docs/gantt";
 import { listStylesOf } from "@/lib/project-docs/list-style";
 import { type Details, type DocKind, type ListStyle, newId, type ProjectDoc } from "@/lib/project-docs/model";
-import { type NumberedSection, numberSections } from "@/lib/project-docs/numbering";
+import { headingLabel, type NumberedSection, numberSections } from "@/lib/project-docs/numbering";
 import {
   isUniversityLogo,
   logoSourceOf,
@@ -82,6 +82,7 @@ import { FormatButton, FormatMenu, FormatPicker } from "./format-picker";
 import { type NavGroup, type NavItem, Navigator } from "./navigator";
 import { usePartsList } from "./use-parts-list";
 import { scrollToTarget } from "./scroll";
+import { useAutoFold } from "./use-auto-fold";
 import { useCollapsed } from "./use-collapsed";
 import { OutlineEditor } from "./outline-editor";
 import { PagedPreview, type PagedPreviewHandle, pagedPreviewGlobalCss } from "./paged-preview";
@@ -345,10 +346,25 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
     () => (doc && numbering ? navigatorGroups(doc, numbering.sections, gaps) : []),
     [doc, numbering, gaps],
   );
+  const toFill = useMemo(
+    () => (numbering ? countsToFill(numbering.sections, gaps) : new Map<string, number>()),
+    [numbering, gaps],
+  );
+  const chapters = useMemo(
+    () =>
+      doc && numbering
+        ? numbering.sections.map((section) => ({
+            id: section.id,
+            label: headingLabel(section, doc.kind, doc.details.university),
+          }))
+        : [],
+    [doc, numbering],
+  );
   const editPane = useRef<HTMLDivElement>(null);
   // Counts drafts opened in this tab (started, switched to, opened from a file). The abstract and acknowledgement boxes
   // start afresh with each one, so their undo history can't bring back another draft's text.
   const [opened, setOpened] = useState(0);
+  useAutoFold({ chapters, toFill, draft: opened, pane: editPane, collapsed, fold });
 
   /** Opens the folded sections a part sits in (and the part), then scrolls the form to it (when it's showing). */
   function showInForm(id: string) {
@@ -904,6 +920,7 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
             projectTitle={doc.details.title}
             collapsed={collapsed}
             onFold={fold}
+            toFill={toFill}
           />
         </div>
         <div className={cn("min-h-0 min-w-0 overflow-y-auto overscroll-contain", view === "edit" && "hidden xl:block")}>
@@ -1057,6 +1074,20 @@ function navigatorGroups(doc: ProjectDoc, sections: NumberedSection[], gaps: Gap
       items: sections.flatMap((section) => [part(section, 1), ...section.children.map((child) => part(child, 2))]),
     },
   ];
+}
+
+/** How many things are left to fill in, by section id, counting its sub-sections'. */
+function countsToFill(sections: NumberedSection[], gaps: Gap[]): Map<string, number> {
+  const own = new Map<string, number>();
+  for (const gap of gaps) own.set(gap.target, (own.get(gap.target) ?? 0) + 1);
+  const counts = new Map<string, number>();
+  const count = (section: NumberedSection): number => {
+    const total = section.children.reduce((sum, child) => sum + count(child), own.get(section.id) ?? 0);
+    counts.set(section.id, total);
+    return total;
+  };
+  sections.forEach(count);
+  return counts;
 }
 
 /** The ids of the sections from the top down to `id` (empty when no section has it). */
