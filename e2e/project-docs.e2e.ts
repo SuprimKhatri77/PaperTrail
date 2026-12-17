@@ -857,8 +857,21 @@ test("a use case diagram opens on a canvas to change freely, and the drawing goe
   await form.getByRole("button", { name: "Edit on canvas" }).click();
   await expect(canvas.locator("canvas").first()).toBeVisible({ timeout: 30_000 });
   await page.waitForTimeout(1000);
+  // The page behind is out of reach while the canvas is open: Tab goes round the canvas only.
+  expect(await page.getByLabel("Project title").evaluate((field) => field.closest("[inert]") !== null)).toBe(true);
+  await canvas.getByRole("button", { name: "Cancel" }).focus();
+  for (let tab = 0; tab < 30; tab++) {
+    await page.keyboard.press("Tab");
+    const inCanvas = await page.evaluate(
+      () => document.activeElement === document.body || !!document.activeElement?.closest('[role="dialog"]'),
+    );
+    expect(inCanvas, `Tab ${tab + 1} left the canvas`).toBe(true);
+  }
   await canvas.getByRole("button", { name: "Cancel" }).click();
   await expect(canvas).toHaveCount(0);
+  // Back on the button that opened it, and the page is in reach again.
+  await expect(form.getByRole("button", { name: "Edit on canvas" })).toBeFocused();
+  expect(await page.getByLabel("Project title").evaluate((field) => field.closest("[inert]") !== null)).toBe(false);
 
   // Done puts the canvas's drawing in the pages, as an image; the lists give way to it.
   await form.getByRole("button", { name: "Edit on canvas" }).click();

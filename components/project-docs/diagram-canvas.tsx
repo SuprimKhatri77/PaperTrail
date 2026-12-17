@@ -126,6 +126,29 @@ function remeasured(elements: readonly ExcalidrawElement[], editing: string | un
   return changed ? next : null;
 }
 
+/**
+ * Makes the page outside `keep` inert (out of Tab's reach, clicks and the accessibility tree), and returns how to
+ * undo it. On each level from the body down to a kept element, its siblings off the kept paths go inert; what was
+ * inert already is left as it was.
+ */
+function inertOutside(keep: readonly Element[]): () => void {
+  const paths = new Set<Element>();
+  for (const element of keep) {
+    for (let node: Element | null = element; node && node !== document.body; node = node.parentElement) paths.add(node);
+  }
+  const made: HTMLElement[] = [];
+  for (const node of paths) {
+    for (const sibling of node.parentElement?.children ?? []) {
+      if (paths.has(sibling) || !(sibling instanceof HTMLElement) || sibling.inert) continue;
+      sibling.inert = true;
+      made.push(sibling);
+    }
+  }
+  return () => {
+    for (const element of made) element.inert = false;
+  };
+}
+
 export default function DiagramCanvas({
   title,
   start,
@@ -209,14 +232,25 @@ export default function DiagramCanvas({
   // Its Undo works on this canvas only: it goes when the canvas does.
   useEffect(() => () => void toast.dismiss(switchToast), []);
 
-  // The page behind doesn't scroll while the canvas covers it.
+  const dialog = useRef<HTMLDivElement>(null);
+  /** The button that opened the canvas, to go back to on close. */
+  const [opener] = useState(() => document.activeElement);
+  // The page behind doesn't scroll while the canvas covers it, and it's out of reach: Tab stays on the canvas (and on
+  // the toasts, whose Undo works on it). On close, the cursor goes back to the button that opened it.
   useEffect(() => {
+    const node = dialog.current;
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    const toasts = document.querySelector('section[aria-label^="Notifications"]');
+    const restore = node ? inertOutside(toasts ? [node, toasts] : [node]) : () => {};
     return () => {
       document.body.style.overflow = overflow;
+      restore();
+      // Only once it's gone: React's development run unmounts and mounts it again with the canvas still open.
+      if (node?.isConnected) return;
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
     };
-  }, []);
+  }, [opener]);
 
   /** Starts the drawing over as another diagram; the canvas's undo, or Undo in the toast, brings the old one back. */
   function switchTo(next: string) {
@@ -321,6 +355,7 @@ export default function DiagramCanvas({
   // On the body: a transformed or clipped parent would otherwise hold a fixed overlay inside it.
   return createPortal(
     <div
+      ref={dialog}
       role="dialog"
       aria-modal="true"
       aria-label={`${title}: canvas`}
