@@ -364,12 +364,12 @@ export function FigureEditor({
     return (
       <div className="grid gap-4">
         {captionField}
-        <p className="text-xs text-ink-muted">
+        {openCanvas(onCanvas ? "Edit on canvas" : "Draw on canvas")}
+        <p className="-mt-2 text-xs text-ink-muted">
           {onCanvas
             ? "Drawn on the canvas: open it again to change anything."
             : `Not drawn yet: it starts with ${about.starts}, to change on the canvas.${about.tip ? ` ${about.tip}` : ""}`}
         </p>
-        {openCanvas(onCanvas ? "Edit on canvas" : "Draw on canvas")}
         <button
           type="button"
           className={switchLink}
@@ -397,8 +397,10 @@ export function FigureEditor({
     return (
       <div className="grid gap-4">
         {captionField}
+        {/* Above the lists, which run long: in sight without scrolling past them. */}
+        {openCanvas("Edit on canvas")}
         {onCanvas ? (
-          <p className="text-xs text-ink-muted">
+          <p className="-mt-2 text-xs text-ink-muted">
             Drawn on the canvas, so changes go there now. Your lists are kept, to start again from them.
           </p>
         ) : (
@@ -409,7 +411,6 @@ export function FigureEditor({
             names={diagramActors.map((actor) => actor.name)}
           />
         )}
-        {openCanvas("Edit on canvas")}
         {onCanvas ? (
           <button
             type="button"

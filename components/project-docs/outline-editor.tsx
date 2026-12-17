@@ -3,6 +3,7 @@
 import {
   ArrowDown,
   ArrowUp,
+  CaretDown,
   ChartBar,
   Hash,
   ImageSquare,
@@ -37,6 +38,7 @@ import {
 import { ganttFigure, hasGanttChart } from "@/lib/project-docs/gantt";
 import { actorsInDiagrams, type DiagramActor, figureOfUseCases } from "@/lib/project-docs/use-case";
 import type { PreviewImages } from "@/lib/project-docs/html";
+import { plainText } from "@/lib/project-docs/markup";
 import {
   type Block,
   type DocKind,
@@ -74,6 +76,10 @@ type Props = {
   lists: { document: ListsChoice; objectives: ListsChoice; objectivesIds: ReadonlySet<string> };
   /** The project's title, naming a use case diagram's system when it has no name of its own. */
   projectTitle: string;
+  /** The sections folded shut: only their heading shows. */
+  collapsed: ReadonlySet<string>;
+  /** Folds sections shut, or opens them. */
+  onFold: (ids: readonly string[], shut: boolean) => void;
 };
 
 const iconButton =
@@ -129,11 +135,15 @@ function SectionEditor({
   hasLog: boolean;
   actors: DiagramActor[];
 }) {
-  const { kind, captions, images, update, onPickImage, onRemoveImage, lists, projectTitle } = props;
+  const { kind, captions, images, update, onPickImage, onRemoveImage, lists, projectTitle, collapsed, onFold } = props;
   // The report prints "Chapter 1" before a numbered top-level title; that is wider than "1.".
   const chapter = kind === "report" && section.depth === 1 && Boolean(section.number);
-  const indent = chapter ? "pl-[5.5rem]" : "pl-12";
+  // Under the title from sm; on a phone just in from the fold toggle, to leave the writing its width.
+  const indent = chapter ? "pl-5 sm:pl-[7rem]" : "pl-5 sm:pl-[4.25rem]";
   const name = section.number || "unnumbered";
+  const shut = collapsed.has(section.id);
+  const heading =
+    `${chapter ? "Chapter " : ""}${section.number} ${plainText(section.title).trim() || "Untitled section"}`.trim();
 
   function blockEditor(block: Block) {
     const change = (patch: Partial<Block>) => update((sections) => patchBlock(sections, section.id, block.id, patch));
@@ -192,13 +202,31 @@ function SectionEditor({
     >
       <div className={cn("px-4 pt-5 pb-4", section.depth > 1 && "pl-0")}>
         <div className="group/head flex items-center gap-2">
-          <span className={cn("tabular shrink-0 font-mono text-xs text-ink-muted", chapter ? "w-[5rem]" : "w-10")}>
-            {chapter
-              ? `Chapter ${section.number}`
-              : section.number
-                ? `${section.number}${section.depth === 1 ? "." : ""}`
-                : ""}
-          </span>
+          {/* The fold toggle and the number are one target: clicking either folds the section. */}
+          <button
+            type="button"
+            aria-expanded={!shut}
+            aria-controls={`body-${section.id}`}
+            aria-label={`${shut ? "Expand" : "Collapse"} ${heading}`}
+            onClick={() => onFold([section.id], !shut)}
+            className={cn(
+              "-ml-1 flex h-7 shrink-0 items-center gap-1 pl-1 text-left text-ink-muted transition-colors hover:text-ink",
+              chapter ? "w-[6.25rem]" : "w-[3.5rem]",
+            )}
+          >
+            <CaretDown
+              size={13}
+              aria-hidden
+              className={cn("shrink-0 motion-safe:transition-transform", shut && "-rotate-90")}
+            />
+            <span className="tabular font-mono text-xs">
+              {chapter
+                ? `Chapter ${section.number}`
+                : section.number
+                  ? `${section.number}${section.depth === 1 ? "." : ""}`
+                  : ""}
+            </span>
+          </button>
           <input
             aria-label={`Title of ${section.number ? "section " : ""}${name}${section.number ? "" : " section"}`}
             value={section.title}
@@ -267,9 +295,10 @@ function SectionEditor({
                 <button
                   type="button"
                   className={iconButton}
-                  onClick={() =>
-                    update((sections) => addSubsection(sections, section.id, newSection("New sub-section")))
-                  }
+                  onClick={() => {
+                    onFold([section.id], false);
+                    update((sections) => addSubsection(sections, section.id, newSection("New sub-section")));
+                  }}
                   aria-label="Add a sub-section"
                 >
                   <TreeStructure size={14} aria-hidden />
@@ -282,11 +311,23 @@ function SectionEditor({
             />
           </div>
         </div>
-        {section.hint ? (
+        {shut ? (
+          <button
+            type="button"
+            onClick={() => onFold([section.id], false)}
+            className={cn(
+              "mt-0.5 block text-left text-[12.5px] text-ink-muted transition-colors hover:text-ink",
+              indent,
+            )}
+          >
+            {foldedSummary(section)}
+          </button>
+        ) : null}
+        {section.hint && !shut ? (
           <p className={cn("mt-1 text-[12.5px] leading-snug text-ink-muted", indent)}>{section.hint}</p>
         ) : null}
 
-        <div className={cn("mt-3 grid gap-4", indent)}>
+        <div id={`body-${section.id}`} hidden={shut} className={cn("mt-3 grid gap-4", indent)}>
           {section.blocks.map((block, index) => (
             <div key={block.id} className="group/block relative grid gap-1">
               <div className="flex items-center justify-between gap-2">
@@ -337,7 +378,7 @@ function SectionEditor({
         </div>
       </div>
 
-      {section.children.length ? (
+      {section.children.length && !shut ? (
         // Sub-sections hang off a tree line, like the catalog's. From lg it runs on from the line beside the top bar's
         // button while the parts list is closed (3.25rem wide, its border the last pixel: editor.tsx TopBar).
         <div className="ml-[2.1rem] border-l border-line pl-4 lg:ml-[calc(3.25rem-1px)]">
@@ -357,7 +398,7 @@ function SectionEditor({
       ) : null}
 
       {section.depth === 1 ? (
-        <div className={cn("px-4 pb-4", chapter ? "pl-[6.5rem]" : "pl-16")}>
+        <div className={cn("px-4 pb-4", chapter ? "pl-9 sm:pl-[8rem]" : "pl-9 sm:pl-[5.25rem]")}>
           <button
             type="button"
             onClick={() => update((sections) => addSectionAfter(sections, section.id, newSection("New section")))}
@@ -372,6 +413,16 @@ function SectionEditor({
 }
 
 /** Whether a block of `type` is anywhere in the sections. */
+/** What a folded section holds, e.g. "2 blocks · 3 sub-sections", in place of them. */
+function foldedSummary(section: Section) {
+  const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+  const parts = [
+    section.blocks.length ? count(section.blocks.length, "block") : "",
+    section.children.length ? count(section.children.length, "sub-section") : "",
+  ].filter(Boolean);
+  return parts.length ? `${parts.join(" · ")}, folded` : "Empty, folded";
+}
+
 function hasBlock(sections: Section[], type: Block["type"]): boolean {
   return sections.some(
     (section) => section.blocks.some((block) => block.type === type) || hasBlock(section.children, type),
