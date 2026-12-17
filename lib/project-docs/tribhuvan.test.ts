@@ -3,7 +3,8 @@ import { describe, expect, test } from "bun:test";
 import { documentCss, proposalHtml, reportHtml } from "./html";
 import { newStudent, projectDocSchema } from "./model";
 import { carryDetails, defaultDetails, newDoc, outlineChoices } from "./outlines";
-import { evaluatedRuns, recommendationRuns } from "./report-pages";
+import { findGaps } from "./checks";
+import { approvingSignatures, evaluatedRuns, recommendationRuns, recommendingSignature } from "./report-pages";
 import { universities } from "./universities";
 
 const text = (runs: { text: string }[]) => runs.map((run) => run.text).join("");
@@ -139,6 +140,39 @@ describe("Tribhuvan University's BCA format", () => {
     expect(text(evaluatedRuns(doc.details))).toContain("has been evaluated. In our opinion it is satisfactory");
   });
 
+  test("each signature has the signer's academic designation under the role, asked for while it's empty", () => {
+    const doc = tuDoc("report");
+    const lines = (signature: { text: string; blank?: boolean }[]) => signature.map((run) => run.text);
+    expect(lines(recommendingSignature(doc.details))).toEqual([
+      "Mr. Sample Supervisor",
+      "Supervisor",
+      "[Academic designation]",
+      "Department of Computer Application",
+      "Sample Campus, Kirtipur",
+    ]);
+    const gaps = () => findGaps(doc).map((gap) => gap.id);
+    expect(gaps()).toEqual(expect.arrayContaining(["supervisorDesignation", "hodDesignation"]));
+
+    doc.details.supervisorDesignation = "Lecturer";
+    doc.details.hodDesignation = "Associate Professor";
+    const [supervisor, head] = approvingSignatures(doc.details);
+    expect(lines(supervisor)[2]).toBe("Lecturer");
+    expect(lines(head)).toEqual([
+      "Ms. Sample Head",
+      "Head of Department / Coordinator",
+      "Associate Professor",
+      "Department of Computer Application",
+      "Sample Campus, Kirtipur",
+    ]);
+    expect(gaps()).not.toContain("supervisorDesignation");
+    expect(gaps()).not.toContain("hodDesignation");
+    const html = reportHtml(doc, new Map());
+    expect(html.slice(html.indexOf('id="f-recommendation"'), html.indexOf('id="f-approval"'))).toContain("Lecturer");
+    expect(html.slice(html.indexOf('id="f-approval"'), html.indexOf('id="f-abstract"'))).toContain(
+      "Associate Professor",
+    );
+  });
+
   test('the report\'s chapters read "Chapter 1: Introduction", in the text and the contents', () => {
     const html = reportHtml(tuDoc("report"), new Map());
     expect(html).toContain('class="pd-chapter">Chapter 1: Introduction</h2>');
@@ -162,6 +196,8 @@ describe("Tribhuvan University's BCA format", () => {
     expect(universities.pu.layout.pages).toBe("pokhara");
     const report = newDoc("report", "guidelines", defaultDetails("report", "pu"));
     expect(reportHtml(report, new Map())).toContain(">Chapter 1 Introduction</h2>");
+    // Its letters don't print a designation, so it isn't asked for.
+    expect(findGaps(report).map((gap) => gap.id)).not.toContain("supervisorDesignation");
   });
 });
 

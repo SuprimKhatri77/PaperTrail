@@ -365,10 +365,14 @@ test("a report in Tribhuvan University's BCA format: its cover, letters, margin 
   await page.getByLabel("Project title").fill("Queue Manager");
   await page.getByLabel("Student 1 name").fill("Sita Rai");
   await page.getByLabel("Head of Department / Coordinator").fill("Ms. Sample Head");
+  await page.getByLabel("Supervisor's academic designation").fill("Lecturer");
+  await page.getByLabel("Head's academic designation").fill("Associate Professor");
   await expect(cover).toContainText("QUEUE MANAGER", { timeout: 20_000 });
   await pagesShow(page, "Supervisor's Recommendation");
   await expect(preview(page).getByText("SITA RAI entitled", { exact: false }).first()).toBeVisible();
   await expect(preview(page).getByText("Internal Examiner")).toBeVisible();
+  await expect(preview(page).getByText("Associate Professor")).toBeVisible();
+  await expect(preview(page).getByText("Lecturer")).toHaveCount(2);
   await expect(preview(page).getByText("Student Declaration")).toHaveCount(0);
   await expect(preview(page).getByText("Chapter 3: System Analysis and Design").first()).toBeVisible();
 
