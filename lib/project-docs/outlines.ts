@@ -13,7 +13,13 @@ import { ganttFigure } from "./gantt";
 import { figureOfUseCases } from "./use-case";
 import { isUniversityLogo } from "./logos";
 import { build, type Draft, leadIn, table, testCases } from "./outline-draft";
-import { tuBcaProposal, tuBcaReport } from "./outlines-tu";
+import {
+  tuBcaProposal,
+  tuBcaReport,
+  tuCsitProposal,
+  tuCsitReportObjectOriented,
+  tuCsitReportStructured,
+} from "./outlines-tu";
 import { type UniversityKey, universities } from "./universities";
 
 /*
@@ -31,7 +37,7 @@ import { type UniversityKey, universities } from "./universities";
  * - "classic": the chapters of an approved minor project report.
  */
 
-export type OutlineKey = "guidelines" | "classic";
+export type OutlineKey = "guidelines" | "classic" | "structured" | "object-oriented";
 
 type OutlineChoice = { value: OutlineKey; label: string; hint: string; drafts: () => Draft[] };
 
@@ -85,9 +91,35 @@ const tribhuvanBcaChoices: Record<DocKind, OutlineChoice[]> = {
   ],
 };
 
+const tribhuvanCsitChoices: Record<DocKind, OutlineChoice[]> = {
+  proposal: [
+    {
+      value: "guidelines",
+      label: "University guidelines",
+      hint: "The six parts the CSIT Project Work syllabus prescribes: problem, objectives, methodology with feasibility, schedule and design, expected outcome.",
+      drafts: tuCsitProposal,
+    },
+  ],
+  report: [
+    {
+      value: "structured",
+      label: "Structured analysis and design",
+      hint: "The six chapters the CSIT syllabus prescribes, analysed with an ER diagram and DFDs, designed as normalized relations, forms and interfaces.",
+      drafts: tuCsitReportStructured,
+    },
+    {
+      value: "object-oriented",
+      label: "Object-oriented analysis and design",
+      hint: "The same six chapters, analysed with class, state, sequence and activity diagrams, designed with component and deployment diagrams.",
+      drafts: tuCsitReportObjectOriented,
+    },
+  ],
+};
+
 const choices: Record<UniversityKey, Record<DocKind, OutlineChoice[]>> = {
   pu: pokharaChoices,
   "tu-bca": tribhuvanBcaChoices,
+  "tu-csit": tribhuvanCsitChoices,
 };
 
 /** The outlines a new document of `kind` in `university`'s format can start from, the first its default. */

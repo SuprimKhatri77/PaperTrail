@@ -152,3 +152,69 @@ describe("Tribhuvan University's BCA format", () => {
     expect(universities.pu.layout.pages).toBe("pokhara");
   });
 });
+
+describe("Tribhuvan University's BSc CSIT format", () => {
+  const csit = (kind: "proposal" | "report", key: "guidelines" | "structured" | "object-oriented") => {
+    const doc = newDoc(kind, key, defaultDetails(kind, "tu-csit"));
+    doc.details.students = [{ ...newStudent(), name: "Sita Rai", regNo: "", rollNo: "11" }];
+    return doc;
+  };
+  const titles = (sections: { title: string; children: unknown[] }[]) => sections.map((section) => section.title);
+
+  test("starts in the Institute of Science and Technology's wording, with the report structured or object-oriented", () => {
+    const details = defaultDetails("report", "tu-csit");
+    expect(details.faculty).toBe("Institute of Science and Technology");
+    expect(details.degree).toBe("Bachelor of Science in Computer Science and Information Technology (B.Sc. CSIT)");
+    expect(outlineChoices("tu-csit", "report").map((choice) => choice.value)).toEqual([
+      "structured",
+      "object-oriented",
+    ]);
+  });
+
+  test("the proposal's six parts, the schedule under the feasibility study", () => {
+    const doc = csit("proposal", "guidelines");
+    expect(titles(doc.sections)).toEqual([
+      "Introduction",
+      "Problem Statement",
+      "Objectives",
+      "Methodology",
+      "Expected Outcome",
+      "References",
+    ]);
+    const feasibility = doc.sections[3].children[1];
+    expect(titles(feasibility.children)).toEqual(["Technical", "Operational", "Economic", "Schedule"]);
+    expect(feasibility.children[3].blocks.some((block) => block.type === "figure" && block.gantt)).toBe(true);
+  });
+
+  test("the report's six chapters, then references, bibliography and appendices, in CSIT's order", () => {
+    for (const key of ["structured", "object-oriented"] as const)
+      expect(titles(csit("report", key).sections)).toEqual([
+        "Introduction",
+        "Background Study and Literature Review",
+        "System Analysis",
+        "System Design",
+        "Implementation and Testing",
+        "Conclusion and Future Recommendations",
+        "REFERENCES",
+        "BIBLIOGRAPHY",
+        "APPENDIX",
+      ]);
+    expect(titles(csit("report", "structured").sections[0].children)).toContain("Development Methodology");
+    const captions = (key: "structured" | "object-oriented") =>
+      JSON.stringify(csit("report", key).sections.slice(2, 4)).match(/"caption":"[^"]+"/g);
+    expect(captions("structured")).toContain('"caption":"Entity Relationship Diagram"');
+    expect(captions("structured")).not.toContain('"caption":"Sequence Diagram"');
+    expect(captions("object-oriented")).toContain('"caption":"Sequence Diagram"');
+    expect(captions("object-oriented")).toContain('"caption":"Deployment Diagram"');
+    expect(captions("object-oriented")).not.toContain('"caption":"Entity Relationship Diagram"');
+  });
+
+  test("the acknowledgement comes before the abstract; the head signs as program coordinator", () => {
+    const html = reportHtml(csit("report", "structured"), new Map());
+    const ids = [...html.matchAll(/<section class="pd-[^"]*" id="f-([a-z]+)"/g)].map((match) => match[1]);
+    expect(ids.slice(0, 5)).toEqual(["recommendation", "approval", "acknowledgement", "abstract", "contents"]);
+    expect(html).toContain("Head / Program Coordinator");
+    expect(html).toContain("Institute of Science and Technology");
+    expect(documentCss("report", "tu-csit")).toContain("margin: 1in 1in 1in 1.25in;");
+  });
+});

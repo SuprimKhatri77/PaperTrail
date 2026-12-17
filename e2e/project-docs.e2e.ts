@@ -383,6 +383,25 @@ test("a report in Tribhuvan University's BCA format: its cover, letters, margin 
   expect(left).toBeCloseTo(1.25, 1);
 });
 
+test("a BSc CSIT report starts structured or object-oriented, under the Institute of Science and Technology", async ({
+  page,
+}) => {
+  await page.goto("/tools/project-docs");
+  await page.getByText("Tribhuvan University · BSc CSIT").click();
+  await page.getByText("Final project report").click();
+  const outlines = page.getByRole("group", { name: "Start from" }).getByRole("radio");
+  await expect(outlines).toHaveCount(2);
+  await page.getByText("Object-oriented analysis and design").click();
+  await page.getByRole("button", { name: "Start writing" }).click();
+
+  const cover = preview(page).locator(".pagedjs_page").first();
+  await expect(cover).toContainText("Institute of Science and Technology", { timeout: 20_000 });
+  await expect(cover).toContainText("Bachelor of Science in Computer Science and Information Technology (B.Sc. CSIT)");
+  await pagesShow(page, "Sequence Diagram");
+  await expect(preview(page).getByText("Chapter 4 System Design").first()).toBeVisible();
+  await expect(preview(page).getByText("Head / Program Coordinator")).toBeVisible();
+});
+
 test("a heading never ends a page on its own; it moves over with its text", async ({ page }) => {
   await page.goto("/tools/project-docs");
   await page.getByRole("button", { name: "Start writing" }).click();
