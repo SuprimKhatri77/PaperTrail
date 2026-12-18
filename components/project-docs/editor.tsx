@@ -93,7 +93,7 @@ import { changedSince, useLatest } from "./undo";
 import { useAutoFold } from "./use-auto-fold";
 import { useCollapsed } from "./use-collapsed";
 import { OutlineEditor } from "./outline-editor";
-import { PagedPreview, type PagedPreviewHandle, pagedPreviewGlobalCss } from "./paged-preview";
+import { type FigureResize, PagedPreview, type PagedPreviewHandle, pagedPreviewGlobalCss } from "./paged-preview";
 
 /*
  * The proposal and report editor, filling the window: a top bar (home, the
@@ -536,11 +536,12 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
       return { ...current, sections: patchBlock(current.sections, sectionId, blockId, { gantt }) };
     });
   /** A figure dragged to a new size in the preview. */
-  const resizeFigure = (blockId: string, width: number) =>
+  /** A picture's share of the text width, or a drawn diagram's of its full size (paged-preview.tsx FigureResize). */
+  const resizeFigure = (blockId: string, percent: number, resize: FigureResize) =>
     update((current) => {
       const sectionId = sectionIdOfBlock(current.sections, blockId);
       return sectionId
-        ? { ...current, sections: patchBlock(current.sections, sectionId, blockId, { width }) }
+        ? { ...current, sections: patchBlock(current.sections, sectionId, blockId, { [resize]: percent }) }
         : current;
     });
   /**

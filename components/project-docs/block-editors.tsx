@@ -25,15 +25,20 @@ import {
   canvasOfStates,
 } from "@/lib/project-docs/uml-canvas";
 import type { PreviewImages } from "@/lib/project-docs/html";
-import type {
-  CanvasDiagramKind,
-  Diagram,
-  FigureBlock,
-  ReferencesBlock,
-  SupervisorLogBlock,
-  TableBlock,
-  TextBlock,
+import {
+  type CanvasDiagramKind,
+  type Diagram,
+  type FigureBlock,
+  ganttTextSize,
+  minGanttTextSize,
+  minTableTextSize,
+  type ReferencesBlock,
+  type SupervisorLogBlock,
+  type TableBlock,
+  tableTextSize,
+  type TextBlock,
 } from "@/lib/project-docs/model";
+import { maxFigurePercent, minFigurePercent } from "@/lib/project-docs/images";
 import { joinWrappedReferences } from "@/lib/project-docs/rich";
 import { cn } from "@/lib/utils";
 import { GanttEditor } from "./gantt-editor";
@@ -234,6 +239,71 @@ export function ReferencesEditor({
   );
 }
 
+/** A size as a share of something (`of`), 20–100 in steps of 5. */
+function PercentSlider({
+  label,
+  value,
+  of,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  of: string;
+  onChange: (percent: number) => void;
+}) {
+  return (
+    <label className="grid gap-1.5 text-xs text-ink-muted">
+      <span className="flex justify-between gap-3">
+        <span>{label}</span>
+        <span className="tabular font-mono">
+          {value}% {of}
+        </span>
+      </span>
+      <input
+        type="range"
+        min={minFigurePercent}
+        max={maxFigurePercent}
+        step={5}
+        value={value}
+        onChange={(event) => onChange(Number(event.target.value))}
+        className="accent-ink"
+      />
+    </label>
+  );
+}
+
+/** Text sizes from `largest` down to `smallest`, in points. */
+const textSizes = (smallest: number, largest: number) =>
+  Array.from({ length: largest - smallest + 1 }, (_, index) => largest - index);
+
+/** A table's (or Gantt chart's) text size; the largest is the usual one. */
+function TextSizeSelect({
+  value,
+  sizes,
+  onChange,
+}: {
+  value: number;
+  sizes: number[];
+  onChange: (points: number) => void;
+}) {
+  return (
+    <label className="flex items-end gap-3 text-xs text-ink-muted">
+      <span className="pb-1.5">Text size</span>
+      <select
+        value={value}
+        onChange={(event) => onChange(Number(event.target.value))}
+        className="tabular h-7 cursor-pointer border-b border-line-strong bg-transparent font-mono text-sm text-ink outline-none focus:border-ink"
+      >
+        {sizes.map((points, index) => (
+          <option key={points} value={points}>
+            {points} pt{index === 0 ? " (usual)" : ""}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 export function FigureEditor({
   block,
   label,
@@ -296,6 +366,15 @@ export function FigureEditor({
   );
 
   const switchLink = "w-fit text-xs text-ink-muted underline underline-offset-4 hover:text-ink";
+  // A drawn diagram's size in the pages and Word; it can also be dragged there, as a picture can.
+  const sizeSlider = (
+    <PercentSlider
+      label="Size"
+      value={block.scale ?? 100}
+      of="of its full size"
+      onChange={(scale) => onChange({ scale: scale === 100 ? undefined : scale })}
+    />
+  );
 
   // The canvas opens with the drawing, else a starter: the use case diagram's lists as shapes, or the starter of a
   // diagram drawn only on the canvas (for a figure that is one, or a picture figure about to become one on Done: a
@@ -381,6 +460,11 @@ export function FigureEditor({
     return (
       <div className="grid gap-4">
         {captionField}
+        <TextSizeSelect
+          value={block.textSize ?? ganttTextSize}
+          sizes={textSizes(minGanttTextSize, ganttTextSize)}
+          onChange={(textSize) => onChange({ textSize: textSize === ganttTextSize ? undefined : textSize })}
+        />
         <GanttEditor gantt={chart} onChange={(next) => onChange({ gantt: next })} />
         <button
           type="button"
@@ -414,6 +498,7 @@ export function FigureEditor({
             ? "Drawn on the canvas: open it again to change anything."
             : `Not drawn yet: it starts with ${about.starts}, to change on the canvas.${about.tip ? ` ${about.tip}` : ""}`}
         </p>
+        {onCanvas ? sizeSlider : null}
         <button
           type="button"
           className={switchLink}
@@ -443,6 +528,7 @@ export function FigureEditor({
         {captionField}
         {/* Above the lists, which run long: in sight without scrolling past them. */}
         {openCanvas("Edit on canvas")}
+        {sizeSlider}
         {onCanvas ? (
           <p className="-mt-2 text-xs text-ink-muted">
             Drawn on the canvas, so changes go there now. Your lists are kept, to start again from them.
@@ -566,21 +652,12 @@ export function FigureEditor({
       </div>
       <div className="grid content-start gap-4">
         {captionField}
-        <label className="grid gap-1.5 text-xs text-ink-muted">
-          <span className="flex justify-between">
-            <span>Width</span>
-            <span className="tabular font-mono">{block.width}% of the text width</span>
-          </span>
-          <input
-            type="range"
-            min={20}
-            max={100}
-            step={5}
-            value={block.width}
-            onChange={(event) => onChange({ width: Number(event.target.value) })}
-            className="accent-ink"
-          />
-        </label>
+        <PercentSlider
+          label="Width"
+          value={block.width}
+          of="of the text width"
+          onChange={(width) => onChange({ width })}
+        />
         {error ? (
           <p className="text-xs text-danger" role="alert">
             {error}
@@ -623,10 +700,10 @@ export function TableEditor({
   label,
   onChange,
 }: {
-  /** A table, or the supervisor log's (no caption). */
-  block: Pick<TableBlock, "rows"> & { caption?: string };
+  /** A table, or the supervisor log's (no caption, and its text the body's). */
+  block: Pick<TableBlock, "rows"> & { caption?: string; textSize?: number };
   label: string;
-  onChange: (patch: Partial<Pick<TableBlock, "rows" | "caption">>) => void;
+  onChange: (patch: Partial<Pick<TableBlock, "rows" | "caption" | "textSize">>) => void;
 }) {
   const id = useId();
   const rows = block.rows;
@@ -669,6 +746,13 @@ export function TableEditor({
             Caption ({label})
           </label>
         </div>
+      )}
+      {block.caption === undefined ? null : (
+        <TextSizeSelect
+          value={block.textSize ?? tableTextSize}
+          sizes={textSizes(minTableTextSize, tableTextSize)}
+          onChange={(textSize) => onChange({ textSize: textSize === tableTextSize ? undefined : textSize })}
+        />
       )}
       <div className="overflow-x-auto">
         <table className="w-full border-collapse text-[13px]" onMouseLeave={() => setHoverColumn(null)}>

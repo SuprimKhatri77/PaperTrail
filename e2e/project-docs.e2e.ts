@@ -850,6 +850,49 @@ test("a use case diagram is filled in as lists, drawn in the pages, and goes to 
   await expect(drawn.locator("svg")).toContainText("Borrow book");
 });
 
+test("a drawn diagram gets smaller by its Size or by dragging it in the pages, and a Gantt chart's text by its size", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await page.goto("/tools/project-docs");
+  await page.getByRole("button", { name: "Start writing" }).click();
+  const form = page.getByRole("region", { name: /Use Case Diagram/ });
+  const drawn = preview(page).locator(".pd-diagram-figure").first();
+  const svg = drawn.locator("svg");
+  await expect(svg).toBeVisible({ timeout: 20_000 });
+  const fullWidth = Number(await svg.getAttribute("width"));
+
+  // The Size slider: half its full size.
+  const size = form.getByRole("slider", { name: /Size/ });
+  await size.fill("50");
+  await expect(form.getByText("50% of its full size")).toBeVisible();
+  await expect(drawn).toHaveAttribute("data-percent", "50", { timeout: 20_000 });
+  expect(Number(await svg.getAttribute("width"))).toBe(Math.round(fullWidth / 2));
+
+  // Dragged out in the pages, as a picture is: the slider follows.
+  await expect(page.getByText("Up to date")).toBeVisible();
+  await svg.scrollIntoViewIfNeeded();
+  await svg.click({ position: { x: 4, y: 4 } });
+  const handle = page.locator('[data-figure-resize] [data-handle="se"]');
+  await expect(handle).toBeVisible();
+  const box = (await handle.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 40, box.y + box.height / 2, { steps: 5 });
+  await page.mouse.up();
+  await expect(form.getByText("50% of its full size")).toHaveCount(0);
+  expect(Number(await size.inputValue())).toBeGreaterThan(50);
+  // Delete takes a picture out, never a diagram.
+  await page.keyboard.press("Delete");
+  await expect(drawn.locator("svg")).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  // A Gantt chart's text, smaller.
+  const gantt = page.getByRole("region", { name: /Timeline/ });
+  await gantt.getByRole("combobox", { name: "Text size" }).selectOption("8");
+  await expect(preview(page).locator("table.pd-gantt")).toHaveAttribute("style", "font-size:8pt", { timeout: 20_000 });
+});
+
 test("a use case diagram opens on a canvas to change freely, and the drawing goes to the pages and Word", async ({
   page,
 }) => {
@@ -909,11 +952,12 @@ test("a use case diagram opens on a canvas to change freely, and the drawing goe
   await expect(drawn.locator("svg")).toHaveCount(0);
   await expect(form.getByLabel("Actor 1", { exact: true })).toHaveCount(0);
   await expect(form).toContainText("Drawn on the canvas");
-  // It isn't a picture to size or delete in the pages: the canvas is where it changes.
+  // It can be sized in the pages, but not deleted there: it isn't a picture.
   await drawn.locator("img").click();
-  await expect(page.locator("[data-figure-resize]")).toHaveCount(0);
+  await expect(page.locator("[data-figure-resize]")).toContainText("100%");
   await page.keyboard.press("Delete");
   await expect(drawn.locator("img")).toBeVisible();
+  await page.keyboard.press("Escape");
 
   // Word gets it as a picture.
   const [word] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Word" }).click()]);

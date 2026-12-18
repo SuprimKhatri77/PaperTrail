@@ -22,10 +22,11 @@ import { inView, scrollToTarget } from "./scroll";
  * the finished pages replace the old ones, scaled to the column's width.
  * Renders run one at a time; while one runs, only the newest html waits.
  *
- * With onResizeFigure, clicking a figure's image selects it: a box with corner
- * handles sits over it (outside the pages, so it never prints) and dragging a
- * handle resizes the image live, saving the width on release. Delete or
- * Backspace then takes the image out (onRemoveFigureImage).
+ * With onResizeFigure, clicking a figure's picture or drawn diagram selects
+ * it: a box with corner handles sits over it (outside the pages, so it never
+ * prints) and dragging a handle resizes it live, saving the size on release.
+ * Delete or Backspace then takes a picture out (onRemoveFigureImage); a
+ * diagram goes in its editor.
  *
  * Printing moves the pages under <body> and hides everything else, so the
  * browser's "Save as PDF" gets exactly the pages.
@@ -39,8 +40,13 @@ function typing(target: EventTarget | null) {
   );
 }
 
-/** A figure's picture in the pages, to select and size: not a drawn diagram's, which changes in its editor. */
-const picture = ".pd-figure:not(.pd-diagram-figure) img";
+/**
+ * What a figure shows in the pages, to select and size: a picture, or a drawn diagram (an image, or a use case
+ * diagram's SVG). The figure says how its size counts (html.ts): `data-resize` "width", a share of the text width,
+ * or "scale", a share of its full size; and `data-percent`.
+ */
+const sizable = ".pd-figure[data-resize] > :is(img, svg)";
+export type FigureResize = "width" | "scale";
 
 export type PrintResult = "printed" | "failed" | "busy";
 
@@ -95,9 +101,12 @@ export function PagedPreview({
   onRendered?: (pages: HTMLElement) => void;
   /** Class that defines the fallback serif font's CSS variable. */
   fontClassName?: string;
-  /** Turns on resizing figures by dragging; gets the block id and the new width (20-100, % of the text width). */
-  onResizeFigure?: (blockId: string, width: number) => void;
-  /** Delete or Backspace on a selected figure takes its image out. */
+  /**
+   * Turns on resizing figures by dragging; gets the block id, the new size (20–100) and what it's a share of
+   * (FigureResize).
+   */
+  onResizeFigure?: (blockId: string, percent: number, resize: FigureResize) => void;
+  /** Delete or Backspace on a selected picture takes it out. */
   onRemoveFigureImage?: (blockId: string) => void;
   /** Turns on renaming a Gantt chart's tasks by clicking them in the pages; gets the figure, the task and its new name. */
   onRenameGanttTask?: (blockId: string, taskId: string, name: string) => void;
@@ -143,7 +152,25 @@ export function PagedPreview({
 
   function selectedImage(id: string | null) {
     if (!id) return null;
-    return pagesHost.current?.querySelector<HTMLImageElement>(`[id="b-${CSS.escape(id)}"] img`) ?? null;
+    return (
+      pagesHost.current?.querySelector<HTMLImageElement | SVGSVGElement>(
+        `[id="b-${CSS.escape(id)}"] > :is(img, svg)`,
+      ) ?? null
+    );
+  }
+  /** How the selected figure's size counts (FigureResize), and its percent now. */
+  function sizeOf(image: HTMLImageElement | SVGSVGElement) {
+    const figure = image.parentElement;
+    return {
+      resize: (figure?.dataset.resize === "scale" ? "scale" : "width") as FigureResize,
+      percent: Number(figure?.dataset.percent) || 100,
+    };
+  }
+  /** Width and height as the pages lay it out (attributes, in page pixels: the same for an image and an SVG). */
+  const sizeAttribute = (image: Element, name: "width" | "height") => Number(image.getAttribute(name)) || 0;
+  function setSize(image: Element, width: number, height: number) {
+    image.setAttribute("width", String(width));
+    image.setAttribute("height", String(height));
   }
 
   /** Puts the box over the image. getBoundingClientRect is in screen pixels, zoom included. */
@@ -316,7 +343,9 @@ export function PagedPreview({
       // Keys in a dialog over the pages (the diagram canvas) are that dialog's.
       if (dragging.current || (event.target instanceof Element && event.target.closest('[aria-modal="true"]'))) return;
       if (event.key === "Escape") setSelected(null);
-      if ((event.key === "Delete" || event.key === "Backspace") && !typing(event.target)) {
+      const image = selectedImage(selected);
+      const picture = image && sizeOf(image).resize === "width";
+      if ((event.key === "Delete" || event.key === "Backspace") && picture && !typing(event.target)) {
         event.preventDefault();
         removeImage(selected);
         setSelected(null);
@@ -324,7 +353,7 @@ export function PagedPreview({
     };
     const onPress = (event: PointerEvent) => {
       const target = event.target as Element | null;
-      if (target?.closest("[data-figure-resize]") || target?.closest(picture)) return;
+      if (target?.closest("[data-figure-resize]") || target?.closest(sizable)) return;
       setSelected(null);
     };
     document.addEventListener("keydown", onKey);
@@ -380,9 +409,9 @@ export function PagedPreview({
     handle.setPointerCapture(event.pointerId);
     dragging.current = true;
     const startX = event.clientX;
-    const startWidth = image.width;
-    const startHeight = image.height;
-    const startPercent = Number(image.dataset.width) || 100;
+    const startWidth = sizeAttribute(image, "width");
+    const startHeight = sizeAttribute(image, "height");
+    const { resize, percent: startPercent } = sizeOf(image);
     let latest = startPercent;
     setPercent(startPercent);
 
@@ -390,9 +419,15 @@ export function PagedPreview({
       // Screen pixels to page pixels. The image is centred, so both its edges move: twice the pointer's way.
       const wide = startWidth + (2 * side * (next.clientX - startX)) / scale;
       latest = resizedPercent(startPercent, startWidth, wide);
-      const size = figureSize({ width: image.naturalWidth, height: image.naturalHeight }, latest, textWidth);
-      image.width = size.width;
-      image.height = size.height;
+      // A picture as the pages will size it (its height capped); a diagram in proportion to where it started.
+      const size =
+        resize === "width" && image instanceof HTMLImageElement
+          ? figureSize({ width: image.naturalWidth, height: image.naturalHeight }, latest, textWidth)
+          : {
+              width: Math.round((startWidth * latest) / startPercent),
+              height: Math.round((startHeight * latest) / startPercent),
+            };
+      setSize(image, size.width, size.height);
       setPercent(latest);
       place(selected);
     };
@@ -403,14 +438,13 @@ export function PagedPreview({
       dragging.current = false;
       setPercent(null);
       if (done.type === "pointercancel" || latest === startPercent) {
-        image.width = startWidth;
-        image.height = startHeight;
+        setSize(image, startWidth, startHeight);
         place(selected);
         return;
       }
-      // Keep the new size on the image so a new render doesn't flash the old one; the next pages carry it.
-      image.dataset.width = String(latest);
-      onResizeFigure(selected, latest);
+      // Keep the new size on the figure so a new render doesn't flash the old one; the next pages carry it.
+      if (image.parentElement) image.parentElement.dataset.percent = String(latest);
+      onResizeFigure(selected, latest, resize);
     };
     handle.addEventListener("pointermove", move);
     handle.addEventListener("pointerup", end);
@@ -425,6 +459,9 @@ export function PagedPreview({
       current.current = null;
     };
   }, []);
+
+  const selectedFigure = selectedImage(selected);
+  const selectedPercent = selectedFigure ? sizeOf(selectedFigure).percent : 100;
 
   return (
     <div ref={frame} className={cn("relative min-w-0", className)}>
@@ -452,7 +489,7 @@ export function PagedPreview({
           const target = event.target as Element;
           const name = onRenameGanttTask ? target.closest<HTMLElement>(".pd-gantt-name[data-gantt-task]") : null;
           if (name) return startNaming(name);
-          const figure = onResizeFigure && target.matches(picture) ? target.closest(".pd-figure") : null;
+          const figure = onResizeFigure && target.closest(sizable) ? target.closest(".pd-figure") : null;
           if (figure?.id.startsWith("b-")) setSelected(figure.id.slice(2));
         }}
       >
@@ -487,7 +524,7 @@ export function PagedPreview({
             style={{ left: box.left, top: box.top, width: box.width, height: box.height }}
           >
             <span className="absolute top-1 left-1 bg-ink px-1.5 py-0.5 font-mono text-[10px] text-paper">
-              {percent ?? (Number(selectedImage(selected)?.dataset.width) || 100)}%
+              {percent ?? selectedPercent}%
             </span>
             {(
               [
@@ -521,8 +558,8 @@ export const pagedPreviewGlobalCss = `
 .pd-preview .pagedjs_pages { zoom: var(--pd-scale); display: flex; flex-direction: column; align-items: center; gap: 16px; }
 .pd-preview .pagedjs_page { background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 0.12), 0 0 0 1px rgb(0 0 0 / 0.06); }
 @media screen {
-  .pd-preview[data-resizable] .pd-figure:not(.pd-diagram-figure) img { cursor: pointer; }
-  .pd-preview[data-resizable] .pd-figure:not(.pd-diagram-figure) img:hover { outline: 1px solid rgb(0 0 0 / 0.35); outline-offset: 2px; }
+  .pd-preview[data-resizable] .pd-figure[data-resize] > :is(img, svg) { cursor: pointer; }
+  .pd-preview[data-resizable] .pd-figure[data-resize] > :is(img, svg):hover { outline: 1px solid rgb(0 0 0 / 0.35); outline-offset: 2px; }
   .pd-preview[data-gantt-editable] .pd-gantt-name[data-gantt-task] { cursor: text; }
   .pd-preview[data-gantt-editable] .pd-gantt-name[data-gantt-task]:hover { outline: 1px dashed rgb(0 0 0 / 0.45); outline-offset: -2px; }
 }
