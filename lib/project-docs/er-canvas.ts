@@ -33,10 +33,16 @@ const ACROSS = 340;
 const DOWN = 250;
 /** From an entity's middle to its attributes' middles. */
 const REACH = 105;
-const OVAL_HEIGHT = 34;
+/**
+ * Tall enough for its name: Excalidraw grows an ellipse whose label doesn't fit inside (height / 2 · √2, less 5 each
+ * side), downward, leaving the lines fastened to it ending inside. A line of text is canvasFontSize · 1.25 tall.
+ */
+const OVAL_HEIGHT = Math.round(((Math.ceil(canvasFontSize * 1.25) + 10) / Math.SQRT2) * 2);
 /** About the width of a character of Liberation Sans at canvasFontSize (it's measured again on the canvas). */
 const CHARACTER = canvasFontSize * 0.55;
 const CARDINALITY_SIZE = 14;
+/** From an oval's middle down to its key's underline: clear of the text's descenders and underscores. */
+const UNDERLINE_BELOW = canvasFontSize * 0.7;
 
 type Point = { x: number; y: number };
 const round = (value: number) => Math.round(value * 10) / 10;
@@ -122,7 +128,7 @@ export function canvasOfEntities(actors: DiagramActor[]): ExcalidrawElementSkele
       // The key is underlined; Excalidraw's text can't be, so it's a line under it, grouped with the oval.
       if (key) {
         const half = (attribute.length * CHARACTER) / 2 + 1;
-        const y = centre.y + canvasFontSize * 0.55;
+        const y = centre.y + UNDERLINE_BELOW;
         shapes.push({
           ...starterStyle,
           type: "line",
@@ -375,7 +381,7 @@ export function canvasOfErModel(model: ErModel): ExcalidrawElementSkeleton[] {
       });
       if (attribute.key) {
         const half = (attribute.name.length * CHARACTER) / 2 + 1;
-        const y = centre.y + canvasFontSize * 0.55;
+        const y = centre.y + UNDERLINE_BELOW;
         shapes.push({
           ...starterStyle,
           type: "line",
