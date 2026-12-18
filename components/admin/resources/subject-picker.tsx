@@ -64,7 +64,7 @@ export function SubjectPicker({
 
   if (selected) {
     return (
-      <div className="grid gap-1.5">
+      <div className="grid grid-cols-1 gap-1.5">
         <p className="text-xs text-ink-muted">Subject</p>
         <div className="flex items-center gap-3 border-b border-ink py-2">
           <div className="min-w-0 flex-1">
@@ -124,7 +124,7 @@ function SubjectSearch({ error, onPick }: { error?: string; onPick: (subject: Pi
   const loading = results.isFetching || text.trim() !== query;
 
   return (
-    <div className="grid gap-1.5">
+    <div className="grid grid-cols-1 gap-1.5">
       <div className="field field-indent">
         <div className="relative">
           <input
@@ -227,7 +227,7 @@ function SubjectSearch({ error, onPick }: { error?: string; onPick: (subject: Pi
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => onPick(subject)}
                   className={cn(
-                    "flex cursor-pointer items-baseline justify-between gap-4 px-2 py-2 text-[13px]",
+                    "flex min-w-0 cursor-pointer items-baseline justify-between gap-4 px-2 py-2 text-[13px]",
                     index === active ? "text-ink" : "text-ink-soft",
                   )}
                 >

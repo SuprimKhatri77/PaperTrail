@@ -237,7 +237,7 @@ export function AdminForm({
 export function FormLayout({ aside, children }: { aside?: ReactNode; children: ReactNode }) {
   if (!aside) return <div className="flex min-w-0 flex-col">{children}</div>;
   return (
-    <div className="grid lg:grid-cols-[minmax(0,1fr)_19rem] xl:grid-cols-[minmax(0,1fr)_22rem]">
+    <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_19rem] xl:grid-cols-[minmax(0,1fr)_22rem]">
       <div className="flex min-w-0 flex-col">{children}</div>
       <aside className="border-t border-line bg-surface/50 lg:border-t-0 lg:border-l">
         <div className="lg:sticky lg:top-12">{aside}</div>
@@ -275,7 +275,7 @@ export function FormGroup({
           {description ? <span className="text-[13px] text-ink-muted">{description}</span> : null}
         </span>
       </legend>
-      <div className="mt-5 grid gap-x-8 gap-y-6 sm:grid-cols-6">{children}</div>
+      <div className="mt-5 grid grid-cols-1 gap-x-8 gap-y-6 sm:grid-cols-6">{children}</div>
     </fieldset>
   );
 }
@@ -354,7 +354,7 @@ export function NextSteps({ steps }: { steps: ReactNode[] }) {
 /** One row of a checklist: ticks itself when done. */
 export function CheckRow({ done, label, detail }: { done: boolean; label: string; detail?: ReactNode }) {
   return (
-    <li className="flex gap-3">
+    <li className="flex min-w-0 gap-3">
       <span
         aria-hidden
         className={cn(

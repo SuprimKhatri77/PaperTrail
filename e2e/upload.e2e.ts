@@ -19,6 +19,10 @@ import { admin, adminState, databaseUrl, fakeStorageOrigin } from "./env";
 
 const sql = postgres(databaseUrl, { max: 2, onnotice: () => {} });
 test.afterAll(() => sql.end());
+// In order, in one worker: with fullyParallel a worker could run one of these,
+// leave for another file (which ends this connection in afterAll) and come
+// back to a closed one.
+test.describe.configure({ mode: "default" });
 
 test.use({ storageState: adminState });
 
@@ -231,6 +235,31 @@ test("an admin uploads several papers at once", async ({ page }) => {
     { title: "2022 Spring back", year: 2022, exam_label: "Spring back", status: "published" },
     { title: "2021 Fall regular", year: 2021, exam_label: null, status: "published" },
   ]);
+});
+
+// A long subject name stays on one line in the picker and the summary: it's
+// cut short there, and the page never gets wider than a phone.
+test("on a phone the bulk upload fits the screen, with a long subject name", async ({ page }) => {
+  const suffix = randomUUID().slice(0, 8);
+  const name = `Mathematical Foundation and Computer Network ${suffix}`;
+  const [subject] = await sql<{ id: string }[]>`
+    insert into subjects (program_id, term, slug, name, code)
+    select program_id, term, ${`long-${suffix}`}, ${name}, 'MTH 330' from subjects where slug = 'microprocessor'
+    returning id`;
+  // Uploaded to just now, so it heads the picker's "recently uploaded to".
+  await sql`
+    insert into resources (subject_id, kind, slug, title, year, status, published_at, position)
+    values (${subject.id}, 'question_paper', '2024-fall', '2024 Fall regular', 2024, 'published', now(), 0)`;
+  await page.setViewportSize({ width: 375, height: 812 });
+  const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+
+  await page.goto("/admin/resources/bulk");
+  await page.getByRole("option", { name: new RegExp(name) }).waitFor();
+  expect(await fits()).toBe(true);
+
+  await page.getByRole("option", { name: new RegExp(name) }).click();
+  await expect(page.getByRole("button", { name: "Change" })).toBeVisible();
+  expect(await fits()).toBe(true);
 });
 
 /** Answers UploadThing's presign and upload requests, and serves the "stored" files. */
