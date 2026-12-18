@@ -88,7 +88,8 @@ export type PreviewRow = {
   subject: string;
   where: string;
   kind: "paper" | "note";
-  year: number | null;
+  /** "2024", or "2022–2024" for a PDF with papers from several years. */
+  year: string | null;
   views: number;
   downloads: number;
 };
@@ -130,7 +131,7 @@ export function ExplorerPreview({ rows }: { rows: PreviewRow[] }) {
                 <KindBadge kind={row.kind} />
               </Td>
               <Td className="max-w-40 truncate text-ink-muted max-sm:hidden">{row.where}</Td>
-              <Td className="text-right font-mono text-ink-soft">{row.year ?? "—"}</Td>
+              <Td className="text-right font-mono whitespace-nowrap text-ink-soft">{row.year ?? "—"}</Td>
               <Td className="text-right font-mono text-ink-soft">{formatCompact(row.views)}</Td>
               <Td className="text-right font-mono text-ink-soft max-sm:hidden">{formatCompact(row.downloads)}</Td>
             </tr>
@@ -244,7 +245,7 @@ export function PeekPreview({
             <tbody>
               {rows.map((row) => (
                 <tr key={row.id} className={row === open ? "bg-sunken" : undefined}>
-                  <Td className="w-12 font-mono text-ink-soft">{row.year}</Td>
+                  <Td className="w-12 font-mono whitespace-nowrap text-ink-soft">{row.year}</Td>
                   <Td className="font-medium">{row.exam}</Td>
                   <Td className="text-right text-ink-muted">PDF</Td>
                 </tr>

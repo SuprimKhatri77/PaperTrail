@@ -84,16 +84,25 @@ const resourceFields = {
 };
 
 export const resourceInput = z.discriminatedUnion("kind", [
-  z.object({
-    kind: z.literal("question_paper"),
-    year: z.coerce
-      .number()
-      .int()
-      .min(1950)
-      .max(currentYear + 1),
-    examLabel: optionalText(80),
-    ...resourceFields,
-  }),
+  z
+    .object({
+      kind: z.literal("question_paper"),
+      /** The newest year, when the PDF holds papers from several. */
+      year: z.coerce
+        .number({ error: "Type a year like 2024, or a range like 2022-2024" })
+        .int()
+        .min(1950)
+        .max(currentYear + 1),
+      /** The oldest year of a range ("2022" in 2022-2024), or none. */
+      yearFrom: z.coerce.number().int().nullish(),
+      examLabel: optionalText(80),
+      ...resourceFields,
+    })
+    // On the year: the form types both years in that one field.
+    .refine((paper) => paper.yearFrom == null || (paper.yearFrom >= 1950 && paper.yearFrom < paper.year), {
+      path: ["year"],
+      message: "A range starts in 1950 or later, before its last year",
+    }),
   z.object({
     kind: z.literal("note"),
     year: z.coerce

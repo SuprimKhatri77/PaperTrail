@@ -8,6 +8,9 @@ describe("defaultResourceTitle", () => {
       "2024 Fall regular",
     );
     expect(defaultResourceTitle({ kind: "question_paper", year: 2023 })).toBe("2023");
+    expect(defaultResourceTitle({ kind: "question_paper", year: 2024, yearFrom: 2022, examLabel: "Fall" })).toBe(
+      "2022–2024 Fall",
+    );
   });
 
   test("notes use the unit, or fall back to complete notes", () => {
@@ -26,6 +29,9 @@ describe("resourceSlug", () => {
   test("papers slug by year and label", () => {
     expect(resourceSlug({ kind: "question_paper", title: "x", year: 2024, examLabel: "Spring back" })).toBe(
       "2024-spring-back",
+    );
+    expect(resourceSlug({ kind: "question_paper", title: "x", year: 2024, yearFrom: 2022, examLabel: "Fall" })).toBe(
+      "2022-2024-fall",
     );
   });
 

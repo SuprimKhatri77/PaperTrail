@@ -22,6 +22,7 @@ import { resourceHref, subjectPathOf } from "@/lib/catalog/paths";
 import { getPlaceLabel, listResourcePage, listResourceYears } from "@/lib/catalog/queries";
 import { termLabel } from "@/lib/catalog/terms";
 import { cn } from "@/lib/utils";
+import { yearsLabel } from "@/lib/catalog/years";
 
 const description =
   "Every published question paper, note and syllabus in one table. Filter by university, program, class, kind or year.";
@@ -125,7 +126,7 @@ function Results({ filters, rows, total }: { filters: ExploreFilters; rows: Row[
         kind: row.kind === "question_paper" ? "paper" : row.kind,
         subjectCode: row.subject.code,
         where: whereLabel(row),
-        year: row.year,
+        year: yearsLabel(row) || null,
         viewCount: row.viewCount,
         downloadCount: row.downloadCount,
         added: row.publishedAt

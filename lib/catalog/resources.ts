@@ -1,5 +1,6 @@
 import type { ResourceKind } from "@/lib/db/schema";
 import { slugify } from "./slug";
+import { yearsLabel } from "./years";
 
 export const resourceKindLabel: Record<ResourceKind, string> = {
   question_paper: "Question paper",
@@ -11,12 +12,15 @@ export const resourceKindLabel: Record<ResourceKind, string> = {
 export function defaultResourceTitle(input: {
   kind: ResourceKind;
   year?: number | null;
+  /** Papers only: the oldest year of a range ("2022–2024 Fall regular"). */
+  yearFrom?: number | null;
   examLabel?: string | null;
   unitNumber?: number | null;
   unitTitle?: string | null;
 }) {
   if (input.kind === "question_paper") {
-    return [input.year, input.examLabel?.trim()].filter(Boolean).join(" ");
+    const years = yearsLabel({ year: input.year ?? null, yearFrom: input.yearFrom });
+    return [years, input.examLabel?.trim()].filter(Boolean).join(" ");
   }
   if (input.kind === "syllabus") return input.year ? `Syllabus (${input.year})` : "Syllabus";
   if (input.unitNumber) {
@@ -31,11 +35,13 @@ export function resourceSlug(input: {
   kind: ResourceKind;
   title: string;
   year?: number | null;
+  yearFrom?: number | null;
   examLabel?: string | null;
   unitNumber?: number | null;
 }) {
   if (input.kind === "question_paper") {
-    return slugify([input.year, input.examLabel].filter(Boolean).join(" ")) || slugify(input.title);
+    const years = yearsLabel({ year: input.year ?? null, yearFrom: input.yearFrom });
+    return slugify([years, input.examLabel].filter(Boolean).join(" ")) || slugify(input.title);
   }
   if (input.kind === "syllabus") return slugify(input.title) || "syllabus";
   if (input.unitNumber) return slugify(`unit ${input.unitNumber} ${input.title.replace(/^unit\s*\d+\s*:?\s*/i, "")}`);

@@ -56,6 +56,20 @@ describe("catalog input schemas", () => {
     );
   });
 
+  test("a paper's years can be a range: its first year before its last, from 1950; only papers keep it", () => {
+    const paper = (fields: object) => resourceInput.safeParse({ kind: "question_paper", subjectId: uuid, ...fields });
+    expect(paper({ year: 2024, yearFrom: 2022 }).data).toMatchObject({ year: 2024, yearFrom: 2022 });
+    for (const yearFrom of [2024, 2025, 1900]) {
+      expect(paper({ year: 2024, yearFrom }).error?.issues.map((issue) => issue.path.join("."))).toEqual(["year"]);
+    }
+    expect(paper({ year: Number.NaN }).error?.issues[0].message).toBe(
+      "Type a year like 2024, or a range like 2022-2024",
+    );
+    expect(resourceInput.parse({ kind: "syllabus", subjectId: uuid, year: 2024, yearFrom: 2022 })).not.toHaveProperty(
+      "yearFrom",
+    );
+  });
+
   test("a syllabus needs no year and drops exam and unit fields", () => {
     const syllabus = resourceInput.parse({ kind: "syllabus", subjectId: uuid, examLabel: "Fall", unitNumber: 2 });
     expect(syllabus).toEqual({ kind: "syllabus", subjectId: uuid, status: "draft" });

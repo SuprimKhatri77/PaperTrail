@@ -13,6 +13,7 @@ import { ArrowLink } from "@/components/ui/arrow-link";
 import { EmptyState } from "@/components/ui/table";
 import { resourceHref } from "@/lib/catalog/paths";
 import type { SubjectPath } from "@/lib/catalog/queries";
+import { yearsLabel } from "@/lib/catalog/years";
 
 /*
  * A subject's papers, notes and syllabus read in place, in the order set
@@ -31,10 +32,12 @@ const itemId = (item: Item) => `r-${item.slug}`;
 function paperGroups(papers: Item[]): Group[] {
   const groups = new Map<string, Group>();
   for (const paper of papers) {
-    const key = paper.year ? String(paper.year) : "undated";
+    // "2022–2024" (one PDF, several years) is a heading of its own.
+    const years = yearsLabel(paper);
+    const key = years ? years.replace("–", "-") : "undated";
     const group = groups.get(key) ?? {
       id: `year-${key}`,
-      label: paper.year ? String(paper.year) : "Year not given",
+      label: years || "Year not given",
       meta: "",
       items: [],
     };

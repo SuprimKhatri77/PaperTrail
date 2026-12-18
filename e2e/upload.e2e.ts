@@ -237,6 +237,55 @@ test("an admin uploads several papers at once", async ({ page }) => {
   ]);
 });
 
+// One PDF with papers from several years: a range in the year field, shown
+// as such on the site, and found under each of its years.
+test("a paper can cover a range of years", async ({ page }) => {
+  const suffix = randomUUID().slice(0, 8);
+  const name = `Range ${suffix}`;
+  const [subject] = await sql<{ id: string }[]>`
+    insert into subjects (program_id, term, slug, name)
+    select program_id, term, ${`range-${suffix}`}, ${name} from subjects where slug = 'microprocessor'
+    returning id`;
+  await fakeUploadThing(page);
+
+  // The bulk upload reads it from the file name.
+  await page.goto(`/admin/resources/bulk?subject=${subject.id}`);
+  await expect(page.getByText(`${name} ·`)).toBeVisible();
+  await page
+    .getByLabel("Choose PDFs")
+    .setInputFiles({ name: "BCA_2022-2024 Fall.pdf", mimeType: "application/pdf", buffer: pdf });
+  const table = page.getByRole("table", { name: "Files to upload" });
+  await expect(table.getByLabel("Year for BCA_2022-2024 Fall.pdf")).toHaveValue("2022-2024");
+  await expect(table.getByLabel("Title for BCA_2022-2024 Fall.pdf")).toHaveAttribute("placeholder", "2022–2024 Fall");
+
+  // The single upload takes it typed, short form included.
+  await page.goto(`/admin/resources/new?subject=${subject.id}`);
+  await expect(page.getByText(`${name} ·`)).toBeVisible();
+  await page.getByLabel("Exam year").fill("2022-24");
+  await page.getByLabel("Exam", { exact: true }).fill("Fall");
+  await page
+    .locator('input[type="file"]')
+    .setInputFiles({ name: "papers.pdf", mimeType: "application/pdf", buffer: pdf });
+  await page.getByRole("button", { name: "Upload and publish" }).click();
+  await expect(page).toHaveURL(/\/admin\/resources\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole("heading", { name: "2022–2024 Fall" })).toBeVisible();
+  // By role: the upload page, kept mounted and hidden, has an Exam year too.
+  await expect(page.getByRole("textbox", { name: "Exam year" })).toHaveValue("2022-2024");
+
+  const [row] = await sql<{ year: number; year_from: number; slug: string }[]>`
+    select year, year_from, slug from resources where subject_id = ${subject.id}`;
+  expect(row).toEqual({ year: 2024, year_from: 2022, slug: "2022-2024-fall" });
+
+  // The subject page heads it with its years; /papers finds it under 2023.
+  const publicHref = await page.getByRole("link", { name: "View on the site" }).getAttribute("href");
+  await page.goto(publicHref!.split("/").slice(0, -1).join("/"));
+  await expect(page.getByText("2022–2024", { exact: true }).first()).toBeVisible();
+  await page.goto(`/papers?q=${encodeURIComponent(name)}&year=2023`);
+  await expect(page.getByRole("link", { name: "2022–2024 Fall" })).toBeVisible();
+  await page.goto(`/papers?q=${encodeURIComponent(name)}&year=2021`);
+  await expect(page.getByRole("link", { name: "2022–2024 Fall" })).toHaveCount(0);
+});
+
 // A long subject name stays on one line in the picker and the summary: it's
 // cut short there, and the page never gets wider than a phone.
 test("on a phone the bulk upload fits the screen, with a long subject name", async ({ page }) => {

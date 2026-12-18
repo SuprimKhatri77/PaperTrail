@@ -43,6 +43,7 @@ import { searchContext } from "@/lib/catalog/search-results";
 import { termLabel, termNumbers } from "@/lib/catalog/terms";
 import { formatGroups, universities as formats, writerHref } from "@/lib/project-docs/universities";
 import { absoluteUrl, site } from "@/lib/site";
+import { yearsLabel } from "@/lib/catalog/years";
 
 const description =
   "Free past question papers and notes for university courses and school classes in Nepal, sorted by university, program, semester, subject and exam year.";
@@ -192,7 +193,7 @@ export default async function LandingPage() {
     subject: row.subject.name,
     where: placeOf(row),
     kind: row.kind === "note" ? "note" : "paper",
-    year: row.year,
+    year: yearsLabel(row) || null,
     views: row.viewCount,
     downloads: row.downloadCount,
   }));
@@ -239,7 +240,7 @@ export default async function LandingPage() {
           subject={peekSubject.name}
           rows={peekSubject.papers.slice(0, 7).map((paper) => ({
             id: paper.id,
-            year: paper.year ? String(paper.year) : "—",
+            year: yearsLabel(paper) || "—",
             exam: paper.examLabel ?? paper.title,
           }))}
         />

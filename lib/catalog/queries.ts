@@ -355,6 +355,7 @@ const resourceListColumns = {
   title: true,
   description: true,
   year: true,
+  yearFrom: true,
   examLabel: true,
   unitNumber: true,
   unitTitle: true,
@@ -454,6 +455,7 @@ function resourcesWithPlace() {
       kind: resources.kind,
       title: resources.title,
       year: resources.year,
+      yearFrom: resources.yearFrom,
       publishedAt: resources.publishedAt,
       viewCount: resources.viewCount,
       downloadCount: resources.downloadCount,
@@ -588,11 +590,24 @@ function containsPattern(word: string) {
   return `%${word.replace(/[\\%_]/g, "\\$&")}%`;
 }
 
+/** Whether a resource is from that year: a PDF with papers from 2022–2024 is from 2022, 2023 and 2024. */
+export function coversYear(year: number) {
+  return sql`${year} between coalesce(${resources.yearFrom}, ${resources.year}) and ${resources.year}`;
+}
+
+/** Each year a resource is from, one row per year (none without a year). */
+export function everyYear() {
+  // ::int: there is no generate_series(smallint, smallint).
+  return sql<number>`generate_series(coalesce(${resources.yearFrom}, ${resources.year})::int, ${resources.year}::int)`.mapWith(
+    Number,
+  );
+}
+
 /** The explorer's filters as a WHERE clause over the explorer's joins. */
 function exploreWhere(filters: Pick<ExploreFilters, "q" | "kind" | "year" | "where">) {
   const conditions: (SQL | undefined)[] = [published];
   if (filters.kind) conditions.push(eq(resources.kind, filters.kind === "paper" ? "question_paper" : filters.kind));
-  if (filters.year) conditions.push(eq(resources.year, filters.year));
+  if (filters.year) conditions.push(coversYear(filters.year));
   const where = filters.where;
   if (where?.kind === "university") conditions.push(eq(universities.slug, where.university));
   if (where?.kind === "program") {
@@ -648,6 +663,7 @@ const exploreRow = {
   kind: resources.kind,
   title: resources.title,
   year: resources.year,
+  yearFrom: resources.yearFrom,
   publishedAt: resources.publishedAt,
   viewCount: resources.viewCount,
   downloadCount: resources.downloadCount,
@@ -740,18 +756,18 @@ export async function listPlaceActivity(where: ExploreWhere | null, sort: "views
     .limit(limit);
 }
 
-/** Years that have published resources, newest first (the explorer's year filter). */
+/** Years that have published resources, every year of a range included, newest first (the explorer's year filter). */
 export async function listResourceYears() {
   "use cache: remote";
   cacheLife("catalog");
   cacheTag(CATALOG_TAG);
 
   const rows = await db
-    .selectDistinct({ year: resources.year })
+    .selectDistinct({ year: everyYear() })
     .from(resources)
     .where(and(published, sql`${resources.year} is not null`))
-    .orderBy(desc(resources.year));
-  return rows.flatMap((row) => (row.year === null ? [] : [row.year]));
+    .orderBy(sql`1 desc`);
+  return rows.map((row) => row.year);
 }
 
 export async function getCatalogStats() {

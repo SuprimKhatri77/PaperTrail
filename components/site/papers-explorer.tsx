@@ -160,7 +160,8 @@ export type PapersRow = PeekRow & {
   kind: ExploreKind;
   subjectCode: string | null;
   where: string;
-  year: number | null;
+  /** "2024", or "2022–2024" for a PDF with papers from several years. */
+  year: string | null;
   viewCount: number;
   downloadCount: number;
   /** ISO date and its display text. */
@@ -212,7 +213,7 @@ export function PapersTable({ rows, head, footer }: { rows: PapersRow[]; head: R
               <Td className="hidden max-w-64 text-ink-muted lg:table-cell">
                 <span className="block truncate">{item.where}</span>
               </Td>
-              <NumTd>{item.year ?? "—"}</NumTd>
+              <NumTd className="whitespace-nowrap">{item.year ?? "—"}</NumTd>
               <NumTd>{item.viewCount}</NumTd>
               <NumTd>{item.downloadCount}</NumTd>
               <NumTd className="whitespace-nowrap">

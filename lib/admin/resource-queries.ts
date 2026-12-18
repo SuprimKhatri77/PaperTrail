@@ -131,6 +131,7 @@ export async function listResourceOrder(subjectId: string) {
       kind: resources.kind,
       status: resources.status,
       year: resources.year,
+      yearFrom: resources.yearFrom,
       examLabel: resources.examLabel,
       unitNumber: resources.unitNumber,
     })
