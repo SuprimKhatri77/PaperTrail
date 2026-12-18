@@ -12,6 +12,7 @@ import { inputClasses, Textarea } from "@/components/ui/input";
 import { tableEdits } from "@/lib/project-docs/edit";
 import { defaultGantt } from "@/lib/project-docs/gantt";
 import { defaultUseCase, type DiagramActor } from "@/lib/project-docs/use-case";
+import { diagramCaptions } from "@/lib/project-docs/diagram-captions";
 import { canvasOfUseCases } from "@/lib/project-docs/use-case-canvas";
 import { canvasOfDataFlow } from "@/lib/project-docs/data-flow-canvas";
 import { canvasOfEntities } from "@/lib/project-docs/er-canvas";
@@ -56,8 +57,6 @@ const canvasDiagrams: Record<
     name: string;
     /** The caption a figure takes when it's switched to this diagram on the canvas. */
     title: string;
-    /** Offered on an empty picture figure whose caption matches. */
-    caption: RegExp;
     draw: string;
     /** What the starter has, after "it starts with". */
     starts: string;
@@ -69,7 +68,6 @@ const canvasDiagrams: Record<
   dataFlow: {
     name: "Data flow diagram",
     title: "Data Flow Diagram",
-    caption: /data[\s-]*flow|\bdfd\b/i,
     draw: "Draw a data flow diagram",
     starts: "a context diagram of your system",
     starter: (title, actors) =>
@@ -81,7 +79,6 @@ const canvasDiagrams: Record<
   class: {
     name: "Class diagram",
     title: "Class Diagram",
-    caption: /\bclass[\s-]*diagram/i,
     draw: "Draw a class diagram",
     starts: "a class for each actor of your use case diagram, its use cases as methods",
     starter: (_, actors) => canvasOfClasses(actors),
@@ -89,7 +86,6 @@ const canvasDiagrams: Record<
   entityRelationship: {
     name: "ER diagram",
     title: "Entity Relationship Diagram",
-    caption: /entity[\s-]*relationship|\be[\s-]?r\b|\berd\b/i,
     draw: "Draw an ER diagram",
     starts: "an entity for each actor of your use case diagram, with its attributes, joined by relationships",
     tip: "Rename the relationships and their 1 and N to what's true, and add your other entities.",
@@ -98,7 +94,6 @@ const canvasDiagrams: Record<
   sequence: {
     name: "Sequence diagram",
     title: "Sequence Diagram",
-    caption: /\bsequence[\s-]*diagram/i,
     draw: "Draw a sequence diagram",
     starts:
       "your use case diagram's main actor doing its first use case, through the interface, the server and the database",
@@ -108,7 +103,6 @@ const canvasDiagrams: Record<
   activity: {
     name: "Activity diagram",
     title: "Activity Diagram",
-    caption: /\bactivity[\s-]*diagram/i,
     draw: "Draw an activity diagram",
     starts: "logging in, then your use case diagram's main actor's use cases as actions, to logging out",
     tip: "Add the steps and decisions in between, in the order they happen.",
@@ -117,7 +111,6 @@ const canvasDiagrams: Record<
   state: {
     name: "State diagram",
     title: "State Diagram",
-    caption: /\bstate[\s-]*(machine[\s-]*|chart[\s-]*|transition[\s-]*)?diagram|\bstatechart/i,
     draw: "Draw a state diagram",
     starts: "a record's states, from created to approved or rejected",
     tip: "Rename the states and events for one object of your system, such as an order or a booking.",
@@ -126,7 +119,6 @@ const canvasDiagrams: Record<
   component: {
     name: "Component diagram",
     title: "Component Diagram",
-    caption: /\bcomponent[\s-]*diagram/i,
     draw: "Draw a component diagram",
     starts: "an interface for each actor of your use case diagram, the application server and the database",
     tip: "Rename the components for your system's parts, and add the ones it has besides.",
@@ -135,7 +127,6 @@ const canvasDiagrams: Record<
   deployment: {
     name: "Deployment diagram",
     title: "Deployment Diagram",
-    caption: /\bdeployment[\s-]*diagram/i,
     draw: "Draw a deployment diagram",
     starts: "the client device, the web server and the database server, joined by HTTPS and TCP/IP",
     tip: "Rename the nodes and what runs on them for where your system really runs.",
@@ -150,12 +141,10 @@ const switchKinds: { key: DiagramKind; name: string }[] = [
   { key: "useCase", name: "Use case diagram" },
   ...(Object.keys(canvasDiagrams) as CanvasDiagramKind[]).map((key) => ({ key, name: canvasDiagrams[key].name })),
 ];
-const useCaseCaption = /use[\s-]*case/i;
 
 /** A figure's caption once it's switched from one diagram to another: the new one's title, if it named the old one. */
 function switchedCaption(caption: string, from: DiagramKind, to: DiagramKind) {
-  const named = from === "useCase" ? useCaseCaption : canvasDiagrams[from].caption;
-  if (caption.trim() && !named.test(caption)) return caption;
+  if (caption.trim() && !diagramCaptions[from].test(caption)) return caption;
   return to === "useCase" ? "Use Case Diagram" : canvasDiagrams[to].title;
 }
 
@@ -559,7 +548,7 @@ export function FigureEditor({
           </button>
         ) : null}
         {/* Likewise, an empty "Use Case Diagram" figure from before diagrams could be drawn. */}
-        {!image && /use[\s-]*case/i.test(block.caption) ? (
+        {!image && diagramCaptions.useCase.test(block.caption) ? (
           <button
             type="button"
             className={switchLink}
@@ -572,7 +561,7 @@ export function FigureEditor({
         {image
           ? null
           : (Object.keys(canvasDiagrams) as CanvasDiagramKind[])
-              .filter((kind) => canvasDiagrams[kind].caption.test(block.caption))
+              .filter((kind) => diagramCaptions[kind].test(block.caption))
               .map((kind) => openCanvas(canvasDiagrams[kind].draw, kind))}
       </div>
       <div className="grid content-start gap-4">

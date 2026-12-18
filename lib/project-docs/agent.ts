@@ -1,4 +1,14 @@
-import type { Block, ProjectDoc, Section } from "./model";
+import type { ExcalidrawElementSkeleton } from "@excalidraw/excalidraw/data/transform";
+
+import {
+  agentDiagramExamples,
+  type AgentDiagramKind,
+  agentDiagramNotes,
+  agentDiagramOf,
+  isStarterUseCase,
+  readDiagram,
+} from "./agent-diagrams";
+import type { Block, CanvasDrawing, Diagram, FigureBlock, ProjectDoc, Section } from "./model";
 import { sectionIdOfBlock } from "./edit";
 import { type NumberedSection, numberSections } from "./numbering";
 import { universityOf } from "./universities";
@@ -18,22 +28,24 @@ import { universityOf } from "./universities";
  * numbers, only the format and the outline.
  */
 
-export type PartKind = "title" | "abstract" | "acknowledgement" | "abbreviations" | "text" | "table";
+export type PartKind = "title" | "abstract" | "acknowledgement" | "abbreviations" | "text" | "table" | "diagram";
 
 /** Something the agent writes and the reply fills. */
 export type Part = {
   /** Unique: the kind for the front parts, else the block's id. */
   key: string;
   kind: PartKind;
-  /** What heads it in the reply, after "@@ ": "title", "2.1 Functional Requirements", "Table 6.1 Budget". */
+  /** What heads it in the reply, after "@@ ": "title", "2.1 Functional Requirements", "Table 6.1 Budget", "Figure 7.1 ER Diagram". */
   marker: string;
   /** What to write, for the prompt. */
   hint: string;
   /** For a section's text: its number ("2.1"; "" unnumbered) and plain title, to find it by. */
   number?: string;
   title?: string;
-  /** For a table: its label's number ("6.1") and caption, and the header row it keeps. */
+  /** For a table or a figure: its label's number ("6.1") and caption; a table's header row it keeps. */
   header?: string[];
+  /** For a figure: the diagram the agent writes for it. */
+  diagram?: AgentDiagramKind;
 };
 
 /** A line of the outline in the prompt: a part to write, or a heading for context that gets nothing. */
@@ -100,6 +112,28 @@ function sectionLines(section: NumberedSection, captions: Map<string, string>): 
     lines.push({ marker: heading, note: skipReason(section.blocks, title) });
   }
   for (const block of section.blocks) {
+    if (block.type === "figure") {
+      const diagram = agentDiagramOf(block);
+      if (!diagram) continue;
+      const label = captions.get(block.id) ?? "Figure";
+      const caption = plain(block.caption);
+      const marker = `${label} ${caption}`.trim();
+      const note = agentDiagramNotes[diagram];
+      lines.push({
+        marker,
+        note,
+        part: {
+          key: block.id,
+          kind: "diagram",
+          marker,
+          hint: note,
+          number: label.replace(/^Figure\s+/, ""),
+          title: caption,
+          diagram,
+        },
+      });
+      continue;
+    }
     if (block.type !== "table") continue;
     const label = captions.get(block.id) ?? "Table";
     const caption = plain(block.caption);
@@ -128,6 +162,7 @@ function skipReason(blocks: Block[], title: string) {
   if (blocks.some((block) => block.type === "references") || /^bibliography$/i.test(title))
     return "The student adds their real sources here.";
   if (blocks.some((block) => block.type === "supervisorLog")) return "The student's log of meetings.";
+  if (blocks.some((block) => block.type === "figure" && agentDiagramOf(block))) return "Only its diagram below.";
   if (blocks.some((block) => block.type === "figure")) return "A figure the student draws or adds.";
   if (blocks.some((block) => block.type === "table")) return "Only its table below.";
   return "Its sub-parts below hold the writing.";
@@ -147,7 +182,20 @@ export function agentPrompt(doc: ProjectDoc): string {
       ? 'It is a proposal: the system isn\'t built yet, so describe it in the future tense ("the system will …").'
       : "It is the final report: the system is built, so describe the work done in the past tense and the system in the present tense.";
   // A heading that gets no writing is there for its number and place only: no "@@", so nothing is written under it.
-  const outlineText = outline(doc)
+  const lines = outline(doc);
+  const diagrams = [...new Set(lines.flatMap((line) => (line.part?.diagram ? [line.part.diagram] : [])))];
+  const diagramsRule =
+    diagrams.length > 0
+      ? 'The diagrams with an "@@ Figure" line are yours to write, as lines PaperTrail draws them from (see the format rules). The other figures and the Gantt chart are drawn in PaperTrail: don\'t write placeholders or descriptions standing in for them. The text may refer to any of them ("the use case diagram shows …"), and should agree with the diagrams you write.'
+      : 'Figures, diagrams and the Gantt chart are drawn in PaperTrail: don\'t write placeholders or descriptions standing in for them. The text may refer to them ("the use case diagram shows …").';
+  // One example per kind of diagram the outline has, about another project, so it isn't copied.
+  const diagramFormat =
+    diagrams.length > 0
+      ? `\n- A diagram: under its "@@ Figure …" line, one item per line, each starting with its word and a colon as its note in the outline shows, and nothing else: no bullets, no Mermaid or other diagram code, no description. Use the same names for the same things in every diagram and in the text. For example, for a library system:\n${diagrams
+          .map((kind) => `\n${diagramNames[kind]}:\n${agentDiagramExamples[kind]}`)
+          .join("\n")}\n`
+      : "";
+  const outlineText = lines
     .map((line) =>
       line.part
         ? `@@ ${line.marker}${line.note ? `\n   (${line.note})` : ""}`
@@ -166,7 +214,7 @@ Then write the whole ${kind}, every part in the outline below, for their project
 - Placeholders in square brackets only for facts from outside the project that you can't know: survey results, the people's names, the college, e.g. [number of users surveyed]. Decide what is the project's own to decide (response times, how many weeks a phase takes, how many test users) and write sensible values. Costs in a budget are realistic estimates in NPR.
 - Don't ask for the students', supervisor's or college's names: the student fills those in PaperTrail.
 - No citations and no references: the student adds real sources in PaperTrail. Don't write [1] or (Author, Year) in the text. Name an existing system only when it is well known and you are sure it exists; otherwise describe it by its kind.
-- Figures, diagrams and the Gantt chart are drawn in PaperTrail: don't write placeholders or descriptions standing in for them. The text may refer to them ("the use case diagram shows …").
+- ${diagramsRule}
 - Each part: one to three paragraphs (about 80 to 250 words), unless its note says otherwise. Bullets where the note asks for them.
 
 ## Format rules
@@ -174,7 +222,7 @@ Then write the whole ${kind}, every part in the outline below, for their project
 - Start each part on its own line with "@@ ", then its number and title exactly as in the outline, e.g. "@@ ${exampleMarker(doc)}". Keep the outline's order and write every part that starts with "@@" in the outline; the lines without it are only there to show where things are.
 - Under that line, the part's text: one paragraph per line, with a blank line between paragraphs.
 - A bullet line starts with "- ". A numbered line starts with "1. ", "2. ", … You may use **bold** and *italic*. Nothing else: no "#" headings, no sub-headings of your own, no code blocks, no \`inline code\` (codes, IDs and file names as plain text), no horizontal rules.
-- A table: under its "@@ Table …" line, one row per line with " | " between the cells, the header row first, with the columns given (name placeholder columns such as "System A" after real systems).
+- A table: under its "@@ Table …" line, one row per line with " | " between the cells, the header row first, with the columns given (name placeholder columns such as "System A" after real systems).${diagramFormat}
 - If you can't fit everything in one reply, stop at the end of a part and write "@@ continue" as the last line. When the student says "continue", write the parts after it in a new code block, in the same format.
 
 ## Outline
@@ -183,6 +231,13 @@ ${outlineText}
 ## The student's project
 `;
 }
+
+const diagramNames: Record<AgentDiagramKind, string> = {
+  entityRelationship: "An ER diagram",
+  dataFlow: "A context diagram",
+  class: "A class diagram",
+  useCase: "A use case diagram",
+};
 
 function exampleMarker(doc: ProjectDoc) {
   return agentParts(doc).find((part) => part.kind === "text" && part.number?.includes("."))?.marker ?? "1.1 Background";
@@ -229,15 +284,35 @@ function bodyOf(lines: string[]) {
     .trimEnd();
 }
 
+/** What a diagram part puts in its figure: the diagram, and for one drawn only on the canvas, its drawing. */
+export type FigureValue = { diagram?: Diagram; canvas?: CanvasDrawing };
+
+export type FillValue = string | string[][] | FigureValue;
+
 /** What one part of the reply puts where. */
 export type Fill = {
   part: Part;
-  value: string | string[][];
+  value: FillValue;
   /** What's there now. */
-  current: string | string[][];
+  current: FillValue;
   /** "new": nothing there yet; "replaces": the student's own text would go; "same": no change. */
   state: "new" | "replaces" | "same";
+  /**
+   * A diagram drawn only on the canvas, as its shapes: the browser draws them (drawnFills, in the editor) into the
+   * value's `canvas` before the fill goes in. A fill still holding them puts nothing in.
+   */
+  skeleton?: ExcalidrawElementSkeleton[];
+  /** A diagram's size, for the student: "5 entities, 4 relationships". */
+  about?: string;
 };
+
+/** A fill's text, for counting its [placeholders]: a diagram has none. */
+export const fillText = (value: FillValue) =>
+  typeof value === "string" ? value : Array.isArray(value) ? value.flat().join("\n") : "";
+
+/** Whether a fill is a value of a figure's. */
+export const isFigureValue = (value: FillValue): value is FigureValue =>
+  typeof value === "object" && !Array.isArray(value);
 
 export type Matched = {
   fills: Fill[];
@@ -279,6 +354,15 @@ function findPart(marker: string, parts: Part[]): Part | null | "ignore" {
   }
   const tables = parts.filter((part) => part.kind === "table");
   const texts = parts.filter((part) => part.kind === "text");
+  const figures = parts.filter((part) => part.kind === "diagram");
+  const figure = /^fig(?:ure)?\.?\s+([a-z]?\d+(?:\.\d+)*)[.:]?\s*(.*)$/i.exec(line);
+  if (figure) {
+    return (
+      figures.find((part) => part.number === figure[1]) ??
+      figures.find((part) => likeness(figure[2], part.title ?? "") >= 0.6) ??
+      null
+    );
+  }
   const table = /^table\s+([a-z]?\d+(?:\.\d+)*)[.:]?\s*(.*)$/i.exec(line);
   if (table) {
     return (
@@ -372,13 +456,38 @@ function withTotal(rows: string[][], column: number) {
   return [...rows.slice(0, -1), last.map((cell, index) => (index === column ? sum : cell))];
 }
 
-function currentOf(doc: ProjectDoc, part: Part): string | string[][] {
+function currentOf(doc: ProjectDoc, part: Part): FillValue {
   if (part.kind === "title") return doc.details.title;
   if (part.kind === "abstract" || part.kind === "acknowledgement" || part.kind === "abbreviations")
     return doc[part.kind];
   const block = findBlock(doc.sections, part.key);
   if (!block) return "";
+  if (block.type === "figure") return figureValue(block);
   return block.type === "table" ? block.rows : "text" in block ? block.text : "";
+}
+
+/** A figure's diagram and drawing, as a fill puts them in (without the keys it doesn't have). */
+const figureValue = (block: FigureBlock): FigureValue => ({
+  ...(block.diagram ? { diagram: block.diagram } : {}),
+  ...(block.canvas ? { canvas: block.canvas } : {}),
+});
+
+/**
+ * Whether a figure has nothing of the student's yet: no picture, no drawing, and no diagram but the use case lists
+ * a new figure starts with.
+ */
+const figureEmpty = (block: FigureBlock) =>
+  !block.imageId &&
+  !block.canvas &&
+  (!block.diagram || block.diagram.kind !== "useCase" || isStarterUseCase(block.diagram));
+
+/** Whether a part has nothing written in it yet. */
+function partEmpty(doc: ProjectDoc, part: Part) {
+  if (part.kind === "diagram") {
+    const block = findBlock(doc.sections, part.key);
+    return block?.type === "figure" ? figureEmpty(block) : true;
+  }
+  return isEmpty(currentOf(doc, part));
 }
 
 function findBlock(sections: Section[], id: string): Block | null {
@@ -389,10 +498,12 @@ function findBlock(sections: Section[], id: string): Block | null {
   return null;
 }
 
-const isEmpty = (value: string | string[][]) =>
+const isEmpty = (value: FillValue) =>
   typeof value === "string"
     ? value.replace(/^\s*-\s*$/gm, "").trim() === ""
-    : value.slice(1).every((row) => row.every((cell) => !cell.trim()));
+    : Array.isArray(value)
+      ? value.slice(1).every((row) => row.every((cell) => !cell.trim()))
+      : !value.diagram && !value.canvas;
 
 /** A pasted reply matched to the draft's parts. A part written twice (a "continue" that went back) takes the later. */
 export function matchReply(doc: ProjectDoc, reply: string): Matched {
@@ -404,6 +515,30 @@ export function matchReply(doc: ProjectDoc, reply: string): Matched {
     if (part === "ignore") continue;
     if (!part) {
       if (body.trim()) unplaced.push(marker);
+      continue;
+    }
+    if (part.kind === "diagram") {
+      const read = readDiagram(part.diagram!, body, doc.details.title);
+      if (!read) {
+        if (body.trim()) unplaced.push(marker);
+        continue;
+      }
+      const current = currentOf(doc, part);
+      const state = partEmpty(doc, part) ? "new" : "replaces";
+      fills.delete(part.key);
+      fills.set(
+        part.key,
+        read.kind === "useCase"
+          ? { part, value: { diagram: read.diagram }, current, state, about: read.about }
+          : {
+              part,
+              value: { diagram: { kind: read.kind } },
+              current,
+              state,
+              skeleton: read.skeleton,
+              about: read.about,
+            },
+      );
       continue;
     }
     const value =
@@ -419,7 +554,11 @@ export function matchReply(doc: ProjectDoc, reply: string): Matched {
       continue;
     }
     const current = currentOf(doc, part);
-    const state = isEmpty(current) ? "new" : JSON.stringify(current) === JSON.stringify(value) ? "same" : "replaces";
+    const state = partEmpty(doc, part)
+      ? "new"
+      : JSON.stringify(current) === JSON.stringify(value)
+        ? "same"
+        : "replaces";
     fills.delete(part.key);
     fills.set(part.key, { part, value, current, state });
   }
@@ -428,6 +567,32 @@ export function matchReply(doc: ProjectDoc, reply: string): Matched {
     return fill ? [fill] : [];
   });
   return { fills: ordered, unplaced, missing: parts.filter((part) => !fills.has(part.key)) };
+}
+
+/**
+ * The fills, each diagram drawn only on the canvas drawn by `draw` (in the browser, from its shapes) so it can go in.
+ * One that can't be drawn is left out, and listed in `failed`.
+ */
+export async function drawFills(
+  fills: readonly Fill[],
+  draw: (skeleton: ExcalidrawElementSkeleton[]) => Promise<CanvasDrawing>,
+): Promise<{ fills: Fill[]; failed: Fill[] }> {
+  const drawn: Fill[] = [];
+  const failed: Fill[] = [];
+  for (const fill of fills) {
+    const { skeleton, ...rest } = fill;
+    if (!skeleton || !isFigureValue(fill.value)) {
+      drawn.push(fill);
+      continue;
+    }
+    try {
+      drawn.push({ ...rest, value: { ...fill.value, canvas: await draw(skeleton) } });
+    } catch (error) {
+      console.error("Couldn't draw the agent's diagram", error);
+      failed.push(fill);
+    }
+  }
+  return { fills: drawn, failed };
 }
 
 /** The draft with `fills` put in. */
@@ -450,6 +615,12 @@ export function applyFills(doc: ProjectDoc, fills: readonly Fill[]): ProjectDoc 
         if (!fill) return block;
         if (block.type === "table") return { ...block, rows: fill.value as string[][] };
         if (block.type === "text") return { ...block, text: fill.value as string };
+        if (block.type === "figure" && isFigureValue(fill.value)) {
+          const { diagram, canvas } = fill.value;
+          // A diagram drawn only on the canvas goes in with its drawing (drawnFills), or not at all.
+          if (fill.skeleton) return block;
+          return { ...block, diagram, canvas };
+        }
         return block;
       }),
       children: walk(section.children),
@@ -459,7 +630,7 @@ export function applyFills(doc: ProjectDoc, fills: readonly Fill[]): ProjectDoc 
 
 /** The parts with nothing written in them yet. */
 export function emptyParts(doc: ProjectDoc): Part[] {
-  return agentParts(doc).filter((part) => isEmpty(currentOf(doc, part)));
+  return agentParts(doc).filter((part) => partEmpty(doc, part));
 }
 
 /** Where a part is in the pages, as the preview's reveal and follow take it. */

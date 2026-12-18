@@ -32,7 +32,7 @@ import { Button } from "@/components/ui/button";
 import { type Choice, ChoiceGroup } from "@/components/ui/choice-group";
 import { Textarea } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
-import { applyFills, type Fill, revertFills } from "@/lib/project-docs/agent";
+import { applyFills, drawFills, type Fill, fillText, revertFills } from "@/lib/project-docs/agent";
 import { findGaps, type Gap } from "@/lib/project-docs/checks";
 import { type DecodedDraft, decodeDraft, draftFileName, encodeDraft } from "@/lib/project-docs/draft-file";
 import { documentCss, documentHtml, numberContents, pageCounterCss, type PreviewImage } from "@/lib/project-docs/html";
@@ -83,6 +83,7 @@ import { AgentChat } from "./agent-chat";
 import { AgentMenu, PastePanel } from "./agent-menu";
 import { TextEditor } from "./block-editors";
 import { DetailsForm } from "./details-form";
+import { drawSkeleton } from "./draw-diagram";
 import { FormatButton, FormatMenu, FormatPicker } from "./format-picker";
 import { type NavGroup, type NavItem, Navigator } from "./navigator";
 import { usePartsList } from "./use-parts-list";
@@ -645,15 +646,25 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
     }
   }
 
-  /** Fills parts from an AI agent's reply (agent-dialog.tsx); Undo puts the draft back as it was, if nothing changed since. */
-  function fillFromAgent(fills: Fill[]) {
-    if (!doc || fills.length === 0) return;
-    const before = doc;
-    const filled = { ...applyFills(doc, fills), updatedAt: new Date().toISOString() };
+  /**
+   * Fills parts from an AI agent's reply (agent-menu.tsx), its diagrams drawn first; Undo puts the draft back as it
+   * was, if nothing changed since.
+   */
+  async function fillFromAgent(chosen: Fill[]) {
+    const { fills, failed } = await drawFills(chosen, drawSkeleton);
+    if (failed.length > 0) {
+      toast.error(`Couldn't draw ${failed.length === 1 ? "a diagram" : `${failed.length} diagrams`} from the reply`, {
+        description: `Left out: ${failed.map((fill) => fill.part.marker).join(", ")}. Draw ${failed.length === 1 ? "it" : "them"} on the canvas instead.`,
+      });
+    }
+    // The draft as it is now: it may have changed while the diagrams were drawn.
+    const before = latestDoc.current;
+    if (!before || fills.length === 0) return;
+    const filled = { ...applyFills(before, fills), updatedAt: new Date().toISOString() };
     setDoc(filled);
     setOpened((count) => count + 1);
     const placeholders = fills
-      .flatMap((fill) => (typeof fill.value === "string" ? [fill.value] : fill.value.flat()))
+      .map((fill) => fillText(fill.value))
       .join("\n")
       .match(/\[[^\]\n\d][^\]\n]{1,80}\]/g)?.length;
     toast(`Filled in ${fills.length} ${fills.length === 1 ? "part" : "parts"} from your agent`, {
@@ -1097,8 +1108,8 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
           <PastePanel
             doc={doc}
             showPrompt={promptByHand}
-            onFill={(fills) => {
-              fillFromAgent(fills);
+            onFill={async (fills) => {
+              await fillFromAgent(fills);
               setAside(null);
             }}
             onClose={() => setAside(null)}

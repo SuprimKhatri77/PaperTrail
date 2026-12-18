@@ -1,3 +1,4 @@
+import type { ExcalidrawElementSkeleton } from "@excalidraw/excalidraw/data/transform";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 
 import { canvasPrintSize } from "@/lib/project-docs/canvas";
@@ -6,7 +7,9 @@ import { type CanvasDrawing, canvasElementTypes } from "@/lib/project-docs/model
 /*
  * A canvas drawing as the draft keeps it: the shapes, to open again on the
  * canvas, and an SVG of them for the pages and Word. Made by the canvas's
- * Done (diagram-canvas.tsx). Excalidraw (large) loads on the first use.
+ * Done (diagram-canvas.tsx), and for a diagram the student's agent wrote,
+ * straight from its shapes without opening the canvas. Excalidraw (large)
+ * loads on the first use.
  */
 
 /** Space around the drawing in its SVG, in canvas units. */
@@ -41,4 +44,14 @@ export async function drawingOf<T extends ExcalidrawElement & { type: KeptType }
     svg: svgElement.outerHTML,
     ...canvasPrintSize(width, height),
   };
+}
+
+/**
+ * The drawing of a diagram laid out as shapes (er-canvas.ts and the like). Its
+ * text is measured in the font loaded now: the canvas measures it again when
+ * it opens, as it does a starter's.
+ */
+export async function drawSkeleton(skeleton: ExcalidrawElementSkeleton[]): Promise<CanvasDrawing> {
+  const { convertToExcalidrawElements } = await import("@excalidraw/excalidraw");
+  return drawingOf(convertToExcalidrawElements(skeleton).filter(isKept));
 }

@@ -53,17 +53,33 @@ const label = (text: string, fontSize = canvasFontSize) => ({
   strokeColor: style.strokeColor,
 });
 
+/** What flows between an entity and the system: into it, and back out. */
+export type EntityFlows = { in: string[]; out: string[] };
+
 /**
  * A context diagram for the system `title`, with a box for each of `entities`
  * (the actors the document's use case diagrams name, say), alternately left
- * and right of it.
+ * and right of it, and a flow in and a flow out for each, named by `flows`
+ * (the entity's, by its place: several names go one under the other) or
+ * Request and Response.
  */
-export function canvasOfDataFlow(title: string, entities: string[]): ExcalidrawElementSkeleton[] {
-  const names = entities.map((name) => name.trim()).filter(Boolean);
-  const placed = (names.length > 0 ? names : defaultEntities).slice(0, maxDataFlowEntities);
+export function canvasOfDataFlow(
+  title: string,
+  entities: string[],
+  flows: EntityFlows[] = [],
+): ExcalidrawElementSkeleton[] {
+  const named = entities.flatMap((name, index) => (name.trim() ? [{ name: name.trim(), flows: flows[index] }] : []));
+  const placed = (named.length > 0 ? named : defaultEntities.map((name) => ({ name, flows: undefined }))).slice(
+    0,
+    maxDataFlowEntities,
+  );
   const sides = [placed.filter((_, index) => index % 2 === 0), placed.filter((_, index) => index % 2 === 1)];
   const tallest = Math.max(...sides.map((side) => side.length));
-  const centre = { x: WIDTH / 2, y: Math.max(RADIUS, ((tallest - 1) * ROW) / 2 + ENTITY.height / 2) };
+  // Names a few lines tall keep the flows (and the boxes) further apart, so they don't run into each other.
+  const lines = Math.max(1, ...placed.flatMap((each) => [each.flows?.in.length ?? 0, each.flows?.out.length ?? 0]));
+  const gap = Math.max(GAP, Math.ceil((lines * LABEL_FONT_SIZE * 1.25) / 2) + 6);
+  const row = Math.max(ROW, gap * 4 + 24);
+  const centre = { x: WIDTH / 2, y: Math.max(RADIUS, ((tallest - 1) * row) / 2 + ENTITY.height / 2) };
 
   const shapes: ExcalidrawElementSkeleton[] = [
     {
@@ -81,9 +97,9 @@ export function canvasOfDataFlow(title: string, entities: string[]): ExcalidrawE
 
   sides.forEach((side, column) => {
     const left = column === 0;
-    side.forEach((name, row) => {
-      const id = `entity-${column}-${row}`;
-      const middle = centre.y + (row - (side.length - 1) / 2) * ROW;
+    side.forEach(({ name, flows: named }, place) => {
+      const id = `entity-${column}-${place}`;
+      const middle = centre.y + (place - (side.length - 1) / 2) * row;
       const x = left ? 0 : WIDTH - ENTITY.width;
       shapes.push({
         ...style,
@@ -112,8 +128,8 @@ export function canvasOfDataFlow(title: string, entities: string[]): ExcalidrawE
           },
         };
       };
-      const inward = flow(-GAP);
-      const outward = flow(GAP);
+      const inward = flow(-gap);
+      const outward = flow(gap);
       shapes.push(
         {
           ...style,
@@ -122,7 +138,7 @@ export function canvasOfDataFlow(title: string, entities: string[]): ExcalidrawE
           endArrowhead: "arrow",
           start: { id },
           end: { id: "process" },
-          label: label("Request", LABEL_FONT_SIZE),
+          label: label(named?.in.join("\n") || "Request", LABEL_FONT_SIZE),
         },
         {
           ...style,
@@ -131,7 +147,7 @@ export function canvasOfDataFlow(title: string, entities: string[]): ExcalidrawE
           endArrowhead: "arrow",
           start: { id: "process" },
           end: { id },
-          label: label("Response", LABEL_FONT_SIZE),
+          label: label(named?.out.join("\n") || "Response", LABEL_FONT_SIZE),
         },
       );
     });
