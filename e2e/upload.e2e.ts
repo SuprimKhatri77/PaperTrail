@@ -19,6 +19,10 @@ import { admin, adminState, databaseUrl, fakeStorageOrigin } from "./env";
 
 const sql = postgres(databaseUrl, { max: 2, onnotice: () => {} });
 test.afterAll(() => sql.end());
+// In order, in one worker: with fullyParallel a worker could run one of these,
+// leave for another file (which ends this connection in afterAll) and come
+// back to a closed one.
+test.describe.configure({ mode: "default" });
 
 test.use({ storageState: adminState });
 
