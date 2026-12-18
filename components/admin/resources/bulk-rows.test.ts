@@ -22,6 +22,15 @@ test("a paper needs a year it can save; notes and syllabi don't", () => {
   expect(bulkRowProblem(row({ unitNumber: "100" }), "note", 2026)).toBe("Unit is 1 to 99");
 });
 
+test("a paper's year can be a range, each end a year it can save", () => {
+  expect(bulkRowProblem(row({ year: "2022-2024" }), "question_paper", 2026)).toBe(null);
+  expect(bulkRowProblem(row({ year: "2022-24" }), "question_paper", 2026)).toBe(null);
+  expect(bulkRowProblem(row({ year: "2022-2030" }), "question_paper", 2026)).toBe("Check the year");
+  expect(bulkRowProblem(row({ year: "1900-2024" }), "question_paper", 2026)).toBe("Check the year");
+  expect(bulkRowProblem(row({ year: "2022 and 2024" }), "question_paper", 2026)).toBe("Check the year");
+  expect(bulkDefaultTitle(row({ year: "2022-2024", examLabel: "Fall" }), "question_paper")).toBe("2022–2024 Fall");
+});
+
 test("only PDFs within the size limit", () => {
   expect(bulkRowProblem({ ...row({ year: "2024" }), file: { type: "image/png", size: 10 } }, "question_paper")).toBe(
     "Not a PDF",

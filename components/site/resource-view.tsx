@@ -15,6 +15,7 @@ import { Card } from "@/components/ui/card";
 import { resourceHref } from "@/lib/catalog/paths";
 import { getResource, getSubject, type SubjectPath } from "@/lib/catalog/queries";
 import { formatFileSize, resourceKindLabel } from "@/lib/catalog/resources";
+import { yearsLabel } from "@/lib/catalog/years";
 
 type Resource = NonNullable<Awaited<ReturnType<typeof getResource>>>;
 
@@ -41,7 +42,7 @@ export function ResourceView({
     .join(" · ");
 
   const facts: [string, string][] = [["Kind", resourceKindLabel[resource.kind]]];
-  if (resource.year) facts.push(["Year", String(resource.year)]);
+  if (resource.year) facts.push([resource.yearFrom ? "Years" : "Year", yearsLabel(resource)]);
   if (resource.kind === "question_paper") {
     if (resource.examLabel) facts.push(["Exam", resource.examLabel]);
   } else if (resource.unitNumber) {
@@ -113,7 +114,7 @@ export function ResourceView({
         meta={
           <>
             <Badge>{resourceKindLabel[resource.kind]}</Badge>
-            {resource.year ? <Badge mono>{resource.year}</Badge> : null}
+            {resource.year ? <Badge mono>{yearsLabel(resource)}</Badge> : null}
           </>
         }
       />

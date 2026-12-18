@@ -14,6 +14,7 @@ import { Kbd } from "@/components/ui/kbd";
 import type { ResourceOrderRow } from "@/lib/admin/resource-queries";
 import { useActionMutation } from "@/lib/admin/use-action";
 import type { ResourceKind } from "@/lib/db/schema";
+import { yearsLabel } from "@/lib/catalog/years";
 
 /*
  * A subject's papers, notes and syllabi in their order on the site, one list
@@ -270,7 +271,7 @@ function rowMeta(item: ResourceOrderRow) {
   const parts =
     item.kind === "note"
       ? [item.unitNumber ? `Unit ${item.unitNumber}` : "Whole subject"]
-      : [item.year ? String(item.year) : "Year not given", item.examLabel];
+      : [yearsLabel(item) || "Year not given", item.examLabel];
   const title = item.title.toLowerCase();
   return parts.filter((part): part is string => Boolean(part) && !title.includes(part!.toLowerCase())).join(" · ");
 }

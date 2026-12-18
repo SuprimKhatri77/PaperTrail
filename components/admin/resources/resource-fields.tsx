@@ -7,6 +7,7 @@ import { ChoiceGroup } from "@/components/ui/choice-group";
 import { Field, useFieldIds } from "@/components/ui/field";
 import { Input, Textarea } from "@/components/ui/input";
 import { defaultResourceTitle } from "@/lib/catalog/resources";
+import { parseYears, yearsText } from "@/lib/catalog/years";
 
 export type ResourceKindValue = "question_paper" | "note" | "syllabus";
 
@@ -14,6 +15,8 @@ export type ResourceDefaults = {
   kind: ResourceKindValue;
   title: string | null;
   year: number | null;
+  /** Papers only: the oldest year of a range. */
+  yearFrom?: number | null;
   examLabel: string | null;
   unitNumber: number | null;
   unitTitle: string | null;
@@ -25,9 +28,11 @@ const examLabelSuggestions = ["Regular", "Back", "Fall", "Spring", "Model questi
 /** The title used when the title field is left empty, from what's typed so far. */
 export function suggestedTitle(values: FormValues) {
   const kind = (values.kind as ResourceKindValue) || "question_paper";
+  const years = kind === "question_paper" ? parseYears(values.year ?? "") : null;
   return defaultResourceTitle({
     kind,
-    year: Number(values.year) || null,
+    year: years ? years.year : Number(values.year) || null,
+    yearFrom: years?.yearFrom,
     examLabel: values.examLabel,
     unitNumber: kind === "note" && values.scope === "unit" ? Number(values.unitNumber) || null : null,
     unitTitle: kind === "note" && values.scope === "unit" ? values.unitTitle : "",
@@ -40,7 +45,11 @@ export function resourceInitialValues(defaults?: Partial<ResourceDefaults>): For
   const scope = defaults?.unitNumber ? "unit" : "whole";
   return {
     kind,
-    year: defaults?.year ? String(defaults.year) : kind === "question_paper" ? String(new Date().getFullYear()) : "",
+    year: defaults?.year
+      ? yearsText({ year: defaults.year, yearFrom: defaults.yearFrom })
+      : kind === "question_paper"
+        ? String(new Date().getFullYear())
+        : "",
     title: defaults?.title ?? "",
     description: defaults?.description ?? "",
     ...(kind === "question_paper"
@@ -75,7 +84,9 @@ export function ResourceFields({
   const [kind, setKind] = useState<ResourceKindValue>(defaults?.kind ?? "question_paper");
   const [scope, setScope] = useState<"whole" | "unit">(defaults?.unitNumber ? "unit" : "whole");
   const [preview, setPreview] = useState({
-    year: defaults?.year ? String(defaults.year) : String(new Date().getFullYear()),
+    year: defaults?.year
+      ? yearsText({ year: defaults.year, yearFrom: defaults.yearFrom })
+      : String(new Date().getFullYear()),
     // Optional and empty by default, so kept apart from the exam year.
     syllabusYear: defaults?.kind === "syllabus" && defaults.year ? String(defaults.year) : "",
     examLabel: defaults?.examLabel ?? "",
@@ -109,15 +120,19 @@ export function ResourceFields({
 
         {kind === "question_paper" ? (
           <>
-            <Field label="Exam year" htmlFor={ids("year")} error={errors.year} className="sm:col-span-2 sm:col-start-1">
+            <Field
+              label="Exam year"
+              htmlFor={ids("year")}
+              hint="Or a range, e.g. 2022-2024"
+              error={errors.year}
+              className="sm:col-span-2 sm:col-start-1"
+            >
               <Input
                 id={ids("year")}
                 name="year"
-                type="number"
-                inputMode="numeric"
-                min={1950}
-                max={thisYear + 1}
                 required
+                maxLength={12}
+                autoComplete="off"
                 defaultValue={preview.year}
                 className="font-mono tabular"
                 onChange={(event) => setPreview((value) => ({ ...value, year: event.target.value }))}
@@ -289,7 +304,16 @@ export function resourceInputOf(values: FormValues) {
   const common = { title: text("title"), description: text("description") };
 
   if (kind === "question_paper") {
-    return { kind, ...common, year: number("year") ?? 0, examLabel: text("examLabel") };
+    // "2024", or "2022-2024" for a PDF with papers from several years. Empty
+    // or unreadable fails the year's check, with its message.
+    const years = parseYears(text("year"));
+    return {
+      kind,
+      ...common,
+      year: years ? years.year : text("year") === "" ? 0 : Number.NaN,
+      yearFrom: years?.yearFrom ?? null,
+      examLabel: text("examLabel"),
+    };
   }
   if (kind === "syllabus") return { kind, ...common, year: number("year") };
   const isUnit = text("scope") === "unit";

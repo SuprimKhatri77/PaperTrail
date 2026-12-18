@@ -33,6 +33,7 @@ async function resourceColumns(input: ResourceFields, excludeId?: string) {
   const fields = {
     kind: input.kind,
     year: input.year ?? null,
+    yearFrom: input.kind === "question_paper" ? (input.yearFrom ?? null) : null,
     examLabel: input.kind === "question_paper" ? (input.examLabel ?? null) : null,
     unitNumber: isNote ? (input.unitNumber ?? null) : null,
     unitTitle: isNote ? (input.unitTitle ?? null) : null,

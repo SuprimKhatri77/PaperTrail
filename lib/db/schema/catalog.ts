@@ -161,8 +161,13 @@ export const resources = pgTable(
     slug: text().notNull(),
     title: text().notNull(),
     description: text(),
-    /** Exam year for question papers; optional for notes and syllabi (the year it took effect). */
+    /**
+     * Exam year for question papers (the newest, when the PDF holds several);
+     * optional for notes and syllabi (the year it took effect).
+     */
     year: smallint(),
+    /** Question papers only: the oldest year, when one PDF holds papers from several (2022 in "2022–2024"). */
+    yearFrom: smallint(),
     /** e.g. "Fall regular", "Spring back", "Model question". */
     examLabel: text(),
     /** Notes only: unit number, or null for a whole-subject note. */
@@ -212,6 +217,10 @@ export const resources = pgTable(
       sql`${t.kind} = 'note' or (${t.unitNumber} is null and ${t.unitTitle} is null)`,
     ),
     check("resources_year_range", sql`${t.year} is null or ${t.year} between 1950 and 2200`),
+    check(
+      "resources_year_from_valid",
+      sql`${t.yearFrom} is null or (${t.kind} = 'question_paper' and ${t.yearFrom} >= 1950 and ${t.yearFrom} < ${t.year})`,
+    ),
     check("resources_unit_positive", sql`${t.unitNumber} is null or ${t.unitNumber} >= 1`),
     check("resources_published_has_date", sql`${t.status} = 'draft' or ${t.publishedAt} is not null`),
   ],

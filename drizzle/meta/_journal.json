@@ -50,6 +50,13 @@
       "when": 1797351992074,
       "tag": "0006_catalog_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797563204386,
+      "tag": "0007_paper_year_range",
+      "breakpoints": true
     }
   ]
 }

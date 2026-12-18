@@ -154,6 +154,7 @@ async function ResourceDetail({ params }: { params: Promise<{ id: string }> }) {
             kind: resource.kind,
             title: resource.title,
             year: resource.year,
+            yearFrom: resource.yearFrom,
             examLabel: resource.examLabel,
             unitNumber: resource.unitNumber,
             unitTitle: resource.unitTitle,

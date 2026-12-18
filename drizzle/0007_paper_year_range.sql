@@ -1,0 +1,2 @@
+ALTER TABLE "resources" ADD COLUMN "year_from" smallint;--> statement-breakpoint
+ALTER TABLE "resources" ADD CONSTRAINT "resources_year_from_valid" CHECK ("resources"."year_from" is null or ("resources"."kind" = 'question_paper' and "resources"."year_from" >= 1950 and "resources"."year_from" < "resources"."year"));

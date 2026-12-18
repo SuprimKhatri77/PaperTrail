@@ -20,6 +20,7 @@ import type { ActionResult } from "@/lib/admin/action";
 import type { PickerSubject } from "@/lib/admin/queries";
 import { guessFromFilename } from "@/lib/catalog/filename-guess";
 import { formatFileSize } from "@/lib/catalog/resources";
+import { yearsText } from "@/lib/catalog/years";
 import type { ResourceKind } from "@/lib/db/schema";
 import { uploadFiles } from "@/lib/storage/uploadthing-client";
 import { cn } from "@/lib/utils";
@@ -143,7 +144,7 @@ function BulkUpload({
         return {
           id: crypto.randomUUID(),
           file,
-          year: guess.year ? String(guess.year) : "",
+          year: guess.year ? yearsText(guess) : "",
           examLabel: guess.examLabel ?? "",
           unitNumber: guess.unitNumber ? String(guess.unitNumber) : "",
           title: "",
@@ -372,7 +373,7 @@ function BulkUpload({
               <tr>
                 <Th>File</Th>
                 {kind !== "note" ? (
-                  <Th className={kind === "syllabus" ? "w-32" : "w-20"}>
+                  <Th className={kind === "syllabus" ? "w-32" : "w-28"}>
                     {kind === "syllabus" ? "Year (optional)" : "Year"}
                   </Th>
                 ) : null}
@@ -438,10 +439,10 @@ function BulkRow({
           <input
             aria-label={label("Year")}
             aria-invalid={Boolean(problem && /year/i.test(problem)) || undefined}
-            type="number"
-            inputMode="numeric"
-            min={1950}
-            max={thisYear + 1}
+            // A paper's year can be a range ("2022-2024"), so it's text.
+            {...(kind === "question_paper"
+              ? { maxLength: 12, autoComplete: "off" }
+              : { type: "number", inputMode: "numeric" as const, min: 1950, max: thisYear + 1 })}
             value={row.year}
             disabled={busy}
             onChange={(event) => onEdit("year", event.target.value)}
