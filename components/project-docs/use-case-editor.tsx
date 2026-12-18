@@ -115,7 +115,8 @@ export function UseCaseEditor({
             <option key={name} value={name} />
           ))}
         </datalist>
-        <div className="grid">
+        {/* One column no wider than the form: else a row's widest content widens the whole figure on a phone. */}
+        <div className="grid grid-cols-1">
           {diagram.actors.map((actor, index) => (
             <div key={actor.id} className="group/row flex items-center gap-1 border-t border-line text-[13px]">
               <input
@@ -265,7 +266,7 @@ export function UseCaseEditor({
           <h4 id={`${id}-relations`} className={heading}>
             Include and extend (optional)
           </h4>
-          <div className="grid">
+          <div className="grid grid-cols-1">
             {diagram.relations.map((relation, index) => (
               <RelationRow
                 key={relation.id}
