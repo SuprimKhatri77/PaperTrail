@@ -6,7 +6,6 @@ import {
   CaptureUpdateAction,
   convertToExcalidrawElements,
   Excalidraw,
-  exportToSvg,
   getSceneVersion,
   MainMenu,
   restoreElements,
@@ -21,14 +20,10 @@ import { createPortal } from "react-dom";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { canvasFont, canvasFontSize, canvasPrintSize, followed } from "@/lib/project-docs/canvas";
+import { drawingOf, isKept } from "@/components/project-docs/draw-diagram";
+import { canvasFont, canvasFontSize, followed } from "@/lib/project-docs/canvas";
 import { restacked } from "@/lib/project-docs/class-canvas";
-import {
-  type CanvasDrawing,
-  canvasElementTypes,
-  maxCanvasElements,
-  maxCanvasSvgLength,
-} from "@/lib/project-docs/model";
+import { type CanvasDrawing, maxCanvasElements, maxCanvasSvgLength } from "@/lib/project-docs/model";
 
 /*
  * The full-screen canvas a diagram figure opens in (Excalidraw), for drawing
@@ -73,14 +68,6 @@ const deleted = (element: ExcalidrawElement): ExcalidrawElement => ({
   versionNonce: Math.floor(Math.random() * 2 ** 31),
   updated: Date.now(),
 });
-
-/** Space around the drawing in its SVG, in canvas units. */
-const PADDING = 12;
-
-const kept = new Set<string>(canvasElementTypes);
-const isKept = <T extends ExcalidrawElement>(
-  element: T,
-): element is Extract<T, { type: (typeof canvasElementTypes)[number] }> => kept.has(element.type);
 
 /**
  * Resolves once the canvas's own font has loaded (Excalidraw adds its fonts
@@ -321,27 +308,14 @@ export default function DiagramCanvas({
     if (elements.length > maxCanvasElements) return tooBig();
     setSaving(true);
     try {
-      const svgElement = await exportToSvg({
-        elements,
-        appState: { exportBackground: true, viewBackgroundColor: "#ffffff", exportWithDarkMode: false },
-        files: null,
-        exportPadding: PADDING,
-      });
-      const width = Number(svgElement.getAttribute("width"));
-      const height = Number(svgElement.getAttribute("height"));
-      if (!(width > 0 && height > 0)) throw new Error("The drawing has no size");
-      const svg = svgElement.outerHTML;
-      if (svg.length > maxCanvasSvgLength) {
+      const drawing = await drawingOf(elements);
+      if (drawing.svg.length > maxCanvasSvgLength) {
         setSaving(false);
         return tooBig();
       }
       if (elements.length < all.length) toast.warning("Pictures and web embeds on the canvas were left out");
       onDone(
-        {
-          elements: elements.map((element) => ({ ...element })),
-          svg,
-          ...canvasPrintSize(width, height),
-        },
+        drawing,
         // As the drawing stands, whatever undo did since the menu last changed.
         diagramOf(api.getSceneElementsIncludingDeleted()),
       );
