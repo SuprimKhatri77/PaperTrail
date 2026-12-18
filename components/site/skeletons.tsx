@@ -249,7 +249,7 @@ export function SubjectTableSkeleton({ rows = 5, group }: { rows?: number; group
   return (
     <>
       <ToolbarSkeleton placeholder="Search by subject name or code" filters={group ? [group] : []} />
-      <TableSkeleton columns={subjectColumns} rows={rows} minWidth={480} groupEvery={group ? 3 : undefined} />
+      <TableSkeleton columns={subjectColumns} rows={rows} minWidth={320} groupEvery={group ? 3 : undefined} />
     </>
   );
 }

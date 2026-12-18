@@ -45,7 +45,7 @@ export default function AdminOverviewPage() {
     <Suspense
       fallback={
         <PageSkeleton description={description} actions={upload} stats={statLabels}>
-          <div className="grid xl:grid-cols-[minmax(0,1fr)_22rem]">
+          <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_22rem]">
             <AdminSection {...recentSection}>
               <TableSkeleton rows={8} minWidth={620} columns={recentColumns} />
             </AdminSection>
@@ -118,7 +118,7 @@ async function Overview() {
         ].map((value, index) => ({ label: statLabels[index], value }))}
       />
 
-      <div className="grid xl:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <AdminSection {...recentSection}>
           {recent.rows.length === 0 ? (
             <p className="px-4 py-10 text-center text-[13px] text-ink-muted">Nothing uploaded yet.</p>

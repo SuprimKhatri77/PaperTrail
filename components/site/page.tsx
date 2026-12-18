@@ -123,15 +123,17 @@ export function PageTitle({
  */
 export function StatStrip({ items }: { items: { label: string; value: ReactNode; hint?: ReactNode }[] }) {
   return (
-    // Focusable so keyboard users can scroll it sideways when it overflows.
+    // On a phone, two a row (an odd last one takes the row), so none is cut
+    // off at the edge. From sm, one row that scrolls sideways when it
+    // overflows: focusable so keyboard users can scroll it.
     <dl
       tabIndex={0}
-      className="flex overflow-x-auto border-b border-line outline-none focus-visible:ring-3 focus-visible:ring-ink/10 focus-visible:ring-inset"
+      className="flex flex-wrap outline-none focus-visible:ring-3 focus-visible:ring-ink/10 focus-visible:ring-inset sm:flex-nowrap sm:overflow-x-auto sm:border-b sm:border-line"
     >
       {items.map((item) => (
         <div
           key={item.label}
-          className="min-w-28 shrink-0 border-r border-line px-4 py-2.5 last:border-r-0 sm:min-w-36"
+          className="grow basis-1/2 border-r border-b border-line px-4 py-2.5 last:border-r-0 max-sm:even:border-r-0 sm:min-w-36 sm:shrink-0 sm:grow-0 sm:basis-auto sm:border-b-0"
         >
           <dt className="font-mono text-[11px] text-ink-muted">{item.label}</dt>
           <dd className="tabular mt-0.5 flex items-baseline gap-1.5 text-base font-semibold text-ink">

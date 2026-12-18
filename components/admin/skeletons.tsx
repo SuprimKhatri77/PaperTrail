@@ -196,7 +196,9 @@ export function FormSkeleton({
   return (
     <div
       aria-hidden
-      className={cn(aside.length > 0 && "grid lg:grid-cols-[minmax(0,1fr)_19rem] xl:grid-cols-[minmax(0,1fr)_22rem]")}
+      className={cn(
+        aside.length > 0 && "grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_19rem] xl:grid-cols-[minmax(0,1fr)_22rem]",
+      )}
     >
       {main}
       {aside.length ? (

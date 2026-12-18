@@ -25,7 +25,8 @@ export function WriterStrip({ format }: { format: UniversityKey }) {
       aria-label="Project proposal and report"
       className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-line px-4 py-3"
     >
-      <div className="flex min-w-0 flex-1 items-start gap-3">
+      {/* A real basis, not flex-1's 0%: below about 16rem beside the links, they wrap under it. */}
+      <div className="flex min-w-0 flex-[1_1_16rem] items-start gap-3">
         <PencilLine size={16} aria-hidden className="mt-0.5 shrink-0 text-ink-muted" />
         <p className="min-w-0 text-[13px] leading-relaxed text-ink-soft">
           <span className="font-medium text-ink">Writing your {programme} project?</span> Write the proposal and the

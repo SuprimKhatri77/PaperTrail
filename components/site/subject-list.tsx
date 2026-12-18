@@ -35,8 +35,12 @@ function SubjectRow({ subject, href, branch }: { subject: SubjectListItem; href:
         <Link href={href} className={rowLinkClasses}>
           {subject.name}
         </Link>
+        {/* On a phone the code sits under the name: its column would squeeze the names. */}
+        {subject.code ? (
+          <span className="block font-mono text-[11px] text-ink-muted sm:hidden">{subject.code}</span>
+        ) : null}
       </Td>
-      <Td className="font-mono text-ink-muted">{subject.code ?? "—"}</Td>
+      <Td className="hidden font-mono text-ink-muted sm:table-cell">{subject.code ?? "—"}</Td>
       <NumTd>{subject.paperCount}</NumTd>
       <NumTd>{subject.noteCount}</NumTd>
     </Tr>
@@ -48,9 +52,9 @@ function Head() {
     <thead>
       <tr>
         <Th>Subject</Th>
-        <Th className="w-32">Code</Th>
-        <NumTh className="w-24">Papers</NumTh>
-        <NumTh className="w-24">Notes</NumTh>
+        <Th className="hidden w-32 sm:table-cell">Code</Th>
+        <NumTh className="w-16 sm:w-24">Papers</NumTh>
+        <NumTh className="w-16 sm:w-24">Notes</NumTh>
       </tr>
     </thead>
   );
@@ -82,7 +86,7 @@ export function SubjectTable({
       {shown.length === 0 ? (
         <NoMatch />
       ) : (
-        <DataTable minWidth={480}>
+        <DataTable minWidth={320}>
           <Head />
           <tbody>
             {shown.map((subject) => (
@@ -149,7 +153,7 @@ export function GroupedSubjectTable({
       {shown.length === 0 ? (
         <NoMatch />
       ) : (
-        <DataTable minWidth={480}>
+        <DataTable minWidth={320}>
           <Head />
           {shown.map((group) => {
             const papers = group.subjects.reduce((sum, subject) => sum + subject.paperCount, 0);
@@ -159,7 +163,7 @@ export function GroupedSubjectTable({
                 <GroupRow colSpan={4}>
                   <span className="flex items-center justify-between gap-4">
                     <span>{group.label}</span>
-                    <span className="tabular font-normal text-ink-muted">
+                    <span className="tabular text-right font-normal text-ink-muted">
                       {group.subjects.length === 0
                         ? "No subjects yet"
                         : `${plural(group.subjects.length, "subject", "subjects")} · ${plural(papers, "paper", "papers")} · ${plural(notes, "note", "notes")}`}
