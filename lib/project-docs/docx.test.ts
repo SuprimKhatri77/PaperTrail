@@ -325,6 +325,36 @@ describe("Gantt charts in Word", () => {
     ];
     expect(purple.match(/w:fill="7030A0"/g)).toHaveLength(2);
   });
+
+  test("its text, and a table's, at the size the student picked; the usual size otherwise", async () => {
+    const xmlOf = async (blocks: ProjectDoc["sections"][number]["blocks"]) => {
+      const doc = newProposal("guidelines");
+      doc.sections[0].blocks = blocks;
+      return unzip(new Uint8Array(await Packer.toBuffer(buildProposalDocument(doc, new Map()))))["word/document.xml"];
+    };
+    // The sizes inside the (first) table.
+    const sizes = (xml: string) =>
+      new Set(
+        [...xml.slice(xml.indexOf("<w:tbl>"), xml.indexOf("</w:tbl>")).matchAll(/<w:sz w:val="(\d+)"\/>/g)].map(
+          (match) => match[1],
+        ),
+      );
+    // Word counts in half-points.
+    expect(sizes(await xmlOf([ganttFigure()]))).toContain("20");
+    expect(sizes(await xmlOf([{ ...ganttFigure(), textSize: 8 }]))).toContain("16");
+    expect(sizes(await xmlOf([{ ...ganttFigure(), textSize: 8 }]))).not.toContain("20");
+    const table = {
+      ...tableBlock("Budget", 2, 2),
+      rows: [
+        ["Item", "Cost"],
+        ["Domain", "1,500"],
+      ],
+    };
+    expect(await xmlOf([table])).toContain('<w:trHeight w:val="400" w:hRule="atLeast"/>');
+    const small = await xmlOf([{ ...table, textSize: 9 }]);
+    expect(small).toContain('<w:trHeight w:val="300" w:hRule="atLeast"/>');
+    expect([...sizes(small)]).toEqual(["18"]);
+  });
 });
 
 describe("Use case diagrams in Word", () => {
@@ -379,6 +409,18 @@ describe("Canvas drawings in Word", () => {
     // 400 × 300 CSS pixels, in EMUs (9525 a pixel).
     expect(files["word/document.xml"]).toContain('cx="3810000" cy="2857500"');
     expect(files["word/document.xml"]).toContain("Figure 1.1: Use Case Diagram");
+  });
+
+  test("made smaller, it goes in at that share of its printed size", async () => {
+    const doc = newProposal("guidelines");
+    const figure = { ...figureOfUseCases(), canvas: drawing, scale: 50 };
+    doc.sections[0].blocks = [figure];
+    const images: ImageMap = new Map([
+      [diagramImageKey(figure.id), { id: diagramImageKey(figure.id), type: "png", width: 1, height: 1, data: png }],
+    ]);
+    const files = unzip(new Uint8Array(await Packer.toBuffer(buildProposalDocument(doc, images))));
+    // 200 × 150 CSS pixels.
+    expect(files["word/document.xml"]).toContain('cx="1905000" cy="1428750"');
   });
 
   test("without the PNG it says where the drawing goes", async () => {

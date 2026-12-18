@@ -46,16 +46,18 @@ import {
 } from "./list-style";
 import { ganttRows, ganttUnitNames } from "./gantt";
 import { drawingOf } from "./canvas";
-import { diagramImageKey, drawUseCases } from "./use-case";
+import { diagramImageKey, drawUseCases, scaledSize } from "./use-case";
 import {
   type Block,
   type Details,
   type DocKind,
   type Gantt,
   type ListStyle,
+  ganttTextSize,
   type ProjectDoc,
   studentNumbers,
   studentsInOrder,
+  tableTextSize,
 } from "./model";
 import { captionList, captionText, headingLabel, numberSections, type NumberedSection, startsPage } from "./numbering";
 import {
@@ -323,7 +325,8 @@ function caption(text: string, style: string, keepNext = false) {
   return new Paragraph({ style, keepNext, children: [new TextRun(text)] });
 }
 
-const cellFont = { font: FONT, size: 24 };
+/** Half-points, as Word counts a font's size. */
+const halfPoints = (points: number) => points * 2;
 const border = { style: BorderStyle.SINGLE, size: 4, color: "000000" };
 
 /**
@@ -335,6 +338,7 @@ function tableBlock(
   captioned: { label: string; style: string } | null,
   kind: DocKind,
   textWidth: number,
+  textSize = tableTextSize,
 ) {
   const spacing =
     kind === "report"
@@ -361,8 +365,8 @@ function tableBlock(
           new TableRow({
             tableHeader: index === 0,
             cantSplit: true,
-            // Empty rows (a log filled in by hand) keep a normal line height.
-            height: { value: 400, rule: HeightRule.ATLEAST },
+            // Empty rows (a log filled in by hand) keep a line's height: 20pt at the body's 12pt, less for smaller text.
+            height: { value: Math.round((400 * textSize) / tableTextSize), rule: HeightRule.ATLEAST },
             children: Array.from({ length: columns }, (_, column) => {
               const text = row[column] ?? "";
               return new TableCell({
@@ -375,7 +379,8 @@ function tableBlock(
                     children: parseInline(text.replace(/\s*\n\s*/g, " ")).map(
                       (run) =>
                         new TextRun({
-                          ...cellFont,
+                          font: FONT,
+                          size: halfPoints(textSize),
                           text: run.text,
                           bold: index === 0 || run.bold,
                           italics: run.italic,
@@ -393,14 +398,12 @@ function tableBlock(
   ];
 }
 
-const ganttFont = { font: FONT, size: 20 };
-
 /**
  * A Gantt chart as Word table, like the pages draw it: the task names, then a
  * column per week with the weeks each runs in shaded. Every row keeps with
  * the next, so the chart stays on one page with its caption.
  */
-function ganttTable(gantt: Gantt, textWidth: number) {
+function ganttTable(gantt: Gantt, textWidth: number, textSize = ganttTextSize) {
   const nameWidth = Math.round(textWidth * 0.34);
   const periodWidth = Math.floor((textWidth - nameWidth) / gantt.periods);
   const periods = Array.from({ length: gantt.periods }, (_, index) => index + 1);
@@ -429,7 +432,7 @@ function ganttTable(gantt: Gantt, textWidth: number) {
           keepNext: true,
           indent: options.indent ? { left: 200 } : undefined,
           spacing: { line: 240, lineRule: LineRuleType.AUTO, before: 0, after: 0 },
-          children: text ? [new TextRun({ ...ganttFont, text, bold: options.bold })] : [],
+          children: text ? [new TextRun({ font: FONT, size: halfPoints(textSize), text, bold: options.bold })] : [],
         }),
       ],
     });
@@ -507,7 +510,7 @@ function blockChildren(
     const label = captions.get(block.id) ?? "Figure";
     const image = block.imageId ? images.get(block.imageId) : undefined;
     const captionParagraph = caption(captionText(label, block.caption, kind), captionStyles[kind].figure);
-    if (block.gantt) return [ganttTable(block.gantt, textWidth), captionParagraph];
+    if (block.gantt) return [ganttTable(block.gantt, textWidth, block.textSize), captionParagraph];
     const drawing = drawingOf(block);
     if (drawing) {
       // Only the PNG the browser drew of it: the canvas's fonts are inside its SVG, and Word wouldn't use them.
@@ -522,7 +525,7 @@ function blockChildren(
               new ImageRun({
                 type: picture.type,
                 data: picture.data,
-                transformation: { width: drawing.width, height: drawing.height },
+                transformation: scaledSize(drawing, block.scale),
               }),
             ],
           }),
@@ -533,7 +536,7 @@ function blockChildren(
     }
     if (block.diagram?.kind === "useCase") {
       // The drawing as SVG, with the PNG the browser drew of it for Word versions that don't show SVG.
-      const drawn = drawUseCases(block.diagram, title);
+      const drawn = drawUseCases(block.diagram, title, block.scale);
       const fallback = images.get(diagramImageKey(block.id));
       if (fallback) {
         return [
@@ -585,6 +588,7 @@ function blockChildren(
       },
       kind,
       textWidth,
+      block.textSize,
     );
   }
 

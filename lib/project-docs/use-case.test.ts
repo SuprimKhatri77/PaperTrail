@@ -249,7 +249,7 @@ describe("use case drawing", () => {
     doc.details.title = "Library Management System";
     doc.sections[0].blocks = [figureOfUseCases()];
     const html = proposalHtml(doc, new Map());
-    expect(html).toMatch(/<figure class="pd-figure pd-diagram-figure" id="b-[^"]+"><svg [^>]*role="img"/);
+    expect(html).toMatch(/<figure class="pd-figure pd-diagram-figure" id="b-[^"]+"[^>]*><svg [^>]*role="img"/);
     expect(html).toContain(">Library Management System<");
     expect(html).toContain("Figure 1.1: Use Case Diagram");
   });

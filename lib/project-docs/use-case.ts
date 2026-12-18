@@ -597,6 +597,14 @@ export function diagramSize(height: number) {
   return { width: Math.round(diagramWidth * scale), height: Math.round(height * scale) };
 }
 
+/** A drawn diagram's printed `size` at `percent` of it (FigureBlock's scale; unset is all of it). */
+export function scaledSize(size: { width: number; height: number }, percent = 100) {
+  return {
+    width: Math.max(1, Math.round((size.width * percent) / 100)),
+    height: Math.max(1, Math.round((size.height * percent) / 100)),
+  };
+}
+
 // Control characters aren't allowed in XML at all: they'd make the SVG (and its picture for Word) unreadable.
 const escapeXml = (text: string) =>
   text
@@ -624,11 +632,16 @@ function textLines(lines: string[], x: number, y: number, lineHeight = LINE) {
 
 /**
  * The diagram as an SVG document: black on white, Times New Roman like the
- * text. `title` names the box when the diagram has no system name of its own.
+ * text. `title` names the box when the diagram has no system name of its own;
+ * `percent` is the share of its full size it prints at.
  */
-export function drawUseCases(diagram: UseCaseDiagram, title: string): { svg: string; width: number; height: number } {
+export function drawUseCases(
+  diagram: UseCaseDiagram,
+  title: string,
+  percent = 100,
+): { svg: string; width: number; height: number } {
   const layout = layOutUseCases(diagram, title);
-  const size = diagramSize(layout.height);
+  const size = scaledSize(diagramSize(layout.height), percent);
   const stroke = `stroke="#000" stroke-width="1.2" fill="none"`;
   const parts: string[] = [];
   const { box } = layout;

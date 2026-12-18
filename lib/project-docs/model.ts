@@ -181,6 +181,13 @@ export const canvasSchema = z.object({
   height: z.number().positive().max(1000),
 });
 
+/** A table's text size in points: the body's, and the smallest a student can make it. */
+export const tableTextSize = 12;
+export const minTableTextSize = 9;
+/** A Gantt chart's, smaller to start with: a column for every week. */
+export const ganttTextSize = 10;
+export const minGanttTextSize = 8;
+
 const textBlockSchema = z.object({ id: idSchema, type: z.literal("text"), text: z.string() });
 const figureBlockSchema = z.object({
   id: idSchema,
@@ -195,6 +202,8 @@ const figureBlockSchema = z.object({
    * table across the text width). The image stays set, for switching back.
    */
   gantt: ganttSchema.optional(),
+  /** A Gantt chart's text size in points (minGanttTextSize to ganttTextSize); unset is ganttTextSize. */
+  textSize: z.number().int().min(minGanttTextSize).max(ganttTextSize).optional(),
   /**
    * Set, the figure is this diagram instead of the image (drawn across the text width). The image stays set. A data
    * flow diagram shows only once drawn on the canvas (`canvas`).
@@ -205,6 +214,11 @@ const figureBlockSchema = z.object({
    * which stays set: the canvas started from it, and can start again from it).
    */
   canvas: canvasSchema.optional(),
+  /**
+   * A drawn diagram's printed size, as a share of its full size (20–100): unset is all of it. Apart from `width`,
+   * which is a picture's share of the text width.
+   */
+  scale: z.number().int().min(20).max(100).optional(),
 });
 const tableBlockSchema = z.object({
   id: idSchema,
@@ -212,6 +226,8 @@ const tableBlockSchema = z.object({
   caption: z.string(),
   /** Cells by row; the first row is the bold header row. */
   rows: z.array(z.array(z.string())).min(1),
+  /** Its text size in points (minTableTextSize to tableTextSize); unset is tableTextSize, the body's. */
+  textSize: z.number().int().min(minTableTextSize).max(tableTextSize).optional(),
 });
 const referencesBlockSchema = z.object({
   id: idSchema,

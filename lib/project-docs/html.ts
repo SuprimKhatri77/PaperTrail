@@ -19,7 +19,7 @@ import {
 } from "./numbering";
 import { ganttRows, ganttUnitNames } from "./gantt";
 import { drawingOf, svgDataUrl } from "./canvas";
-import { drawUseCases } from "./use-case";
+import { drawUseCases, scaledSize } from "./use-case";
 import { figureSize } from "./images";
 import {
   type DocListStyles,
@@ -109,8 +109,11 @@ function paragraphsHtml(paragraphs: Paragraph[], style: ListStyle, depth = 0): s
     .join("");
 }
 
+/** A table's own text size, when the student made it smaller: its cells follow (in em). */
+const textSizeStyle = (points: number | undefined) => (points ? ` style="font-size:${points}pt"` : "");
+
 /** A Gantt chart as a table: the task names, then a column per week with the weeks each runs in shaded. */
-function ganttHtml(gantt: Gantt) {
+function ganttHtml(gantt: Gantt, textSize?: number) {
   const periods = Array.from({ length: gantt.periods }, (_, index) => index + 1);
   const rows = ganttRows(gantt)
     .map((row) => {
@@ -125,14 +128,14 @@ function ganttHtml(gantt: Gantt) {
     })
     .join("");
   return (
-    `<table class="pd-gantt"><colgroup><col class="pd-gantt-names">${periods.map(() => "<col>").join("")}</colgroup>` +
+    `<table class="pd-gantt"${textSizeStyle(textSize)}><colgroup><col class="pd-gantt-names">${periods.map(() => "<col>").join("")}</colgroup>` +
     `<thead><tr><th rowspan="2" class="pd-gantt-name">Task</th><th colspan="${gantt.periods}">${ganttUnitNames[gantt.unit].plural}</th></tr>` +
     `<tr>${periods.map((period) => `<th>${period}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table>`
   );
 }
 
 /** Cells by row, the first row the bold header. */
-function tableHtml(rows: string[][]) {
+function tableHtml(rows: string[][], textSize?: number) {
   const columns = Math.max(...rows.map((row) => row.length));
   const pad = (row: string[]) => [...row, ...Array.from({ length: columns - row.length }, () => "")];
   const [head, ...body] = rows;
@@ -140,7 +143,7 @@ function tableHtml(rows: string[][]) {
     `<tr>${pad(row)
       .map((cell) => `<${tag}>${runsHtml(parseInline(cell.replace(/\s*\n\s*/g, " ")))}</${tag}>`)
       .join("")}</tr>`;
-  return `<table><thead>${cells(head, "th")}</thead><tbody>${body.map((row) => cells(row, "td")).join("")}</tbody></table>`;
+  return `<table${textSizeStyle(textSize)}><thead>${cells(head, "th")}</thead><tbody>${body.map((row) => cells(row, "td")).join("")}</tbody></table>`;
 }
 
 /** `details` give a use case diagram's system its name when the diagram doesn't, and the supervisor log its names. */
@@ -165,25 +168,28 @@ function blockHtml(
       const image = block.imageId ? images.get(block.imageId) : undefined;
       const id = `id="b-${escapeHtml(block.id)}"`;
       if (block.gantt)
-        return `<figure class="pd-figure pd-gantt-figure" ${id}>${ganttHtml(block.gantt)}${caption}</figure>`;
+        return `<figure class="pd-figure pd-gantt-figure" ${id}>${ganttHtml(block.gantt, block.textSize)}${caption}</figure>`;
+      // The pages' resize handles (paged-preview.tsx) size what the figure shows: a picture by its share of the text
+      // width, a drawn diagram by its share of its full size.
       const drawing = drawingOf(block);
+      const scaled = `${id} data-resize="scale" data-percent="${block.scale ?? 100}"`;
       if (drawing) {
         // Drawn on the canvas: its SVG as an image (lib/project-docs/canvas.ts says why not as markup).
-        const { svg, width, height } = drawing;
-        return `<figure class="pd-figure pd-diagram-figure" ${id}><img src="${escapeHtml(svgDataUrl(svg))}" width="${width}" height="${height}" alt="">${caption}</figure>`;
+        const { width, height } = scaledSize(drawing, block.scale);
+        return `<figure class="pd-figure pd-diagram-figure" ${scaled}><img src="${escapeHtml(svgDataUrl(drawing.svg))}" width="${width}" height="${height}" alt="">${caption}</figure>`;
       }
       if (block.diagram?.kind === "useCase")
-        return `<figure class="pd-figure pd-diagram-figure" ${id}>${drawUseCases(block.diagram, title).svg}${caption}</figure>`;
+        return `<figure class="pd-figure pd-diagram-figure" ${scaled}>${drawUseCases(block.diagram, title, block.scale).svg}${caption}</figure>`;
       if (!image) {
         return `<figure class="pd-figure" ${id}><p class="pd-missing">[Image for ${escapeHtml(label ?? "this figure")} goes here]</p>${caption}</figure>`;
       }
       const size = figureSize(image, block.width, textWidthInches(universityOf(details).layout));
-      return `<figure class="pd-figure" ${id}><img src="${escapeHtml(image.url)}" width="${size.width}" height="${size.height}" data-width="${block.width}" alt="">${caption}</figure>`;
+      return `<figure class="pd-figure" ${id} data-resize="width" data-percent="${block.width}"><img src="${escapeHtml(image.url)}" width="${size.width}" height="${size.height}" alt="">${caption}</figure>`;
     }
     case "table":
       return (
         `<p class="pd-caption pd-table-caption" id="b-${escapeHtml(block.id)}">${escapeHtml(captionText(label ?? "Table", block.caption, kind))}</p>` +
-        tableHtml(block.rows)
+        tableHtml(block.rows, block.textSize)
       );
     case "supervisorLog":
       return (
@@ -672,7 +678,7 @@ export const proposalCss = (layout: Layout) => `
 .pd-doc .pd-missing { color: #808080; font-style: italic; text-align: center; border: 1px dashed #aaa; padding: 24pt 0; }
 
 .pd-doc table { width: 100%; border-collapse: collapse; line-height: 1.15; text-align: left; margin-bottom: 12pt; }
-.pd-doc th, .pd-doc td { border: 0.5pt solid #000; padding: 3pt 5pt; vertical-align: top; height: 20pt; }
+.pd-doc th, .pd-doc td { border: 0.5pt solid #000; padding: 3pt 5pt; vertical-align: top; height: calc(20em / 12); }
 .pd-doc th { font-weight: 700; }
 .pd-doc tr { break-inside: avoid; }
 
