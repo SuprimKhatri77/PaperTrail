@@ -109,6 +109,31 @@ test("write a proposal, preview its pages, keep and reopen the draft", async ({ 
   await expect(page.getByLabel("Context and Importance text")).toContainText("students lose things");
 });
 
+test("on a phone a use case diagram's form fits the screen; its table of use cases scrolls on its own", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/tools/project-docs");
+  await page.getByRole("button", { name: "Start writing" }).click();
+  const form = page.getByRole("region", { name: /Use Case Diagram/ });
+  // Four actors, long use case names and an include: the widest the form gets.
+  for (const name of ["Receptionist", "Administrator"]) {
+    await form.getByRole("button", { name: "Actor", exact: true }).click();
+    await form.getByLabel(`Actor ${await form.getByLabel(/^Actor \d+$/).count()}`, { exact: true }).fill(name);
+  }
+  await form.getByLabel("Use case 1", { exact: true }).fill("Open or close a counter for the morning");
+  await form.getByLabel("Use case 2", { exact: true }).fill("Issue a walk-in token at the reception");
+  await form.getByRole("button", { name: "Include or extend" }).click();
+  await expect(form.getByLabel("Arrow 1: from")).toBeVisible();
+
+  // Nothing in it reaches past the screen (it would push the whole form sideways).
+  expect(await form.evaluate((region) => region.scrollWidth <= region.clientWidth)).toBe(true);
+  const cases = form.locator("table").first();
+  expect(await cases.evaluate((table) => table.parentElement!.scrollWidth > table.parentElement!.clientWidth)).toBe(
+    true,
+  );
+});
+
 test("on a phone the top bar fits the screen: Open, Draft file and New are under More", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/tools/project-docs");
