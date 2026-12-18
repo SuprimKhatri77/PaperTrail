@@ -1,6 +1,15 @@
 import { describe, expect, test } from "bun:test";
 
-import { agentParts, applyFills, matchReply, parseReply, replyReader, revertFills } from "./agent";
+import {
+  agentParts,
+  applyFills,
+  drawFills,
+  type Fill,
+  matchReply,
+  parseReply,
+  replyReader,
+  revertFills,
+} from "./agent";
 import { demoCommands, demoStream, demoTurn } from "./agent-demo";
 import { defaultDetails, newDoc } from "./outlines";
 import { universityKeys } from "./universities";
@@ -8,6 +17,10 @@ import { universityKeys } from "./universities";
 const docs = universityKeys.flatMap((university) =>
   (["proposal", "report"] as const).map((kind) => newDoc(kind, "guidelines", defaultDetails(kind, university))),
 );
+
+/** The fills with their diagrams drawn, as the browser draws them (here, as a stand-in drawing). */
+const drawn = async (fills: Fill[]) =>
+  (await drawFills(fills, async () => ({ elements: [], svg: "<svg/>", width: 100, height: 80 }))).fills;
 
 /** The reply streamed in pieces, each finished part matched as the chat does. */
 function streamed(reply: string) {
@@ -29,7 +42,9 @@ describe("the demo agent", () => {
       expect(fills.length).toBe(agentParts(doc).length);
       for (const fill of fills) {
         if (typeof fill.value === "string") expect(fill.value).not.toMatch(/—|–|^@@/m);
-        else expect(fill.value.every((row) => row.length === (fill.part.header ?? []).length)).toBe(true);
+        else if (Array.isArray(fill.value))
+          expect(fill.value.every((row) => row.length === (fill.part.header ?? []).length)).toBe(true);
+        else expect(fill.about).toBeTruthy();
       }
     }
   });
@@ -73,19 +88,19 @@ describe("the demo agent", () => {
     expect(demoTurn(puReport, "Fill in the budget table").reply).toBe("");
   });
 
-  test("what's left lists the empty parts, and nothing once all are filled", () => {
+  test("what's left lists the empty parts, and nothing once all are filled", async () => {
     const doc = docs[0];
     expect(demoTurn(doc, "What's still left to write?").say).toMatch(/^\d+ of the \d+ parts I write are still empty/);
-    const filled = applyFills(doc, matchReply(doc, demoTurn(doc, demoCommands[0]).reply).fills);
+    const filled = applyFills(doc, await drawn(matchReply(doc, demoTurn(doc, demoCommands[0]).reply).fills));
     expect(demoTurn(filled, "What's still left to write?").say).toContain("Nothing left");
   });
 });
 
 describe("revertFills", () => {
-  test("puts back what was there, except parts changed since", () => {
+  test("puts back what was there, except parts changed since", async () => {
     const doc = newDoc("proposal", "guidelines", defaultDetails("proposal", "pu"));
     doc.details.title = "My own title";
-    const fills = matchReply(doc, demoTurn(doc, demoCommands[0]).reply).fills;
+    const fills = await drawn(matchReply(doc, demoTurn(doc, demoCommands[0]).reply).fills);
     const filled = applyFills(doc, fills);
     expect(filled.details.title).not.toBe("My own title");
     const edited = { ...filled, abstract: "Changed by the student" };

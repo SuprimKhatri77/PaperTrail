@@ -2,14 +2,16 @@
 
 import { ArrowCounterClockwise, ArrowUp, Check, Sparkle, Stop, X } from "@phosphor-icons/react";
 import { type FormEvent, type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
+import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { type Fill, matchReply, partAnchor, replyReader } from "@/lib/project-docs/agent";
+import { drawFills, type Fill, fillText, matchReply, partAnchor, replyReader } from "@/lib/project-docs/agent";
 import { demoCommands, demoFirstWord, demoStream, demoTurn, label } from "@/lib/project-docs/agent-demo";
 import type { ProjectDoc } from "@/lib/project-docs/model";
 import { cn } from "@/lib/utils";
 
+import { drawSkeleton } from "./draw-diagram";
 import { useLatest } from "./undo";
 
 /*
@@ -130,16 +132,24 @@ export function AgentChat({
     if (turn.reply && !stopped.current) {
       patch(id, () => ({ status: "writing" }));
       const reader = replyReader();
-      const take = (finished: string[]) => {
+      const take = async (finished: string[]) => {
         for (const part of finished) {
-          const now = latest.current;
-          for (const fill of matchReply(now, part).fills) {
-            if (fill.state === "same") continue;
-            const name = label(fill.part);
-            if (fill.state === "replaces" && !turn.overwrite) {
+          for (const found of matchReply(latest.current, part).fills) {
+            if (found.state === "same") continue;
+            const name = label(found.part);
+            if (found.state === "replaces" && !turn.overwrite) {
               patch(id, (current) => ({ kept: [...current.kept, name] }));
               continue;
             }
+            // A diagram is drawn before it goes in, as a pasted one is.
+            const {
+              fills: [fill],
+            } = await drawFills([found], drawSkeleton);
+            if (!fill) {
+              toast.error(`Couldn't draw ${name}`, { description: "Draw it on the canvas instead." });
+              continue;
+            }
+            const now = latest.current;
             onApply([fill]);
             const anchor = partAnchor(now, fill.part);
             onFollow(anchor);
@@ -155,12 +165,12 @@ export function AgentChat({
         if (stopped.current) break;
         await wait(piece.wait);
         if (stopped.current) break;
-        take(reader.push(piece.text));
+        await take(reader.push(piece.text));
         const writing = reader.writing();
         patch(id, () => ({ writing: writing ? { label: writingLabel(writing.marker), body: writing.body } : null }));
       }
       // Stopped: the part it was in the middle of is dropped, as a cut-off provider stream would be.
-      if (!stopped.current) take(reader.end());
+      if (!stopped.current) await take(reader.end());
     }
 
     const halted = stopped.current;
@@ -331,7 +341,7 @@ function AgentReply({
   // While it writes, the last few; after, all of them on request.
   const shown = finished ? (showAll ? done : []) : done.slice(-4);
   const placeholders = fills
-    .flatMap((fill) => (typeof fill.value === "string" ? [fill.value] : fill.value.flat()))
+    .map((fill) => fillText(fill.value))
     .join("\n")
     .match(/\[[^\]\n\d][^\]\n]{1,80}\]/g)?.length;
 

@@ -1402,6 +1402,80 @@ test("Write with AI copies a prompt for the student's own agent, and its reply p
   await expect(bar).toHaveAttribute("aria-valuenow", String(before));
 });
 
+test("an agent's reply draws the diagrams: the use case lists, and the others on the canvas, with Undo", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await page.goto("/tools/project-docs");
+  await page.getByRole("button", { name: "Start writing" }).click();
+  await page.getByLabel("Project title").fill("Smart Queue for Hospital OPDs");
+
+  const reply = [
+    "```text",
+    "@@ Figure 7.1 Entity Relationship Diagram",
+    "Entity: Patient (patient_id PK, name, phone)",
+    "Entity: Token (token_id PK, token_number, status)",
+    "Entity: Counter (counter_id PK, counter_number)",
+    "Relationship: Patient 1-N Token (books)",
+    "Relationship: Counter 1-N Token (serves)",
+    "@@ Figure 7.2 Use Case Diagram",
+    "Actor: Patient",
+    "Actor: Receptionist",
+    "Use case: Book a token (Patient)",
+    "Use case: Issue a walk-in token (Receptionist)",
+    "Use case: Log in (Patient, Receptionist)",
+    "Include: Book a token > Log in",
+    "@@ Figure 7.4 Class Diagram",
+    "Class: Patient | patientId: int, name: String | bookToken()",
+    "Class: Token | tokenId: int, status: String | issue()",
+    "Association: Patient 1 -- * Token (books)",
+    "```",
+  ].join("\n");
+  await page.getByRole("button", { name: "Write with AI" }).click();
+  await page.getByRole("menuitem", { name: "Paste its reply" }).click();
+  const panel = page.getByRole("region", { name: "Paste your agent's reply" });
+  await panel.getByLabel("Its reply").fill(reply);
+  const draws = panel.getByRole("list", { name: "Diagrams it draws" });
+  await expect(draws).toContainText("Draws Figure 7.1 Entity Relationship Diagram· 3 entities, 2 relationships");
+  await expect(draws).toContainText("Draws Figure 7.2 Use Case Diagram· 2 actors, 3 use cases");
+  await expect(draws).toContainText("Draws Figure 7.4 Class Diagram· 2 classes, 1 relationship");
+  await panel.getByRole("button", { name: "Fill in 3 parts" }).click();
+  await expect(panel).toHaveCount(0, { timeout: 30_000 });
+
+  // The use case diagram is its lists, drawn in the pages as the student's own would be.
+  const useCases = page.getByRole("region", { name: /Use Case Diagram/ });
+  await expect(useCases.getByLabel("Actor 1", { exact: true })).toHaveValue("Patient");
+  await expect(useCases.getByLabel("Use case 2", { exact: true })).toHaveValue("Issue a walk-in token");
+  const useCaseFigure = preview(page).locator(".pd-diagram-figure").filter({ hasText: "Figure 7.2" });
+  await expect(useCaseFigure.locator("svg")).toContainText("Book a token", { timeout: 30_000 });
+  await expect(useCaseFigure.locator("svg")).toContainText("«include»");
+
+  // The ER and class diagrams are drawings, as if drawn on the canvas, and open there to change.
+  for (const label of ["Figure 7.1", "Figure 7.4"]) {
+    await expect(preview(page).locator("figure").filter({ hasText: label }).locator("img")).toHaveAttribute(
+      "src",
+      /^data:image\/svg\+xml/,
+    );
+  }
+  const er = page.getByRole("region", { name: /ER Diagram/ });
+  await expect(er).toContainText("Drawn on the canvas");
+  const canvas = page.getByRole("dialog", { name: "Figure 7.1 Entity Relationship Diagram: canvas" });
+  await er.getByRole("button", { name: "Edit on canvas" }).click();
+  await expect(canvas.locator("canvas").first()).toBeVisible({ timeout: 30_000 });
+  await canvas.getByRole("button", { name: "Cancel" }).click();
+  await expect(canvas).toHaveCount(0);
+
+  // Undo takes all three back.
+  const undo = await heldUndo(page, "Filled in 3 parts from your agent");
+  await undo.click();
+  await expect(useCases.getByLabel("Actor 1", { exact: true })).toHaveValue("User");
+  await expect(er).not.toContainText("Drawn on the canvas");
+  await expect(preview(page).locator("figure").filter({ hasText: "Figure 7.1" })).toContainText(
+    "[Image for Figure 7.1 goes here]",
+  );
+});
+
 test("the agent's chat (a demo) streams its reply into the draft part by part, stops when asked, with Undo", async ({
   page,
 }) => {

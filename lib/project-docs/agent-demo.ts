@@ -128,7 +128,7 @@ export function demoTurn(doc: ProjectDoc, message: string): DemoTurn {
 
 /** How the chat names a part: "the abstract", "1.2 Problem Statement". */
 export function label(part: Part) {
-  return part.kind === "text" || part.kind === "table" ? part.marker : `the ${part.kind}`;
+  return part.kind === "text" || part.kind === "table" || part.kind === "diagram" ? part.marker : `the ${part.kind}`;
 }
 
 /** The canned text for a part, or null when the demo has none (a heading the student added or renamed). */
@@ -149,6 +149,8 @@ function valueOf(part: Part): string | string[][] | null {
       const lead = /lead-in/i.test(part.hint) ? demoProject.leads[title] : undefined;
       return lead ?? demoProject.texts[title] ?? demoProject.leads[title] ?? null;
     }
+    case "diagram":
+      return part.diagram ? demoProject.diagrams[part.diagram] : null;
   }
 }
 
@@ -159,7 +161,9 @@ function reply(parts: Part[], value: (part: Part) => string | string[][] | null)
       const body = value(part);
       if (body === null) return [];
       const lines = typeof body === "string" ? body.split("\n") : body.map((row) => row.join(" | "));
-      return [`@@ ${part.marker}\n${lines.join(typeof body === "string" ? "\n\n" : "\n")}\n`];
+      // Paragraphs a blank line apart; a table's rows and a diagram's lines one under the other.
+      const gap = typeof body === "string" && part.kind !== "diagram" ? "\n\n" : "\n";
+      return [`@@ ${part.marker}\n${lines.join(gap)}\n`];
     })
     .join("\n");
 }

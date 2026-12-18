@@ -28,8 +28,9 @@ describe("agentPrompt", () => {
     expect(prompt).toContain("@@ 6.1 Functional Requirements");
     expect(prompt).toContain("@@ Table 8.1 Estimated Budget");
     expect(prompt).toContain("Item | Description | Cost (NPR)");
-    // Figures and the references get no "@@": nothing is written there.
-    expect(prompt).toContain("   7.1 ER Diagram (no text: A figure the student draws or adds.)");
+    // The references get no "@@": nothing is written there. A diagram is written under its figure's line.
+    expect(prompt).toContain("   7.1 ER Diagram (no text: Only its diagram below.)");
+    expect(prompt).toContain("@@ Figure 7.1 Entity Relationship Diagram");
     expect(prompt).not.toContain("@@ 11 References");
     expect(prompt).toContain('"@@ continue"');
   });
@@ -174,7 +175,7 @@ describe("matchReply", () => {
     const doc = proposal();
     const budget = (rows: string[]) =>
       matchReply(doc, ["@@ Table 8.1 Estimated Budget", "Item | Description | Cost (NPR)", ...rows].join("\n")).fills[0]
-        .value;
+        .value as string[][];
     expect(budget(["Domain | One year | 1,500", "Hosting | Rs. 3,000 | NPR 3,000", "**Total** | | 4,000"])).toEqual([
       ["Item", "Description", "Cost (NPR)"],
       ["Domain", "One year", "1,500"],

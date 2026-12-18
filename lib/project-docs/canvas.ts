@@ -137,3 +137,134 @@ export function followed<T extends CanvasShape>(elements: readonly T[]): T[] | n
   });
   return changed ? result : null;
 }
+
+/** A node's place on a grid: its column and row. */
+export type Cell = { column: number; row: number };
+
+/**
+ * Places `count` boxes on a grid `columns` wide so that the ones joined by
+ * `edges` sit near each other, for a diagram the agent wrote: the most joined
+ * goes in the middle, then each next (the one most joined to those placed)
+ * in the free cell nearest the ones it's joined to. Lines between neighbours
+ * don't cross another box; between boxes further apart, they may.
+ */
+export function placeOnGrid(count: number, edges: readonly (readonly [number, number])[], columns: number): Cell[] {
+  const width = Math.max(1, Math.min(columns, count));
+  const rows = Math.ceil(count / width);
+  const joined = (a: number, b: number) =>
+    edges.filter(([from, to]) => (from === a && to === b) || (from === b && to === a)).length;
+  const degree = (node: number) => edges.filter(([from, to]) => from === node || to === node).length;
+  const cells: (Cell | undefined)[] = Array.from({ length: count }, () => undefined);
+  const taken = new Set<string>();
+  const free = () =>
+    Array.from({ length: rows * width }, (_, index) => ({
+      column: index % width,
+      row: Math.floor(index / width),
+    })).filter((cell) => !taken.has(`${cell.column},${cell.row}`));
+  // Up to six, every placing is tried (some thousands at most); more, the best found by moving one at a time.
+  if (count <= 6) return bestPlacing(count, edges, width, rows);
+  const middle = { column: (width - 1) / 2, row: (rows - 1) / 2 };
+  const distance = (a: Cell, b: Cell) => Math.hypot(a.column - b.column, a.row - b.row);
+  for (let placed = 0; placed < count; placed++) {
+    const waiting = cells.flatMap((cell, node) => (cell ? [] : [node]));
+    const pull = (node: number) => cells.reduce((sum, cell, other) => sum + (cell ? joined(node, other) : 0), 0);
+    // The one most joined to those placed, then the most joined of all, then the first.
+    const node = waiting.reduce((best, each) =>
+      pull(each) > pull(best) || (pull(each) === pull(best) && degree(each) > degree(best)) ? each : best,
+    );
+    const neighbours = cells.flatMap((cell, other) => (cell && joined(node, other) ? [cell] : []));
+    const cost = (cell: Cell) =>
+      neighbours.length > 0 ? neighbours.reduce((sum, each) => sum + distance(cell, each), 0) : distance(cell, middle);
+    const cell = free().reduce((best, each) => (cost(each) < cost(best) - 1e-9 ? each : best));
+    cells[node] = cell;
+    taken.add(`${cell.column},${cell.row}`);
+  }
+  return improved(cells as Cell[], edges, width, rows);
+}
+
+/** How far point `p` is from the segment `a`–`b`. */
+function fromSegment(p: Cell, a: Cell, b: Cell) {
+  const [dx, dy] = [b.column - a.column, b.row - a.row];
+  const t = Math.max(0, Math.min(1, ((p.column - a.column) * dx + (p.row - a.row) * dy) / (dx * dx + dy * dy || 1)));
+  return Math.hypot(p.column - (a.column + t * dx), p.row - (a.row + t * dy));
+}
+
+/** Whether segments `a`–`b` and `c`–`d` cross (not just touch). */
+function cross(a: Cell, b: Cell, c: Cell, d: Cell) {
+  const side = (p: Cell, q: Cell, r: Cell) =>
+    Math.sign((q.column - p.column) * (r.row - p.row) - (q.row - p.row) * (r.column - p.column));
+  return side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0;
+}
+
+/**
+ * How bad a placing is: the lines' lengths, more for a line that runs through
+ * another box (it would hide behind it), and some for two lines that cross.
+ */
+function placingCost(cells: Cell[], edges: readonly (readonly [number, number])[]) {
+  let cost = 0;
+  edges.forEach(([from, to], index) => {
+    const [a, b] = [cells[from], cells[to]];
+    cost += Math.hypot(a.column - b.column, a.row - b.row);
+    cells.forEach((cell, node) => {
+      if (node !== from && node !== to && fromSegment(cell, a, b) < 0.3) cost += 4;
+    });
+    for (const [other, there] of edges.slice(index + 1)) {
+      if ([other, there].includes(from) || [other, there].includes(to)) continue;
+      if (cross(a, b, cells[other], cells[there])) cost += 1;
+    }
+  });
+  return cost;
+}
+
+/** The placing that costs least, of all of them; the first found of those that cost the same. */
+function bestPlacing(count: number, edges: readonly (readonly [number, number])[], width: number, rows: number) {
+  const all = Array.from({ length: rows * width }, (_, index) => ({
+    column: index % width,
+    row: Math.floor(index / width),
+  }));
+  let best: Cell[] = all.slice(0, count);
+  let bestCost = Infinity;
+  const used = new Set<number>();
+  const cells: Cell[] = [];
+  const place = (node: number) => {
+    if (node === count) {
+      const cost = placingCost(cells, edges);
+      if (cost < bestCost - 1e-9) [best, bestCost] = [[...cells], cost];
+      return;
+    }
+    for (const [index, cell] of all.entries()) {
+      if (used.has(index)) continue;
+      used.add(index);
+      cells.push(cell);
+      place(node + 1);
+      cells.pop();
+      used.delete(index);
+    }
+  };
+  place(0);
+  return best;
+}
+
+/** The placing made better a box at a time: each tried in every other cell (swapping with a box there) while that helps. */
+function improved(start: Cell[], edges: readonly (readonly [number, number])[], width: number, rows: number) {
+  let cells = start;
+  let cost = placingCost(cells, edges);
+  const all = Array.from({ length: rows * width }, (_, index) => ({
+    column: index % width,
+    row: Math.floor(index / width),
+  }));
+  for (let round = 0; round < 20; round++) {
+    let better = false;
+    for (let node = 0; node < cells.length; node++) {
+      for (const cell of all) {
+        const there = cells.findIndex((each) => each.column === cell.column && each.row === cell.row);
+        if (there === node) continue;
+        const next = cells.map((each, index) => (index === node ? cell : index === there ? cells[node] : each));
+        const nextCost = placingCost(next, edges);
+        if (nextCost < cost - 1e-9) [cells, cost, better] = [next, nextCost, true];
+      }
+    }
+    if (!better) break;
+  }
+  return cells;
+}

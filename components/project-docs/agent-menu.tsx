@@ -155,11 +155,13 @@ export function PastePanel({
   doc: ProjectDoc;
   /** Opened to copy the prompt by hand (the browser wouldn't). */
   showPrompt?: boolean;
-  onFill: (fills: Fill[]) => void;
+  /** Puts them in (drawing its diagrams first). */
+  onFill: (fills: Fill[]) => Promise<void>;
   onClose: () => void;
   className?: string;
 }) {
   const prompt = useMemo(() => agentPrompt(doc), [doc]);
+  const [filling, setFilling] = useState(false);
   const [copied, setCopied] = useState(false);
   const [showing, setShowing] = useState(showPrompt ?? false);
   const [reply, setReply] = useState("");
@@ -170,6 +172,7 @@ export function PastePanel({
   const fresh = matched?.fills.filter((fill) => fill.state === "new") ?? [];
   const mine = matched?.fills.filter((fill) => fill.state === "replaces") ?? [];
   const chosen = [...fresh, ...mine.filter((fill) => replacing.has(fill.part.key))];
+  const diagrams = chosen.filter((fill) => fill.part.kind === "diagram");
   const continues = /^[\s>#*_]*@@\s*continue\b/im.test(reply);
   /** Most of the reply fits nothing here: written for another document's outline. */
   const elsewhere = matched !== null && matched.unplaced.length > matched.fills.length;
@@ -237,6 +240,16 @@ export function PastePanel({
                 {mine.length > 0 ? ` ${mine.length} more ${mine.length === 1 ? "has" : "have"} your own text:` : ""}
               </p>
             )}
+            {diagrams.length > 0 ? (
+              <ul aria-label="Diagrams it draws" className="grid grid-cols-[minmax(0,1fr)] gap-1 text-xs text-ink-soft">
+                {diagrams.map((fill) => (
+                  <li key={fill.part.key} className="flex min-w-0 gap-1.5">
+                    <span className="min-w-0 truncate">Draws {fill.part.marker}</span>
+                    {fill.about ? <span className="shrink-0 text-ink-muted">· {fill.about}</span> : null}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
             {mine.length > 0 ? (
               <ul className="grid grid-cols-[minmax(0,1fr)] gap-1.5">
                 {mine.map((fill) => (
@@ -316,10 +329,21 @@ export function PastePanel({
       </div>
 
       <div className="flex shrink-0 justify-end gap-2 border-t border-line px-4 py-3">
-        <Button variant="secondary" onClick={onClose}>
+        <Button variant="secondary" onClick={onClose} disabled={filling}>
           Cancel
         </Button>
-        <Button disabled={chosen.length === 0} onClick={() => onFill(chosen)}>
+        <Button
+          disabled={chosen.length === 0}
+          pending={filling}
+          onClick={async () => {
+            setFilling(true);
+            try {
+              await onFill(chosen);
+            } finally {
+              setFilling(false);
+            }
+          }}
+        >
           {chosen.length > 0 ? `Fill in ${chosen.length} ${chosen.length === 1 ? "part" : "parts"}` : "Fill in"}
         </Button>
       </div>
@@ -343,7 +367,7 @@ function Note({ tone, children }: { tone: "warn" | "info"; children: ReactNode }
 /** "the abstract", "1.2 Problem Statement", "table Table 2.1 …" */
 function partName(fill: Fill) {
   const { kind, marker } = fill.part;
-  if (kind === "text") return marker;
+  if (kind === "text" || kind === "diagram") return marker;
   if (kind === "table") return marker.replace(/^Table/, "table");
   return kind;
 }

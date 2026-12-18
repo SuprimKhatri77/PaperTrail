@@ -1,6 +1,7 @@
 import type { ExcalidrawElementSkeleton } from "@excalidraw/excalidraw/data/transform";
 
-import { bumped, canvasFont, canvasFontSize, type CanvasShape, starterStyle } from "./canvas";
+import type { ClassModel } from "./agent-diagrams";
+import { type ByLine, bumped, canvasFont, canvasFontSize, type CanvasShape, placeOnGrid, starterStyle } from "./canvas";
 import type { DiagramActor } from "./use-case";
 
 /*
@@ -74,6 +75,46 @@ const boxWidth = (box: Box) =>
   );
 const boxHeight = (box: Box) => titleHeight + box.parts.reduce((sum, part) => sum + partHeight(part.length), 0);
 
+/** A box's shapes at `x`, `y`, `width` wide: its parts stacked and grouped, the title first. */
+function boxShapes(box: Box, x: number, top: number, width: number): ExcalidrawElementSkeleton[] {
+  const shapes: ExcalidrawElementSkeleton[] = [];
+  const groupIds = [`${box.id}-group`];
+  let y = top;
+  let parts = 0;
+  const part = (id: string, height: number, text: string, title: boolean) => {
+    shapes.push({
+      ...starterStyle,
+      type: "rectangle",
+      id,
+      groupIds,
+      customData: { stackPart: parts++ },
+      x,
+      y,
+      width,
+      height,
+      backgroundColor: "#ffffff",
+      // An empty part (a class with no methods yet) is a plain box.
+      ...(text
+        ? {
+            label: {
+              text,
+              fontSize: canvasFontSize,
+              fontFamily: canvasFont,
+              strokeColor: starterStyle.strokeColor,
+              ...(title ? {} : { textAlign: "left", verticalAlign: "top" }),
+            },
+          }
+        : {}),
+    });
+    y += height;
+  };
+  part(box.id, titleHeight, box.title, true);
+  box.parts.forEach((lines, number) =>
+    part(`${box.id}-part-${number}`, partHeight(lines.length), lines.join("\n"), false),
+  );
+  return shapes;
+}
+
 /** The boxes in rows of three, each column as wide as its widest box, each row as tall as its tallest. */
 function laidOut(boxes: Box[]): ExcalidrawElementSkeleton[] {
   const columns = Array.from({ length: Math.min(COLUMNS, boxes.length) }, (_, column) =>
@@ -82,43 +123,13 @@ function laidOut(boxes: Box[]): ExcalidrawElementSkeleton[] {
   const rows = Array.from({ length: Math.ceil(boxes.length / COLUMNS) }, (_, row) =>
     Math.max(...boxes.slice(row * COLUMNS, row * COLUMNS + COLUMNS).map(boxHeight)),
   );
-  const shapes: ExcalidrawElementSkeleton[] = [];
-  boxes.forEach((box, index) => {
+  return boxes.flatMap((box, index) => {
     const column = index % COLUMNS;
     const row = Math.floor(index / COLUMNS);
     const x = columns.slice(0, column).reduce((sum, width) => sum + width + GAP, 0);
-    let y = rows.slice(0, row).reduce((sum, height) => sum + height + GAP, 0);
-    const width = columns[column];
-    const groupIds = [`${box.id}-group`];
-    let parts = 0;
-    const part = (id: string, height: number, text: string, title: boolean) => {
-      shapes.push({
-        ...starterStyle,
-        type: "rectangle",
-        id,
-        groupIds,
-        customData: { stackPart: parts++ },
-        x,
-        y,
-        width,
-        height,
-        backgroundColor: "#ffffff",
-        label: {
-          text,
-          fontSize: canvasFontSize,
-          fontFamily: canvasFont,
-          strokeColor: starterStyle.strokeColor,
-          ...(title ? {} : { textAlign: "left", verticalAlign: "top" }),
-        },
-      });
-      y += height;
-    };
-    part(box.id, titleHeight, box.title, true);
-    box.parts.forEach((lines, number) =>
-      part(`${box.id}-part-${number}`, partHeight(lines.length), lines.join("\n"), false),
-    );
+    const y = rows.slice(0, row).reduce((sum, height) => sum + height + GAP, 0);
+    return boxShapes(box, x, y, columns[column]);
   });
-  return shapes;
 }
 
 /**
@@ -140,6 +151,146 @@ export function canvasOfClasses(actors: DiagramActor[]): ExcalidrawElementSkelet
       };
     }),
   );
+}
+
+/* A class diagram the student's agent wrote (agent-diagrams.ts), laid out. */
+
+/** Room between boxes on the grid, for the lines' names and multiplicities. */
+const GRID_GAP = { across: 130, down: 110 };
+const NOTE_SIZE = 12;
+
+type Point = { x: number; y: number };
+const round = (value: number) => Math.round(value * 10) / 10;
+
+/** Where the line from a box's middle toward `to` leaves the box. */
+function edgeOf(box: { x: number; y: number; width: number; height: number }, to: Point): Point {
+  const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  const [dx, dy] = [to.x - middle.x, to.y - middle.y];
+  const scale = Math.min(box.width / 2 / Math.abs(dx || 1e-9), box.height / 2 / Math.abs(dy || 1e-9));
+  return { x: middle.x + dx * scale, y: middle.y + dy * scale };
+}
+
+/**
+ * A UML class diagram from the agent's classes and relationships: the
+ * classes on a grid, those related next to each other, each column as wide as
+ * its widest and each row as tall as its tallest; a line between related
+ * classes, fastened to the parts it leaves from, with the association's name
+ * on it and its multiplicities by its ends; inheritance an arrow with a
+ * hollow triangle to the parent, aggregation and composition a hollow or
+ * filled diamond at the whole.
+ */
+export function canvasOfClassModel(model: ClassModel): ExcalidrawElementSkeleton[] {
+  const boxes: Box[] = model.classes.map((each, index) => ({
+    id: `class-${index}`,
+    title: each.name,
+    parts: [each.attributes, each.methods],
+  }));
+  const index = new Map(model.classes.map((each, place) => [each.name, place]));
+  const relations = model.relations.filter((each) => index.has(each.from) && index.has(each.to));
+  const width = boxes.length <= 4 ? 2 : 3;
+  const cells = placeOnGrid(
+    boxes.length,
+    relations.map((each) => [index.get(each.from)!, index.get(each.to)!] as const),
+    width,
+  );
+  const columns = Array.from({ length: Math.max(...cells.map((cell) => cell.column)) + 1 }, (_, column) =>
+    Math.max(MIN_WIDTH, ...boxes.filter((_, place) => cells[place].column === column).map(boxWidth)),
+  );
+  const rows = Array.from({ length: Math.max(...cells.map((cell) => cell.row)) + 1 }, (_, row) =>
+    Math.max(0, ...boxes.filter((_, place) => cells[place].row === row).map(boxHeight)),
+  );
+  // Each box at the middle of its column, the top of its row.
+  const placed = boxes.map((box, place) => {
+    const { column, row } = cells[place];
+    const left = columns.slice(0, column).reduce((sum, each) => sum + each + GRID_GAP.across, 0);
+    const own = boxWidth(box);
+    return {
+      box,
+      x: round(left + (columns[column] - Math.max(MIN_WIDTH, own)) / 2),
+      y: rows.slice(0, row).reduce((sum, each) => sum + each + GRID_GAP.down, 0),
+      width: Math.max(MIN_WIDTH, own),
+      height: boxHeight(box),
+    };
+  });
+  const shapes = placed.flatMap((each) => boxShapes(each.box, each.x, each.y, each.width));
+
+  /** The part of a box a point on its outline is on, to fasten a line's end to. */
+  const partAt = (place: number, point: Point) => {
+    const { box, y } = placed[place];
+    let top = y + titleHeight;
+    if (point.y <= top) return box.id;
+    for (const [number, lines] of box.parts.entries()) {
+      top += partHeight(lines.length);
+      if (point.y <= top + 0.5) return `${box.id}-part-${number}`;
+    }
+    return `${box.id}-part-${box.parts.length - 1}`;
+  };
+  const middleOf = (place: number) => ({
+    x: placed[place].x + placed[place].width / 2,
+    y: placed[place].y + placed[place].height / 2,
+  });
+
+  relations.forEach((relation, number) => {
+    const [a, b] = [index.get(relation.from)!, index.get(relation.to)!];
+    const start = edgeOf(placed[a], middleOf(b));
+    const end = edgeOf(placed[b], middleOf(a));
+    const name = `relation-${number}`;
+    const heads =
+      relation.kind === "inheritance"
+        ? { startArrowhead: null, endArrowhead: "triangle_outline" as const }
+        : relation.kind === "aggregation"
+          ? { startArrowhead: "diamond_outline" as const, endArrowhead: null }
+          : relation.kind === "composition"
+            ? { startArrowhead: "diamond" as const, endArrowhead: null }
+            : { startArrowhead: null, endArrowhead: null };
+    shapes.push({
+      ...starterStyle,
+      customData: { line: name },
+      type: "arrow",
+      x: round(start.x),
+      y: round(start.y),
+      points: [
+        [0, 0],
+        [round(end.x - start.x), round(end.y - start.y)],
+      ],
+      ...heads,
+      start: { id: partAt(a, start) },
+      end: { id: partAt(b, end) },
+      ...(relation.name
+        ? {
+            label: {
+              text: relation.name,
+              fontSize: NOTE_SIZE,
+              fontFamily: canvasFont,
+              strokeColor: starterStyle.strokeColor,
+            },
+          }
+        : {}),
+    });
+    // The multiplicities just off the line by each end, following that end.
+    const angle = Math.atan2(end.y - start.y, end.x - start.x);
+    for (const [text, point, at, sign] of [
+      [relation.fromMany, start, "start", 1],
+      [relation.toMany, end, "end", -1],
+    ] as const) {
+      if (!text) continue;
+      const along = { x: point.x + sign * 14 * Math.cos(angle), y: point.y + sign * 14 * Math.sin(angle) };
+      const off = { x: along.x + 12 * Math.sin(angle), y: along.y - 12 * Math.cos(angle) };
+      const byLine: ByLine = { line: name, end: at, at: [round(point.x), round(point.y)] };
+      shapes.push({
+        type: "text",
+        id: `${name}-${at}`,
+        customData: { byLine },
+        x: round(off.x - (text.length * NOTE_SIZE * 0.55) / 2),
+        y: round(off.y - NOTE_SIZE * 0.6),
+        text,
+        fontSize: NOTE_SIZE,
+        fontFamily: canvasFont,
+        strokeColor: starterStyle.strokeColor,
+      });
+    }
+  });
+  return shapes;
 }
 
 /**
