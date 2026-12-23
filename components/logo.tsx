@@ -10,7 +10,8 @@ import { cn } from "@/lib/utils";
  * rims, the paper and the fold are drawn in `currentColor`; the eyes are the
  * landing's marker yellow and the pupils always ink, so they read on dark too.
  * Same geometry as app/icon.svg and the tile icons (app/favicon.ico,
- * app/apple-icon.png, public/icon-*.png), on a 32 grid cropped to the shape.
+ * app/apple-icon.png, public/icon-*.png, the maskable one with more room
+ * around it), on a 32 grid cropped to the shape.
  */
 export const logoViewBox = "4 5 24 24";
 

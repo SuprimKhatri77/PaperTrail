@@ -23,6 +23,9 @@ export default defineConfig({
     channel: ci ? undefined : "chrome",
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
+    // The service worker would fetch files itself, past the specs' faked
+    // storage; e2e/offline.e2e.ts turns it on for its own tests.
+    serviceWorkers: "block",
   },
   projects: [
     { name: "setup", testMatch: "**/*.setup.ts" },

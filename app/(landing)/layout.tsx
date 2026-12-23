@@ -1,10 +1,14 @@
+import { InstallHint } from "@/components/pwa/install-hint";
 import { PaletteProvider } from "@/components/site/command-palette";
 
 /** The marketing front page: its own top navigation and footer, no app sidebar. */
 export default function LandingLayout({ children }: LayoutProps<"/">) {
   return (
     <PaletteProvider>
-      <div className="lp-root flex min-h-dvh flex-col bg-lp-bg text-ink">{children}</div>
+      <div className="lp-root flex min-h-dvh flex-col bg-lp-bg text-ink">
+        {children}
+        <InstallHint />
+      </div>
     </PaletteProvider>
   );
 }

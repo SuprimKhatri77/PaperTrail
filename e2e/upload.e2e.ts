@@ -92,7 +92,8 @@ test("an admin uploads a paper and a visitor views and downloads it", async ({ p
   await fakeUploadThing(visitor);
   await visitor.goto(publicHref!);
   await expect(visitor.getByRole("heading", { name: title })).toBeVisible();
-  await expect(visitor.locator("iframe")).toHaveAttribute("src", new RegExp(`^${fakeStorageOrigin}/f/`));
+  // Through this site (/files/<app>/<key>), so the service worker can keep it for offline.
+  await expect(visitor.locator("iframe")).toHaveAttribute("src", /^\/files\/e2e-storage\/[A-Za-z0-9_-]+$/);
 
   // Full screen: a bar with the title and a way out.
   await visitor.getByRole("button", { name: "Full screen" }).click();

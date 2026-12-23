@@ -46,6 +46,13 @@ Public catalog reads (`lib/catalog/queries.ts`) use `'use cache: remote'`. Entri
 `cache-handlers/redis.mjs` and tagged `catalog`; admin writes call `updateTag("catalog")`. Set `PT_DEBUG_CACHE=1` to
 log hits, misses and invalidations.
 
+In the browser, a hand-written service worker (`public/sw.js`, registered in production only) keeps what a student
+opened for offline use: pages network first (a saved copy after 4 s or with no network, then `/offline`), built
+assets cache first, and paper files cache first up to 100 MB. It never touches `/admin`, `/api`, POSTs or RSC
+requests. PDFs are linked as `/files/<app>/<key>` (`lib/storage/file-href.ts`) so the worker can serve them in an
+iframe or a new tab; without it, that route redirects to UploadThing. To ship a change to what a cache stores, bump
+that cache's version in `sw.js`.
+
 ## Tests
 
 - **Unit tests** sit next to the code as `*.test.ts` and run with `bun run test`.

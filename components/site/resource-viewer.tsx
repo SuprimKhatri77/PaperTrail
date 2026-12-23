@@ -6,6 +6,7 @@ import { FullscreenTarget } from "@/components/site/fullscreen";
 import { viewerId } from "@/components/site/viewer-id";
 import { buttonClasses } from "@/components/ui/button";
 import { formatFileSize } from "@/lib/catalog/resources";
+import { fileHref } from "@/lib/storage/file-href";
 import { cn } from "@/lib/utils";
 
 export type ViewerFile = {
@@ -66,6 +67,8 @@ export function ResourceViewer({
 }
 
 function PdfViewer({ file, title, fill }: { file: ViewerFile; title: string; fill: boolean }) {
+  // Through this site, so the service worker can keep it for offline.
+  const href = fileHref(file.url);
   return (
     <div
       className={cn(
@@ -85,7 +88,7 @@ function PdfViewer({ file, title, fill }: { file: ViewerFile; title: string; fil
           </div>
         </div>
         <a
-          href={file.url}
+          href={href}
           target="_blank"
           rel="noopener"
           className={buttonClasses({ variant: "secondary", size: "sm", className: "mt-3 w-full" })}
@@ -96,7 +99,7 @@ function PdfViewer({ file, title, fill }: { file: ViewerFile; title: string; fil
       </div>
 
       <iframe
-        src={file.url}
+        src={href}
         title={`${title} (PDF)`}
         // Always lazy: a hidden (display: none) iframe still fetches its PDF
         // unless it is lazy, so phones, which get the card above, would
@@ -120,7 +123,7 @@ function PdfViewer({ file, title, fill }: { file: ViewerFile; title: string; fil
       >
         Can&apos;t see the PDF?{" "}
         <a
-          href={file.url}
+          href={href}
           target="_blank"
           rel="noopener"
           className="text-ink underline underline-offset-2 hover:text-ink-soft"
