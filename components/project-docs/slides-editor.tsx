@@ -151,8 +151,17 @@ export function SlidesEditor() {
       setImages(new Map([...stored].map(([id, image]) => [id, withUrl(image)])));
       setDoc(report);
       const opened = saved ?? (report ? slidesFromReport(report) : null);
-      if (!saved && opened) dirty.current = true;
       setDeck(opened);
+      // A deck just made is saved straight away, so it's what the next visit compares the report with.
+      if (!saved && opened) {
+        setSaveState("saving");
+        saveDeck(opened)
+          .then(() => setSaveState("saved"))
+          .catch((error) => {
+            console.error(error);
+            setSaveState("error");
+          });
+      }
       setSelectedId((current) =>
         opened?.slides.some((slide) => slide.id === current) ? current : (opened?.slides[0]?.id ?? null),
       );
@@ -190,12 +199,17 @@ export function SlidesEditor() {
     return () => window.clearTimeout(timer);
   }, [deck]);
 
-  // Leaving (or Next hiding the page) inside that moment saves at once.
+  // Leaving (or Next hiding the page) inside that moment saves at once; the page shows how that went when it's back.
   useEffect(
     () => () => {
       if (dirty.current && latestDeck.current) {
         dirty.current = false;
-        void saveDeck(latestDeck.current).catch((error) => console.error(error));
+        saveDeck(latestDeck.current)
+          .then(() => setSaveState("saved"))
+          .catch((error) => {
+            console.error(error);
+            setSaveState("error");
+          });
       }
     },
     [latestDeck],

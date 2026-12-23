@@ -139,8 +139,16 @@ test("the report changed since the slides were made: the student can make them a
   await page.getByRole("button", { name: "Slides" }).click();
   const list = page.getByRole("navigation", { name: "Slides" });
   await expect(list.getByRole("button", { name: "Slide 1: First title" })).toBeVisible();
+  await expect(page.getByRole("status").getByText("Saved in this browser")).toBeVisible();
 
-  await page.getByRole("link", { name: "Back to the report" }).click();
+  await expect(page.getByRole("link", { name: "Back to the report" })).toHaveAttribute(
+    "href",
+    "/tools/project-docs?kind=report",
+  );
+  // A fresh load: the writer kept from before (Next keeps it, hidden) reads its draft again as it shows, which could
+  // land after the typing below.
+  await page.goto("/tools/project-docs?kind=report");
+  await expect(page.getByLabel("Project title")).toHaveValue("First title");
   await page.getByLabel("Project title").fill("Second title");
   await page.getByRole("button", { name: "Slides" }).click();
   await expect(page.getByText("Your report changed since these slides were made.")).toBeVisible();
