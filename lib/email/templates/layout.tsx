@@ -71,7 +71,7 @@ export function EmailLayout({
               </Column>
               <Column style={{ verticalAlign: "middle" }}>
                 <Text style={{ fontSize: 15, fontWeight: 600, color: colors.ink, margin: 0, letterSpacing: "-0.01em" }}>
-                  PaperTrail
+                  Hernehoraa
                 </Text>
               </Column>
               <Column style={{ verticalAlign: "middle", textAlign: "right" }}>
@@ -92,7 +92,7 @@ export function EmailLayout({
           <Section style={{ padding: "20px 4px 0" }}>
             <Text style={{ ...monoLabel, margin: "0 0 8px" }}>
               <Link href={site} style={{ color: colors.muted, textDecoration: "underline" }}>
-                PaperTrail
+                Hernehoraa
               </Link>{" "}
               · free past papers and notes
             </Text>

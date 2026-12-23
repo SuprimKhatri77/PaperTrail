@@ -1192,8 +1192,8 @@ function TopBar({ children, parts }: { children?: React.ReactNode; parts?: { ope
   // The parts list's button shows only once a draft has loaded in the browser, never in the prerendered page.
   const mac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
   const logo = (
-    <Tip label="Back to PaperTrail" side="bottom">
-      <Link href={"/" as Route} aria-label="PaperTrail, home" className="inline-flex shrink-0 items-center text-ink">
+    <Tip label="Back to Hernehoraa" side="bottom">
+      <Link href={"/" as Route} aria-label="Hernehoraa, home" className="inline-flex shrink-0 items-center text-ink">
         <LogoMark className="h-5" />
       </Link>
     </Tip>

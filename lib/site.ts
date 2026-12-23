@@ -1,6 +1,6 @@
 /** Public site settings, safe to import from client components. */
 export const site = {
-  name: "PaperTrail",
+  name: "Hernehoraa",
   description:
     "Past-year question papers and notes for university and school students, organised by course, semester and subject.",
   url: process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3010",

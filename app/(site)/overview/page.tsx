@@ -35,7 +35,7 @@ import { termLabel } from "@/lib/catalog/terms";
 export const metadata: Metadata = {
   title: "Overview",
   description:
-    "What is in the PaperTrail library: papers and notes per month, per exam year and per university, and the most viewed and downloaded.",
+    "What is in the Hernehoraa library: papers and notes per month, per exam year and per university, and the most viewed and downloaded.",
 };
 
 export default function OverviewPage() {

@@ -73,7 +73,7 @@ const sections = [
   { id: "tools", label: "Tools" },
   { id: "write", label: "Proposal & report" },
   { id: "places", label: "Universities and classes" },
-  { id: "why", label: "Why PaperTrail" },
+  { id: "why", label: "Why Hernehoraa" },
   { id: "start", label: "Get started" },
   { id: "faq", label: "FAQ" },
 ];
@@ -494,7 +494,7 @@ export default async function LandingPage() {
                     From your course to the right paper, <Mark>in four clicks.</Mark>
                   </>
                 }
-                lede="PaperTrail is organised the way your exams are. Pick where you study, then the subject, and every paper and note for it is in one place, newest year first."
+                lede="Hernehoraa is organised the way your exams are. Pick where you study, then the subject, and every paper and note for it is in one place, newest year first."
               />
               <Flow
                 steps={[
@@ -679,10 +679,10 @@ export default async function LandingPage() {
                 id="why"
                 title={
                   <>
-                    <Mark>Why use</Mark> PaperTrail?
+                    <Mark>Why use</Mark> Hernehoraa?
                   </>
                 }
-                lede="Past papers are the best way to prepare for an exam, but they are scattered across photos, group chats and photocopies. PaperTrail keeps them in one place, in order."
+                lede="Past papers are the best way to prepare for an exam, but they are scattered across photos, group chats and photocopies. Hernehoraa keeps them in one place, in order."
               />
               <dl className="lp-reveal mt-10 border-t border-lp-line">
                 {[
@@ -927,12 +927,12 @@ function faq(universities: string[], classes: string[]): [string, ReactNode][] {
     items.length <= 1 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
   return [
     [
-      "What is PaperTrail?",
+      "What is Hernehoraa?",
       "A free library of past question papers and notes for university courses and school classes. Papers are sorted by university, program, semester or year, subject and exam year, so you can find the exact paper you need.",
     ],
     ["Do I need an account?", "No. Everything is open: browse, view and download without signing up."],
     [
-      "Can PaperTrail help with my project proposal or report?",
+      "Can Hernehoraa help with my project proposal or report?",
       <>
         Yes. The{" "}
         <Link href={writerHref() as Route} className="text-ink underline underline-offset-2">
@@ -964,7 +964,7 @@ function faq(universities: string[], classes: string[]): [string, ReactNode][] {
     ],
     [
       "Where do the papers come from?",
-      "The PaperTrail team adds them. Each one is filed under its university, program and exam year (or class and board exam), so you can see exactly which exam it is from.",
+      "The Hernehoraa team adds them. Each one is filed under its university, program and exam year (or class and board exam), so you can see exactly which exam it is from.",
     ],
     [
       "Does it work on my phone?",

@@ -10,6 +10,7 @@ import { type DocKind, docKinds, imageIdsOf, type ProjectDoc, projectDocSchema }
  * localStorage. Nothing here reaches the server.
  */
 
+/** Keeps the site's old name (PaperTrail): a new name would open an empty database and hide saved drafts. */
 const dbName = "papertrail-project-docs";
 /** The proposal keeps the key it had before reports existed, so earlier drafts still open. */
 const draftKeys: Record<DocKind, string> = { proposal: "current", report: "report" };

@@ -26,9 +26,9 @@ export default function GlobalError({ error, retry }: { error: Error & { digest?
           colorScheme: "light dark",
         }}
       >
-        <title>Something went wrong · PaperTrail</title>
+        <title>Something went wrong · Hernehoraa</title>
         <main style={{ maxWidth: 440, padding: 24, textAlign: "center" }}>
-          <h1 style={{ fontSize: 24, fontWeight: 500, margin: 0 }}>PaperTrail could not load</h1>
+          <h1 style={{ fontSize: 24, fontWeight: 500, margin: 0 }}>Hernehoraa could not load</h1>
           <p style={{ opacity: 0.75, lineHeight: 1.6 }}>
             Something failed while loading the page. Try again in a moment.
           </p>

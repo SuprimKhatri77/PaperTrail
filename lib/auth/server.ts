@@ -31,7 +31,7 @@ function sendLater(message: Parameters<typeof sendEmail>[0]) {
 }
 
 export const auth = betterAuth({
-  appName: "PaperTrail",
+  appName: "Hernehoraa",
   baseURL: env.SITE_URL,
   basePath: "/api/auth",
   secret: env.BETTER_AUTH_SECRET,

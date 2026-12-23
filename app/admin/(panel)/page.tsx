@@ -17,9 +17,9 @@ import { getAdminOverview, listEmptyPrograms } from "@/lib/admin/queries";
 import { listResourcesForAdmin } from "@/lib/admin/resource-queries";
 import { requireAdmin } from "@/lib/auth/session";
 
-export const metadata: Metadata = { title: { absolute: "Overview · Admin · PaperTrail" } };
+export const metadata: Metadata = { title: { absolute: "Overview · Admin · Hernehoraa" } };
 
-const description = "What students can find on PaperTrail right now, and what still needs doing.";
+const description = "What students can find on Hernehoraa right now, and what still needs doing.";
 const upload = (
   <ButtonLink href="/admin/resources/new" shortcut="U">
     <UploadSimple size={14} aria-hidden />

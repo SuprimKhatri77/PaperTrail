@@ -7,7 +7,7 @@ import { SidebarDrawer } from "@/components/shell/app-shell";
 import { ShellProvider } from "@/components/shell/shell-context";
 
 export const metadata: Metadata = {
-  title: { default: "Admin", template: "%s · Admin · PaperTrail" },
+  title: { default: "Admin", template: "%s · Admin · Hernehoraa" },
   robots: { index: false, follow: false },
 };
 

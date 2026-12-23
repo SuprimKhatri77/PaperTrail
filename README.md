@@ -1,4 +1,4 @@
-# PaperTrail
+# Hernehoraa
 
 Past-year question papers and notes for university and school students,
 organised by university → program → semester/year → subject, or class → subject.
@@ -63,7 +63,7 @@ lands in Mailpit at http://localhost:8026.
   2. Create an app password at https://myaccount.google.com/apppasswords and copy the 16 characters
      (without the spaces).
   3. Set `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=465`, `SMTP_USER=<the Gmail address>`,
-     `SMTP_PASSWORD=<the app password>` and `EMAIL_FROM="PaperTrail <the Gmail address>"`. Gmail
+     `SMTP_PASSWORD=<the app password>` and `EMAIL_FROM="Hernehoraa <the Gmail address>"`. Gmail
      rewrites any other sender to the account's address.
 - **Resend** (`EMAIL_PROVIDER=resend`): set `RESEND_API_KEY` and an `EMAIL_FROM` on a domain verified
   in Resend.

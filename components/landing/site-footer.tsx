@@ -51,10 +51,10 @@ export async function SiteFooter({ className }: { className?: string }) {
       empty: "None yet",
     },
     {
-      title: "PaperTrail",
+      title: "Hernehoraa",
       links: [
         { href: "/#how" as Route, label: "How it works" },
-        { href: "/#why" as Route, label: "Why PaperTrail" },
+        { href: "/#why" as Route, label: "Why Hernehoraa" },
         { href: "/#faq" as Route, label: "FAQ" },
       ],
     },

@@ -9,6 +9,7 @@ import { imageIdsOf, type ProjectDoc, projectDocSchema } from "./model";
  * only in the browser that wrote them (storage.ts).
  */
 
+/** Keeps the site's old name (PaperTrail): files saved before the rename carry it. */
 const marker = "papertrail-project-doc";
 
 const fileSchema = z.object({
@@ -66,13 +67,13 @@ export function decodeDraft(text: string): DecodedDraft {
   try {
     json = JSON.parse(text);
   } catch {
-    throw new Error("That file isn't a PaperTrail draft.");
+    throw new Error("That file isn't a Hernehoraa draft.");
   }
   const parsed = fileSchema.safeParse(json);
   if (!parsed.success) {
     const app = (json as { app?: unknown } | null)?.app;
     throw new Error(
-      app === marker ? "This draft is damaged or from a newer version." : "That file isn't a PaperTrail draft.",
+      app === marker ? "This draft is damaged or from a newer version." : "That file isn't a Hernehoraa draft.",
     );
   }
   try {
