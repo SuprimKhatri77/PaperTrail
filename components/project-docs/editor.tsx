@@ -11,13 +11,14 @@ import {
   FilePdf,
   FileText,
   FolderOpen,
+  PresentationChart,
   Warning,
   SidebarSimple,
 } from "@phosphor-icons/react";
 import type { Route } from "next";
 import Link from "next/link";
 import { AlertDialog, DropdownMenu } from "radix-ui";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { toast } from "sonner";
@@ -168,6 +169,7 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
   // What the link that opened the page asks for, read once: e.g. ?format=tu-csit&kind=report (the site links here so).
   // Not window.location: on a link within the site the address changes after this page's first effects run.
   const query = useSearchParams();
+  const router = useRouter();
   const link = useRef({ format: parseFormat(query.get("format")), kind: query.get("kind"), path: usePathname() });
   // The kind that is open; each kind has its own draft (null until one is started).
   const [kind, setKind] = useState<DocKind>("proposal");
@@ -793,6 +795,19 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
     }
   }
 
+  /** Opens the defense slides, saving the report first: they're made from the saved draft. */
+  async function openSlides() {
+    if (doc && !stale && savedDoc.current !== doc) {
+      try {
+        await persist(doc);
+        setSaveState("saved");
+      } catch (error) {
+        console.error(error);
+      }
+    }
+    router.push("/tools/project-docs/slides");
+  }
+
   async function exportPdf() {
     setView("preview");
     setPrinting(true);
@@ -874,7 +889,21 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
             onOpen={() => opener.current?.click()}
             onDownload={downloadDraft}
             onStartOver={() => setStartingOver(true)}
+            onSlides={kind === "report" ? openSlides : undefined}
           />
+          {kind === "report" ? (
+            <Tip label="Make defense slides from this report" side="bottom">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={openSlides}
+                aria-label="Slides"
+                className={cn(iconBelowXl, "max-md:hidden")}
+              >
+                <PresentationChart size={14} aria-hidden /> <span className="hidden xl:inline">Slides</span>
+              </Button>
+            </Tip>
+          ) : null}
           <Tip label="Open a draft file" side="bottom">
             <Button
               variant="ghost"
@@ -1576,17 +1605,19 @@ function StartOver({
 const menuItem =
   "flex cursor-default items-center gap-2.5 px-2.5 py-2 text-[13px] text-ink outline-none data-[highlighted]:bg-sunken";
 
-/** Below md, where the bar has no room for them: Open, Draft file and New, in one menu. */
+/** Below md, where the bar has no room for them: Slides (for a report), Open, Draft file and New, in one menu. */
 function MoreMenu({
   kind,
   onOpen,
   onDownload,
   onStartOver,
+  onSlides,
 }: {
   kind: DocKind;
   onOpen: () => void;
   onDownload: () => void;
   onStartOver: () => void;
+  onSlides?: () => void;
 }) {
   // Starting over opens a dialog, which takes the focus: the menu doesn't hand it back to its button.
   const toDialog = useRef(false);
@@ -1609,6 +1640,14 @@ function MoreMenu({
             event.preventDefault();
           }}
         >
+          {onSlides ? (
+            <>
+              <DropdownMenu.Item className={menuItem} onSelect={onSlides}>
+                <PresentationChart size={16} aria-hidden className="shrink-0 text-ink-soft" /> Make defense slides
+              </DropdownMenu.Item>
+              <DropdownMenu.Separator className="my-1 h-px bg-line" />
+            </>
+          ) : null}
           <DropdownMenu.Item className={menuItem} onSelect={onOpen}>
             <FolderOpen size={16} aria-hidden className="shrink-0 text-ink-soft" /> Open a draft file
           </DropdownMenu.Item>
