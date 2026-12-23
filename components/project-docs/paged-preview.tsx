@@ -14,6 +14,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { figureSize, resizedPercent } from "@/lib/project-docs/images";
 import { cn } from "@/lib/utils";
 import { registerKeepHeadings } from "./keep-headings";
+import { loadPageFonts } from "./page-fonts";
 import { inView, scrollToTarget } from "./scroll";
 
 /*
@@ -286,6 +287,8 @@ export function PagedPreview({
       stage.setAttribute("aria-hidden", "true");
       document.body.append(stage);
       const previewer = new Previewer();
+      // Only the pages' own fonts, not every font on the page (page-fonts.ts says why).
+      previewer.chunker.loadFonts = () => loadPageFonts(styles, stage);
       try {
         const template = document.createElement("template");
         template.innerHTML = content;
