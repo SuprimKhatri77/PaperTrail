@@ -27,9 +27,8 @@ import { Corners } from "@/components/landing/frame";
 import { LogoMark } from "@/components/logo";
 import { ThemeSwitcher, typing } from "@/components/theme-switcher";
 import { Tip } from "@/components/ui/tooltip";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { type Choice, ChoiceGroup } from "@/components/ui/choice-group";
+import { ChoiceGroup } from "@/components/ui/choice-group";
 import { Textarea } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { applyFills, drawFills, type Fill, fillText, revertFills } from "@/lib/project-docs/agent";
@@ -62,7 +61,6 @@ import {
   parseFormat,
   textWidthInches,
   type UniversityKey,
-  universities,
   universityOf,
 } from "@/lib/project-docs/universities";
 import { plainText } from "@/lib/project-docs/markup";
@@ -84,7 +82,8 @@ import { AgentMenu, PastePanel } from "./agent-menu";
 import { TextEditor } from "./block-editors";
 import { DetailsForm } from "./details-form";
 import { drawSkeleton } from "./draw-diagram";
-import { FormatButton, FormatMenu, FormatPicker } from "./format-picker";
+import { FormatButton, FormatMenu } from "./format-picker";
+import { StartScreen } from "./start-screen";
 import { type NavGroup, type NavItem, Navigator } from "./navigator";
 import { usePartsList } from "./use-parts-list";
 import { scrollToTarget } from "./scroll";
@@ -1497,99 +1496,20 @@ function KindSwitch({
   );
 }
 
-const kindChoices: Choice<DocKind>[] = [
-  {
-    value: "proposal",
-    label: "Project proposal",
-    hint: "Before you build: the minor project proposal you hand in for approval.",
-  },
-  {
-    value: "report",
-    label: "Final project report",
-    hint: "After you build: the report with its approval pages, testing and results.",
-  },
-];
-
 function StartPanel({
-  kind,
-  university: initialUniversity,
-  carriesFrom,
-  onStart,
-  onKind,
-  onOpen,
   fileInput,
   switcher,
-}: {
-  kind: DocKind;
-  /** The university picked at first: the other kind's, when it has a draft. */
-  university: UniversityKey;
-  onKind: (kind: DocKind) => void;
-  /** The other kind whose cover details this one starts from, when it has a draft. */
-  carriesFrom: DocKind | null;
-  onStart: (key: OutlineKey, university: UniversityKey) => void;
-  onOpen: () => void;
+  ...screen
+}: React.ComponentProps<typeof StartScreen> & {
   fileInput: React.ReactNode;
   switcher: React.ReactNode;
 }) {
-  const [key, setKey] = useState<OutlineKey>("guidelines");
-  const [university, setUniversity] = useState(initialUniversity);
-  const format = universities[university];
-  // The outline picked, or the format's first when it has no such outline (after switching universities).
-  const outlines = outlineChoices(university, kind);
-  const outline = outlines.some((choice) => choice.value === key) ? key : outlines[0].value;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {fileInput}
       <TopBar>{switcher}</TopBar>
       <div className="lp-hatch min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto w-full max-w-2xl px-4 py-10 sm:py-16">
-          <p className="flex flex-wrap gap-1.5">
-            <Badge>
-              {format.name} · {format.programme}
-            </Badge>
-            <Badge>PDF and Word</Badge>
-            <Badge>No sign-up</Badge>
-          </p>
-          <div className="relative mt-4 border border-line bg-surface p-6">
-            <Corners />
-            <h2 className="text-lg font-medium tracking-[-0.01em] text-ink">Start a project {kind}</h2>
-            <p className="mt-1 text-sm leading-relaxed text-ink-soft">
-              {kind === "report"
-                ? `Fill in the cover once and write each chapter; the pages come out in ${format.name}'s format: A4, Times New Roman, ${format.layout.leftMargin}" binding margin, the declaration and approval pages, front pages numbered i, ii, …, and lists of figures and tables.`
-                : `Fill in the cover once and write each section; the pages come out in ${format.name}'s format (A4, Times New Roman, ${format.layout.leftMargin}" binding margin, numbered headings and captions).`}{" "}
-              Your draft stays in this browser.
-            </p>
-            {carriesFrom ? (
-              <p className="mt-2 text-sm leading-relaxed text-ink-soft">
-                The cover details (college, students, supervisor, title) carry over from the {carriesFrom}.
-              </p>
-            ) : null}
-            <FormatPicker value={university} onChange={setUniversity} className="mt-6" />
-            <ChoiceGroup<DocKind>
-              name="kind"
-              legend="What are you writing?"
-              options={kindChoices}
-              value={kind}
-              onChange={onKind}
-              className="mt-6"
-            />
-            <ChoiceGroup<OutlineKey>
-              key={kind}
-              name="outline"
-              legend="Start from"
-              options={outlines}
-              value={outline}
-              onChange={setKey}
-              className="mt-6"
-            />
-            <div className="mt-6 flex flex-wrap items-center gap-2">
-              <Button onClick={() => onStart(outline, university)}>Start writing</Button>
-              <Button variant="ghost" onClick={onOpen}>
-                <FolderOpen size={14} aria-hidden /> Open a draft file
-              </Button>
-            </div>
-          </div>
-        </div>
+        <StartScreen {...screen} />
       </div>
     </div>
   );

@@ -218,10 +218,10 @@ test("a second tab that saves makes the first one stop saving", async ({ context
 test("write a report next to the proposal: each kind keeps its own draft", async ({ page }) => {
   await page.goto("/tools/project-docs");
   // A fresh browser opens the proposal.
-  await expect(page.getByRole("heading", { name: "Start a project proposal" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Start with the proposal/ })).toBeVisible();
 
   await page.getByRole("tab", { name: "Report" }).click();
-  await expect(page.getByRole("heading", { name: "Start a project report" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Now the report/ })).toBeVisible();
   await page.getByRole("button", { name: "Start writing" }).click();
 
   await page.getByLabel("Project title").fill("Campus Lost and Found");
@@ -246,7 +246,7 @@ test("write a report next to the proposal: each kind keeps its own draft", async
 
   // The proposal has no draft: start one, then come back to the report.
   await page.getByRole("tab", { name: "Proposal" }).click();
-  await expect(page.getByRole("heading", { name: "Start a project proposal" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Start with the proposal/ })).toBeVisible();
   await expect(page.getByText("carry over from the report")).toBeVisible();
   await page.getByRole("button", { name: "Start writing" }).click();
   await expect(page.getByLabel("Student 1 name")).toHaveValue("Asha Rai");
