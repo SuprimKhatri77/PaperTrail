@@ -6,11 +6,14 @@ import { useEffect } from "react";
 import { Corners } from "@/components/landing/frame";
 import { Button } from "@/components/ui/button";
 
-/** A page that failed to render: a framed note on the hatch with a retry button and the error reference. */
+/**
+ * A page that failed to render: a framed note on the hatch with a retry button and the error reference. The
+ * default title is for the public pages ("it happens sometimes, go on, try again"); admin passes a plain one.
+ */
 export function ErrorState({
   error,
   retry,
-  title = "Something went wrong on our side",
+  title = "Kaile kai ta vaihalcha ne, la feri try gara!",
 }: {
   error: Error & { digest?: string };
   retry: () => void;
@@ -30,7 +33,7 @@ export function ErrorState({
         <p className="font-mono text-[11px] text-ink-muted">error</p>
         <h1 className="mt-2 text-lg font-medium tracking-[-0.01em] text-ink">{title}</h1>
         <p className="mt-2 text-[13px] leading-relaxed text-ink-soft">
-          Try again in a moment. If it keeps happening, the page may be temporarily unavailable.
+          Something broke on our side, not yours. If it keeps happening, the page may be down for a bit.
         </p>
         {error.digest ? <p className="mt-4 font-mono text-[11px] text-ink-muted">ref {error.digest}</p> : null}
         <Button variant="secondary" className="mt-6" onClick={() => retry()}>
