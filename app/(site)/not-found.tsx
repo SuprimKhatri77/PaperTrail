@@ -21,7 +21,7 @@ export default function SiteNotFound() {
           The link may be old, or the paper was moved to another subject. Browse from the sidebar or search.
         </p>
         <ArrowLink href="/" direction="left" className="mt-5">
-          Back to the front page
+          Back home
         </ArrowLink>
       </div>
     </SitePage>

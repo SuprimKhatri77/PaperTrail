@@ -25,12 +25,10 @@ export default function NotFound() {
         <h1 className="mt-2 text-[1.75rem] leading-tight font-medium tracking-[-0.025em] text-balance">
           Haraula hai, khyal gara!
         </h1>
-        <p className="mt-1.5 text-sm text-ink-muted">
-          The link may be old or mistyped. Start from the front page or search.
-        </p>
+        <p className="mt-1.5 text-sm text-ink-muted">The link may be old or mistyped. Start from home or search.</p>
         <div className="mt-6 flex justify-center gap-6">
           <ArrowLink href="/" direction="left">
-            Front page
+            Home
           </ArrowLink>
           <ArrowLink href="/search">Search</ArrowLink>
         </div>
