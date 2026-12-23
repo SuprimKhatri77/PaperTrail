@@ -189,7 +189,7 @@ export function Palette({ open, onOpenChange }: { open: boolean; onOpenChange: (
           </p>
         ) : null}
 
-        {noResults ? <p className="px-3 py-4 text-[13px] text-ink-muted">No matches for “{typed}”</p> : null}
+        {noResults ? <p className="px-3 py-4 text-[13px] text-ink-muted">Kei bhetiyena for “{typed}”</p> : null}
 
         {subjects.length ? (
           <Command.Group heading="Subjects" className={groupClasses}>
