@@ -219,7 +219,8 @@ test("Enter splits a point at the caret and Backspace at the start joins it back
   const points = page.getByLabel("Points", { exact: true });
   await expect(points).toHaveValue("Students lose things on campus every week\nOwners rarely get them back");
   await preview.getByRole("textbox", { name: "Point 1" }).click();
-  // The caret lands at the end of the point; back up to just after "Students".
+  // A click puts the caret where it lands (which depends on the fonts): go to the end, then back to after "Students".
+  await page.keyboard.press("End");
   for (let step = 0; step < " lose things on campus every week".length; step++) await page.keyboard.press("ArrowLeft");
   await page.keyboard.press("Enter");
   await expect(points).toHaveValue("Students\nlose things on campus every week\nOwners rarely get them back");
