@@ -11,7 +11,7 @@ import { PlaceActivity } from "@/components/site/rail";
 import { SubjectTable } from "@/components/site/subject-list";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/table";
-import { classesHref, subjectHref } from "@/lib/catalog/paths";
+import { classesHref, classHref, subjectHref } from "@/lib/catalog/paths";
 import { getCatalogCounts, getSchoolClass, noCounts } from "@/lib/catalog/queries";
 import type { SearchParams } from "@/lib/list-params";
 
@@ -20,8 +20,9 @@ export async function generateMetadata({ params }: PageProps<"/class/[class]">):
   const schoolClass = await getSchoolClass(slug);
   if (!schoolClass) notFound();
   return {
-    title: schoolClass.name,
-    description: `Question papers and notes for every ${schoolClass.name} subject.`,
+    title: `${schoolClass.name} question papers and notes`,
+    description: `Past question papers and notes for every ${schoolClass.name} subject, sorted by exam year.`,
+    alternates: { canonical: classHref(schoolClass.slug) },
   };
 }
 

@@ -2,11 +2,10 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { subjectContextLabel } from "@/components/site/resource-meta";
+import { resourceMetadata } from "@/components/site/page-meta";
 import { ResourceView } from "@/components/site/resource-view";
 import { ResourceViewSkeleton } from "@/components/site/skeletons";
 import { getResource, getSubject, type SubjectPath } from "@/lib/catalog/queries";
-import { resourceKindLabel } from "@/lib/catalog/resources";
 
 type Props = PageProps<"/class/[class]/[subject]/[resource]">;
 
@@ -20,11 +19,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { path, slug } = await pathOf(params);
   const resource = await getResource(path, slug);
   if (!resource) notFound();
-  const kind = resourceKindLabel[resource.kind].toLowerCase();
-  return {
-    title: `${resource.title} · ${resource.subject.name} ${kind}`,
-    description: `${resource.title}, ${resource.subject.name} ${kind} for ${subjectContextLabel(resource.subject)}. Read it online or download.`,
-  };
+  return resourceMetadata(resource);
 }
 
 export default function ResourcePage({ params }: Props) {
