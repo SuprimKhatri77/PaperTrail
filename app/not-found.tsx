@@ -23,7 +23,7 @@ export default function NotFound() {
         <Corners />
         <p className="font-mono text-[11px] text-ink-muted">404</p>
         <h1 className="mt-2 text-[1.75rem] leading-tight font-medium tracking-[-0.025em] text-balance">
-          This page got lost before the exam
+          Haraula hai, khyal gara!
         </h1>
         <p className="mt-1.5 text-sm text-ink-muted">
           The link may be old or mistyped. Start from the front page or search.
