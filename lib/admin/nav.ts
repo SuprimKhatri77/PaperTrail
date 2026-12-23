@@ -5,6 +5,7 @@ import {
   Chalkboard,
   Files,
   GraduationCap,
+  HandWaving,
   SquaresFour,
   Tray,
   UploadSimple,
@@ -27,6 +28,7 @@ export const adminNav: AdminNavGroup[] = [
       { href: "/admin/resources", label: "Papers and notes", icon: Files },
       { href: "/admin/resources/new", label: "Upload", icon: UploadSimple },
       { href: "/admin/submissions", label: "Submissions", icon: Tray },
+      { href: "/admin/requests", label: "Requests", icon: HandWaving },
     ],
   },
   {

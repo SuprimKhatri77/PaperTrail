@@ -43,15 +43,25 @@ function fileId(file: File) {
  * in, with the publish switch and the upload button (below the fields on
  * phones).
  */
-export function UploadForm({ initialSubjectId }: { initialSubjectId?: string }) {
+export function UploadForm({ initialSubjectId, initialYear }: { initialSubjectId?: string; initialYear?: number }) {
   // After an upload, the next visit gets a new, empty form (subject, fields,
   // files and the finished save's lock all start over).
   const [round, setRound] = useState(0);
   const resetAfterLeaving = useResetAfterLeaving(() => setRound((value) => value + 1));
-  return <Upload key={round} initialSubjectId={initialSubjectId} onSaved={resetAfterLeaving} />;
+  return (
+    <Upload key={round} initialSubjectId={initialSubjectId} initialYear={initialYear} onSaved={resetAfterLeaving} />
+  );
 }
 
-function Upload({ initialSubjectId, onSaved }: { initialSubjectId?: string; onSaved: () => void }) {
+function Upload({
+  initialSubjectId,
+  initialYear,
+  onSaved,
+}: {
+  initialSubjectId?: string;
+  initialYear?: number;
+  onSaved: () => void;
+}) {
   const router = useRouter();
   // undefined: untouched, so a subject preselected by the link (?subject=) counts.
   const [picked, setPicked] = useState<PickerSubject | null | undefined>(undefined);
@@ -66,7 +76,8 @@ function Upload({ initialSubjectId, onSaved }: { initialSubjectId?: string; onSa
         ? initialSubjectId
         : (subject?.id ?? "");
 
-  const { values, track } = useLiveValues(resourceInitialValues());
+  const defaults = initialYear ? { year: initialYear } : undefined;
+  const { values, track } = useLiveValues(resourceInitialValues(defaults));
   const [files, setFiles] = useState<File[]>([]);
   const [publish, setPublish] = useState(true);
   const [progress, setProgress] = useState<number | null>(null);
@@ -237,6 +248,7 @@ function Upload({ initialSubjectId, onSaved }: { initialSubjectId?: string; onSa
 
         <ResourceFields
           firstStep={2}
+          defaults={defaults}
           errors={{
             year: fieldError(create.error, "year"),
             examLabel: fieldError(create.error, "examLabel"),
