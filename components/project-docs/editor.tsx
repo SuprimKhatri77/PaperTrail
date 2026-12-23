@@ -1194,7 +1194,9 @@ function TopBar({ children, parts }: { children?: React.ReactNode; parts?: { ope
   const logo = (
     <Tip label="Back to Hernehoraa" side="bottom">
       <Link href={"/" as Route} aria-label="Hernehoraa, home" className="inline-flex shrink-0 items-center text-ink">
-        <LogoMark className="h-5" />
+        {/* Square, so a little smaller than the bar's other icons: with the gap it takes the old P mark's room and the
+            name still fits the parts list's head. */}
+        <LogoMark className="h-4" />
       </Link>
     </Tip>
   );
@@ -1211,7 +1213,7 @@ function TopBar({ children, parts }: { children?: React.ReactNode; parts?: { ope
         >
           <div
             className={cn(
-              "mr-2 flex min-w-0 flex-1 items-center gap-2.5 transition-[opacity,visibility,margin] duration-200",
+              "mr-2 flex min-w-0 flex-1 items-center gap-2 transition-[opacity,visibility,margin] duration-200",
               // Closed, the button takes the logo's place.
               !parts.open && "lg:invisible lg:mr-0 lg:opacity-0",
             )}
