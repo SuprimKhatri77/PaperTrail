@@ -38,6 +38,8 @@ It's free, and nobody needs to sign up to read or download anything.
   browser.
 - **Defense slides:** made from your report (the problem, objectives, methodology, your diagrams and Gantt chart,
   results and conclusion), edited in the browser and downloaded as PowerPoint or PDF.
+- **Works on patchy data:** add it to your phone's home screen, and the pages and papers you opened still open when
+  the data runs out.
 
 ![A subject's papers and notes](docs/images/subject.png)
 
@@ -49,7 +51,6 @@ It's free, and nobody needs to sign up to read or download anything.
   every year.
 - **Students send in papers:** upload the paper from last week's exam, and it goes live after a review.
 - **Internship report format** in the writer.
-- **Install it on your phone,** for patchy mobile data.
 
 ## Docs
 
