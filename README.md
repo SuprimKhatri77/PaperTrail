@@ -1,97 +1,61 @@
-# Hernehoraa
+<p align="center">
+  <img src="app/icon.svg" alt="The Hernehoraa logo: two eyes peeking over a question paper" width="96" />
+</p>
 
-Past-year question papers and notes for university and school students,
-organised by university → program → semester/year → subject, or class → subject.
+<h1 align="center">Hernehoraa</h1>
 
-## Stack
+<p align="center"><strong>Exam aayo? Aba ta herne hola ne.</strong></p>
 
-Next.js 16 (App Router, Cache Components) · React 19 · TypeScript · Tailwind CSS 4 ·
-Drizzle ORM + Postgres · Upstash Redis · TanStack Query · Bun
+Every past question paper and note for your university course or school class, in one place and sorted, so the night
+before the exam goes into studying instead of scrolling a 300-message group chat for a blurry photo.
 
-## Local development
+The name is the question every student asks a senior a week before the exam: _herne hora?_ ("shall we have a
+look?"). Here you can, without asking anyone.
 
-Requirements: [Bun](https://bun.sh) and Docker.
+![The home page](docs/images/home.png)
 
-```bash
-bun install
-cp .env.example .env.local      # local defaults match docker-compose.yml
-bun run services:up             # Postgres, Redis (+ REST proxy), Mailpit
-bun run db:migrate
-bun run db:seed                 # Pokhara University → BCA, Classes 8–12
-bun run dev                     # http://localhost:3010
-```
+## Who it's for
 
-Local services use offset ports so they can run next to other projects:
+Students in Nepal:
 
-| Service                        | URL                                                 |
-| ------------------------------ | --------------------------------------------------- |
-| App                            | http://localhost:3010                               |
-| Postgres                       | `localhost:5433` (user, password, db: `papertrail`) |
-| Redis REST proxy (Upstash API) | http://localhost:8079                               |
-| Mailpit inbox                  | http://localhost:8026                               |
+- Tribhuvan, Pokhara, Kathmandu and Purbanchal universities: BCA, BSc CSIT, BBS, BBA, BE and more, semester by
+  semester.
+- School classes 8 to 12, SEE included.
 
-## Scripts
+It's free, and nobody needs to sign up to read or download anything.
 
-| Script                                  | What it does                                                                                |
-| --------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `bun run dev`                           | Dev server on port 3010                                                                     |
-| `bun run build` / `bun run start`       | Production build and server                                                                 |
-| `bun run lint`                          | ESLint                                                                                      |
-| `bun run format` / `format:check`       | Prettier: format everything, or check it (a pre-commit hook formats and lints staged files) |
-| `bun run typecheck`                     | Route types + `tsc --noEmit`                                                                |
-| `bun run test`                          | Unit tests (Bun test runner)                                                                |
-| `bun run db:generate`                   | Create a migration from schema changes                                                      |
-| `bun run db:migrate`                    | Apply migrations                                                                            |
-| `bun run db:migrate:deploy`             | Vercel build step: migrates on production deploys only                                      |
-| `bun run db:seed`                       | Seed catalog structure for local development                                                |
-| `bun run db:studio`                     | Drizzle Studio                                                                              |
-| `bun run services:up` / `services:down` | Start or stop Docker services                                                               |
+## What's in it
 
-## Admin access
+- **Past papers:** sorted by university, program, semester (or year) and subject, newest exam first. Open one in a
+  click, read it in the page or full screen, or download it.
+- **Notes:** by unit, beside the papers of the same subject.
+- **Every paper in one table:** at `/papers`, filtered by university, program or class, by kind and by year.
+- **Search:** a command palette on every page (press `/`) that finds subjects, papers and notes as you type.
+- **The proposal & report writer:** write a minor project proposal or the final report in your university's format
+  (PU BCA and BCSIT, TU BCA and BSc CSIT). You write the chapters; the cover, the approval letters, the contents,
+  numbered headings and captions come out ready to hand in. Draw use case, data flow, ER, class and other UML
+  diagrams, Gantt charts and tables in the page, and download a PDF or a Word file. Your draft stays in your
+  browser.
 
-Admins sign in at `/admin/sign-in` with email and password (Better Auth). Only emails listed in
-`ADMIN_EMAILS` can create an account, and the list is checked on every admin request, so removing
-an email revokes access straight away. New accounts confirm their email first; locally every email
-lands in Mailpit at http://localhost:8026.
+![A subject's papers and notes](docs/images/subject.png)
 
-### Email in production
+![Starting a proposal in the writer](docs/images/writer.png)
 
-`EMAIL_PROVIDER` chooses how mail goes out; switching later is a one-line change.
+## What's coming
 
-- **Gmail over SMTP** (`EMAIL_PROVIDER=smtp`, no domain needed):
-  1. Turn on 2-Step Verification for the Google account.
-  2. Create an app password at https://myaccount.google.com/apppasswords and copy the 16 characters
-     (without the spaces).
-  3. Set `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=465`, `SMTP_USER=<the Gmail address>`,
-     `SMTP_PASSWORD=<the app password>` and `EMAIL_FROM="Hernehoraa <the Gmail address>"`. Gmail
-     rewrites any other sender to the account's address.
-- **Resend** (`EMAIL_PROVIDER=resend`): set `RESEND_API_KEY` and an `EMAIL_FROM` on a domain verified
-  in Resend.
+- **Most-repeated questions:** each subject's questions pulled out of its papers and grouped, so you see what comes
+  every year.
+- **Students send in papers:** upload the paper from last week's exam, and it goes live after a review.
+- **Presentations:** defense slides built from your report.
+- **Internship report format** in the writer.
+- **Install it on your phone,** for patchy mobile data.
 
-Set `NEXT_PUBLIC_SITE_URL` to the deployed URL (e.g. `https://<project>.vercel.app`) so links in emails
-point there.
+## Docs
 
-## Caching
+For anyone working on the code:
 
-Public catalog reads (`lib/catalog/queries.ts`) use `'use cache: remote'`. Entries are stored in
-Redis by `cache-handlers/redis.mjs` and tagged `catalog`; admin writes call `updateTag("catalog")`.
-Set `PT_DEBUG_CACHE=1` to log hits, misses and invalidations.
-
-## Deploying (Vercel)
-
-`vercel.json` runs `bun run db:migrate:deploy && bun run build`. Migrations run on production
-deploys only (under an advisory lock). Preview deploys skip them unless `MIGRATE_ON_PREVIEW=1`
-is set, which should only be done when previews use their own database.
-
-## Project layout
-
-```
-app/              routes ((site) = public pages)
-components/       shared UI (components/ui = primitives)
-lib/              env, database, redis, helpers
-lib/db/schema/    Drizzle tables
-lib/catalog/      catalog queries, validation and helpers
-cache-handlers/   Redis cache handler for 'use cache: remote'
-scripts/          migrate and seed
-drizzle/          generated migrations
-```
+- [Setup](docs/setup.md): run it locally (Docker, the database, seed data, the dev server) and the scripts.
+- [Stack](docs/stack.md): what it's built with, how the code is laid out, caching and tests.
+- [Admin](docs/admin.md): admin accounts and sending email in production.
+- [Deploying](docs/deploying.md): Vercel, the environment variables, migrations and the cron job.
+- [The writer](docs/project-docs.md): how the proposal & report writer is put together.

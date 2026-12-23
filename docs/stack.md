@@ -1,0 +1,56 @@
+# Stack
+
+- **App:** Next.js 16 (App Router, Cache Components), React 19, TypeScript, Tailwind CSS 4, Radix UI primitives,
+  TanStack Query, Motion.
+- **Data:** Postgres with Drizzle ORM. Search uses Postgres full-text search and `pg_trgm`.
+- **Cache and rate limits:** Upstash Redis (locally, a Redis container behind an Upstash-compatible REST proxy).
+- **Auth:** Better Auth, for admins only (see [Admin](admin.md)).
+- **Files:** UploadThing stores the papers and notes.
+- **Email:** Nodemailer over SMTP, or Resend.
+- **Errors:** Sentry (off when `NEXT_PUBLIC_SENTRY_DSN` is empty).
+- **The writer:** TipTap for text, Excalidraw for diagrams, Paged.js for the print preview and PDF, `docx` for the Word
+  file (see [The writer](project-docs.md)).
+- **Tooling:** Bun (package manager, scripts, unit tests), Playwright, ESLint, Prettier, Husky with lint-staged.
+
+## Project layout
+
+```
+app/              routes: (landing) = home page, (site) = public catalog, (workspace) = the writer, admin/
+components/       shared UI (components/ui = primitives, site/ = catalog pages, project-docs/ = the writer)
+lib/              env, database, redis, auth, email, helpers
+lib/db/schema/    Drizzle tables
+lib/catalog/      catalog queries, paths, validation and helpers
+lib/project-docs/ the writer's model, formats, outlines, diagrams and exports
+lib/storage/      UploadThing routes and cleanup
+cache-handlers/   Redis cache handler for 'use cache: remote'
+scripts/          migrate and seed
+drizzle/          generated migrations
+e2e/              Playwright specs
+```
+
+## Catalog
+
+```
+University → Program → term (semester or year number) → Subject
+School class → Subject
+
+Subject → Resource (question paper, note or syllabus) → files (one PDF, or images as pages)
+```
+
+Deletes are restricted along the hierarchy, so removing a parent never silently removes uploads. The schema is in
+`lib/db/schema/catalog.ts`.
+
+## Caching
+
+Public catalog reads (`lib/catalog/queries.ts`) use `'use cache: remote'`. Entries are stored in Redis by
+`cache-handlers/redis.mjs` and tagged `catalog`; admin writes call `updateTag("catalog")`. Set `PT_DEBUG_CACHE=1` to
+log hits, misses and invalidations.
+
+## Tests
+
+- **Unit tests** sit next to the code as `*.test.ts` and run with `bun run test`.
+- **End-to-end tests** are `e2e/*.e2e.ts` (not `*.spec.ts`, which `bun test` would pick up). `bun run e2e` resets
+  the `papertrail_e2e` database, seeds it with the catalog and one admin, builds the app, serves it on port 3020 and
+  runs the specs in the installed Chrome. Run some of them with `bun run e2e -- e2e/public.e2e.ts -g "<test name>"`.
+- **CI** (`.github/workflows/ci.yml`) checks the formatting, lints, typechecks, migrates, runs the unit tests, builds
+  and runs the end-to-end tests on every pull request.
