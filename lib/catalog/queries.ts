@@ -9,6 +9,7 @@ import { programs, resourceFiles, resources, schoolClasses, subjects, universiti
 import { matchesSearch } from "@/lib/db/text-search";
 import { FILTER_PAGE_SIZE, type FilterOptionsPage, PAGE_SIZE, pageOffset } from "@/lib/list-params";
 import { CATALOG_TAG } from "./cache";
+import { missingPaperYears } from "./missing-years";
 import { resourceOrder } from "./resource-order";
 import { EXPLORE_PAGE_SIZE, type ExploreFilters, type ExploreWhere } from "./explore";
 import { parseTermSlug } from "./terms";
@@ -409,11 +410,15 @@ export async function getSubject(path: SubjectPath) {
     },
   });
 
+  const papers = items.filter((item) => item.kind === "question_paper");
   return {
     ...subject,
-    papers: items.filter((item) => item.kind === "question_paper"),
+    papers,
     notes: items.filter((item) => item.kind === "note"),
     syllabi: items.filter((item) => item.kind === "syllabus"),
+    // Read here, inside the cache, so the page stays prerendered: "this year"
+    // is as old as the cache entry (an hour at most).
+    missingPaperYears: missingPaperYears(papers, new Date().getFullYear()),
   };
 }
 
