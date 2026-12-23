@@ -17,6 +17,8 @@ import {
 } from "@/components/landing/previews";
 import { SiteFooter } from "@/components/landing/site-footer";
 import { SiteNav } from "@/components/landing/site-nav";
+import { SathiPreview } from "@/components/landing/sathi-preview";
+import { SlidesPreview } from "@/components/landing/slides-preview";
 import { ToolTabs } from "@/components/landing/tool-tabs";
 import { ArrowLink } from "@/components/ui/arrow-link";
 import { HoverGlide } from "@/components/ui/hover-glide";
@@ -72,6 +74,8 @@ const sections = [
   { id: "how", label: "How it works" },
   { id: "tools", label: "Tools" },
   { id: "write", label: "Proposal & report" },
+  { id: "sathi", label: "Write with AI" },
+  { id: "slides", label: "Defense slides" },
   { id: "places", label: "Universities and classes" },
   { id: "why", label: "Why Hernehoraa" },
   { id: "start", label: "Get started" },
@@ -611,6 +615,64 @@ export default async function LandingPage() {
             </Section>
 
             {/* Places */}
+            <Section id="sathi" className="pt-4">
+              <SectionHead
+                id="sathi"
+                title={
+                  <>
+                    Ajhai alchhi lagyo? <Mark>Euta sathi dinchhau.</Mark>
+                  </>
+                }
+                lede="Tell it your project's name and watch it cook. Write with AI drafts your chapters and the diagrams that go with them, in your university's format. Then read it through and make it yours: you're the one defending it."
+              />
+              <Frame className="lp-reveal mt-10">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-lp-line px-5 py-3">
+                  <Mono>Write with AI</Mono>
+                  <ArrowLink href={writerHref() as Route}>Try it in the writer</ArrowLink>
+                </div>
+                <div className="p-3 sm:p-5">
+                  <SathiPreview />
+                </div>
+              </Frame>
+            </Section>
+
+            <Section id="slides" className="pt-4">
+              <SectionHead
+                id="slides"
+                title={
+                  <>
+                    Defense ko dar lagyo? <Mark>Slides hami banaidinchhau.</Mark>
+                  </>
+                }
+                lede="Your report becomes a defense deck: the problem, the objectives, your diagrams, the Gantt chart and the conclusion. Fix the words on the slide itself, pick your colours, and rehearse full screen before the day."
+              />
+              <Frame className="lp-reveal mt-10">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-lp-line px-5 py-3">
+                  <Mono>Defense slides</Mono>
+                  <ArrowLink href={"/tools/project-docs/slides" as Route}>Make your slides</ArrowLink>
+                </div>
+                <div className="p-5 sm:p-8">
+                  <SlidesPreview />
+                </div>
+                <dl className="grid border-t border-lp-line sm:grid-cols-2 lg:grid-cols-4">
+                  {[
+                    ["Type on the slide", "Click a title or a point and change it right there."],
+                    ["Your colours", "Pick the highlight, or your own, and light or dark paper."],
+                    ["Present full screen", "Arrows to move on, N for your notes, B to blank the screen."],
+                    ["PowerPoint and PDF", "Take a .pptx to the defense, notes included, or print it."],
+                  ].map(([term, detail]) => (
+                    <div
+                      key={term}
+                      className="border-b border-lp-line px-5 py-4 last:border-b-0 sm:nth-[odd]:border-r lg:border-r lg:border-b-0 lg:last:border-r-0 sm:nth-last-[-n+2]:border-b-0"
+                    >
+                      <dt className="text-[14px] text-ink">{term}</dt>
+                      <dd className="mt-1 text-[13px] leading-relaxed text-ink-soft">{detail}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </Frame>
+            </Section>
+
             <Section id="places" className="pt-4">
               <SectionHead
                 id="places"
