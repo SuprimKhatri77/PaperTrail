@@ -1401,10 +1401,18 @@ test("Write with AI copies a prompt for the student's own agent, and its reply p
   // Each agent's item copies it and opens the agent's site in a new tab; "Copy prompt only" copies it for any other.
   await page.getByRole("button", { name: "Write with AI" }).click();
   const chatGpt = page.getByRole("menuitem", { name: /^ChatGPT/ });
-  await expect(chatGpt).toHaveAttribute("href", "https://chatgpt.com/");
+  await expect(chatGpt).toHaveAttribute("href", /^https:\/\/chatgpt\.com\/\?q=/);
   await expect(chatGpt).toHaveAttribute("target", "_blank");
-  await expect(page.getByRole("menuitem", { name: /^Claude/ })).toHaveAttribute("href", "https://claude.ai/new");
+  const claude = page.getByRole("menuitem", { name: /^Claude/ });
+  await expect(claude).toHaveAttribute("href", /^https:\/\/claude\.ai\/new\?q=/);
+  // ChatGPT and Claude open with the prompt in the box (?q=); Gemini has no such link.
+  for (const link of [chatGpt, claude]) {
+    const q = new URL((await link.getAttribute("href")) ?? "").searchParams.get("q");
+    expect(q).toContain("@@ 6.1 Functional Requirements");
+    expect(q).not.toContain("My own title");
+  }
   await expect(page.getByRole("menuitem", { name: /^Gemini/ })).toHaveAttribute("href", /gemini\.google\.com/);
+  expect(await page.getByRole("menuitem", { name: /^Gemini/ }).getAttribute("href")).not.toContain("q=");
   await page.getByRole("menuitem", { name: /^Copy prompt only/ }).click();
   await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Prompt copied" })).toBeVisible();
   const prompt = await page.evaluate(() => navigator.clipboard.readText());

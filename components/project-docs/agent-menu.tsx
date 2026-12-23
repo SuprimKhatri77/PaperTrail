@@ -26,11 +26,34 @@ const iconBelowLg = "max-lg:w-7 max-lg:px-0";
 /** The paste panel's box, which the menu focuses after opening the panel. */
 const replyBox = "pd-agent-reply";
 
+/** Longest link we put the prompt in: Claude cuts a ?q= off at about 14k characters, and servers limit URL length. */
+const maxPrefilledUrl = 14_000;
+
+/** `prefill` is the site's query-string link, which opens with the prompt in the box (Gemini has none). */
 const providers = [
-  { name: "Claude", href: "https://claude.ai/new", site: "claude.ai", Logo: ClaudeLogo },
-  { name: "ChatGPT", href: "https://chatgpt.com/", site: "chatgpt.com", Logo: ChatGptLogo },
-  { name: "Gemini", href: "https://gemini.google.com/app", site: "gemini.google.com", Logo: GeminiLogo },
+  {
+    name: "Claude",
+    href: "https://claude.ai/new",
+    prefill: "https://claude.ai/new?q=",
+    site: "claude.ai",
+    Logo: ClaudeLogo,
+  },
+  {
+    name: "ChatGPT",
+    href: "https://chatgpt.com/",
+    prefill: "https://chatgpt.com/?q=",
+    site: "chatgpt.com",
+    Logo: ChatGptLogo,
+  },
+  { name: "Gemini", href: "https://gemini.google.com/app", prefill: null, site: "gemini.google.com", Logo: GeminiLogo },
 ] as const;
+
+/** The link with the prompt in it, or null when the site has no such link or the prompt is too long for one. */
+function prefilledHref(prefill: string | null, prompt: string) {
+  if (!prefill) return null;
+  const href = prefill + encodeURIComponent(prompt);
+  return href.length <= maxPrefilledUrl ? href : null;
+}
 
 const panel = "z-50 w-72 border border-line bg-surface p-1 shadow-float animate-fade";
 const label = "px-2.5 pt-1.5 pb-1 font-mono text-[11px] text-ink-muted";
@@ -38,11 +61,13 @@ const item =
   "flex cursor-default items-center gap-2.5 px-2.5 py-2 text-[13px] text-ink outline-none data-[highlighted]:bg-sunken";
 
 /** Copies the prompt, and says what to do next; when the browser won't, opens the panel where it can be copied by hand. */
-async function copyPrompt(prompt: string, where: string, onFallback: () => void) {
+async function copyPrompt(prompt: string, where: string, onFallback: () => void, prefilled = false) {
   try {
     await navigator.clipboard.writeText(prompt);
     toast.success("Prompt copied", {
-      description: `Paste it into ${where} and tell it about your project. Then come back to Write with AI, Paste its reply.`,
+      description: prefilled
+        ? `It's in the box. If it isn't, paste it. Then tell ${where} about your project, and come back to Write with AI, Paste its reply.`
+        : `Paste it into ${where} and tell it about your project. Then come back to Write with AI, Paste its reply.`,
       duration: 8000,
     });
   } catch {
@@ -94,22 +119,25 @@ export function AgentMenu({
           }}
         >
           <DropdownMenu.Label className={label}>Copy the prompt and open</DropdownMenu.Label>
-          {providers.map(({ name, href, site, Logo }) => (
-            <DropdownMenu.Item key={name} asChild className={item}>
-              {/* A real link, so the new tab opens on the click itself; the copy starts in the same click. */}
-              <a
-                href={href}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => void copyPrompt(prompt, name, onShowPrompt)}
-              >
-                <Logo size={16} className="shrink-0" />
-                <span className="flex-1">{name}</span>
-                <span className="text-xs text-ink-muted">{site}</span>
-                <ArrowSquareOut size={12} aria-hidden className="shrink-0 text-ink-muted" />
-              </a>
-            </DropdownMenu.Item>
-          ))}
+          {providers.map(({ name, href, prefill, site, Logo }) => {
+            const prefilled = prefilledHref(prefill, prompt);
+            return (
+              <DropdownMenu.Item key={name} asChild className={item}>
+                {/* A real link, so the new tab opens on the click itself; the copy starts in the same click. */}
+                <a
+                  href={prefilled ?? href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => void copyPrompt(prompt, name, onShowPrompt, prefilled !== null)}
+                >
+                  <Logo size={16} className="shrink-0" />
+                  <span className="flex-1">{name}</span>
+                  <span className="text-xs text-ink-muted">{site}</span>
+                  <ArrowSquareOut size={12} aria-hidden className="shrink-0 text-ink-muted" />
+                </a>
+              </DropdownMenu.Item>
+            );
+          })}
           <DropdownMenu.Item className={item} onSelect={() => void copyPrompt(prompt, "your agent", onShowPrompt)}>
             <Copy size={16} aria-hidden className="shrink-0 text-ink-soft" />
             <span className="flex-1">Copy prompt only</span>
