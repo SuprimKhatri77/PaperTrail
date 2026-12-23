@@ -42,6 +42,19 @@ test("the home page and a program's page open the proposal and report writer on 
   await expect(page.getByRole("radio", { name: /Final project report/ })).toBeChecked();
 });
 
+test("a shared subject link previews the subject, not the home page", async ({ page, request }) => {
+  const path = "/u/pokhara-university/bca/semester-1/microprocessor";
+  await page.goto(path);
+  const og = (property: string) => page.locator(`meta[property="og:${property}"]`).getAttribute("content");
+  expect(await og("title")).toMatch(/^Microprocessor question papers and notes · PU BCA Semester 1/);
+  expect(new URL((await og("url")) ?? "").pathname).toBe(path);
+  const image = new URL((await og("image")) ?? "");
+  expect(image.pathname).toContain(`${path}/opengraph-image`);
+  const response = await request.get(image.pathname + image.search);
+  expect(response.status()).toBe(200);
+  expect(response.headers()["content-type"]).toBe("image/png");
+});
+
 test("search finds a subject", async ({ page }) => {
   await page.goto("/search?q=microprocessor");
   await expect(page.getByRole("link", { name: /Microprocessor/ }).first()).toBeVisible();

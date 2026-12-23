@@ -1,6 +1,15 @@
 import { describe, expect, test } from "bun:test";
 
-import { resourceMetadata, resourceSummary, subjectMetadata } from "./page-meta";
+import {
+  pageUrls,
+  placeFacts,
+  resourceCard,
+  resourceMetadata,
+  resourceSummary,
+  subjectCard,
+  subjectMetadata,
+} from "./page-meta";
+import { clampText } from "./share-image";
 
 const programSubject = {
   slug: "basic-mathematics",
@@ -32,6 +41,7 @@ describe("subjectMetadata", () => {
     expect(meta.title).toBe("Basic Mathematics question papers and notes · PU BCA Semester 1");
     expect(meta.description).toContain("Basic Mathematics, BCA Semester 1 at Pokhara University");
     expect(meta.alternates?.canonical).toBe("/u/pokhara-university/bca/semester-1/basic-mathematics");
+    expect(meta.openGraph?.url).toBe("/u/pokhara-university/bca/semester-1/basic-mathematics");
   });
 
   test("a school subject names its class", () => {
@@ -78,5 +88,58 @@ describe("resourceMetadata", () => {
     const meta = resourceMetadata({ ...paper, title: "2016 SEE", slug: "2016-see", subject: classSubject });
     expect(meta.title).toBe("English question paper 2016 SEE · Class 10");
     expect(meta.alternates?.canonical).toBe("/class/class-10/english/2016-see");
+  });
+});
+
+describe("pageUrls", () => {
+  test("the share link is the page's own, and keeps the layout's site name", () => {
+    const meta = pageUrls("/class/class-10");
+    expect(meta.alternates?.canonical).toBe("/class/class-10");
+    expect(meta.openGraph).toMatchObject({ url: "/class/class-10", siteName: "Hernehoraa", type: "website" });
+  });
+
+  test("no path, no links", () => {
+    expect(pageUrls(null)).toEqual({});
+  });
+});
+
+describe("share cards", () => {
+  const files = [{ kind: "pdf" as const, sizeBytes: 1_200_000, pageCount: null }];
+
+  test("a paper: the subject, its exam with the marker, then where it belongs", () => {
+    const card = resourceCard({ kind: "question_paper", title: "2023 Fall regular", subject: programSubject, files });
+    expect(card).toMatchObject({
+      eyebrow: "Question paper",
+      title: "Basic Mathematics",
+      highlight: "2023 Fall regular",
+      context: "BCA Semester 1 at Pokhara University",
+    });
+    expect(card.facts[0]).toStartWith("PDF");
+  });
+
+  test("a note says notes, a school subject names its class", () => {
+    const card = resourceCard({ kind: "note", title: "Unit 2: Limits", subject: classSubject, files: [] });
+    expect(card).toMatchObject({ eyebrow: "Notes", context: "Class 10" });
+  });
+
+  test("a subject counts its papers and notes", () => {
+    const card = subjectCard({ ...programSubject, papers: [1, 2], notes: [1] });
+    expect(card.facts.slice(0, 2)).toEqual(["2 question papers", "1 note"]);
+  });
+
+  test("a place adds up its subjects' papers and notes", () => {
+    expect(
+      placeFacts([
+        { paperCount: 3, noteCount: 0 },
+        { paperCount: 1, noteCount: 1 },
+      ]),
+    ).toEqual(["2 subjects", "4 question papers", "1 note"]);
+  });
+
+  test("long text is cut at a word with an ellipsis", () => {
+    expect(clampText("Short", 10)).toBe("Short");
+    const cut = clampText("Fundamentals of Professional Ethics, Environmental Studies", 40);
+    expect(cut).toBe("Fundamentals of Professional Ethics…");
+    expect(cut.length).toBeLessThanOrEqual(40);
   });
 });
