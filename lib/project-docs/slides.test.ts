@@ -1,0 +1,198 @@
+import { describe, expect, test } from "bun:test";
+
+import { defaultGantt } from "./gantt";
+import { figureBlock, newStudent, type ProjectDoc, type Section, textBlock } from "./model";
+import { newDoc } from "./outlines";
+import {
+  deckSchema,
+  figureOfSlide,
+  pointsFromText,
+  pointsPerSlide,
+  slideEdits,
+  slidesFromReport,
+  splitSentences,
+  toBullets,
+  trimPoint,
+} from "./slides";
+
+/** Fills the first section with this title (anywhere in the outline) with one text block. */
+function write(doc: ProjectDoc, title: string, text: string): ProjectDoc {
+  let done = false;
+  const fill = (sections: Section[]): Section[] =>
+    sections.map((section) => {
+      if (!done && section.title === title) {
+        done = true;
+        return { ...section, blocks: [textBlock(text), ...section.blocks.filter((block) => block.type !== "text")] };
+      }
+      return { ...section, children: fill(section.children) };
+    });
+  const sections = fill(doc.sections);
+  if (!done) throw new Error(`No section "${title}"`);
+  return { ...doc, sections };
+}
+
+function report(): ProjectDoc {
+  const doc = newDoc("report");
+  return {
+    ...doc,
+    details: {
+      ...doc.details,
+      title: "Campus **Lost** and Found",
+      college: "Test College",
+      collegeAddress: "Pokhara",
+      supervisor: "Ram Sharma",
+      students: [
+        { ...newStudent(), name: "Sita Thapa" },
+        { ...newStudent(), name: "Asha Rai" },
+        { ...newStudent(), name: "" },
+      ],
+    },
+  };
+}
+
+describe("sentences and points", () => {
+  test("a paragraph splits into its sentences, not after abbreviations, initials or inside numbers", () => {
+    expect(
+      splitSentences(
+        "Students lose things, e.g. phones. Dr. Rai agreed! It costs 2.5 lakh. Why? J. K. Rowling wrote it.",
+      ),
+    ).toEqual([
+      "Students lose things, e.g. phones.",
+      "Dr. Rai agreed!",
+      "It costs 2.5 lakh.",
+      "Why?",
+      "J. K. Rowling wrote it.",
+    ]);
+    expect(splitSentences("lower case. after a stop stays together")).toEqual([
+      "lower case. after a stop stays together",
+    ]);
+  });
+
+  test("a point loses its full stop and is cut after a comma, or at the word limit, with an ellipsis", () => {
+    expect(trimPoint("  Keep   it short.  ")).toBe("Keep it short");
+    expect(trimPoint("Ends with a question?")).toBe("Ends with a question?");
+    expect(trimPoint("Wait for it...")).toBe("Wait for it...");
+    expect(trimPoint("one two three four, five six seven eight nine ten", 8)).toBe("one two three four…");
+    expect(trimPoint("one two three four five six seven eight nine ten", 8)).toBe(
+      "one two three four five six seven eight…",
+    );
+    // A comma too early (in the first third) isn't a good place to cut.
+    expect(trimPoint("one, two three four five six seven eight nine", 6)).toBe("one, two three four five six…");
+  });
+
+  test("list items are points, paragraphs give one per sentence, marks go and empty items are dropped", () => {
+    expect(toBullets("**Context:** students lose things. Nobody finds them.\n- Phones\n- \n1. *ID* cards")).toEqual([
+      "Context: students lose things",
+      "Nobody finds them",
+      "Phones",
+      "ID cards",
+    ]);
+    expect(toBullets("")).toEqual([]);
+  });
+
+  test("the editor's box: one point a line, bullets and blank lines dropped", () => {
+    expect(pointsFromText("- First\n\n  Second  \n• Third\n")).toEqual(["First", "Second", "Third"]);
+  });
+});
+
+describe("slides from the report", () => {
+  test("a title slide, the parts a defense covers, the diagrams, the Gantt chart and a thank-you", () => {
+    let doc = report();
+    doc = write(doc, "Problem Definition", "Items get lost on campus. Owners never get them back.");
+    doc = write(doc, "Project Objectives", "- To list found items\n- To notify owners");
+    doc = write(doc, "Implementation Approaches", "We used the agile model.");
+    doc = write(doc, "Test Reports", "All 24 tests passed.");
+    doc = write(doc, "Conclusion", "The system works.");
+    doc = write(doc, "Recommendation", "Add a mobile app.");
+    const deck = slidesFromReport(doc);
+    expect(deckSchema.safeParse(deck).success).toBe(true);
+    expect(deck.builtFrom).toBe(doc.updatedAt);
+    expect(deck.slides.map((slide) => [slide.layout, slide.title])).toEqual([
+      ["title", "Campus Lost and Found"],
+      ["points", "Problem statement"],
+      ["points", "Objectives"],
+      ["points", "Methodology"],
+      // The outline's use case diagram is drawn from its lists; the empty pictures (ER, architecture) aren't shown.
+      ["figure", "Use Case Diagram"],
+      ["gantt", "Gantt Chart"],
+      ["points", "Results"],
+      ["points", "Conclusion"],
+      ["points", "Future work"],
+      ["end", "Thank you"],
+    ]);
+    const [title, problem, objectives] = deck.slides;
+    // Students A to Z, the unnamed one left out.
+    expect(title.points).toEqual([
+      "Presented by Asha Rai, Sita Thapa",
+      "Supervised by Ram Sharma",
+      "Test College, Pokhara",
+      "Pokhara University, BCA",
+    ]);
+    expect(problem.points).toEqual(["Items get lost on campus", "Owners never get them back"]);
+    expect(objectives.points).toEqual(["To list found items", "To notify owners"]);
+    const figure = deck.slides.find((slide) => slide.layout === "figure");
+    expect(figure && figureOfSlide(doc, figure)?.diagram?.kind).toBe("useCase");
+  });
+
+  test("a chapter with no writing of its own takes its sub-sections'; long parts go on two slides at most", () => {
+    let doc = report();
+    doc = write(doc, "User Documentation", "One. Two. Three.");
+    const many = Array.from({ length: 20 }, (_, index) => `- Objective ${index + 1}`).join("\n");
+    doc = write(doc, "Project Objectives", many);
+    const deck = slidesFromReport(doc);
+    const results = deck.slides.find((slide) => slide.title === "Results");
+    // "Results and Discussion" leads in with nothing; its parts have the writing.
+    expect(results?.points).toEqual(["One", "Two", "Three"]);
+    const objectives = deck.slides.filter((slide) => slide.title.startsWith("Objectives"));
+    expect(objectives.map((slide) => [slide.title, slide.points.length])).toEqual([
+      ["Objectives", pointsPerSlide],
+      ["Objectives (continued)", pointsPerSlide],
+    ]);
+  });
+
+  test("pictures count when their caption names a diagram; screenshots and empty Gantt charts don't", () => {
+    const doc = report();
+    const pictures: Section = {
+      id: "pictures",
+      title: "Extras",
+      blocks: [
+        { ...figureBlock("Level 1 DFD"), imageId: "img-1" },
+        { ...figureBlock("Login screen"), imageId: "img-2" },
+        { ...figureBlock("Empty plan"), gantt: { ...defaultGantt(), tasks: [] } },
+      ],
+      children: [],
+    };
+    const deck = slidesFromReport({ ...doc, sections: [...doc.sections, pictures] });
+    const titles = deck.slides.filter((slide) => slide.figureId).map((slide) => slide.title);
+    expect(titles).toContain("Level 1 DFD");
+    expect(titles).not.toContain("Login screen");
+    expect(titles).not.toContain("Empty plan");
+  });
+
+  test("an empty report still gives a deck to fill in, titled for the student to change", () => {
+    const doc = report();
+    const deck = slidesFromReport({ ...doc, details: { ...doc.details, title: "" } });
+    expect(deck.slides[0].title).toBe("Your project's title");
+    expect(deck.slides.find((slide) => slide.title === "Objectives")?.points).toEqual([]);
+    expect(deck.slides.at(-1)?.points).toEqual(["Questions?"]);
+  });
+});
+
+describe("editing slides", () => {
+  const slides = slidesFromReport(report()).slides.slice(0, 3);
+  const ids = slides.map((slide) => slide.id);
+
+  test("moves a slide up or down, not past either end", () => {
+    expect(slideEdits.move(slides, ids[2], -1).map((slide) => slide.id)).toEqual([ids[0], ids[2], ids[1]]);
+    expect(slideEdits.move(slides, ids[0], -1)).toBe(slides);
+    expect(slideEdits.move(slides, ids[2], 1)).toBe(slides);
+  });
+
+  test("adds a slide after one, removes one and edits one", () => {
+    const added = slideEdits.add(slides, ids[0]);
+    expect(added).toHaveLength(4);
+    expect(added[1]).toMatchObject({ layout: "points", title: "", points: [] });
+    expect(slideEdits.remove(added, added[1].id).map((slide) => slide.id)).toEqual(ids);
+    expect(slideEdits.patch(slides, ids[1], { title: "Why" })[1].title).toBe("Why");
+  });
+});
