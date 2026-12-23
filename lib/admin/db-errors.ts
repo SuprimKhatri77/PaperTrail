@@ -33,6 +33,8 @@ const restrictMessages: Record<string, string> = {
   subjects_program_id_programs_id_fk: "Delete or move this program's subjects first.",
   subjects_class_id_school_classes_id_fk: "Delete or move this class's subjects first.",
   resources_subject_id_subjects_id_fk: "Delete this subject's papers and notes first.",
+  submissions_subject_id_subjects_id_fk:
+    "Approve or reject the papers and notes students sent in for this subject first.",
 };
 
 export function describeDbError(error: unknown): DbErrorMessage | null {

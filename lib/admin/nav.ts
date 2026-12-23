@@ -6,6 +6,7 @@ import {
   Files,
   GraduationCap,
   SquaresFour,
+  Tray,
   UploadSimple,
   UserCircle,
 } from "@phosphor-icons/react/ssr";
@@ -25,6 +26,7 @@ export const adminNav: AdminNavGroup[] = [
     items: [
       { href: "/admin/resources", label: "Papers and notes", icon: Files },
       { href: "/admin/resources/new", label: "Upload", icon: UploadSimple },
+      { href: "/admin/submissions", label: "Submissions", icon: Tray },
     ],
   },
   {

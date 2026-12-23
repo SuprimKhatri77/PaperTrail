@@ -28,6 +28,7 @@ import { Kbd } from "@/components/ui/kbd";
 import type { PickerSubject } from "@/lib/admin/queries";
 import { fieldError, useActionMutation } from "@/lib/admin/use-action";
 import { checkFileSet } from "@/lib/catalog/files";
+import { measureImages } from "@/lib/catalog/measure-images";
 import { formatFileSize, resourceKindLabel } from "@/lib/catalog/resources";
 import { useUploadThing } from "@/lib/storage/uploadthing-client";
 import { createResource } from "../actions";
@@ -254,26 +255,4 @@ function Upload({ initialSubjectId, onSaved }: { initialSubjectId?: string; onSa
       </FormLayout>
     </form>
   );
-}
-
-/**
- * Each image's pixel size, by storage key, so the public page can reserve
- * the right space before the scan loads. An image the browser can't decode
- * is left out (the page falls back to an A4-shaped box).
- */
-async function measureImages(files: File[], keys: string[]) {
-  const sizes: Record<string, { width: number; height: number }> = {};
-  await Promise.all(
-    files.map(async (file, index) => {
-      if (!file.type.startsWith("image/")) return;
-      try {
-        const bitmap = await createImageBitmap(file);
-        sizes[keys[index]] = { width: bitmap.width, height: bitmap.height };
-        bitmap.close();
-      } catch {
-        // Unreadable here; the server still accepts the file.
-      }
-    }),
-  );
-  return sizes;
 }

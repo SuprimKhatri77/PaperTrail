@@ -23,3 +23,17 @@ is a one-line change.
 - **Resend** (`EMAIL_PROVIDER=resend`): set `RESEND_API_KEY` and an `EMAIL_FROM` on a domain verified in Resend.
 
 Set `NEXT_PUBLIC_SITE_URL` to the deployed URL so links in emails point there (see [Deploying](deploying.md)).
+
+## Papers students send in
+
+Any subject or paper page has a "Have a paper or notes we're missing?" link. Students send a PDF or photos of the
+pages, say whether it's a question paper or notes and its year, and can leave a name and email; no account needed.
+What they send waits under **Submissions** in the admin and is never on the site until approved:
+
+- **Approve** opens the details to fix (subject, type, year, exam, title, description) and publishes it as a normal
+  paper or note with the student's files.
+- **Reject** deletes it and its files from storage.
+
+The sender's name and email show only in the admin and are not kept after approving or rejecting. Uploads have the
+same type and size limits as the admin's, each visitor (by IP) can send 8 an hour, and a hidden field catches
+bots. Files a student uploaded but never sent are removed by the daily cleanup.
