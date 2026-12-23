@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
 
-import { logoHighlight, logoPaths } from "@/components/logo";
+import { logoHighlight, logoPaths, logoPupil, logoViewBox } from "@/components/logo";
 import { site } from "@/lib/site";
 
 export const alt = `${site.name}: past papers and notes, sorted`;
@@ -38,10 +38,12 @@ export default function Image() {
       }}
     >
       <div style={{ display: "flex", alignItems: "center", gap: 14, fontSize: 30, fontWeight: 600 }}>
-        <svg viewBox="6 3 20 26" width={30} height={39}>
-          <path d={logoPaths.body} fill={ink} fillRule="evenodd" />
+        <svg viewBox={logoViewBox} width={40} height={40}>
+          <path d={logoPaths.rims} fill={ink} />
+          <path d={logoPaths.eyes} fill={logoHighlight} />
+          <path d={logoPaths.pupils} fill={logoPupil} />
+          <path d={logoPaths.paper} fill={ink} fillRule="evenodd" />
           <path d={logoPaths.fold} fill={ink} opacity={0.45} />
-          <path d={logoPaths.highlight} fill={logoHighlight} />
         </svg>
         {site.name}
       </div>

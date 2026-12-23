@@ -1,9 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="4 5 24 24">
   <style>
     .ink { fill: #18181b }
     @media (prefers-color-scheme: dark) { .ink { fill: #f4f4f0 } }
   </style>
-  <path class="ink" fill-rule="evenodd" d="M6 3h13v7h7v11H14v8H6z M10 15h12v2H10z"/>
-  <path class="ink" opacity=".45" d="M19 3l7 7h-7z"/>
-  <path fill="#ecef5a" d="M10 9h7v3h-7z"/>
+  <path class="ink" d="M5.3 10.5a5.2 5.2 0 1 0 10.4 0a5.2 5.2 0 1 0 -10.4 0Z M16.3 10.5a5.2 5.2 0 1 0 10.4 0a5.2 5.2 0 1 0 -10.4 0Z"/>
+  <path fill="#ecef5a" d="M6.9 10.5a3.6 3.6 0 1 0 7.2 0a3.6 3.6 0 1 0 -7.2 0Z M17.9 10.5a3.6 3.6 0 1 0 7.2 0a3.6 3.6 0 1 0 -7.2 0Z"/>
+  <path fill="#18181b" d="M9.6 12a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0 -3.6 0Z M20.6 12a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0 -3.6 0Z"/>
+  <path class="ink" fill-rule="evenodd" d="M4 14H24L28 18V29H4Z M8 19h16v2H8z M8 23.5h11v2H8z"/>
+  <path class="ink" opacity=".45" d="M24 14L28 18H24Z"/>
 </svg>
