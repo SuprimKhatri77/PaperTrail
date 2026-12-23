@@ -37,3 +37,10 @@ What they send waits under **Submissions** in the admin and is never on the site
 The sender's name and email show only in the admin and are not kept after approving or rejecting. Uploads have the
 same type and size limits as the admin's, each visitor (by IP) can send 8 an hour, and a hidden field catches
 bots. Files a student uploaded but never sent are removed by the daily cleanup.
+
+## Papers students ask for
+
+Under a subject's question papers, the years it's missing get a "Request it" button: the gaps between its first
+paper and last year (looking back at most ten years), or the last three years when it has no papers yet. One click,
+no account; each visitor counts once per subject and year. **Requests** in the admin lists them most wanted first,
+each with a link to upload that year's paper. A request disappears once a published paper covers its year.

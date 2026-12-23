@@ -7,6 +7,7 @@ import { downloadName } from "@/components/site/download-name";
 import { type FeedIndexGroup, FeedKeys, FeedTabs, SeenBeacon } from "@/components/site/feed-client";
 import { filesSummary, formatDate, plural, type SubjectData } from "@/components/site/resource-meta";
 import { FullscreenButton } from "@/components/site/fullscreen";
+import { RequestPapers } from "@/components/site/request-papers";
 import { ResourceViewer } from "@/components/site/resource-viewer";
 import { viewerId } from "@/components/site/viewer-id";
 import { ArrowLink } from "@/components/ui/arrow-link";
@@ -127,6 +128,9 @@ export function SubjectFeed({ subject, path }: { subject: SubjectData; path: Sub
                 ) : (
                   groups(papers)
                 )}
+                {subject.missingPaperYears.length ? (
+                  <RequestPapers subjectId={subject.id} years={subject.missingPaperYears} />
+                ) : null}
               </FeedPanel>
             ),
           },

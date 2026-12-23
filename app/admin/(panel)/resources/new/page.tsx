@@ -5,7 +5,7 @@ import { uploadForm } from "@/components/admin/form-skeletons";
 import { AdminPage, PageTitle } from "@/components/admin/page";
 import { FormSkeleton } from "@/components/admin/skeletons";
 import { ButtonLink } from "@/components/ui/button";
-import { uuidParam, type SearchParams } from "@/lib/list-params";
+import { param, uuidParam, type SearchParams } from "@/lib/list-params";
 import { UploadForm } from "./upload-form";
 
 export const metadata: Metadata = { title: "Upload" };
@@ -32,7 +32,11 @@ export default function UploadPage({ searchParams }: PageProps<"/admin/resources
 }
 
 async function UploadFormWithSubject({ searchParams }: { searchParams: Promise<SearchParams> }) {
-  // ?subject=<id> preselects the subject (from a subject's Upload button).
-  const initial = uuidParam(await searchParams, "subject") ?? undefined;
-  return <UploadForm initialSubjectId={initial} />;
+  // ?subject=<id> preselects the subject (from a subject's Upload button);
+  // ?year= the exam year (from a request for a missing paper).
+  const params = await searchParams;
+  const initial = uuidParam(params, "subject") ?? undefined;
+  const year = Number(param(params, "year"));
+  const initialYear = Number.isInteger(year) && year >= 1950 && year <= 2200 ? year : undefined;
+  return <UploadForm initialSubjectId={initial} initialYear={initialYear} />;
 }

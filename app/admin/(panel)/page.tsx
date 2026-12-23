@@ -15,6 +15,7 @@ import { DataTable, NumTd, NumTh, rowLinkClasses, Td, Th, Tr } from "@/component
 import { resourceContextLabel } from "@/lib/admin/format";
 import { getAdminOverview, listEmptyPrograms } from "@/lib/admin/queries";
 import { listResourcesForAdmin } from "@/lib/admin/resource-queries";
+import { countOpenPaperRequests } from "@/lib/admin/request-queries";
 import { countSubmissions } from "@/lib/admin/submission-queries";
 import { requireAdmin } from "@/lib/auth/session";
 
@@ -74,11 +75,12 @@ export default function AdminOverviewPage() {
 
 async function Overview() {
   const { user } = await requireAdmin();
-  const [stats, recent, emptyPrograms, submissions] = await Promise.all([
+  const [stats, recent, emptyPrograms, submissions, requests] = await Promise.all([
     getAdminOverview(),
     listResourcesForAdmin({ limit: 8 }),
     listEmptyPrograms(),
     countSubmissions(),
+    countOpenPaperRequests(),
   ]);
   const firstName = user.name.trim().split(/\s+/)[0] || "there";
 
@@ -88,6 +90,12 @@ async function Overview() {
       count: submissions,
       label: submissions === 1 ? "paper or note sent in by students" : "papers and notes sent in by students",
       hint: "Approve to publish, or reject.",
+    },
+    {
+      href: "/admin/requests" as Route,
+      count: requests.years,
+      label: requests.years === 1 ? "paper students asked for" : "papers students asked for",
+      hint: `Asked ${requests.asks.toLocaleString("en")} ${requests.asks === 1 ? "time" : "times"} in all. Most wanted first.`,
     },
     {
       href: "/admin/resources?status=draft" as Route,
@@ -164,7 +172,7 @@ async function Overview() {
           <AdminSection title="Needs attention" padded>
             {openTodo.length === 0 ? (
               <p className="text-[13px] text-ink-muted">
-                Nothing waiting: no submissions to review, every subject has uploads and nothing is in drafts.
+                Nothing waiting: no submissions or requests, every subject has uploads and nothing is in drafts.
               </p>
             ) : (
               <HoverGlide items="a[href]">
