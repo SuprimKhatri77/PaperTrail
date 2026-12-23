@@ -186,8 +186,8 @@ export function agentPrompt(doc: ProjectDoc): string {
   const diagrams = [...new Set(lines.flatMap((line) => (line.part?.diagram ? [line.part.diagram] : [])))];
   const diagramsRule =
     diagrams.length > 0
-      ? 'The diagrams with an "@@ Figure" line are yours to write, as lines PaperTrail draws them from (see the format rules). The other figures and the Gantt chart are drawn in PaperTrail: don\'t write placeholders or descriptions standing in for them. The text may refer to any of them ("the use case diagram shows …"), and should agree with the diagrams you write.'
-      : 'Figures, diagrams and the Gantt chart are drawn in PaperTrail: don\'t write placeholders or descriptions standing in for them. The text may refer to them ("the use case diagram shows …").';
+      ? 'The diagrams with an "@@ Figure" line are yours to write, as lines Hernehoraa draws them from (see the format rules). The other figures and the Gantt chart are drawn in Hernehoraa: don\'t write placeholders or descriptions standing in for them. The text may refer to any of them ("the use case diagram shows …"), and should agree with the diagrams you write.'
+      : 'Figures, diagrams and the Gantt chart are drawn in Hernehoraa: don\'t write placeholders or descriptions standing in for them. The text may refer to them ("the use case diagram shows …").';
   // One example per kind of diagram the outline has, about another project, so it isn't copied.
   const diagramFormat =
     diagrams.length > 0
@@ -204,7 +204,7 @@ export function agentPrompt(doc: ProjectDoc): string {
     .join("\n");
   return `You are helping a student write the ${kind} for their ${university.name} ${university.programme} project. They will tell you about their project below. If they haven't yet, ask them what the project is (its topic, who uses it, what it does, and the technology if they know it), and wait for the answer before writing.
 
-Then write the whole ${kind}, every part in the outline below, for their project. The student pastes your reply into PaperTrail, which reads it by the format rules and lays it out in the university's format, so keep to those rules exactly.
+Then write the whole ${kind}, every part in the outline below, for their project. The student pastes your reply into Hernehoraa, which reads it by the format rules and lays it out in the university's format, so keep to those rules exactly.
 
 ## How to write it
 - Formal academic English, in the third person ("the system", "this project"); no "I" or "we" outside the acknowledgement.
@@ -212,8 +212,8 @@ Then write the whole ${kind}, every part in the outline below, for their project
 - Make it about this project: its users, its features, its data, its technology. No filler that would fit any project.
 - Write the way a careful student writes, not the way a chatbot does: plain, specific words, and sentences of different lengths. None of the stock phrases ("in today's fast-paced world", "delve", "seamless", "robust", "leverage", "plays a crucial role", "a testament to"), no paragraph opening with "Moreover", "Furthermore" or "Additionally", and no strings of three adjectives. Don't use em dashes (—): a comma, a colon or a new sentence does it.
 - Placeholders in square brackets only for facts from outside the project that you can't know: survey results, the people's names, the college, e.g. [number of users surveyed]. Decide what is the project's own to decide (response times, how many weeks a phase takes, how many test users) and write sensible values. Costs in a budget are realistic estimates in NPR.
-- Don't ask for the students', supervisor's or college's names: the student fills those in PaperTrail.
-- No citations and no references: the student adds real sources in PaperTrail. Don't write [1] or (Author, Year) in the text. Name an existing system only when it is well known and you are sure it exists; otherwise describe it by its kind.
+- Don't ask for the students', supervisor's or college's names: the student fills those in Hernehoraa.
+- No citations and no references: the student adds real sources in Hernehoraa. Don't write [1] or (Author, Year) in the text. Name an existing system only when it is well known and you are sure it exists; otherwise describe it by its kind.
 - ${diagramsRule}
 - Each part: one to three paragraphs (about 80 to 250 words), unless its note says otherwise. Bullets where the note asks for them.
 

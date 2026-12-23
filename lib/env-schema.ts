@@ -23,8 +23,8 @@ const serverSchema = z
     /** Only these emails can create an admin account or use the admin panel. */
     ADMIN_EMAILS: emailList,
 
-    /** With Gmail, the Gmail address itself, e.g. "PaperTrail <you@gmail.com>". */
-    EMAIL_FROM: z.string().min(3).default("PaperTrail <no-reply@papertrail.local>"),
+    /** With Gmail, the Gmail address itself, e.g. "Hernehoraa <you@gmail.com>". */
+    EMAIL_FROM: z.string().min(3).default("Hernehoraa <no-reply@hernehoraa.local>"),
     /**
      * How mail goes out: "smtp" (Mailpit locally, or any SMTP server such as
      * Gmail) or "resend" (needs RESEND_API_KEY and a verified domain).

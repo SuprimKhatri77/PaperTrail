@@ -30,8 +30,8 @@ describe("draft files", () => {
   });
 
   test("other files get a message a student understands", () => {
-    expect(() => decodeDraft("not json")).toThrow("That file isn't a PaperTrail draft.");
-    expect(() => decodeDraft(JSON.stringify({ hello: 1 }))).toThrow("That file isn't a PaperTrail draft.");
+    expect(() => decodeDraft("not json")).toThrow("That file isn't a Hernehoraa draft.");
+    expect(() => decodeDraft(JSON.stringify({ hello: 1 }))).toThrow("That file isn't a Hernehoraa draft.");
     expect(() => decodeDraft(JSON.stringify({ app: "papertrail-project-doc", version: 2 }))).toThrow(
       "This draft is damaged or from a newer version.",
     );

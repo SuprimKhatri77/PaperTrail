@@ -705,7 +705,7 @@ export function buildProposalDocument(doc: ProjectDoc, images: ImageMap): Docume
   };
 
   return new Document({
-    creator: "PaperTrail",
+    creator: "Hernehoraa",
     title: plainText(doc.details.title).trim() || "Project proposal",
     features: { updateFields: true },
     numbering: bulletNumbering,
@@ -1175,7 +1175,7 @@ export function buildReportDocument(doc: ProjectDoc, images: ImageMap): Document
   const normalMargin = { top: 1440, right: 1440, bottom: 1440, left: pageOf(details).left };
 
   return new Document({
-    creator: "PaperTrail",
+    creator: "Hernehoraa",
     title: plainText(details.title).trim() || "Project report",
     features: { updateFields: true },
     numbering: bulletNumbering,

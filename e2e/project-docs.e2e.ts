@@ -323,7 +323,7 @@ test("the writer fills the window, and the parts list moves the form and the pag
   // No site navigation, sidebar or footer: just the writer's own bar, with a way home.
   await expect(page.getByRole("complementary", { name: "Library" })).toHaveCount(0);
   await expect(page.getByRole("contentinfo")).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "PaperTrail, home" })).toHaveAttribute("href", "/");
+  await expect(page.getByRole("link", { name: "Hernehoraa, home" })).toHaveAttribute("href", "/");
 
   await page.getByRole("button", { name: "Start writing" }).click();
   await pagesShow(page, "Table of Contents");
@@ -1192,7 +1192,7 @@ test("the parts list slides shut and open, remembers it, and its marker follows 
   expect(await name.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
 
   // Closed, the logo and the name go with the list; the button to open it stays.
-  const logo = page.getByRole("link", { name: "PaperTrail, home" });
+  const logo = page.getByRole("link", { name: "Hernehoraa, home" });
   await page.getByRole("button", { name: "Hide the parts list" }).click();
   await expect.poll(async () => Math.round((await parts.boundingBox())?.width ?? -1)).toBe(0);
   await expect(parts).toHaveJSProperty("inert", true);

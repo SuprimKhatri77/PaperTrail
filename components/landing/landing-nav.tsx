@@ -103,7 +103,7 @@ export function LandingNav({
   return (
     <header className="sticky top-0 z-40 border-b border-lp-line bg-lp-bg/85 backdrop-blur-md supports-[backdrop-filter]:bg-lp-bg/70">
       <div className="mx-auto flex h-14 max-w-[1440px] items-center gap-3 px-4 sm:px-6">
-        <Link href="/" aria-label="PaperTrail, home" className="inline-flex shrink-0 items-center text-ink">
+        <Link href="/" aria-label="Hernehoraa, home" className="inline-flex shrink-0 items-center text-ink">
           <LogoMark className="h-6" />
         </Link>
 
@@ -252,7 +252,7 @@ export function LandingNav({
               {[
                 ["/tools/project-docs", "Proposal & report"],
                 ["/#how", "How it works"],
-                ["/#why", "Why PaperTrail"],
+                ["/#why", "Why Hernehoraa"],
                 ["/#faq", "FAQ"],
               ].map(([href, label]) => (
                 <NavigationMenu.Item key={href}>
@@ -421,7 +421,7 @@ function MobileMenu({
             <Mono className="mt-5 block">about</Mono>
             {[
               ["/#how", "How it works"],
-              ["/#why", "Why PaperTrail"],
+              ["/#why", "Why Hernehoraa"],
               ["/#faq", "FAQ"],
             ].map(([href, label]) => (
               <Link key={href} href={href as Route} className={link}>

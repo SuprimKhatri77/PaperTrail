@@ -4,9 +4,10 @@ import { site } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
 /**
- * The PaperTrail mark: a page with a folded corner whose stem makes a P. The
- * first ruled line is highlighted (the landing's marker yellow), the second
- * is cut out so the mark sits on any background. Drawn in `currentColor`.
+ * The mark, kept from when the site was PaperTrail: a page with a folded
+ * corner whose stem makes a P. The first ruled line is highlighted (the
+ * landing's marker yellow), the second is cut out so the mark sits on any
+ * background. Drawn in `currentColor`.
  * Same geometry as app/icon.svg and the tile icons (app/favicon.ico,
  * app/apple-icon.png, public/icon-*.png), on a 32 grid cropped to the shape.
  */

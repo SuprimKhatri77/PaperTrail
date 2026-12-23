@@ -16,7 +16,7 @@ import { ColumnChart, formatCompact } from "@/components/site/dashboard";
 import { cn } from "@/lib/utils";
 
 /*
- * Small, live renderings of PaperTrail's own screens for the landing page's
+ * Small, live renderings of Hernehoraa's own screens for the landing page's
  * tool tabs. They use real catalog data and the app's look, scaled down, so
  * they stay true as the library grows (no screenshots to go stale).
  * Decorative: they are aria-hidden, and each tab links to the real page.
@@ -34,7 +34,7 @@ export function AppWindow({ path, children, className }: { path: string; childre
             <span key={dot} className="size-2 rounded-full bg-ink/15" />
           ))}
         </span>
-        <span className="min-w-0 truncate font-mono text-[10px] text-ink-muted">papertrail{path}</span>
+        <span className="min-w-0 truncate font-mono text-[10px] text-ink-muted">hernehoraa{path}</span>
       </div>
       {children}
     </div>

@@ -4,14 +4,14 @@ import type { RequestDetails } from "./request-details";
 import { AccountEmail } from "./templates/account-email";
 
 /**
- * The account emails PaperTrail sends, subject and body. Kept apart from the
+ * The account emails Hernehoraa sends, subject and body. Kept apart from the
  * auth config so the copy can be read (and tested) in one place.
  */
 type Recipient = { name: string; email: string };
 type Message = { subject: string; react: ReactElement };
 
 const adminReason =
-  "You're getting this because this address belongs to a PaperTrail admin account. Students browse without an account, so they never get these emails.";
+  "You're getting this because this address belongs to a Hernehoraa admin account. Students browse without an account, so they never get these emails.";
 
 function detailRows(user: Recipient, request: RequestDetails): [string, string | null][] {
   return [
@@ -36,7 +36,7 @@ export function verifyEmailMessage({
   siteUrl: string;
 }): Message {
   return {
-    subject: "Confirm your email for PaperTrail admin",
+    subject: "Confirm your email for Hernehoraa admin",
     react: (
       <AccountEmail
         preview={`One click to finish setting up your admin account. The link works for ${expiresIn}.`}
@@ -45,13 +45,13 @@ export function verifyEmailMessage({
         greetingName={user.name}
         intro={[
           <>
-            Confirm that <b>{user.email}</b> is your address to finish setting up your PaperTrail admin account.{" "}
+            Confirm that <b>{user.email}</b> is your address to finish setting up your Hernehoraa admin account.{" "}
             {"Until you do, you can't sign in."}
           </>,
         ]}
         action={{ label: "Confirm email address", url, expiresIn }}
         steps={[
-          "The button opens PaperTrail and signs you in. There's nothing else to fill in.",
+          "The button opens Hernehoraa and signs you in. There's nothing else to fill in.",
           "You land on the admin overview: add universities, programs, subjects and school classes there.",
           "Upload question papers, notes and syllabi, and publish them when they're ready for students.",
         ]}
@@ -83,7 +83,7 @@ export function resetPasswordMessage({
   siteUrl: string;
 }): Message {
   return {
-    subject: "Reset your PaperTrail password",
+    subject: "Reset your Hernehoraa password",
     react: (
       <AccountEmail
         preview={`Choose a new password for your admin account. The link works for ${expiresIn}.`}
@@ -92,7 +92,7 @@ export function resetPasswordMessage({
         greetingName={user.name}
         intro={[
           <>
-            We got a request to reset the password for the PaperTrail admin account <b>{user.email}</b>. Use the button
+            We got a request to reset the password for the Hernehoraa admin account <b>{user.email}</b>. Use the button
             below to choose a new one.
           </>,
         ]}
@@ -105,7 +105,7 @@ export function resetPasswordMessage({
         details={detailRows(user, request)}
         notYou={{
           title: "Didn't ask for this?",
-          body: "Ignore this email and your password stays the same: nothing changes unless the button is used. If these keep arriving, someone may be trying your address, so keep your password unique to PaperTrail.",
+          body: "Ignore this email and your password stays the same: nothing changes unless the button is used. If these keep arriving, someone may be trying your address, so keep your password unique to Hernehoraa.",
         }}
         siteUrl={siteUrl}
         reason={adminReason}
@@ -136,7 +136,7 @@ export function passwordChangedMessage({
       ? "Every device that was signed in has been signed out."
       : "Every other device that was signed in has been signed out.";
   return {
-    subject: "Your PaperTrail password was changed",
+    subject: "Your Hernehoraa password was changed",
     react: (
       <AccountEmail
         preview={`The password for ${user.email} was just changed. If that was you, there's nothing to do.`}
@@ -145,7 +145,7 @@ export function passwordChangedMessage({
         greetingName={user.name}
         intro={[
           <>
-            The password for the PaperTrail admin account <b>{user.email}</b> {via}. {signedOut}
+            The password for the Hernehoraa admin account <b>{user.email}</b> {via}. {signedOut}
           </>,
           "If this was you, there's nothing else to do.",
         ]}

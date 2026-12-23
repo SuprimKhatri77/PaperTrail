@@ -27,7 +27,7 @@ describe("verifyEmailMessage", () => {
       request,
       siteUrl,
     });
-    expect(message.subject).toBe("Confirm your email for PaperTrail admin");
+    expect(message.subject).toBe("Confirm your email for Hernehoraa admin");
     const { html, text } = await both(message);
     expect(html).toContain('href="https://papertrail.test/verify?token=abc"');
     expect(html).toContain("https://papertrail.test/icon-192.png");
@@ -55,7 +55,7 @@ describe("resetPasswordMessage", () => {
       request: bare,
       siteUrl,
     });
-    expect(message.subject).toBe("Reset your PaperTrail password");
+    expect(message.subject).toBe("Reset your Hernehoraa password");
     const { text } = await both(message);
     expect(text).toContain("at least 10 characters");
     expect(text).toContain("Didn't ask for this?");
@@ -68,7 +68,7 @@ describe("resetPasswordMessage", () => {
 describe("passwordChangedMessage", () => {
   test("reset: everyone signed out, links to sign in and to reset again", async () => {
     const message = passwordChangedMessage({ user, how: "reset", request, siteUrl });
-    expect(message.subject).toBe("Your PaperTrail password was changed");
+    expect(message.subject).toBe("Your Hernehoraa password was changed");
     const { html, text } = await both(message);
     expect(text).toContain("reset with a link from a password reset email");
     expect(text).toContain("Every device that was signed in has been signed out.");
