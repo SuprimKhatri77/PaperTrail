@@ -5,70 +5,19 @@ import { DropdownMenu } from "radix-ui";
 import { type ComponentProps, type ReactNode, useSyncExternalStore } from "react";
 
 import { Button } from "@/components/ui/button";
-import { type Choice, ChoiceGroup } from "@/components/ui/choice-group";
 import { cn } from "@/lib/utils";
 import { formatGroups, formatLabel, type UniversityKey, universities } from "@/lib/project-docs/universities";
 
 /*
  * Picking the format a document is written in: the university, then its
- * programme. On the start screen, two rows of radios pick the new document's
- * format; in the writer, a menu switches the open one.
+ * programme. The start screen picks the new document's format with tiles
+ * (start-screen.tsx); in the writer, a menu switches the open one.
  */
 
-const universityChoices: Choice<string>[] = formatGroups.map((group) => ({
-  value: group.name,
-  label: group.name,
-  hint: group.formats.map((key) => universities[key].programme).join(", "),
-}));
-
 /** The university's format for the same programme (BCA to BCA), else its first. */
-function sameProgramme(from: UniversityKey, university: string): UniversityKey {
+export function sameProgramme(from: UniversityKey, university: string): UniversityKey {
   const formats = formatGroups.find((group) => group.name === university)?.formats ?? [from];
   return formats.find((key) => universities[key].programme === universities[from].programme) ?? formats[0];
-}
-
-/** The university, then its programmes, as two rows of radios. */
-export function FormatPicker({
-  value,
-  onChange,
-  size = "md",
-  name = "format",
-  className,
-}: {
-  value: UniversityKey;
-  onChange: (value: UniversityKey) => void;
-  size?: "sm" | "md";
-  name?: string;
-  className?: string;
-}) {
-  const format = universities[value];
-  const group = formatGroups.find((item) => item.name === format.name) ?? formatGroups[0];
-  const programmes: Choice<UniversityKey>[] = group.formats.map((key) => ({
-    value: key,
-    label: universities[key].programme,
-    hint: `${universities[key].programmeName}, ${universities[key].faculty}`,
-  }));
-  return (
-    <div className={className}>
-      <ChoiceGroup<string>
-        name={`${name}-university`}
-        legend="University"
-        options={universityChoices}
-        value={format.name}
-        onChange={(university) => onChange(sameProgramme(value, university))}
-        size={size}
-      />
-      <ChoiceGroup<UniversityKey>
-        name={`${name}-programme`}
-        legend="Program"
-        options={programmes}
-        value={value}
-        onChange={onChange}
-        size={size}
-        className="mt-6"
-      />
-    </div>
-  );
 }
 
 /**
