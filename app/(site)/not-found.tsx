@@ -18,8 +18,7 @@ export default function SiteNotFound() {
           Harayo! Not in the pile
         </h1>
         <p className="mt-1.5 text-sm text-ink-muted">
-          It went missing: the link may be old, or the paper was moved to another subject. Browse from the sidebar or
-          search.
+          The link may be old, or the paper was moved to another subject. Browse from the sidebar or search.
         </p>
         <ArrowLink href="/" direction="left" className="mt-5">
           Back to the front page

@@ -26,7 +26,7 @@ export default function NotFound() {
           This page got lost before the exam
         </h1>
         <p className="mt-1.5 text-sm text-ink-muted">
-          Yo page ta harayo. The link may be old or mistyped. Start from the front page or search.
+          The link may be old or mistyped. Start from the front page or search.
         </p>
         <div className="mt-6 flex justify-center gap-6">
           <ArrowLink href="/" direction="left">

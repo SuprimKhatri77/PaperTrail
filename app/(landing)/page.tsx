@@ -440,9 +440,8 @@ export default async function LandingPage() {
                     </Mark>
                   </h1>
                   <p className="mx-auto mt-8 max-w-xl text-[15px] leading-relaxed text-ink-soft sm:text-base">
-                    Exam&rsquo;s here? Now we actually look. Past question papers by exam year and notes by unit, for
-                    your university course or school class, all sorted. Open one in a click, download it for later.
-                    Free, with no sign-up.
+                    Every past question paper by exam year and every note by unit, for your university course or school
+                    class, all sorted. Open one in a click, download it for later. Free, with no sign-up.
                   </p>
                   <div className="mt-8 flex flex-wrap justify-center gap-3">
                     <KeyLink href={papersHref} shortcut="b" tone="dark">
@@ -562,7 +561,7 @@ export default async function LandingPage() {
                     Report lekhna jhyau lagyo? <Mark>We&rsquo;ll do the formatting.</Mark>
                   </>
                 }
-                lede="Bored of writing the report? Fill in the cover once and write each chapter. The pages come out ready to hand in, in your university’s format: the cover, the approval letters, the contents, numbered headings and captions. Download a PDF or a Word file. Free, with no sign-up, and your draft stays in your browser."
+                lede="You write the chapters. The cover, the approval letters, the contents, numbered headings and captions come out ready to hand in, in your university’s format. Download a PDF or a Word file. Free, with no sign-up, and your draft stays in your browser."
               />
               <Frame className="lp-reveal mt-10">
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-lp-line px-5 py-3">
@@ -713,7 +712,7 @@ export default async function LandingPage() {
                   ],
                   [
                     "Share the exact paper",
-                    "Every paper has its own link. Drop it in your class group before someone asks “kasai sanga paper cha?” (anyone got the paper?).",
+                    "Every paper has its own link. Drop it in your class group before someone asks “kasai sanga paper cha?”",
                   ],
                   ["Keyboard friendly", "Press / or ⌘K to search from any page; every main button has a key."],
                 ].map(([term, detail]) => (

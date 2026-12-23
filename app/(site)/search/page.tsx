@@ -89,13 +89,13 @@ async function SearchContent({ searchParams }: { searchParams: PageProps<"/searc
           />
         ) : !hits ? (
           <EmptyState
-            title="K herne? What are we looking for?"
+            title="K herne?"
             description="Type a subject, course code or year to find papers and notes."
             action={<Examples />}
           />
         ) : total === 0 ? (
           <EmptyState
-            title={`Kei bhetiyena: nothing for “${q}”`}
+            title={`Kei bhetiyena for “${q}”`}
             description="Check the spelling, try the course code (like CMP 214), or search fewer words."
             action={<Examples />}
           />
