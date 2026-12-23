@@ -50,9 +50,32 @@ The two follow the same rules: A4, Times New Roman, 12pt body at 1.5 lines, and 
 `checks.ts` lists what's still missing before submitting (the supervisor's name, an empty section, a figure with no
 image) as a to-do list next to the download buttons.
 
+## Defense slides
+
+`/tools/project-docs/slides` (`components/project-docs/slides-editor.tsx`) turns the report draft into slides for the
+project defense, without AI. The writer opens it from its **Slides** button, shown while the report is open; without a
+report draft the page sends the student to write one.
+
+- `slides.ts` builds the deck: a title slide from the cover details, then the problem, the objectives and the
+  methodology, every drawn diagram (and pictures captioned as diagrams), the Gantt chart, the results, the conclusion
+  and future work, and a thank-you slide. Each part is found by its heading, so it works across the formats' outlines;
+  a chapter with no writing of its own takes its sub-sections'.
+- Text becomes points by simple rules: each list item is a point, a paragraph gives one per sentence (not splitting
+  after "e.g." or an initial), the full stop goes, and a point longer than 20 words is cut, after a comma when there
+  is one, with "…". Six points to a slide, two slides at most per part.
+- The student renames, rewrites, reorders, adds and removes slides. A figure's slide keeps only the figure's id, so it
+  always shows the report's current drawing; when the report's words change, the page offers to make the slides again
+  (with Undo).
+- **PowerPoint:** `slides-pptx.ts` builds the `.pptx` with `pptxgenjs`, loaded only when the student downloads. Text is
+  in Arial, which every computer has; diagrams go in as PNGs (`diagram-images.ts`) and the Gantt chart as a real
+  table.
+- **PDF:** the browser's print, as the report's: a copy of the slides goes under `<body>`, one to a 16:9 page.
+- The slides (`slide-view.tsx`) are drawn in container query units, so the list's thumbnails, the large slide and the
+  printed page are one picture, from the same positions PowerPoint gets (`slideDesign` in `slides.ts`).
+
 ## Drafts
 
-- `storage.ts` keeps one draft per kind, and the images it uses, in IndexedDB. The database is still named
+- `storage.ts` keeps one draft per kind, the report's defense slides, and the images they use, in IndexedDB. The database is still named
   `papertrail-project-docs`, after the site's old name, so drafts saved before the rename still open.
 - `draft-file.ts` downloads and opens a draft as one `.json` file, images included, to move it to another device.
 - When a second tab saves the same draft, the first one stops saving, so the two can't overwrite each other.

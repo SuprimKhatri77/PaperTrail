@@ -2,12 +2,14 @@
 
 import type { ImageType, StoredImage } from "./images";
 import { type DocKind, docKinds, imageIdsOf, type ProjectDoc, projectDocSchema } from "./model";
+import { type Deck, deckSchema } from "./slides";
 
 /*
  * Where drafts live between visits: IndexedDB in the student's browser (no
  * account needed). One draft per kind (the proposal and the report), which
- * kind was open last, and the images the drafts use, which are too big for
- * localStorage. Nothing here reaches the server.
+ * kind was open last, the report's defense slides (slides.ts), and the images
+ * the drafts use, which are too big for localStorage. Nothing here reaches the
+ * server.
  */
 
 /** Keeps the site's old name (PaperTrail): a new name would open an empty database and hide saved drafts. */
@@ -15,6 +17,8 @@ const dbName = "papertrail-project-docs";
 /** The proposal keeps the key it had before reports existed, so earlier drafts still open. */
 const draftKeys: Record<DocKind, string> = { proposal: "current", report: "report" };
 const lastKindKey = "last-kind";
+/** The slides keep no images of their own: a figure's slide shows the report's, by the figure's id. */
+const deckKey = "slides";
 
 function open(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -64,6 +68,17 @@ export async function loadDraft(kind: DocKind): Promise<ProjectDoc | null> {
 /** Saves the draft in its kind's place. (Which kind is open is saved apart, by saveLastKind.) */
 export async function saveDraft(doc: ProjectDoc) {
   await run("drafts", "readwrite", (store) => store.put(doc, draftKeys[doc.kind]));
+}
+
+/** The saved slides, or null when there are none (or they no longer read as a deck). */
+export async function loadDeck(): Promise<Deck | null> {
+  const value = await run("drafts", "readonly", (store) => store.get(deckKey));
+  const parsed = deckSchema.safeParse(value);
+  return parsed.success ? parsed.data : null;
+}
+
+export async function saveDeck(deck: Deck) {
+  await run("drafts", "readwrite", (store) => store.put(deck, deckKey));
 }
 
 /** The kind the student had open last (the proposal for a first visit). */

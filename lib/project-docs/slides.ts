@@ -1,0 +1,377 @@
+import { z } from "zod";
+
+import { figureDrawn } from "./canvas";
+import { plainText, textLines } from "./markup";
+import { type FigureBlock, newId, type ProjectDoc, type Section, studentsInOrder } from "./model";
+import { universities } from "./universities";
+
+/*
+ * Defense slides built from the report, with simple rules and no AI: a title
+ * slide from the cover details, a slide for each part a defense talks about
+ * (found by its heading: the problem, the objectives, the methodology, the
+ * results, the conclusion), the drawn diagrams and the Gantt chart, and a
+ * thank-you slide. Paragraphs become points sentence by sentence, trimmed
+ * (toBullets). The student edits the deck afterwards; a figure's slide keeps
+ * only the figure's id, so it always shows the report's current drawing.
+ */
+
+/** Ids end up in IndexedDB and the page, as the draft's do (model.ts). */
+const idSchema = z.string().regex(/^[\w-]{1,64}$/);
+
+export const slideLayouts = ["title", "points", "figure", "gantt", "end"] as const;
+export type SlideLayout = (typeof slideLayouts)[number];
+
+/** Most points a slide shows before the rest move to a slide of their own. */
+export const pointsPerSlide = 6;
+/** Most slides one part of the report becomes: a defense summarises, it doesn't read the report out. */
+export const slidesPerPart = 2;
+/** Longest a point gets, in words, before it's cut. */
+export const wordsPerPoint = 20;
+
+const slideSchema = z.object({
+  id: idSchema,
+  layout: z.enum(slideLayouts),
+  title: z.string().max(300),
+  /**
+   * The points (a points slide), or the lines under the title (the title and
+   * the end slides). A figure's slide has none.
+   */
+  points: z.array(z.string().max(1000)).max(40),
+  /** A figure or Gantt slide: the report's figure block it shows. */
+  figureId: idSchema.optional(),
+});
+
+export const deckSchema = z.object({
+  version: z.literal(1),
+  slides: z.array(slideSchema).max(200),
+  /** The report's updatedAt when the deck was built, to tell when the report has changed since. */
+  builtFrom: z.string(),
+  updatedAt: z.string(),
+});
+
+export type Slide = z.infer<typeof slideSchema>;
+export type Deck = z.infer<typeof deckSchema>;
+
+/** Short words with a full stop that don't end a sentence. */
+const abbreviations = new Set([
+  "e.g",
+  "i.e",
+  "etc",
+  "vs",
+  "dr",
+  "mr",
+  "mrs",
+  "ms",
+  "prof",
+  "fig",
+  "no",
+  "approx",
+  "st",
+  "jr",
+  "sr",
+  "pvt",
+  "ltd",
+  "inc",
+  "dept",
+]);
+
+/**
+ * A paragraph's sentences: split after ". ", "? " or "! " when the next one
+ * starts like a sentence (a capital, a digit, a quote or a bracket), but not
+ * after an abbreviation ("e.g.", "Dr."), an initial ("A.") or inside a number.
+ */
+export function splitSentences(paragraph: string): string[] {
+  const pieces = paragraph.split(/(?<=[.!?])\s+(?=["“'‘(]?[A-Z0-9])/);
+  const sentences: string[] = [];
+  for (const piece of pieces) {
+    const previous = sentences.at(-1);
+    const lastWord = previous?.match(/(\S+)\.$/)?.[1].toLowerCase();
+    if (previous !== undefined && lastWord && (abbreviations.has(lastWord) || /^[a-z]$/i.test(lastWord))) {
+      sentences[sentences.length - 1] = `${previous} ${piece}`;
+    } else sentences.push(piece);
+  }
+  return sentences.map((sentence) => sentence.trim()).filter(Boolean);
+}
+
+/**
+ * A point as a slide shows it: one line of plain words, without the full stop
+ * at its end, cut to `words` words. A long one is cut after a comma or a colon
+ * when there is one past the first third, else after the last word that fits,
+ * and ends with "…".
+ */
+export function trimPoint(text: string, words = wordsPerPoint): string {
+  const clean = text.replace(/\s+/g, " ").trim();
+  const all = clean.split(" ");
+  if (all.length <= words) return clean.replace(/(?<!\.)\.$/, "");
+  const kept = all.slice(0, words);
+  let cut = kept.length;
+  for (let index = kept.length - 1; index >= Math.ceil(words / 3); index--) {
+    if (/[,;:]$/.test(kept[index])) {
+      cut = index + 1;
+      break;
+    }
+  }
+  return `${kept
+    .slice(0, cut)
+    .join(" ")
+    .replace(/[,;:.]$/, "")}…`;
+}
+
+/**
+ * A text block (the editor's markup) as points: each list item is one, and a
+ * paragraph gives one per sentence. Bold and italic marks go; points left
+ * empty are dropped.
+ */
+export function toBullets(text: string): string[] {
+  const points: string[] = [];
+  for (const line of textLines(text)) {
+    const plain = plainText(line.text).trim();
+    if (!plain) continue;
+    const parts = line.kind === "text" ? splitSentences(plain) : [plain];
+    for (const part of parts) {
+      const point = trimPoint(part);
+      if (point) points.push(point);
+    }
+  }
+  return points;
+}
+
+/** The section's own text blocks as points; when they have none, its sub-sections' in order. */
+function pointsOf(section: Section): string[] {
+  const own = section.blocks.flatMap((block) => (block.type === "text" ? toBullets(block.text) : []));
+  return own.length > 0 ? own : section.children.flatMap(pointsOf);
+}
+
+function allSections(sections: Section[]): Section[] {
+  return sections.flatMap((section) => [section, ...allSections(section.children)]);
+}
+
+/** The first section whose heading fits the first pattern that any heading fits. */
+function findSection(sections: Section[], patterns: RegExp[]): Section | undefined {
+  for (const pattern of patterns) {
+    const found = sections.find((section) => pattern.test(plainText(section.title).trim()));
+    if (found) return found;
+  }
+  return undefined;
+}
+
+/**
+ * The parts of the report a defense talks about, in its order, each with the
+ * headings that hold it across the formats' outlines (outlines.ts,
+ * outlines-tu.ts): the first heading to fit, tried pattern by pattern.
+ */
+const parts: { title: string; patterns: RegExp[] }[] = [
+  {
+    title: "Problem statement",
+    patterns: [/problem (statement|definition)|statement of (the )?problem/i, /^background/i],
+  },
+  { title: "Objectives", patterns: [/objectives?$/i] },
+  { title: "Methodology", patterns: [/methodolog/i, /implementation approach/i] },
+];
+const closingParts: { title: string; patterns: RegExp[] }[] = [
+  { title: "Results", patterns: [/^results?\b|result analysis|test reports?$/i, /\bresults?\b/i] },
+  { title: "Conclusion", patterns: [/^conclusion$/i, /^conclusions$/i, /conclusion/i] },
+  { title: "Future work", patterns: [/recommendation|future/i] },
+];
+
+/** A picture counts as a diagram when its caption says so (a screenshot doesn't). */
+const diagramCaption = /diagram|\bdfd\b|\berd?\b|architecture|flow ?chart|schema|uml/i;
+
+/** The figures a defense shows: the drawn diagrams, pictures of diagrams, and Gantt charts with tasks. */
+function figuresOf(sections: Section[]) {
+  const diagrams: { block: FigureBlock; section: Section }[] = [];
+  const gantts: { block: FigureBlock; section: Section }[] = [];
+  for (const section of allSections(sections)) {
+    for (const block of section.blocks) {
+      if (block.type !== "figure") continue;
+      if (block.gantt) {
+        if (block.gantt.tasks.length > 0) gantts.push({ block, section });
+      } else if (figureDrawn(block) || (block.imageId && diagramCaption.test(`${block.caption} ${section.title}`))) {
+        diagrams.push({ block, section });
+      }
+    }
+  }
+  return { diagrams, gantts };
+}
+
+/** A part's points as slides: `pointsPerSlide` to a slide, at most `slidesPerPart`; an empty part is one empty slide. */
+function pointSlides(title: string, points: string[]): Slide[] {
+  const kept = points.slice(0, pointsPerSlide * slidesPerPart);
+  const slides: Slide[] = [];
+  for (let start = 0; start === 0 || start < kept.length; start += pointsPerSlide) {
+    slides.push({
+      id: newId(),
+      layout: "points",
+      title: start === 0 ? title : `${title} (continued)`,
+      points: kept.slice(start, start + pointsPerSlide),
+    });
+  }
+  return slides;
+}
+
+/** The title slide's lines under the project's name: who presents, the supervisor, the college and the university. */
+export function titleLines(doc: ProjectDoc): string[] {
+  const { details } = doc;
+  const names = studentsInOrder(details.students)
+    .map((student) => student.name.trim())
+    .filter(Boolean);
+  const university = universities[details.university];
+  const college = [details.college.trim(), details.collegeAddress.trim()].filter(Boolean).join(", ");
+  return [
+    names.length > 0 ? `Presented by ${names.join(", ")}` : "",
+    details.supervisor.trim() ? `Supervised by ${details.supervisor.trim()}` : "",
+    college,
+    `${university.name}, ${university.programme}`,
+  ].filter(Boolean);
+}
+
+export function newSlide(): Slide {
+  return { id: newId(), layout: "points", title: "", points: [] };
+}
+
+/** A deck built from the report: see the comment at the top. */
+export function slidesFromReport(doc: ProjectDoc): Deck {
+  const sections = allSections(doc.sections);
+  const slides: Slide[] = [
+    {
+      id: newId(),
+      layout: "title",
+      title: plainText(doc.details.title).trim() || "Your project's title",
+      points: titleLines(doc),
+    },
+  ];
+  const used = new Set<string>();
+  const addPart = ({ title, patterns }: { title: string; patterns: RegExp[] }) => {
+    const section = findSection(
+      sections.filter((each) => !used.has(each.id)),
+      patterns,
+    );
+    if (!section) return;
+    used.add(section.id);
+    slides.push(...pointSlides(title, pointsOf(section)));
+  };
+  parts.forEach(addPart);
+  const { diagrams, gantts } = figuresOf(doc.sections);
+  for (const { block, section } of diagrams) {
+    const title = plainText(block.caption).trim() || plainText(section.title).trim();
+    slides.push({ id: newId(), layout: "figure", title, points: [], figureId: block.id });
+  }
+  for (const { block } of gantts) {
+    const title = plainText(block.caption).trim() || "Gantt chart";
+    slides.push({ id: newId(), layout: "gantt", title, points: [], figureId: block.id });
+  }
+  closingParts.forEach(addPart);
+  slides.push({ id: newId(), layout: "end", title: "Thank you", points: ["Questions?"] });
+  const now = new Date().toISOString();
+  return { version: 1, slides, builtFrom: doc.updatedAt, updatedAt: now };
+}
+
+/** The report's figure a slide shows, or undefined when it's gone from the report (or the slide shows none). */
+export function figureOfSlide(doc: ProjectDoc, slide: Slide): FigureBlock | undefined {
+  if (!slide.figureId) return undefined;
+  for (const section of allSections(doc.sections)) {
+    for (const block of section.blocks) if (block.type === "figure" && block.id === slide.figureId) return block;
+  }
+  return undefined;
+}
+
+/** Edits to a deck's slides; each returns new slides. */
+export const slideEdits = {
+  move(slides: Slide[], id: string, direction: -1 | 1): Slide[] {
+    const index = slides.findIndex((slide) => slide.id === id);
+    const to = index + direction;
+    if (index < 0 || to < 0 || to >= slides.length) return slides;
+    const next = [...slides];
+    [next[index], next[to]] = [next[to], next[index]];
+    return next;
+  },
+  /** A new empty points slide after `afterId` (at the end when it's not found). */
+  add(slides: Slide[], afterId: string | null, slide: Slide = newSlide()): Slide[] {
+    const index = afterId ? slides.findIndex((each) => each.id === afterId) : -1;
+    const at = index < 0 ? slides.length : index + 1;
+    return [...slides.slice(0, at), slide, ...slides.slice(at)];
+  },
+  remove(slides: Slide[], id: string): Slide[] {
+    return slides.filter((slide) => slide.id !== id);
+  },
+  patch(slides: Slide[], id: string, change: Partial<Pick<Slide, "title" | "points">>): Slide[] {
+    return slides.map((slide) => (slide.id === id ? { ...slide, ...change } : slide));
+  },
+};
+
+/** Points as the editor's box shows them, one a line, and back (blank lines dropped, each trimmed). */
+export const pointsText = (points: string[]) => points.join("\n");
+export const pointsFromText = (text: string) =>
+  text
+    .split(/\r?\n/)
+    .map((line) => line.replace(/^\s*[-*•]\s+/, "").trim())
+    .filter(Boolean);
+
+/*
+ * How a slide looks, shared by the editor's preview, the printed PDF
+ * (components/project-docs/slide-view.tsx) and PowerPoint (slides-pptx.ts):
+ * 16:9 at PowerPoint's wide size, positions in inches. The site's look: warm
+ * paper, ink text, a hairline frame with crop marks, small mono labels, square
+ * bullets and the landing's highlighter behind the project's name.
+ */
+export const slideDesign = {
+  width: 13.333,
+  height: 7.5,
+  colors: {
+    paper: "F5F5F0",
+    ink: "27272A",
+    soft: "3F3F46",
+    muted: "67676F",
+    line: "D6D6CF",
+    mark: "F1F47E",
+  },
+  /** The hairline frame's inset from the edge, and its crop marks' length. */
+  frame: 0.4,
+  tick: 0.14,
+  /** The left edge of the text, and its width. */
+  left: 0.9,
+  textWidth: 11.533,
+  /** The mono labels on top (the project's name, the slide's number). */
+  label: { y: 0.72, h: 0.3, size: 10 },
+  title: { y: 1.08, h: 0.95, size: 30 },
+  /** Points, figures and the Gantt chart sit in this box. */
+  body: { y: 2.25, h: 4.55 },
+} as const;
+
+/** Points' text size in points: smaller as there are more words, so a full slide still fits. */
+export function pointsSize(points: string[]): number {
+  const characters = points.join(" ").length + points.length * 20;
+  if (characters > 900) return 14;
+  if (characters > 700) return 16;
+  if (characters > 500) return 18;
+  return 20;
+}
+
+/** A figure's size fitted into a box, keeping its shape (inches, centred: x and y are offsets in the box). */
+export function fitInto(width: number, height: number, box: { w: number; h: number }) {
+  const scale = Math.min(box.w / width, box.h / height);
+  const w = width * scale;
+  const h = height * scale;
+  return { x: (box.w - w) / 2, y: (box.h - h) / 2, w, h };
+}
+
+/** "campus-lost-and-found-slides.pptx" from the project's title. */
+export function deckFileName(doc: ProjectDoc, extension: string) {
+  const slug = plainText(doc.details.title)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 60);
+  return `${slug || "project"}-slides.${extension}`;
+}
+
+/**
+ * A Gantt chart's row height (inches) and text size (points) on a slide: the
+ * rows (and the header) share the body's height, up to 0.42in each, with a
+ * little room left for the lines between them.
+ */
+export function ganttSizes(rows: number) {
+  const rowH = Math.min(0.42, (slideDesign.body.h - 0.1) / (rows + 1));
+  const size = Math.max(7, Math.min(13, Math.round(rowH * 72 * 0.5)));
+  return { rowH, size };
+}
