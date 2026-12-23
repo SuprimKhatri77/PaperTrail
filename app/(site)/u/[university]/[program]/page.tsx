@@ -7,6 +7,7 @@ import { TreeSubjectsSeed } from "@/components/shell/catalog-tree";
 import { programBranches } from "@/components/shell/tree-seed";
 import { formatCompact } from "@/components/site/dashboard";
 import { PageTitle, SitePage, StatStrip } from "@/components/site/page";
+import { pageUrls } from "@/components/site/page-meta";
 import { PlaceActivity, RailLinks, RailSection, termLinks } from "@/components/site/rail";
 import { activityRail, SitePageSkeleton, SubjectTableSkeleton } from "@/components/site/skeletons";
 import { GroupedSubjectTable } from "@/components/site/subject-list";
@@ -25,7 +26,7 @@ export async function generateMetadata({ params }: PageProps<"/u/[university]/[p
   return {
     title: `${program.shortName ?? program.name} question papers and notes · ${program.university.name}`,
     description: `Past question papers and notes for every ${unit} of ${program.name} at ${program.university.name}, sorted by subject and exam year.`,
-    alternates: { canonical: programHref(program.university.slug, program.slug) },
+    ...pageUrls(programHref(program.university.slug, program.slug)),
   };
 }
 

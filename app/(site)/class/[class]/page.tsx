@@ -6,6 +6,7 @@ import { TreeSubjectsSeed } from "@/components/shell/catalog-tree";
 import { classBranches } from "@/components/shell/tree-seed";
 import { formatCompact } from "@/components/site/dashboard";
 import { PageTitle, SitePage, StatStrip } from "@/components/site/page";
+import { pageUrls } from "@/components/site/page-meta";
 import { activityRail, SitePageSkeleton, SubjectTableSkeleton } from "@/components/site/skeletons";
 import { PlaceActivity } from "@/components/site/rail";
 import { SubjectTable } from "@/components/site/subject-list";
@@ -22,7 +23,7 @@ export async function generateMetadata({ params }: PageProps<"/class/[class]">):
   return {
     title: `${schoolClass.name} question papers and notes`,
     description: `Past question papers and notes for every ${schoolClass.name} subject, sorted by exam year.`,
-    alternates: { canonical: classHref(schoolClass.slug) },
+    ...pageUrls(classHref(schoolClass.slug)),
   };
 }
 

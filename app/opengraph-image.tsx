@@ -1,19 +1,13 @@
 import { ImageResponse } from "next/og";
 
-import { logoHighlight, logoPaths, logoPupil, logoViewBox } from "@/components/logo";
+import { ShareLogo, shareImageSize, shareImageType, sharePalette } from "@/components/site/share-image";
 import { site } from "@/lib/site";
 
 export const alt = `${site.name}: exam aayo? Herne hora. Past papers and notes for your course or class`;
-export const size = { width: 1200, height: 630 };
-export const contentType = "image/png";
+export const size = shareImageSize;
+export const contentType = shareImageType;
 
-// The landing's dark palette.
-const background = "#0c0c0b";
-const raised = "#121211";
-const ink = "#f4f4f0";
-const inkMuted = "#a1a1aa";
-const line = "#2b2b28";
-const marker = "rgb(232 238 96 / 0.28)";
+const { background, raised, ink, inkMuted, line, marker } = sharePalette;
 
 const rows = [
   ["2024", "Fall · Regular", "PDF"],
@@ -37,16 +31,7 @@ export default function Image() {
         color: ink,
       }}
     >
-      <div style={{ display: "flex", alignItems: "center", gap: 14, fontSize: 30, fontWeight: 600 }}>
-        <svg viewBox={logoViewBox} width={40} height={40}>
-          <path d={logoPaths.rims} fill={ink} />
-          <path d={logoPaths.eyes} fill={logoHighlight} />
-          <path d={logoPaths.pupils} fill={logoPupil} />
-          <path d={logoPaths.paper} fill={ink} fillRule="evenodd" />
-          <path d={logoPaths.fold} fill={ink} opacity={0.45} />
-        </svg>
-        {site.name}
-      </div>
+      <ShareLogo />
 
       <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
         <div style={{ display: "flex", fontSize: 68, fontWeight: 600, letterSpacing: -2, lineHeight: 1.05 }}>

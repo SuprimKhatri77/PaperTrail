@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { formatCompact } from "@/components/site/dashboard";
+import { pageUrls } from "@/components/site/page-meta";
 import { PageTitle, SitePage, StatStrip } from "@/components/site/page";
 import { activityRail, SitePageSkeleton } from "@/components/site/skeletons";
 import { PlaceActivity, RailLinks, RailSection } from "@/components/site/rail";
@@ -30,7 +31,7 @@ export async function generateMetadata({ params }: PageProps<"/u/[university]">)
     description: names.length
       ? `Past question papers and notes for ${names.slice(0, 6).join(", ")} and more at ${university.name}, sorted by semester and subject.`
       : `Past question papers and notes at ${university.name}, sorted by semester and subject.`,
-    alternates: { canonical: universityHref(university.slug) },
+    ...pageUrls(universityHref(university.slug)),
   };
 }
 

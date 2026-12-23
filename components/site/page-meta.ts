@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
 
-import type { SubjectContext } from "@/components/site/resource-meta";
+import { filesSummary, plural, type SubjectContext } from "@/components/site/resource-meta";
+import type { ShareCard } from "@/components/site/share-image";
 import { resourceHref, subjectHref } from "@/lib/catalog/paths";
 import type { SubjectPath } from "@/lib/catalog/queries";
+import { resourceKindLabel } from "@/lib/catalog/resources";
 import type { ResourceKind } from "@/lib/db/schema";
 import { termLabel, termSlug } from "@/lib/catalog/terms";
+import { site } from "@/lib/site";
 
 /*
  * Titles, descriptions and canonical URLs for the catalog pages, worded the way students search: the subject and
@@ -13,6 +16,18 @@ import { termLabel, termSlug } from "@/lib/catalog/terms";
  */
 
 type Subject = SubjectContext & { slug: string };
+
+/** The root layout's Open Graph fields. A page that sets `openGraph` replaces the layout's whole object, so it spreads these. */
+export const siteOpenGraph = { type: "website", siteName: site.name, locale: "en" } as const;
+
+/**
+ * The canonical link and the share card's link (og:url) for a page. Without its own og:url a page shares the
+ * layout's "/", and Facebook and Messenger then show the home page's card for every link.
+ */
+export function pageUrls(path: string | null): Pick<Metadata, "alternates" | "openGraph"> {
+  if (!path) return {};
+  return { alternates: { canonical: path }, openGraph: { ...siteOpenGraph, url: path } };
+}
 
 const kindWords: Record<ResourceKind, { one: string; it: string }> = {
   question_paper: { one: "question paper", it: "it" },
@@ -62,7 +77,17 @@ export function subjectMetadata(subject: Subject): Metadata {
   return {
     title: `${subject.name} question papers and notes · ${searchContext(subject)}`,
     description: `Past question papers and notes for ${subject.name}, ${subjectPlace(subject)}. Read them online or download them, free and without signing up.`,
-    alternates: path ? { canonical: subjectHref(path) } : undefined,
+    ...pageUrls(path && subjectHref(path)),
+  };
+}
+
+/** The subject page's share image: its name, where it belongs and what it holds. */
+export function subjectCard(subject: SubjectContext & { papers: unknown[]; notes: unknown[] }): ShareCard {
+  return {
+    eyebrow: "Question papers and notes",
+    title: subject.name,
+    context: subjectPlace(subject),
+    facts: [plural(subject.papers.length, "question paper"), plural(subject.notes.length, "note"), "Free, no sign-up"],
   };
 }
 
@@ -89,6 +114,29 @@ export function resourceMetadata(resource: {
   return {
     title: `${name} · ${searchContext(resource.subject)}`,
     description: resource.description || resourceSummary(resource),
-    alternates: path ? { canonical: resourceHref(path, resource.slug) } : undefined,
+    ...pageUrls(path && resourceHref(path, resource.slug)),
   };
+}
+
+/** The paper's or note's share image: the subject, then the exam or unit with the marker, then where it belongs. */
+export function resourceCard(resource: {
+  kind: ResourceKind;
+  title: string;
+  subject: SubjectContext;
+  files: Parameters<typeof filesSummary>[0];
+}): ShareCard {
+  return {
+    eyebrow: resource.kind === "note" ? "Notes" : resourceKindLabel[resource.kind],
+    title: resource.subject.name,
+    highlight: resource.title,
+    context: subjectPlace(resource.subject),
+    facts: [filesSummary(resource.files), "Read online or download", "Free"],
+  };
+}
+
+/** The strip under a university, program, term or class share image: how many subjects, papers and notes. */
+export function placeFacts(subjects: { paperCount: number; noteCount: number }[]) {
+  const papers = subjects.reduce((sum, subject) => sum + subject.paperCount, 0);
+  const notes = subjects.reduce((sum, subject) => sum + subject.noteCount, 0);
+  return [plural(subjects.length, "subject"), plural(papers, "question paper"), plural(notes, "note")];
 }

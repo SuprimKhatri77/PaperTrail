@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
 
+import { siteOpenGraph } from "@/components/site/page-meta";
 import { site } from "@/lib/site";
 import { themeScript } from "@/lib/theme";
 import { Providers } from "./providers";
@@ -28,12 +29,7 @@ export const metadata: Metadata = {
   },
   description: site.description,
   applicationName: site.name,
-  openGraph: {
-    type: "website",
-    siteName: site.name,
-    locale: "en",
-    url: "/",
-  },
+  openGraph: { ...siteOpenGraph, url: "/" },
   twitter: { card: "summary_large_image" },
 };
 
