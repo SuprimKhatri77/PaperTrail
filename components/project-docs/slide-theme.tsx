@@ -49,20 +49,31 @@ export function ThemeButton({ theme, onChange }: { theme: SlideTheme; onChange: 
                 className={cn(swatch, theme.mark === preset.color && "outline-2 outline-offset-2 outline-ink")}
               />
             ))}
-            <input
-              type="color"
-              aria-label="Your own colour"
-              value={`#${theme.mark.toLowerCase()}`}
-              onChange={(event) => {
-                const color = event.target.value.replace("#", "").toUpperCase();
-                if (markPattern.test(color)) onChange({ ...theme, mark: color });
+            {/* The own pick: a rainbow until one is chosen, then that colour (the native swatch would just repeat the current one). */}
+            <label
+              title="Your own colour"
+              style={{
+                background: custom
+                  ? `#${theme.mark}`
+                  : "conic-gradient(#f87171, #facc15, #4ade80, #38bdf8, #a78bfa, #f472b6, #f87171)",
               }}
               className={cn(
                 swatch,
-                "bg-transparent p-0 [&::-webkit-color-swatch]:border-0 [&::-webkit-color-swatch-wrapper]:p-0",
+                "relative has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink",
                 custom && "outline-2 outline-offset-2 outline-ink",
               )}
-            />
+            >
+              <input
+                type="color"
+                aria-label="Your own colour"
+                value={`#${theme.mark.toLowerCase()}`}
+                onChange={(event) => {
+                  const color = event.target.value.replace("#", "").toUpperCase();
+                  if (markPattern.test(color)) onChange({ ...theme, mark: color });
+                }}
+                className="absolute inset-0 size-full cursor-pointer opacity-0"
+              />
+            </label>
           </div>
           <ChoiceGroup
             name="slide-paper"

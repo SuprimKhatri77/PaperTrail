@@ -151,15 +151,20 @@ export function SlidePresenter({
         Slide {index + 1} of {total}
       </p>
 
-      <div data-presenter-ui className="absolute inset-x-0 bottom-0 flex flex-col">
+      {/* Only the notes and the bar take clicks: the rest of this strip still moves the slides. */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col">
         {showNotes ? (
-          <div className="max-h-[30vh] overflow-y-auto bg-black/80 px-6 py-4 text-sm leading-relaxed whitespace-pre-wrap text-white/90">
+          <div
+            data-presenter-ui
+            className="pointer-events-auto max-h-[30vh] overflow-y-auto bg-black/80 px-6 py-4 text-sm leading-relaxed whitespace-pre-wrap text-white/90"
+          >
             {notes || <span className="text-white/50">No notes for this slide.</span>}
           </div>
         ) : null}
         <div
+          data-presenter-ui
           className={cn(
-            "mx-auto mb-3 flex items-center gap-1 bg-black/60 p-1 text-white/80 transition-opacity duration-200",
+            "pointer-events-auto mx-auto mb-3 flex items-center gap-1 bg-black/60 p-1 text-white/80 transition-opacity duration-200",
             !controls && "pointer-events-none opacity-0",
           )}
         >
