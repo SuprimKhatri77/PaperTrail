@@ -7,6 +7,8 @@ import {
   ArrowUp,
   CheckCircle,
   FilePdf,
+  Keyboard,
+  Play,
   Plus,
   PresentationChart,
   Trash,
@@ -15,6 +17,7 @@ import type { Route } from "next";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
+import { Dialog } from "radix-ui";
 import { toast } from "sonner";
 
 import { Corners } from "@/components/landing/frame";
@@ -22,6 +25,7 @@ import { LogoMark } from "@/components/logo";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Field, useFieldIds } from "@/components/ui/field";
 import { Input, Textarea } from "@/components/ui/input";
+import { Kbd } from "@/components/ui/kbd";
 import { Spinner } from "@/components/ui/spinner";
 import { Tip } from "@/components/ui/tooltip";
 import { drawingOf, svgDataUrl } from "@/lib/project-docs/canvas";
@@ -31,17 +35,21 @@ import type { ProjectDoc, Section } from "@/lib/project-docs/model";
 import {
   type Deck,
   deckFileName,
+  defaultTheme,
   figureOfSlide,
   pointsFromText,
   pointsText,
   type Slide,
   slideEdits,
   slidesFromReport,
+  type SlideTheme,
 } from "@/lib/project-docs/slides";
 import { loadDeck, loadDraft, loadImages, saveDeck } from "@/lib/project-docs/storage";
 import { writerHref } from "@/lib/project-docs/universities";
 import { drawUseCases } from "@/lib/project-docs/use-case";
 import { cn } from "@/lib/utils";
+import { SlidePresenter } from "./slide-presenter";
+import { ThemeButton } from "./slide-theme";
 import { type SlideFigure, SlideView, slideCss, slidePrintCss } from "./slide-view";
 import { useLatest } from "./undo";
 
@@ -138,6 +146,9 @@ export function SlidesEditor() {
   // The copy of the slides to print is on the page (until the print dialog closes), and the button waits for it.
   const [printing, setPrinting] = useState(false);
   const [preparing, setPreparing] = useState(false);
+  // Present mode (the slide it starts on), and the list of keys.
+  const [presentFrom, setPresentFrom] = useState<number | null>(null);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const latestDeck = useLatest(deck);
   // Set by the student's edits (and a new deck), so loading one isn't saved straight back.
   const dirty = useRef(false);
@@ -221,11 +232,48 @@ export function SlidesEditor() {
     [deck, doc, pictures],
   );
 
+  // The editor's keys: arrows to move between slides, P to present, ? for the list. Not while typing, nor under a
+  // dialog or popover (which have their own keys), nor in Present mode.
+  useEffect(() => {
+    if (!deck) return;
+    const { slides } = deck;
+    const at = slides.findIndex((slide) => slide.id === selectedId);
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey) return;
+      if (presentFrom !== null || shortcutsOpen) return;
+      const target = event.target instanceof Element ? event.target : null;
+      if (target?.closest("input, textarea, select, [contenteditable]:not([contenteditable=false])")) return;
+      if (document.querySelector("[role=dialog], [role=menu]")) return;
+      const select = (to: number) => {
+        const slide = slides[Math.min(Math.max(to, 0), slides.length - 1)];
+        if (slide) setSelectedId(slide.id);
+      };
+      if (event.altKey) {
+        if (!selectedId || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) return;
+        change((all) => slideEdits.move(all, selectedId, event.key === "ArrowUp" ? -1 : 1));
+      } else if (["ArrowDown", "ArrowRight", "PageDown"].includes(event.key)) select(at + 1);
+      else if (["ArrowUp", "ArrowLeft", "PageUp"].includes(event.key)) select(at < 0 ? 0 : at - 1);
+      else if (event.key === "Home") select(0);
+      else if (event.key === "End") select(slides.length - 1);
+      else if (event.key === "p" && !event.altKey && slides.length > 0) setPresentFrom(Math.max(at, 0));
+      else if (event.key === "?") setShortcutsOpen(true);
+      else return;
+      event.preventDefault();
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [deck, selectedId, presentFrom, shortcutsOpen]);
+
   function change(edit: (slides: Slide[]) => Slide[]) {
     dirty.current = true;
     setDeck((current) =>
       current ? { ...current, slides: edit(current.slides), updatedAt: new Date().toISOString() } : current,
     );
+  }
+
+  function changeTheme(theme: SlideTheme) {
+    dirty.current = true;
+    setDeck((current) => (current ? { ...current, theme, updatedAt: new Date().toISOString() } : current));
   }
 
   /** Puts back a deck from before (a toast's Undo). */
@@ -239,7 +287,7 @@ export function SlidesEditor() {
     if (!doc || !deck) return;
     const previous = deck;
     const previousSelected = selectedId;
-    const next = slidesFromReport(doc);
+    const next = { ...slidesFromReport(doc), theme: deck.theme };
     dirty.current = true;
     setDeck(next);
     setSelectedId(next.slides[0]?.id ?? null);
@@ -364,6 +412,7 @@ export function SlidesEditor() {
                     total={total}
                     project={project}
                     figure={figures.get(slide.id)}
+                    theme={deck.theme}
                   />
                 ))}
               </div>
@@ -389,7 +438,31 @@ export function SlidesEditor() {
               <ArrowsClockwise size={14} aria-hidden /> <span className="hidden md:inline">Rebuild</span>
             </Button>
           </Tip>
+          <ThemeButton theme={deck.theme ?? defaultTheme} onChange={changeTheme} />
+          <Tip label="Shortcuts" side="bottom">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setShortcutsOpen(true)}
+              aria-label="Shortcuts"
+              className="hidden w-7 px-0 sm:inline-flex"
+            >
+              <Keyboard size={14} aria-hidden />
+            </Button>
+          </Tip>
           <span aria-hidden className="mx-1 hidden h-5 w-px bg-line sm:block" />
+          <Tip label="Present full screen (P)" side="bottom">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setPresentFrom(Math.max(index, 0))}
+              disabled={total === 0}
+              aria-label="Present"
+              className="max-sm:w-7 max-sm:px-0"
+            >
+              <Play size={14} aria-hidden /> <span className="hidden sm:inline">Present</span>
+            </Button>
+          </Tip>
           <Tip label="Download as a PowerPoint file" side="bottom">
             <Button
               variant="secondary"
@@ -435,6 +508,7 @@ export function SlidesEditor() {
           project={project}
           figures={figures}
           onSelect={setSelectedId}
+          theme={deck.theme}
         />
         <main className="min-h-0 overflow-y-auto overscroll-contain">
           {selected ? (
@@ -445,6 +519,18 @@ export function SlidesEditor() {
                 total={total}
                 project={project}
                 figure={figures.get(selected.id)}
+                theme={deck.theme}
+                edit={{
+                  // Clamped to what a saved deck allows, so a long paste can't make it fail to load.
+                  onTitle: (title) =>
+                    change((slides) => slideEdits.patch(slides, selected.id, { title: title.slice(0, 300) })),
+                  onPoints: (points) =>
+                    change((slides) =>
+                      slideEdits.patch(slides, selected.id, {
+                        points: points.slice(0, 40).map((point) => point.slice(0, 1000)),
+                      }),
+                    ),
+                }}
                 placeholders
                 className="shadow-float"
               />
@@ -475,6 +561,22 @@ export function SlidesEditor() {
           )}
         </main>
       </div>
+
+      {presentFrom !== null ? (
+        <SlidePresenter
+          slides={deck.slides}
+          theme={deck.theme}
+          project={project}
+          figures={figures}
+          startIndex={presentFrom}
+          onClose={(stoppedOn) => {
+            setPresentFrom(null);
+            const stopped = deck.slides[stoppedOn];
+            if (stopped) setSelectedId(stopped.id);
+          }}
+        />
+      ) : null}
+      <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
     </div>
   );
 }
@@ -486,12 +588,14 @@ function SlideList({
   project,
   figures,
   onSelect,
+  theme,
 }: {
   slides: Slide[];
   selectedId: string | null;
   project: string;
   figures: ReadonlyMap<string, SlideFigure>;
   onSelect: (id: string) => void;
+  theme?: SlideTheme;
 }) {
   const list = useRef<HTMLOListElement>(null);
   // Keep the open slide in sight (after adding one, or moving it past the edge).
@@ -537,6 +641,7 @@ function SlideList({
                       total={slides.length}
                       project={project}
                       figure={figures.get(slide.id)}
+                      theme={theme}
                     />
                   </span>
                   <span
@@ -557,6 +662,8 @@ function SlideList({
   );
 }
 
+const sameList = (a: string[], b: string[]) => a.length === b.length && a.every((item, at) => item === b[at]);
+
 /** The open slide's title and points, and the buttons that move, add and remove slides. */
 function SlideForm({
   slide,
@@ -570,7 +677,7 @@ function SlideForm({
   slide: Slide;
   number: number;
   total: number;
-  onChange: (patch: Partial<Pick<Slide, "title" | "points">>) => void;
+  onChange: (patch: Partial<Pick<Slide, "title" | "points" | "notes">>) => void;
   onMove: (direction: -1 | 1) => void;
   onAdd: () => void;
   onRemove: () => void;
@@ -578,6 +685,8 @@ function SlideForm({
   const ids = useFieldIds();
   // The box keeps what's typed (blank lines too, while writing); the slide gets the points from it.
   const [text, setText] = useState(() => pointsText(slide.points));
+  // Typing on the slide changes the points too: show them here (the blank lines being typed here stay as they are).
+  if (!sameList(pointsFromText(text), pointsFromText(pointsText(slide.points)))) setText(pointsText(slide.points));
   const figure = slide.layout === "figure" || slide.layout === "gantt";
   const pointsLabel = slide.layout === "points" ? "Points" : "Lines under the title";
   return (
@@ -653,7 +762,86 @@ function SlideForm({
           />
         </Field>
       )}
+      <Field
+        label="Speaker notes"
+        htmlFor={ids("notes")}
+        hint="Only for you: shown in Present mode (press N) and in PowerPoint's notes."
+      >
+        <Textarea
+          id={ids("notes")}
+          value={slide.notes ?? ""}
+          rows={3}
+          maxLength={5000}
+          onChange={(event) => onChange({ notes: event.target.value })}
+        />
+      </Field>
     </section>
+  );
+}
+
+/** The keys, as a list: the editor's and Present mode's. */
+function ShortcutsDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  const groups: { title: string; keys: { keys: string[]; does: string }[] }[] = [
+    {
+      title: "In the editor",
+      keys: [
+        { keys: ["↓", "→"], does: "Next slide" },
+        { keys: ["↑", "←"], does: "Previous slide" },
+        { keys: ["Home", "End"], does: "First or last slide" },
+        { keys: ["Alt", "↑↓"], does: "Move the slide up or down" },
+        { keys: ["P"], does: "Present full screen" },
+        { keys: ["?"], does: "This list" },
+      ],
+    },
+    {
+      title: "Presenting",
+      keys: [
+        { keys: ["→", "Space"], does: "Next slide" },
+        { keys: ["←", "Backspace"], does: "Previous slide" },
+        { keys: ["Home", "End"], does: "First or last slide" },
+        { keys: ["B"], does: "Black screen" },
+        { keys: ["N"], does: "Speaker notes" },
+        { keys: ["Esc"], does: "Stop presenting" },
+      ],
+    },
+  ];
+  return (
+    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-ink/25 backdrop-blur-[2px] animate-fade" />
+        <Dialog.Content className="fixed top-1/2 left-1/2 z-50 max-h-[90dvh] w-[min(92vw,460px)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto border border-line-strong bg-surface p-6 shadow-float animate-fade">
+          <Corners />
+          <Dialog.Title className="text-lg font-medium tracking-[-0.01em]">Keyboard shortcuts</Dialog.Title>
+          <Dialog.Description className="mt-2 text-sm leading-relaxed text-ink-soft">
+            They work when you aren&apos;t typing in a box.
+          </Dialog.Description>
+          <div className="mt-5 grid gap-5">
+            {groups.map((group) => (
+              <section key={group.title} aria-label={group.title}>
+                <h3 className="mb-2 font-mono text-[11px] text-ink-muted">{group.title}</h3>
+                <ul className="grid gap-2">
+                  {group.keys.map((row) => (
+                    <li key={row.does} className="flex items-center justify-between gap-4 text-sm text-ink-soft">
+                      <span>{row.does}</span>
+                      <span className="flex shrink-0 items-center gap-1">
+                        {row.keys.map((key) => (
+                          <Kbd key={key}>{key}</Kbd>
+                        ))}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
+          <div className="mt-6 flex justify-end">
+            <Dialog.Close asChild>
+              <Button variant="secondary">Close</Button>
+            </Dialog.Close>
+          </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }
 

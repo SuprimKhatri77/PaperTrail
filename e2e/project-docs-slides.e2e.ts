@@ -27,6 +27,28 @@ const slideNames = (page: Page) =>
     .getByRole("button")
     .evaluateAll((buttons) => buttons.map((button) => button.getAttribute("aria-label")));
 
+/** The form's title box under the slide (the slide's own title is a textbox with the same name). */
+const titleInput = (page: Page) => page.locator('input[id^="sd-title-"]');
+
+/** A short report with a problem statement, and the slides made from it. */
+async function openSlides(page: Page) {
+  await page.goto("/tools/project-docs");
+  await page.getByText("Final project report").click();
+  await page.getByRole("button", { name: "Start writing" }).click();
+  await page.getByLabel("Project title").fill("Campus Lost and Found");
+  await page.getByLabel("Student 1 name").fill("Asha Rai");
+  await paste(
+    page.getByLabel("Problem Definition text"),
+    "Students lose things on campus every week. Owners rarely get them back.",
+  );
+  await page.getByRole("button", { name: "Slides" }).click();
+  await expect(page).toHaveURL(/\/tools\/project-docs\/slides$/);
+  const list = page.getByRole("navigation", { name: "Slides" });
+  await expect(list.getByRole("button", { name: "Slide 1: Campus Lost and Found" })).toBeVisible();
+  await expect(page.getByRole("status").getByText("Saved in this browser")).toBeVisible();
+  return { list, preview: page.locator("main .sd-slide") };
+}
+
 test("without a report the slides page sends the student to write one", async ({ page }) => {
   await page.goto("/tools/project-docs/slides");
   await expect(page.getByRole("heading", { name: /Slides come from the report/ })).toBeVisible();
@@ -76,7 +98,7 @@ test("slides made from the report: edit, reorder, add, keep across a reload and 
 
   // Edit the objectives' slide, then move it above the problem.
   await list.getByRole("button", { name: "Slide 3: Objectives" }).click();
-  await page.getByLabel("Slide title").fill("What we set out to do");
+  await titleInput(page).fill("What we set out to do");
   await page.getByLabel("Points").fill("List found items\nTell owners by email");
   await expect(preview.locator("li")).toHaveText(["List found items", "Tell owners by email"]);
   await page.getByRole("button", { name: "Move up" }).click();
@@ -85,8 +107,8 @@ test("slides made from the report: edit, reorder, add, keep across a reload and 
 
   // A new slide after it, then removing one (and Undo).
   await page.getByRole("button", { name: "Add a slide" }).click();
-  await expect(page.getByLabel("Slide title")).toBeFocused();
-  await page.getByLabel("Slide title").fill("Demo");
+  await expect(titleInput(page)).toBeFocused();
+  await titleInput(page).fill("Demo");
   await expect(list.getByRole("button", { name: "Slide 3: Demo" })).toBeVisible();
   await list.getByRole("button", { name: "Slide 6: Use Case Diagram" }).click();
   await expect(preview.locator("img")).toBeVisible();
@@ -172,4 +194,89 @@ test("on a phone the slides list runs across the top and the slide fits the scre
   const slide = await page.locator("main .sd-frame").boundingBox();
   expect(slide && slide.x >= 0 && slide.x + slide.width <= 375).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+});
+
+test("the title is typed on the slide itself and follows the form, and survives a reload", async ({ page }) => {
+  const { list, preview } = await openSlides(page);
+  await list.getByRole("button", { name: "Slide 2: Problem statement" }).click();
+  const title = preview.getByRole("textbox", { name: "Slide title" });
+  await title.click();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type("Why it matters");
+  await expect(list.getByRole("button", { name: "Slide 2: Why it matters" })).toBeVisible();
+  await expect(titleInput(page)).toHaveValue("Why it matters");
+  // And the other way: the form's box shows on the slide.
+  await titleInput(page).fill("Why this matters");
+  await expect(title).toHaveText("Why this matters");
+  await expect(page.getByRole("status").getByText("Saved in this browser")).toBeVisible();
+  await page.reload();
+  await expect(list.getByRole("button", { name: "Slide 2: Why this matters" })).toBeVisible();
+});
+
+test("Enter splits a point at the caret and Backspace at the start joins it back", async ({ page }) => {
+  const { list, preview } = await openSlides(page);
+  await list.getByRole("button", { name: "Slide 2: Problem statement" }).click();
+  const points = page.getByLabel("Points", { exact: true });
+  await expect(points).toHaveValue("Students lose things on campus every week\nOwners rarely get them back");
+  await preview.getByRole("textbox", { name: "Point 1" }).click();
+  // A click puts the caret where it lands (which depends on the fonts): go to the end, then back to after "Students".
+  await page.keyboard.press("End");
+  for (let step = 0; step < " lose things on campus every week".length; step++) await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("Enter");
+  await expect(points).toHaveValue("Students\nlose things on campus every week\nOwners rarely get them back");
+  await expect(preview.getByRole("textbox", { name: "Point 2" })).toBeFocused();
+  await page.keyboard.press("Backspace");
+  await expect(points).toHaveValue("Students lose things on campus every week\nOwners rarely get them back");
+  await expect(preview.getByRole("textbox", { name: "Point 1" })).toBeFocused();
+});
+
+test("arrow keys move between slides, except while typing", async ({ page }) => {
+  const { list, preview } = await openSlides(page);
+  await page.keyboard.press("ArrowDown");
+  await expect(list.getByRole("button", { name: /^Slide 2:/ })).toHaveAttribute("aria-current", "true");
+  await preview.getByRole("textbox", { name: "Slide title" }).click();
+  await page.keyboard.press("ArrowDown");
+  await expect(list.getByRole("button", { name: /^Slide 2:/ })).toHaveAttribute("aria-current", "true");
+});
+
+test("Present mode: P opens it, the arrows move, Escape stops on that slide", async ({ page }) => {
+  const { list } = await openSlides(page);
+  await page.keyboard.press("p");
+  const presenting = page.getByRole("dialog", { name: "Presenting" });
+  await expect(presenting).toBeVisible();
+  await expect(presenting.getByText(/^1 \/ \d+$/)).toBeVisible();
+  await page.keyboard.press("ArrowRight");
+  await expect(presenting.getByText(/^2 \/ \d+$/)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(presenting).toHaveCount(0);
+  await expect(list.getByRole("button", { name: /^Slide 2:/ })).toHaveAttribute("aria-current", "true");
+});
+
+test("the theme: a highlight colour and dark paper show on the slide and are kept", async ({ page }) => {
+  const { preview } = await openSlides(page);
+  const variable = (name: string) =>
+    preview.evaluate((element, key) => getComputedStyle(element).getPropertyValue(key).trim().toUpperCase(), name);
+  await page.getByRole("button", { name: "Theme" }).click();
+  await page.getByRole("button", { name: "Blue" }).click();
+  await expect.poll(() => variable("--sd-mark")).toBe("#BFDBFE");
+  await page.getByText("Dark", { exact: true }).click();
+  await expect.poll(() => variable("--sd-paper")).toBe("#18181B");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("status").getByText("Saved in this browser")).toBeVisible();
+  await page.reload();
+  await expect.poll(() => variable("--sd-mark")).toBe("#BFDBFE");
+  await expect.poll(() => variable("--sd-paper")).toBe("#18181B");
+});
+
+test("speaker notes are kept and show in Present mode", async ({ page }) => {
+  await openSlides(page);
+  await page.getByLabel("Speaker notes").fill("Say hello, then the problem.");
+  await expect(page.getByRole("status").getByText("Saved in this browser")).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Speaker notes")).toHaveValue("Say hello, then the problem.");
+  await page.locator("body").click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press("p");
+  const presenting = page.getByRole("dialog", { name: "Presenting" });
+  await page.keyboard.press("n");
+  await expect(presenting.getByText("Say hello, then the problem.")).toBeVisible();
 });
