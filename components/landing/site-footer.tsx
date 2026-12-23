@@ -66,7 +66,7 @@ export async function SiteFooter({ className }: { className?: string }) {
           <Link href="/" aria-label={`${site.name}, home`} className="inline-flex items-center text-ink">
             <LogoMark className="h-6" />
           </Link>
-          <span className="text-[13px] text-ink-muted">Past papers and notes, sorted.</span>
+          <span className="text-[13px] text-ink-muted">Made for the night before the exam.</span>
         </div>
         <nav aria-label="Footer">
           <HoverGlide items="a[href]" pad={6} className="grid grid-cols-2 gap-8 px-5 py-6 sm:grid-cols-4">

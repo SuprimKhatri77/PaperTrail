@@ -3,7 +3,7 @@ import { ImageResponse } from "next/og";
 import { logoHighlight, logoPaths, logoPupil, logoViewBox } from "@/components/logo";
 import { site } from "@/lib/site";
 
-export const alt = `${site.name}: past papers and notes, sorted`;
+export const alt = `${site.name}: exam aayo? Herne hora. Past papers and notes for your course or class`;
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -50,10 +50,10 @@ export default function Image() {
 
       <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
         <div style={{ display: "flex", fontSize: 68, fontWeight: 600, letterSpacing: -2, lineHeight: 1.05 }}>
-          Past papers and notes,&nbsp;<span style={{ background: marker, padding: "0 8px" }}>sorted.</span>
+          Exam aayo?&nbsp;<span style={{ background: marker, padding: "0 8px" }}>Herne hora.</span>
         </div>
         <div style={{ display: "flex", fontSize: 28, color: inkMuted }}>
-          Every question paper by year and every note by unit, for your course or class.
+          Past papers by year and notes by unit, for your course or class.
         </div>
       </div>
 

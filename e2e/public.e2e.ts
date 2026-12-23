@@ -24,7 +24,7 @@ test("browse from the home page to a subject", async ({ page }) => {
 
 test("the home page and a program's page open the proposal and report writer on their format", async ({ page }) => {
   await page.goto("/");
-  const section = page.getByRole("region", { name: /Your project proposal and report/ });
+  const section = page.getByRole("region", { name: /Report lekhna jhyau lagyo/ });
   const csit = section.getByRole("listitem").filter({ hasText: "BSc CSIT" });
   await csit.getByRole("link", { name: "Write the proposal" }).click();
   await expect(page).toHaveURL(/\/tools\/project-docs$/);

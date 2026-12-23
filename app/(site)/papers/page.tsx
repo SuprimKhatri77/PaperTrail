@@ -73,7 +73,7 @@ function Results({ filters, rows, total }: { filters: ExploreFilters; rows: Row[
   if (total === 0) {
     return hasActiveFilters(filters) ? (
       <EmptyState
-        title="No papers or notes match"
+        title="Kei bhetiyena: no papers or notes match"
         description="Try another year or place, or fewer words in the search."
         action={
           <Link href={papersHref} className="text-sm font-medium text-accent hover:underline">

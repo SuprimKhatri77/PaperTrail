@@ -431,13 +431,18 @@ export default async function LandingPage() {
                 <div className="px-5 pt-12 pb-12 text-center sm:px-10 sm:pt-16">
                   <h1
                     id="top-title"
-                    className="mx-auto max-w-[14ch] text-[2.75rem] leading-[1.12] font-medium tracking-[-0.035em] text-ink sm:text-[4.25rem]"
+                    className="mx-auto max-w-[22ch] text-[2.75rem] leading-[1.12] font-medium tracking-[-0.035em] text-balance text-ink sm:text-[4.25rem]"
                   >
-                    <Mark sweep>Past papers and notes, sorted.</Mark>
+                    <Mark sweep>
+                      Exam aayo?
+                      <br />
+                      Aba ta herne hola ne.
+                    </Mark>
                   </h1>
                   <p className="mx-auto mt-8 max-w-xl text-[15px] leading-relaxed text-ink-soft sm:text-base">
-                    Every question paper by exam year and every note by unit, for your university course or school
-                    class. Pick your course, open a paper in one click and download it for later. Free, with no sign-up.
+                    Exam&rsquo;s here? Now we actually look. Past question papers by exam year and notes by unit, for
+                    your university course or school class, all sorted. Open one in a click, download it for later.
+                    Free, with no sign-up.
                   </p>
                   <div className="mt-8 flex flex-wrap justify-center gap-3">
                     <KeyLink href={papersHref} shortcut="b" tone="dark">
@@ -491,7 +496,7 @@ export default async function LandingPage() {
                 id="how"
                 title={
                   <>
-                    From your course to the right paper, <Mark>in four clicks.</Mark>
+                    Four clicks from panic <Mark>to the right paper.</Mark>
                   </>
                 }
                 lede="Hernehoraa is organised the way your exams are. Pick where you study, then the subject, and every paper and note for it is in one place, newest year first."
@@ -538,7 +543,7 @@ export default async function LandingPage() {
                 id="tools"
                 title={
                   <>
-                    All the tools, <Mark>one library.</Mark>
+                    Less scrolling through group chats, <Mark>more actual studying.</Mark>
                   </>
                 }
                 lede="Browse by course, filter every paper at once, peek without leaving the list, and search from anywhere with one key."
@@ -554,10 +559,10 @@ export default async function LandingPage() {
                 id="write"
                 title={
                   <>
-                    Your project proposal and report, <Mark>in your university&rsquo;s format.</Mark>
+                    Report lekhna jhyau lagyo? <Mark>We&rsquo;ll do the formatting.</Mark>
                   </>
                 }
-                lede="Fill in the cover once and write each chapter. The pages come out ready to hand in: the cover, the approval letters, the contents, numbered headings and captions. Download a PDF or a Word file. Free, with no sign-up, and your draft stays in your browser."
+                lede="Bored of writing the report? Fill in the cover once and write each chapter. The pages come out ready to hand in, in your university’s format: the cover, the approval letters, the contents, numbered headings and captions. Download a PDF or a Word file. Free, with no sign-up, and your draft stays in your browser."
               />
               <Frame className="lp-reveal mt-10">
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-lp-line px-5 py-3">
@@ -612,7 +617,7 @@ export default async function LandingPage() {
                 id="places"
                 title={
                   <>
-                    Built around <Mark>your syllabus.</Mark>
+                    Sorted like your syllabus, <Mark>not like a group chat.</Mark>
                   </>
                 }
                 lede={placesLede(universities.length, classes.length)}
@@ -679,10 +684,10 @@ export default async function LandingPage() {
                 id="why"
                 title={
                   <>
-                    <Mark>Why use</Mark> Hernehoraa?
+                    <Mark>Why</Mark> Hernehoraa?
                   </>
                 }
-                lede="Past papers are the best way to prepare for an exam, but they are scattered across photos, group chats and photocopies. Hernehoraa keeps them in one place, in order."
+                lede="Past papers are the best way to prepare for an exam, but they live in blurry photos, 300-message group chats and that one senior’s photocopy. Hernehoraa keeps them in one place, in order."
               />
               <dl className="lp-reveal mt-10 border-t border-lp-line">
                 {[
@@ -698,9 +703,18 @@ export default async function LandingPage() {
                   ],
                   ["Notes by unit", "Whole-subject notes and unit notes sit next to the papers they help with."],
                   ["Opens in a click", "Peek at a paper beside the list and step through the rest with j and k."],
-                  ["Free, no account", "Nothing to sign up for. View and download every paper and note."],
-                  ["Fast on any phone", "Pages are light and cached, so they open quickly on mobile data."],
-                  ["Share the exact paper", "Every paper has its own link. Copy it into your class group."],
+                  [
+                    "Free, no account",
+                    "Nothing to sign up for: no login, no OTP, no “share with five friends to unlock”. View and download every paper and note.",
+                  ],
+                  [
+                    "Fast on any phone",
+                    "Pages are light and cached, so they open quickly, even on the last 200 MB of your data pack.",
+                  ],
+                  [
+                    "Share the exact paper",
+                    "Every paper has its own link. Drop it in your class group before someone asks “kasai sanga paper cha?” (anyone got the paper?).",
+                  ],
                   ["Keyboard friendly", "Press / or ⌘K to search from any page; every main button has a key."],
                 ].map(([term, detail]) => (
                   <div key={term} className="grid gap-1 border-b border-lp-line py-4 sm:grid-cols-[220px_1fr] sm:gap-6">
@@ -719,9 +733,9 @@ export default async function LandingPage() {
                     id="start-title"
                     className="text-[2.25rem] leading-[1.08] font-medium tracking-[-0.03em] text-ink sm:text-[3.25rem]"
                   >
-                    <Mark>Find your next paper</Mark>
+                    <Mark>Herne hora?</Mark>
                     <br />
-                    in seconds.
+                    Your paper is seconds away.
                   </h2>
                   <p className="mt-4 text-[15px] text-ink-soft">
                     Free: <span className="text-ink">every paper and note</span>. No sign-up, no limits.
@@ -782,7 +796,7 @@ export default async function LandingPage() {
                   id="faq-title"
                   className="lp-reveal text-[2.25rem] leading-[1.08] font-medium tracking-[-0.03em] text-ink"
                 >
-                  Questions &amp; <Mark>Answers</Mark>
+                  Things you&rsquo;d <Mark>ask a senior</Mark>
                 </h2>
                 <div className="border-t border-lp-line">
                   {faq(
@@ -928,7 +942,7 @@ function faq(universities: string[], classes: string[]): [string, ReactNode][] {
   return [
     [
       "What is Hernehoraa?",
-      "A free library of past question papers and notes for university courses and school classes. Papers are sorted by university, program, semester or year, subject and exam year, so you can find the exact paper you need.",
+      "“Herne hora?” is what you ask your friend the night before the exam: shall we look at the past papers? This is where you look: a free library of past question papers and notes for university courses and school classes, sorted by university, program, semester or year, subject and exam year, so you find the exact paper you need.",
     ],
     ["Do I need an account?", "No. Everything is open: browse, view and download without signing up."],
     [

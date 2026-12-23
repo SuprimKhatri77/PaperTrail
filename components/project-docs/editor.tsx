@@ -159,7 +159,7 @@ function Opening() {
     <div className="flex min-h-0 flex-1 flex-col">
       <TopBar />
       <div className="flex flex-1 items-center justify-center gap-2 text-sm text-ink-muted">
-        <Spinner /> Opening your draft…
+        <Spinner /> Herdai… opening your draft
       </div>
     </div>
   );
