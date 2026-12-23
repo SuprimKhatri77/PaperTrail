@@ -39,7 +39,29 @@ const slideSchema = z.object({
   points: z.array(z.string().max(1000)).max(40),
   /** A figure or Gantt slide: the report's figure block it shows. */
   figureId: idSchema.optional(),
+  /** What the student says on this slide: shown in Present mode and in PowerPoint's notes, never on the slide. */
+  notes: z.string().max(5000).optional(),
 });
+
+/** The highlighter colours offered for the project's name (the first is the site's own). */
+export const markPresets = [
+  { name: "Yellow", color: "F1F47E" },
+  { name: "Green", color: "B7F0C8" },
+  { name: "Blue", color: "BFDBFE" },
+  { name: "Pink", color: "FBCFE8" },
+  { name: "Orange", color: "FED7AA" },
+  { name: "Violet", color: "DDD6FE" },
+] as const;
+
+/** Six hex digits, uppercase, no "#": how a colour is kept (and what PowerPoint takes). */
+export const markPattern = /^[0-9A-F]{6}$/;
+
+const themeSchema = z.object({
+  mark: z.string().regex(markPattern),
+  paper: z.enum(["light", "dark"]),
+});
+export type SlideTheme = z.infer<typeof themeSchema>;
+export const defaultTheme: SlideTheme = { mark: markPresets[0].color, paper: "light" };
 
 export const deckSchema = z.object({
   version: z.literal(1),
@@ -47,6 +69,8 @@ export const deckSchema = z.object({
   /** The report's updatedAt when the deck was built, to tell when the report has changed since. */
   builtFrom: z.string(),
   updatedAt: z.string(),
+  /** Optional, so decks saved before themes existed still load: they get the default. */
+  theme: themeSchema.optional(),
 });
 
 export type Slide = z.infer<typeof slideSchema>;
@@ -294,7 +318,7 @@ export const slideEdits = {
   remove(slides: Slide[], id: string): Slide[] {
     return slides.filter((slide) => slide.id !== id);
   },
-  patch(slides: Slide[], id: string, change: Partial<Pick<Slide, "title" | "points">>): Slide[] {
+  patch(slides: Slide[], id: string, change: Partial<Pick<Slide, "title" | "points" | "notes">>): Slide[] {
     return slides.map((slide) => (slide.id === id ? { ...slide, ...change } : slide));
   },
 };
@@ -317,14 +341,6 @@ export const pointsFromText = (text: string) =>
 export const slideDesign = {
   width: 13.333,
   height: 7.5,
-  colors: {
-    paper: "F5F5F0",
-    ink: "27272A",
-    soft: "3F3F46",
-    muted: "67676F",
-    line: "D6D6CF",
-    mark: "F1F47E",
-  },
   /** The hairline frame's inset from the edge, and its crop marks' length. */
   frame: 0.4,
   tick: 0.14,
@@ -337,6 +353,39 @@ export const slideDesign = {
   /** Points, figures and the Gantt chart sit in this box. */
   body: { y: 2.25, h: 4.55 },
 } as const;
+
+/** WCAG relative luminance of a colour given as six hex digits. */
+function luminance(color: string) {
+  const [r, g, b] = [0, 2, 4].map((at) => {
+    const channel = parseInt(color.slice(at, at + 2), 16) / 255;
+    return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** WCAG contrast ratio of two colours (six hex digits, no "#"): 1 to 21. */
+export function contrastRatio(a: string, b: string): number {
+  const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (light + 0.05) / (dark + 0.05);
+}
+
+const papers = {
+  light: { paper: "F5F5F0", ink: "27272A", soft: "3F3F46", muted: "67676F", line: "D6D6CF" },
+  dark: { paper: "18181B", ink: "F4F4F5", soft: "D4D4D8", muted: "A1A1AA", line: "3F3F46" },
+} as const;
+
+/**
+ * The colours of a deck under its theme. `markInk` is the text drawn on the
+ * highlight (dark or white, whichever reads better on it), and `bullet` is the
+ * highlight when it shows against the paper, else the ink.
+ */
+export function deckColors(theme: SlideTheme = defaultTheme) {
+  const base = papers[theme.paper];
+  const { mark } = theme;
+  const markInk = contrastRatio(mark, "27272A") >= contrastRatio(mark, "FFFFFF") ? "27272A" : "FFFFFF";
+  const bullet = contrastRatio(mark, base.paper) >= 3 ? mark : base.ink;
+  return { ...base, mark, markInk, bullet };
+}
 
 /** Points' text size in points: smaller as there are more words, so a full slide still fits. */
 export function pointsSize(points: string[]): number {

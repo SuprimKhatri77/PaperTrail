@@ -4,6 +4,8 @@ import { defaultGantt } from "./gantt";
 import { figureBlock, newStudent, type ProjectDoc, type Section, textBlock } from "./model";
 import { newDoc } from "./outlines";
 import {
+  contrastRatio,
+  deckColors,
   deckSchema,
   figureOfSlide,
   pointsFromText,
@@ -194,5 +196,46 @@ describe("editing slides", () => {
     expect(added[1]).toMatchObject({ layout: "points", title: "", points: [] });
     expect(slideEdits.remove(added, added[1].id).map((slide) => slide.id)).toEqual(ids);
     expect(slideEdits.patch(slides, ids[1], { title: "Why" })[1].title).toBe("Why");
+  });
+});
+
+describe("the deck's theme", () => {
+  test("the colours follow the paper, and the highlight is the theme's", () => {
+    expect(deckColors()).toMatchObject({ paper: "F5F5F0", ink: "27272A", mark: "F1F47E" });
+    expect(deckColors({ mark: "BFDBFE", paper: "dark" })).toMatchObject({
+      paper: "18181B",
+      ink: "F4F4F5",
+      mark: "BFDBFE",
+    });
+  });
+
+  test("text on the highlight is dark on a pale colour and white on a dark one", () => {
+    expect(deckColors().markInk).toBe("27272A");
+    expect(deckColors({ mark: "1E3A8A", paper: "light" }).markInk).toBe("FFFFFF");
+    expect(contrastRatio("FFFFFF", "000000")).toBeCloseTo(21, 0);
+  });
+
+  test("bullets use the highlight only where it shows against the paper", () => {
+    expect(deckColors({ mark: "F1F47E", paper: "light" }).bullet).toBe("27272A");
+    expect(deckColors({ mark: "F1F47E", paper: "dark" }).bullet).toBe("F1F47E");
+  });
+
+  test("a deck saved before themes and notes still loads; a bad highlight doesn't", () => {
+    const old = {
+      version: 1,
+      slides: [{ id: "a", layout: "points", title: "Hi", points: ["x"] }],
+      builtFrom: "x",
+      updatedAt: "y",
+    };
+    expect(deckSchema.safeParse(old).success).toBe(true);
+    expect(deckSchema.safeParse({ ...old, theme: { mark: "BFDBFE", paper: "dark" } }).success).toBe(true);
+    for (const mark of ["fff", "#F1F47E", "f1f47e"]) {
+      expect(deckSchema.safeParse({ ...old, theme: { mark, paper: "light" } }).success).toBe(false);
+    }
+  });
+
+  test("notes can be patched onto a slide", () => {
+    const slides = [{ id: "a", layout: "points" as const, title: "", points: [] }];
+    expect(slideEdits.patch(slides, "a", { notes: "Say hello" })[0].notes).toBe("Say hello");
   });
 });
