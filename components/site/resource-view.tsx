@@ -10,6 +10,8 @@ import { placeOfSubject, RailSection, SubjectRail } from "@/components/site/rail
 import { Badge } from "@/components/ui/badge";
 import { filesSummary, formatDate, plural, subjectCrumbs } from "@/components/site/resource-meta";
 import { ResourceViewer } from "@/components/site/resource-viewer";
+import { SendPaper } from "@/components/site/send-paper";
+import { sendPaperSubject } from "@/components/site/subject-view";
 import { ViewBeacon } from "@/components/site/view-beacon";
 import { viewerId } from "@/components/site/viewer-id";
 import { Card } from "@/components/ui/card";
@@ -119,6 +121,12 @@ export function ResourceView({
             <Badge>{resourceKindLabel[resource.kind]}</Badge>
             {resource.year ? <Badge mono>{yearsLabel(resource)}</Badge> : null}
           </>
+        }
+        actions={
+          <SendPaper
+            subject={sendPaperSubject(subject)}
+            defaultKind={resource.kind === "note" ? "note" : "question_paper"}
+          />
         }
       />
       <PageBody>

@@ -89,3 +89,50 @@ describe.skipIf(!hasDb)("cleanUpAbandonedUploads (database)", () => {
     expect(await remaining()).toEqual([key("fresh-a")]);
   });
 });
+
+describe.skipIf(!hasDb)("cleanUpAbandonedUploads, student uploads (database)", () => {
+  const key = (name: string) => `test-${suffix}-student-${name}`;
+
+  afterAll(async () => {
+    const { db } = await import("@/lib/db");
+    const { submissionUploads } = await import("@/lib/db/schema");
+    const { like } = await import("drizzle-orm");
+    await db.delete(submissionUploads).where(like(submissionUploads.storageKey, key("%")));
+  });
+
+  test("also deletes files students uploaded but never sent", async () => {
+    const { db } = await import("@/lib/db");
+    const { submissionUploads } = await import("@/lib/db/schema");
+    const { like } = await import("drizzle-orm");
+    const { cleanUpAbandonedUploads } = await import("./cleanup");
+    await db.insert(submissionUploads).values(
+      [
+        ["old", 2 * day],
+        ["fresh", 60 * 60 * 1000],
+      ].map(([name, age]) => ({
+        storageKey: key(name as string),
+        url: `https://example.test/${name}`,
+        name: `${name}.pdf`,
+        mimeType: "application/pdf",
+        sizeBytes: 1,
+        createdAt: new Date(now.getTime() - (age as number)),
+      })),
+    );
+
+    const asked: string[] = [];
+    await cleanUpAbandonedUploads({
+      now,
+      deleteFiles: async (keys) => {
+        asked.push(...keys);
+        return true;
+      },
+    });
+    expect(asked).toContain(key("old"));
+    expect(asked).not.toContain(key("fresh"));
+    const left = await db
+      .select({ key: submissionUploads.storageKey })
+      .from(submissionUploads)
+      .where(like(submissionUploads.storageKey, key("%")));
+    expect(left.map((row) => row.key)).toEqual([key("fresh")]);
+  });
+});

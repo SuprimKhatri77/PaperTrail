@@ -1,7 +1,8 @@
 import { FeedIndex } from "@/components/site/feed-client";
 import { PageTitle, SitePage } from "@/components/site/page";
 import { placeOfSubject, RailSection, SubjectRail } from "@/components/site/rail";
-import { plural, type SubjectData, subjectCrumbs } from "@/components/site/resource-meta";
+import { plural, type SubjectContext, type SubjectData, subjectCrumbs } from "@/components/site/resource-meta";
+import { SendPaper } from "@/components/site/send-paper";
 import { feedIndex, SubjectFeed } from "@/components/site/subject-feed";
 import { Badge } from "@/components/ui/badge";
 import type { SubjectPath } from "@/lib/catalog/queries";
@@ -41,14 +42,20 @@ export function SubjectView({ subject, path }: { subject: SubjectData; path: Sub
             {syllabi.length ? <Badge>Syllabus</Badge> : null}
           </>
         }
+        actions={<SendPaper subject={sendPaperSubject(subject)} />}
       />
       <SubjectFeed subject={subject} path={path} />
     </SitePage>
   );
 }
 
+/** The subject as the "send it in" panel names it. */
+export function sendPaperSubject(subject: SubjectContext & { id: string }) {
+  return { id: subject.id, name: subject.name, place: contextBadges(subject).join(" · ") };
+}
+
 /** "PU", "BCA", "Semester 1" or "Class 10". */
-function contextBadges(subject: SubjectData) {
+function contextBadges(subject: SubjectContext) {
   if (subject.parent === "class") return subject.schoolClass ? [subject.schoolClass.name] : [];
   const { university, program } = subject;
   if (!university || !program) return [];

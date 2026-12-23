@@ -4,7 +4,8 @@ import { cleanUpAbandonedUploads } from "@/lib/storage/cleanup";
 
 /**
  * Daily (vercel.json "crons"): removes uploads an admin never saved into a
- * paper or note, from storage and from pending_uploads.
+ * paper or note, and ones a student never sent in, from storage and from
+ * pending_uploads and submission_uploads.
  */
 export async function GET(request: Request) {
   if (!isCronAuthorized(request.headers.get("authorization"), env.CRON_SECRET)) {
