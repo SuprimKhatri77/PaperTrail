@@ -5,6 +5,7 @@ import { DownloadButton } from "@/components/site/download-button";
 import { downloadName } from "@/components/site/download-name";
 import { FullscreenButton } from "@/components/site/fullscreen";
 import { PageBody, PageTitle, SitePage } from "@/components/site/page";
+import { resourceSummary } from "@/components/site/page-meta";
 import { placeOfSubject, RailSection, SubjectRail } from "@/components/site/rail";
 import { Badge } from "@/components/ui/badge";
 import { filesSummary, formatDate, plural, subjectCrumbs } from "@/components/site/resource-meta";
@@ -110,7 +111,9 @@ export function ResourceView({
       <ViewBeacon resourceId={resource.id} />
       <PageTitle
         title={resource.title}
-        description={resource.description}
+        // Without a description of its own, a sentence on what it is: a page holding only a PDF gives search
+        // engines little to read.
+        description={resource.description || resourceSummary(resource)}
         meta={
           <>
             <Badge>{resourceKindLabel[resource.kind]}</Badge>

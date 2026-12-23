@@ -12,7 +12,7 @@ import { activityRail, SitePageSkeleton, SubjectTableSkeleton } from "@/componen
 import { GroupedSubjectTable } from "@/components/site/subject-list";
 import { WriterStrip, writerFormat } from "@/components/site/writer-strip";
 import { Badge } from "@/components/ui/badge";
-import { subjectHref, termHref, universitiesHref, universityHref } from "@/lib/catalog/paths";
+import { programHref, subjectHref, termHref, universitiesHref, universityHref } from "@/lib/catalog/paths";
 import { getCatalogCounts, getProgram, noCounts } from "@/lib/catalog/queries";
 import type { SearchParams } from "@/lib/list-params";
 import { programLevelLabel, termLabel, termNumbers, termSlug, termSystemLabel } from "@/lib/catalog/terms";
@@ -23,8 +23,9 @@ export async function generateMetadata({ params }: PageProps<"/u/[university]/[p
   if (!program) notFound();
   const unit = program.termSystem === "semester" ? "semester" : "year";
   return {
-    title: `${program.shortName ?? program.name} · ${program.university.name}`,
-    description: `Question papers and notes for every ${unit} of ${program.name} at ${program.university.name}.`,
+    title: `${program.shortName ?? program.name} question papers and notes · ${program.university.name}`,
+    description: `Past question papers and notes for every ${unit} of ${program.name} at ${program.university.name}, sorted by subject and exam year.`,
+    alternates: { canonical: programHref(program.university.slug, program.slug) },
   };
 }
 

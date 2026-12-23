@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { subjectContextLabel } from "@/components/site/resource-meta";
+import { subjectMetadata } from "@/components/site/page-meta";
 import { SubjectViewSkeleton } from "@/components/site/skeletons";
 import { SubjectView } from "@/components/site/subject-view";
 import { getSubject, type SubjectPath } from "@/lib/catalog/queries";
@@ -17,11 +17,7 @@ async function pathOf(params: Props["params"]): Promise<SubjectPath> {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const subject = await getSubject(await pathOf(params));
   if (!subject) notFound();
-  const context = subjectContextLabel(subject);
-  return {
-    title: `${subject.name} · ${context}`,
-    description: `Question papers and notes for ${subject.name}, ${context}. Read them online or download.`,
-  };
+  return subjectMetadata(subject);
 }
 
 export default function SubjectPage({ params }: Props) {

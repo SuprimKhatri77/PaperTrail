@@ -47,15 +47,6 @@ export function subjectCrumbs(subject: SubjectContext, path: SubjectPath, link: 
   ];
 }
 
-/** "BCA Semester 1 · Pokhara University" or "Class 10". */
-export function subjectContextLabel(subject: SubjectContext) {
-  if (subject.parent === "class" && subject.schoolClass) return subject.schoolClass.name;
-  const { university, program } = subject;
-  if (!university || !program) return "";
-  const program_ = program.shortName ?? program.name;
-  return `${program_} ${termLabel(program.termSystem, subject.term ?? 1)} · ${university.name}`;
-}
-
 export function plural(count: number, one: string, many = `${one}s`) {
   return `${count} ${count === 1 ? one : many}`;
 }
