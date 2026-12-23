@@ -1,16 +1,16 @@
 "use server";
 
-import { and, eq, inArray, like } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { after } from "next/server";
 import { z } from "zod";
 
 import { ActionError, adminAction } from "@/lib/admin/action";
+import { assertSubjectExists, resourceColumns } from "@/lib/admin/resource-columns";
 import { checkFileSet } from "@/lib/catalog/files";
 import { defaultOrderIds, joiningPosition, lockResourceList, writeResourceOrder } from "@/lib/catalog/resource-order";
-import { dedupeSlug, defaultResourceTitle, resourceSlug } from "@/lib/catalog/resources";
 import { resourceInput, uploadLimits } from "@/lib/catalog/schemas";
 import { db } from "@/lib/db";
-import { pendingUploads, resourceFiles, resourceKind, resources, subjects } from "@/lib/db/schema";
+import { pendingUploads, resourceFiles, resourceKind, resources } from "@/lib/db/schema";
 import { deleteStoredFiles } from "@/lib/storage/server";
 
 const fileKeys = z
@@ -24,41 +24,6 @@ const fileKeys = z
  */
 const pixels = z.number().int().min(1).max(50_000);
 const imageSizes = z.record(z.string().max(200), z.object({ width: pixels, height: pixels })).optional();
-
-type ResourceFields = z.output<typeof resourceInput>;
-
-/** Title, slug and the kind-specific columns, derived the same way on create and update. */
-async function resourceColumns(input: ResourceFields, excludeId?: string) {
-  const isNote = input.kind === "note";
-  const fields = {
-    kind: input.kind,
-    year: input.year ?? null,
-    yearFrom: input.kind === "question_paper" ? (input.yearFrom ?? null) : null,
-    examLabel: input.kind === "question_paper" ? (input.examLabel ?? null) : null,
-    unitNumber: isNote ? (input.unitNumber ?? null) : null,
-    unitTitle: isNote ? (input.unitTitle ?? null) : null,
-    description: input.description ?? null,
-  };
-  const title = input.title ?? defaultResourceTitle(fields);
-  const base = resourceSlug({ ...fields, title }) || "untitled";
-
-  const taken = await db
-    .select({ id: resources.id, slug: resources.slug })
-    .from(resources)
-    .where(and(eq(resources.subjectId, input.subjectId), like(resources.slug, `${base}%`)));
-  const slug = dedupeSlug(
-    base,
-    taken.filter((row) => row.id !== excludeId).map((row) => row.slug),
-  );
-
-  return { ...fields, title, slug };
-}
-
-async function assertSubjectExists(subjectId: string) {
-  const [subject] = await db.select({ id: subjects.id }).from(subjects).where(eq(subjects.id, subjectId));
-  if (!subject)
-    throw new ActionError("That subject no longer exists. Pick another one.", { subjectId: "Pick a subject" });
-}
 
 export const createResource = adminAction(
   z.intersection(resourceInput, z.object({ fileKeys, imageSizes })),
