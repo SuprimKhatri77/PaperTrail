@@ -32,6 +32,24 @@ const nextConfig: NextConfig = {
   },
   partialPrefetching: true,
   poweredByHeader: false,
+  // The service worker (public/sw.js): always fetched fresh, so a fix reaches
+  // phones on their next visit, and limited to this site plus the storage host
+  // it saves papers from.
+  async headers() {
+    return [
+      {
+        source: "/sw.js",
+        headers: [
+          { key: "Content-Type", value: "application/javascript; charset=utf-8" },
+          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+          {
+            key: "Content-Security-Policy",
+            value: "default-src 'self'; script-src 'self'; connect-src 'self' https://*.ufs.sh",
+          },
+        ],
+      },
+    ];
+  },
   typedRoutes: true,
   turbopack: {
     // pagedjs's package entry is its raw source, whose es5-ext dependency

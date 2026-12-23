@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
 
+import { ServiceWorker } from "@/components/pwa/service-worker";
 import { siteOpenGraph } from "@/components/site/page-meta";
 import { site } from "@/lib/site";
 import { themeScript } from "@/lib/theme";
@@ -48,6 +49,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="flex min-h-full flex-col">
         <Providers>{children}</Providers>
+        <ServiceWorker />
       </body>
     </html>
   );
