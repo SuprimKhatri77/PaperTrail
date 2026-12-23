@@ -15,6 +15,7 @@ import { DataTable, NumTd, NumTh, rowLinkClasses, Td, Th, Tr } from "@/component
 import { resourceContextLabel } from "@/lib/admin/format";
 import { getAdminOverview, listEmptyPrograms } from "@/lib/admin/queries";
 import { listResourcesForAdmin } from "@/lib/admin/resource-queries";
+import { countSubmissions } from "@/lib/admin/submission-queries";
 import { requireAdmin } from "@/lib/auth/session";
 
 export const metadata: Metadata = { title: { absolute: "Overview · Admin · Hernehoraa" } };
@@ -73,14 +74,21 @@ export default function AdminOverviewPage() {
 
 async function Overview() {
   const { user } = await requireAdmin();
-  const [stats, recent, emptyPrograms] = await Promise.all([
+  const [stats, recent, emptyPrograms, submissions] = await Promise.all([
     getAdminOverview(),
     listResourcesForAdmin({ limit: 8 }),
     listEmptyPrograms(),
+    countSubmissions(),
   ]);
   const firstName = user.name.trim().split(/\s+/)[0] || "there";
 
   const todo: { href: Route; count: number; label: string; hint: string }[] = [
+    {
+      href: "/admin/submissions" as Route,
+      count: submissions,
+      label: submissions === 1 ? "paper or note sent in by students" : "papers and notes sent in by students",
+      hint: "Approve to publish, or reject.",
+    },
     {
       href: "/admin/resources?status=draft" as Route,
       count: stats.drafts,
@@ -156,7 +164,7 @@ async function Overview() {
           <AdminSection title="Needs attention" padded>
             {openTodo.length === 0 ? (
               <p className="text-[13px] text-ink-muted">
-                Nothing waiting: every subject has uploads and nothing is in drafts.
+                Nothing waiting: no submissions to review, every subject has uploads and nothing is in drafts.
               </p>
             ) : (
               <HoverGlide items="a[href]">
