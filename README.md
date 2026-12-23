@@ -36,6 +36,8 @@ It's free, and nobody needs to sign up to read or download anything.
   numbered headings and captions come out ready to hand in. Draw use case, data flow, ER, class and other UML
   diagrams, Gantt charts and tables in the page, and download a PDF or a Word file. Your draft stays in your
   browser.
+- **Defense slides:** made from your report (the problem, objectives, methodology, your diagrams and Gantt chart,
+  results and conclusion), edited in the browser and downloaded as PowerPoint or PDF.
 
 ![A subject's papers and notes](docs/images/subject.png)
 
@@ -46,7 +48,6 @@ It's free, and nobody needs to sign up to read or download anything.
 - **Most-repeated questions:** each subject's questions pulled out of its papers and grouped, so you see what comes
   every year.
 - **Students send in papers:** upload the paper from last week's exam, and it goes live after a review.
-- **Presentations:** defense slides built from your report.
 - **Internship report format** in the writer.
 - **Install it on your phone,** for patchy mobile data.
 
