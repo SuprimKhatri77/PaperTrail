@@ -252,6 +252,15 @@ export function DeckWorkspace({
   // Present mode (the slide it starts on), and the list of keys.
   const [presentFrom, setPresentFrom] = useState<number | null>(null);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  // Search pictures, in the right column: it follows the open slide while that slide takes a picture.
+  const [picturesOpen, setPicturesOpen] = useState(false);
+  const main = useRef<HTMLElement>(null);
+  // Opening the agent's chat (from the bar above) puts it in front: the pictures close.
+  const [chatWasOpen, setChatWasOpen] = useState(Boolean(aside?.open));
+  if (Boolean(aside?.open) !== chatWasOpen) {
+    setChatWasOpen(Boolean(aside?.open));
+    if (aside?.open) setPicturesOpen(false);
+  }
 
   // The editor's keys: arrows to move between slides, P to present, ? for the list. Not while typing, nor under a
   // dialog or popover (which have their own keys), nor in Present mode.
@@ -262,6 +271,8 @@ export function DeckWorkspace({
       if (presentFrom !== null || shortcutsOpen) return;
       const target = event.target instanceof Element ? event.target : null;
       if (target?.closest("input, textarea, select, [contenteditable]:not([contenteditable=false])")) return;
+      // The side panel's own buttons (pictures found) keep their keys.
+      if (target?.closest("[data-side-panel]")) return;
       if (document.querySelector("[role=dialog], [role=menu]")) return;
       const select = (to: number) => {
         const slide = slides[Math.min(Math.max(to, 0), slides.length - 1)];
@@ -376,6 +387,13 @@ export function DeckWorkspace({
   const index = slides.findIndex((slide) => slide.id === selectedId);
   const selected = index >= 0 ? slides[index] : undefined;
   const selectedFigure = selected ? figures.get(selected.id) : undefined;
+  const showPictures = Boolean(picturesOpen && onImage && selected && hasPicture(selected.layout));
+  const sideOpen = showPictures || Boolean(aside?.open);
+  /** Closes the pictures and hands the focus back to the button that opened them. */
+  const closePictures = () => {
+    setPicturesOpen(false);
+    requestAnimationFrame(() => document.getElementById(pictureSearchButton)?.focus());
+  };
   const total = slides.length;
 
   return (
@@ -478,7 +496,7 @@ export function DeckWorkspace({
       <div
         className={cn(
           "grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]",
-          aside?.open
+          sideOpen
             ? "lg:grid-cols-[13rem_minmax(0,1fr)_21rem] xl:grid-cols-[16rem_minmax(0,1fr)_24rem]"
             : "lg:grid-cols-[16rem_minmax(0,1fr)]",
         )}
@@ -493,7 +511,10 @@ export function DeckWorkspace({
           theme={theme}
         />
         {/* Below lg, a panel beside the slides (the agent) takes the slide's place; the strip above shows the slides. */}
-        <main className={cn("min-h-0 overflow-y-auto overscroll-contain", aside?.open ? "max-lg:hidden" : undefined)}>
+        <main
+          ref={main}
+          className={cn("min-h-0 overflow-y-auto overscroll-contain", sideOpen ? "max-lg:hidden" : undefined)}
+        >
           {selected ? (
             <div className="mx-auto grid max-w-4xl gap-6 px-4 py-5 sm:px-8 sm:py-8">
               <FileDrop
@@ -518,6 +539,20 @@ export function DeckWorkspace({
                 layouts={layouts}
                 pictureUrl={selectedFigure?.kind === "image" ? selectedFigure.url : undefined}
                 onFile={onImage ? (file, extra) => receiveImage(selected.id, file, extra) : undefined}
+                picturesOpen={showPictures}
+                onSearchPictures={
+                  onImage
+                    ? () => {
+                        if (picturesOpen) return closePictures();
+                        setPicturesOpen(true);
+                        // Beside the pictures, the slide is what they're picked for: bring it into view (wide screens;
+                        // on a phone the panel stands in its place).
+                        if (window.matchMedia("(min-width: 64rem)").matches) {
+                          main.current?.scrollTo({ top: 0, behavior: "smooth" });
+                        }
+                      }
+                    : undefined
+                }
                 number={index + 1}
                 total={total}
                 defaultKicker={defaultKicker}
@@ -543,8 +578,32 @@ export function DeckWorkspace({
           )}
         </main>
         {aside ? (
-          <div className={cn("flex min-h-0 min-w-0 flex-col lg:border-l lg:border-line", !aside.open && "hidden")}>
+          // Pictures take the column while open; the agent's chat stays on the page behind them.
+          <div
+            data-side-panel
+            className={cn(
+              "flex min-h-0 min-w-0 flex-col lg:border-l lg:border-line",
+              (!aside.open || showPictures) && "hidden",
+            )}
+          >
             {aside.panel}
+          </div>
+        ) : null}
+        {showPictures && selected ? (
+          <div data-side-panel className="flex min-h-0 min-w-0 flex-col overflow-y-auto lg:border-l lg:border-line">
+            <PictureSearch
+              key={selected.id}
+              initialQuery={imageOf(selected).alt.trim() || selected.title.trim()}
+              slideLabel={`slide ${index + 1}`}
+              onPick={async (picture) => {
+                const { file, extra } = await pictureFromSearch(picture);
+                if (!(await receiveImage(selected.id, file, extra)))
+                  throw new Error("The slide didn't take the picture.");
+                // On a phone the panel stands in the slide's place: back to the slide to see it.
+                if (!window.matchMedia("(min-width: 64rem)").matches) closePictures();
+              }}
+              onClose={closePictures}
+            />
           </div>
         ) : null}
       </div>
@@ -702,12 +761,17 @@ function SlideForm({
   defaultKicker,
   theme,
   figureNote,
+  picturesOpen,
+  onSearchPictures,
   onChange,
   onMove,
   onAdd,
   onRemove,
 }: {
   slide: Slide;
+  /** Search pictures is open beside the slide; `onSearchPictures` opens or closes it. */
+  picturesOpen?: boolean;
+  onSearchPictures?: () => void;
   /** The deck's look: a slide's points follow its marker until the slide picks its own. */
   theme?: SlideTheme;
   /** The layouts the Layout box offers. */
@@ -843,6 +907,8 @@ function SlideForm({
           source={imageOf(slide).source}
           pictureUrl={pictureUrl}
           onFile={onFile}
+          searchOpen={picturesOpen ?? false}
+          onSearch={onSearchPictures}
           onAlt={(alt) => onChange({ image: { ...imageOf(slide), alt } })}
           onRemove={() => onChange({ image: { alt: imageOf(slide).alt } })}
         />
@@ -1009,6 +1075,20 @@ function FileDrop({
   );
 }
 
+const pictureSearchButton = "sd-picture-search";
+
+/** A picture found by search as the file and credit the slide keeps. */
+async function pictureFromSearch(picture: OpenversePicture) {
+  const file = await pictureFile(picture);
+  const link = picture.foreign_landing_url;
+  const extra: PictureExtra = {
+    credit: creditOf(picture).slice(0, slideLimits.credit),
+    source: link && /^https?:\/\//i.test(link) && link.length <= slideLimits.source ? link : undefined,
+    alt: picture.title.trim().slice(0, slideLimits.alt) || undefined,
+  };
+  return { file, extra };
+}
+
 /** A picture slide's picture: choose, drop or paste one, see it small, replace or remove it, and say what it shows. */
 function ImageField({
   alt,
@@ -1016,10 +1096,15 @@ function ImageField({
   source,
   pictureUrl,
   onFile,
+  searchOpen,
+  onSearch,
   onAlt,
   onRemove,
 }: {
   alt: string;
+  searchOpen: boolean;
+  /** Opens or closes Search pictures beside the slide. */
+  onSearch?: () => void;
   /** The credit of a picture found by search, and its work's page. */
   credit?: string;
   source?: string;
@@ -1031,7 +1116,6 @@ function ImageField({
   const ids = useFieldIds();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
-  const [searching, setSearching] = useState(false);
   async function give(file: File, extra?: PictureExtra) {
     setBusy(true);
     try {
@@ -1039,17 +1123,6 @@ function ImageField({
     } finally {
       setBusy(false);
     }
-  }
-  /** Gets the picked picture from Openverse and gives it to the slide with its credit; throws so the dialog can say so. */
-  async function givePicked(picture: OpenversePicture) {
-    const file = await pictureFile(picture);
-    const link = picture.foreign_landing_url;
-    const extra: PictureExtra = {
-      credit: creditOf(picture).slice(0, slideLimits.credit),
-      source: link && /^https?:\/\//i.test(link) && link.length <= slideLimits.source ? link : undefined,
-      alt: picture.title.trim().slice(0, slideLimits.alt) || undefined,
-    };
-    if (!(await give(file, extra))) throw new Error("The slide didn't take the picture.");
   }
   return (
     <div className="grid gap-5">
@@ -1067,9 +1140,18 @@ function ImageField({
               <Button variant="secondary" size="sm" pending={busy} onClick={() => input.current?.click()}>
                 <ImageIcon size={14} aria-hidden /> {pictureUrl ? "Replace" : "Choose a picture"}
               </Button>
-              <Button variant="secondary" size="sm" disabled={busy} onClick={() => setSearching(true)}>
-                <MagnifyingGlass size={14} aria-hidden /> Search pictures
-              </Button>
+              {onSearch ? (
+                <Button
+                  id={pictureSearchButton}
+                  variant={searchOpen ? "primary" : "secondary"}
+                  size="sm"
+                  disabled={busy}
+                  onClick={onSearch}
+                  aria-expanded={searchOpen}
+                >
+                  <MagnifyingGlass size={14} aria-hidden /> Search pictures
+                </Button>
+              ) : null}
               {pictureUrl ? (
                 <Button
                   variant="ghost"
@@ -1118,7 +1200,6 @@ function ImageField({
           }}
         />
       </FileDrop>
-      <PictureSearch open={searching} onOpenChange={setSearching} initialQuery={alt} onPick={givePicked} />
       <Field
         label="Describe the picture"
         htmlFor={ids("alt")}

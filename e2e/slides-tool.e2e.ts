@@ -287,9 +287,15 @@ test("a picture slide: a picture found by search fills the slide with its credit
   await form(page).getByLabel("Slide title").fill("Our water filter");
   await form(page).getByLabel("Describe the picture").fill("water filter");
 
-  await form(page).getByRole("button", { name: "Search pictures" }).click();
-  const dialog = page.getByRole("dialog", { name: "Search pictures" });
-  await expect(dialog.getByText("A network gets 10 searches a day.")).toBeVisible();
+  const searchButton = form(page).getByRole("button", { name: "Search pictures" });
+  await searchButton.click();
+  // A panel beside the slide, not over it: the slide stays in view, to its left.
+  const dialog = page.getByRole("region", { name: "Search pictures" });
+  await expect(dialog.getByText(/^For slide \d+\./)).toBeVisible();
+  await expect(dialog.getByText("A network gets 10 searches a day.", { exact: false })).toBeVisible();
+  await expect(searchButton).toHaveAttribute("aria-expanded", "true");
+  const [panelBox, slideBox] = [await dialog.boundingBox(), await preview.boundingBox()];
+  expect(slideBox!.x + slideBox!.width).toBeLessThanOrEqual(panelBox!.x + 1);
   // The box starts from what the slide says the picture shows, and nothing is searched until it's asked for.
   const box = dialog.getByRole("textbox", { name: "Search for" });
   await expect(box).toHaveValue("water filter");
@@ -304,7 +310,12 @@ test("a picture slide: a picture found by search fills the slide with its credit
   await expect(list.getByRole("button", { name: "Water Filter by HomeSpot HQ" })).toBeVisible();
 
   await list.getByRole("button", { name: "Water Filter by HomeSpot HQ" }).click();
-  await expect(dialog).toBeHidden();
+  // The panel stays, to try another; the one on the slide is marked.
+  await expect(list.getByRole("button", { name: "Water Filter by HomeSpot HQ" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(dialog.getByText("On the slide.", { exact: false })).toBeVisible();
   await expect(preview.locator("img.sd-image")).toHaveAttribute("src", /^blob:/);
   const credit = "\u201CWater Filter\u201D by HomeSpot HQ, CC BY 2.0";
   await expect(preview.locator(".sd-credit")).toHaveText(credit);
@@ -315,6 +326,12 @@ test("a picture slide: a picture found by search fills the slide with its credit
   );
   // The slide already said what it shows, so that stays.
   await expect(form(page).getByLabel("Describe the picture")).toHaveValue("water filter");
+
+  // Escape closes it, back to the button.
+  await dialog.getByRole("textbox", { name: "Search for" }).press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(searchButton).toBeFocused();
+  await expect(searchButton).toHaveAttribute("aria-expanded", "false");
 
   // Full picture: the credit moves to the band's right edge.
   await form(page).getByLabel("Layout").selectOption("photo");
@@ -336,8 +353,7 @@ test("a picture slide: a picture found by search fills the slide with its credit
   await expect(preview.locator(".sd-credit")).toHaveCount(0);
   await expect(form(page).getByText("Credit:")).toHaveCount(0);
 
-  // The credit is in the PowerPoint file too.
-  await form(page).getByRole("button", { name: "Search pictures" }).click();
+  // The credit is in the PowerPoint file too (the panel is still open from the last pick).
   await dialog.getByRole("textbox", { name: "Search for" }).press("Enter");
   await dialog.getByRole("button", { name: "Water Filter by HomeSpot HQ" }).click();
   await expect(preview.locator(".sd-credit")).toBeVisible();
@@ -416,13 +432,32 @@ test("a table slide and a timeline slide: written as lines in the form, drawn on
   expect(timelineXml).toContain('prst="ellipse"');
 });
 
+test("on a phone, the pictures take the slide's place, and a pick goes back to the slide", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  const searches: string[] = [];
+  await mockOpenverse(page, searches);
+  await startBlank(page);
+  await addSlide(page, "Picture and text");
+  await form(page).getByLabel("Describe the picture").fill("water filter");
+  await form(page).getByRole("button", { name: "Search pictures" }).click();
+  const panel = page.getByRole("region", { name: "Search pictures" });
+  await expect(panel).toBeVisible();
+  await expect(page.locator("main")).toBeHidden();
+  const box = await panel.boundingBox();
+  expect(box!.width).toBeGreaterThan(360);
+  await panel.getByRole("textbox", { name: "Search for" }).press("Enter");
+  await panel.getByRole("button", { name: "Water Filter by HomeSpot HQ" }).click();
+  await expect(panel).toHaveCount(0);
+  await expect(page.locator("main .sd-slide img.sd-image")).toHaveAttribute("src", /^blob:/);
+});
+
 test("a picture search that hits Openverse's daily limit says so", async ({ page }) => {
   const searches: string[] = [];
   await mockOpenverse(page, searches, 429);
   await startBlank(page);
   await addSlide(page, "Full picture");
   await form(page).getByRole("button", { name: "Search pictures" }).click();
-  const dialog = page.getByRole("dialog", { name: "Search pictures" });
+  const dialog = page.getByRole("region", { name: "Search pictures" });
   await dialog.getByRole("textbox", { name: "Search for" }).fill("filter");
   await dialog.getByRole("button", { name: "Search", exact: true }).click();
   await expect(dialog.getByText(/10 searches a day from this network are used up/)).toBeVisible();
