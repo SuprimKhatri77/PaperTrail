@@ -36,7 +36,7 @@ const pages = [
   { href: "/papers", label: "Papers and notes", Icon: Files },
   { href: "/universities", label: "Universities", Icon: Buildings },
   { href: "/classes", label: "School classes", Icon: GraduationCap },
-  { href: "/overview", label: "Overview", Icon: House },
+  { href: "/my-semester", label: "My semester", Icon: House },
 ];
 
 async function fetchHits(q: string, signal: AbortSignal): Promise<SearchHits> {

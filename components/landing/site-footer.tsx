@@ -25,7 +25,7 @@ const columns: { title: string; links: FooterLink[] }[] = [
       { href: "/universities", label: "Universities" },
       { href: "/classes", label: "School classes" },
       { href: "/search", label: "Search" },
-      { href: "/overview", label: "Overview" },
+      { href: "/my-semester", label: "My semester" },
     ],
   },
   {

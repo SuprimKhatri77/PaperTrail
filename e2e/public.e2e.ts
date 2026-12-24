@@ -94,7 +94,7 @@ test("the sitemap lists a subject exactly when its page may be indexed", async (
 test("the footer's legal links open the privacy, terms and takedown pages, each with the contact address", async ({
   page,
 }) => {
-  await page.goto("/overview");
+  await page.goto("/my-semester");
   const legal = page.getByRole("navigation", { name: "Legal" });
   for (const [link, heading] of [
     ["Privacy", "Privacy"],

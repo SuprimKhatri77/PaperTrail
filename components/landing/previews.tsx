@@ -12,7 +12,7 @@ import {
 } from "@phosphor-icons/react/ssr";
 import type { ReactNode } from "react";
 
-import { ColumnChart, formatCompact } from "@/components/site/dashboard";
+import { formatCompact } from "@/components/site/dashboard";
 import { cn } from "@/lib/utils";
 
 /*
@@ -345,37 +345,36 @@ export function SearchPreview({ data }: { data: SearchPreviewData }) {
   );
 }
 
-/** The overview dashboard: metric cards and the monthly chart. */
-export function OverviewPreview({
-  metrics,
-  months,
-}: {
-  metrics: { label: string; value: number; hint: string }[];
-  months: { key: string; label: string; title: string; values: number[] }[];
-}) {
+/** My semester: one semester's subjects, each with its papers, newest paper and questions. */
+export function SemesterPreview({ data }: { data: BrowseProgram }) {
   return (
-    <AppWindow path="/overview">
-      <div className="grid gap-2 p-3">
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {metrics.map((metric) => (
-            <div key={metric.label} className="rounded-md border border-line px-2.5 py-2">
-              <p className="text-[10px] text-ink-muted">{metric.label}</p>
-              <p className="mt-0.5 text-[15px] font-semibold">{formatCompact(metric.value)}</p>
-              <p className="truncate text-[9px] text-ink-muted">{metric.hint}</p>
+    <AppWindow path="/my-semester">
+      <div className="p-3">
+        <div className="rounded-md border border-line">
+          <div className="flex items-baseline justify-between gap-3 border-b border-line px-3 py-2">
+            <div className="min-w-0">
+              <p className="truncate text-[12px] font-medium">
+                {data.program.label} {data.term}
+              </p>
+              <p className="truncate text-[10px] text-ink-muted">{data.university.name}</p>
             </div>
-          ))}
-        </div>
-        <div className="rounded-md border border-line p-3">
-          <p className="mb-2 text-[11px] font-medium">Added per month</p>
-          <ColumnChart
-            height={120}
-            caption="Papers and notes published per month"
-            series={[
-              { key: "papers", label: "Papers", className: "bg-chart-1" },
-              { key: "notes", label: "Notes", className: "bg-chart-2" },
-            ]}
-            data={months}
-          />
+            <span className="shrink-0 text-[10px] text-ink-muted underline underline-offset-2">Change</span>
+          </div>
+          <ul className="divide-y divide-line text-[11px]">
+            {data.subjects.map((subject) => (
+              <li key={subject.id} className="flex items-baseline justify-between gap-3 px-3 py-1.5">
+                <span className="min-w-0 truncate">
+                  {subject.name}
+                  {subject.code ? (
+                    <span className="ml-1.5 font-mono text-[9px] text-ink-muted">{subject.code}</span>
+                  ) : null}
+                </span>
+                <span className="tabular shrink-0 font-mono text-[10px] text-ink-muted">
+                  {subject.papers} papers · {subject.notes} notes
+                </span>
+              </li>
+            ))}
+          </ul>
         </div>
       </div>
     </AppWindow>

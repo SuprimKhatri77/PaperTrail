@@ -87,7 +87,7 @@ test("streams: manage them, tick a subject's, and browse a class by stream", asy
   await shoot(page, "admin-class");
 
   // The sidebar away from the class: nothing seeded, so a stream branch fetches its subjects when opened.
-  await page.goto("/overview");
+  await page.goto("/my-semester");
   const sidebar = page.getByRole("navigation", { name: "Library" }).filter({ visible: true });
   await sidebar.getByRole("button", { name: "Expand Class 11" }).click();
   const loaded = page.waitForResponse((response) => /\/api\/catalog\/subjects\?class=.+&stream=/.test(response.url()));
