@@ -328,6 +328,29 @@ export const styleLooks: Record<SlideStyle, StyleLook> = {
 /** The look of a deck's style (Paper for a deck saved before styles). */
 export const lookOf = (theme?: SlideTheme) => styleLooks[theme?.style ?? "paper"];
 
+/**
+ * The slides the style gallery draws each style on, so a student sees a style on their own cover, their own content
+ * and their own closing: the first slide, the first content slide (not a title, section or closing) and the first
+ * section or closing slide. A deck without one of those gives the next slides in order instead, and a short deck
+ * gives fewer than three.
+ */
+export function gallerySlides(slides: Slide[]): Slide[] {
+  const covers = ["title", "section", "end"];
+  const first = slides[0];
+  if (!first) return [];
+  const content = slides.find((slide) => !covers.includes(slide.layout));
+  const closing = slides.find((slide, at) => at > 0 && (slide.layout === "section" || slide.layout === "end"));
+  const picked = [first, content, closing].filter(
+    (slide, at, all): slide is Slide => slide !== undefined && all.indexOf(slide) === at,
+  );
+  for (const slide of slides) {
+    if (picked.length >= 3) break;
+    if (!picked.includes(slide)) picked.push(slide);
+  }
+  // Deck order, so the three read like the deck does.
+  return picked.sort((a, b) => slides.indexOf(a) - slides.indexOf(b));
+}
+
 /** Whether a slide of this layout is filled with the accent colour under the style (Bold's title, section and closing slides). */
 export const filledSlide = (look: StyleLook, layout: SlideLayout) =>
   look.filledCovers && (layout === "title" || layout === "section" || layout === "end");

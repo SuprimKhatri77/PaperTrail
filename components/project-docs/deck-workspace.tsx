@@ -405,7 +405,7 @@ export function DeckWorkspace({
           <ThemeButton
             theme={theme ?? defaultTheme}
             onChange={onTheme}
-            preview={slides[0] ? { slide: slides[0], label, defaultKicker, total } : undefined}
+            preview={slides[0] ? { slides, figures, label, defaultKicker } : undefined}
           />
           <Tip label="Shortcuts" side="bottom">
             <Button

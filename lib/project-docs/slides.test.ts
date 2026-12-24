@@ -16,6 +16,8 @@ import {
   slideColors,
   newPresentation,
   newSlide,
+  type Slide,
+  type SlideLayout,
   presentationImageIds,
   presentationName,
   presentationSchema,
@@ -28,6 +30,7 @@ import {
   styleLooks,
   statSize,
   figureOfSlide,
+  gallerySlides,
   fitTitleLines,
   pointsFromText,
   pointsPerSlide,
@@ -588,5 +591,31 @@ describe("picture slides", () => {
     ];
     expect(presentationImageIds({ slides })).toEqual(["a", "b"]);
     expect(presentationImageIds({ slides: [] })).toEqual([]);
+  });
+});
+
+describe("gallerySlides", () => {
+  const make = (...layouts: SlideLayout[]) => layouts.map((layout) => newSlide(layout));
+  const layoutsOf = (slides: Slide[]) => slides.map((slide) => slide.layout);
+
+  test("is the title, the first content slide and the first section or closing slide", () => {
+    expect(layoutsOf(gallerySlides(make("title", "points", "stat", "end")))).toEqual(["title", "points", "end"]);
+    // The section comes before the content slide in the deck, and the three keep the deck's order.
+    expect(layoutsOf(gallerySlides(make("title", "section", "points", "end")))).toEqual(["title", "section", "points"]);
+  });
+
+  test("takes the next slides in order when the deck lacks a content or a closing slide", () => {
+    const noContent = make("title", "section", "end", "section");
+    expect(gallerySlides(noContent)).toEqual(noContent.slice(0, 3));
+    const noClosing = make("title", "points", "columns", "stat");
+    expect(gallerySlides(noClosing)).toEqual(noClosing.slice(0, 3));
+  });
+
+  test("gives fewer than three for a short deck, and none for an empty one", () => {
+    const two = make("title", "end");
+    expect(gallerySlides(two)).toEqual(two);
+    const one = make("points");
+    expect(gallerySlides(one)).toEqual(one);
+    expect(gallerySlides([])).toEqual([]);
   });
 });
