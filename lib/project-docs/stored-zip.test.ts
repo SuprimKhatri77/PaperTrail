@@ -75,3 +75,26 @@ describe("the bullets in the PowerPoint download", () => {
     expect(slideXml(file, 1)).not.toContain("<a:buClr>");
   });
 });
+
+describe("a slide's point style in the PowerPoint download", () => {
+  test("markers and counted points, each in the slide's bullet colour; unset follows the style", async () => {
+    const theme: SlideTheme = { ...defaultTheme, mark: "F1F47E" };
+    const color = deckColors(theme).bullet;
+    const points = (pointStyle?: Slide["pointStyle"]) => ({
+      ...newSlide("points"),
+      points: ["One", "Two"],
+      pointStyle,
+    });
+    const file = await pptxOf(
+      [points(), points("dots"), points("dashes"), points("numbers"), points("letters")],
+      theme,
+    );
+    const colored = `<a:buClr><a:srgbClr val="${color}"/></a:buClr><a:buSzPct val="100000"/>`;
+    // Paper's own marker is a square.
+    expect(slideXml(file, 1)).toContain(`${colored}<a:buChar char="&#x25A0;"/>`);
+    expect(slideXml(file, 2)).toContain(`${colored}<a:buChar char="&#x25CF;"/>`);
+    expect(slideXml(file, 3)).toContain(`${colored}<a:buChar char="&#x2013;"/>`);
+    expect(slideXml(file, 4)).toContain(`${colored}<a:buFont typeface="+mj-lt"/><a:buAutoNum type="arabicPeriod"`);
+    expect(slideXml(file, 5)).toContain(`${colored}<a:buFont typeface="+mj-lt"/><a:buAutoNum type="alphaLcPeriod"`);
+  });
+});

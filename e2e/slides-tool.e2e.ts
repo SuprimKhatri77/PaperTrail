@@ -170,7 +170,7 @@ test("a picture slide: a picture chosen from a file shows on the slide, is kept 
   const preview = page.locator("main .sd-slide");
   await addSlide(page, "Picture and text");
   await form(page).getByLabel("Slide title").fill("Our water filter");
-  await form(page).getByLabel("Points").fill("Clay and sand\nCosts Rs 800");
+  await form(page).getByLabel("Points", { exact: true }).fill("Clay and sand\nCosts Rs 800");
   await form(page).getByLabel("Describe the picture").fill("a photo of the water filter");
 
   // No picture yet: the box says what goes there.
@@ -569,6 +569,68 @@ test("a style changes the whole deck's look, shows on the deck's own first slide
     page.getByRole("button", { name: "PowerPoint" }).click(),
   ]);
   expect(download.suggestedFilename()).toBe("solar-power-in-nepal-slides.pptx");
+});
+
+test("a slide's points as dots, dashes, numbers or letters: on the slide, kept, and the style's marker until picked", async ({
+  page,
+}) => {
+  await startBlank(page);
+  await page
+    .getByRole("navigation", { name: "Slides" })
+    .getByRole("button", { name: /^Slide 2/ })
+    .click();
+  const slide = page.locator("main .sd-slide");
+  const pointsAs = form(page).getByLabel("Points as");
+  // Paper marks points with squares until the slide picks its own.
+  await expect(pointsAs).toHaveValue("squares");
+  await expect(slide).toHaveAttribute("data-points", "squares");
+  await form(page)
+    .getByLabel("Points", { exact: true })
+    .fill("Panels on the roof\nA battery for the night\nA meter at each house");
+
+  const marker = (at: number) =>
+    slide
+      .locator(".sd-points li")
+      .nth(at)
+      .evaluate((item) => getComputedStyle(item, "::before").content);
+  await pointsAs.selectOption("numbers");
+  await expect(slide).toHaveAttribute("data-points", "numbers");
+  await expect.poll(() => marker(2)).toBe('counter(sd-point) "."');
+  await pointsAs.selectOption("letters");
+  await expect.poll(() => marker(0)).toBe('counter(sd-point, lower-alpha) "."');
+  await pointsAs.selectOption("dots");
+  await expect
+    .poll(() =>
+      slide
+        .locator(".sd-points li")
+        .first()
+        .evaluate((item) => getComputedStyle(item, "::before").borderRadius),
+    )
+    .toBe("50%");
+
+  // A picked style stays when the deck's style changes; the list beside shows it too.
+  await page.getByRole("button", { name: "Theme" }).click();
+  await page.getByRole("button", { name: "Editorial", exact: true }).click();
+  await page.keyboard.press("Escape");
+  await expect(slide).toHaveAttribute("data-points", "dots");
+  await expect(page.getByRole("navigation", { name: "Slides" }).locator(".sd-slide").nth(1)).toHaveAttribute(
+    "data-points",
+    "dots",
+  );
+  // A slide that never picked follows the style: Editorial's dashes.
+  await addSlide(page, "Points");
+  await expect(form(page).getByLabel("Points as")).toHaveValue("dashes");
+
+  await expect(page.getByRole("status").getByText("Saved in this browser")).toBeVisible();
+  await page.reload();
+  await page
+    .getByRole("navigation", { name: "Slides" })
+    .getByRole("button", { name: /^Slide 2/ })
+    .click();
+  await expect(form(page).getByLabel("Points as")).toHaveValue("dots");
+  // Not on layouts without a list of points.
+  await form(page).getByLabel("Layout").selectOption({ label: "Big number" });
+  await expect(form(page).getByLabel("Points as")).toHaveCount(0);
 });
 
 test("every style is shown on your own slides, and picking one there changes the deck", async ({ page }) => {

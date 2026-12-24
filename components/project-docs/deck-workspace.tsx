@@ -40,6 +40,11 @@ import {
   newSlide,
   pointsFromText,
   pointsText,
+  type PointStyle,
+  pointStyleLayouts,
+  pointStyleNames,
+  pointStyleOf,
+  pointStyles,
   slideLimits,
   type Slide,
   slideEdits,
@@ -516,6 +521,7 @@ export function DeckWorkspace({
                 number={index + 1}
                 total={total}
                 defaultKicker={defaultKicker}
+                theme={theme}
                 figureNote={figureNote}
                 onChange={(patch) => onSlides((all) => slideEdits.patch(all, selected.id, patch))}
                 onMove={(direction) => onSlides((all) => slideEdits.move(all, selected.id, direction))}
@@ -694,6 +700,7 @@ function SlideForm({
   number,
   total,
   defaultKicker,
+  theme,
   figureNote,
   onChange,
   onMove,
@@ -701,6 +708,8 @@ function SlideForm({
   onRemove,
 }: {
   slide: Slide;
+  /** The deck's look: a slide's points follow its marker until the slide picks its own. */
+  theme?: SlideTheme;
   /** The layouts the Layout box offers. */
   layouts: readonly TextLayout[];
   /** The picture a picture slide shows, once it has one. */
@@ -763,19 +772,36 @@ function SlideForm({
         </div>
       </div>
       {figure ? null : (
-        <Field label="Layout" htmlFor={ids("layout")}>
-          <Select
-            id={ids("layout")}
-            value={slide.layout}
-            onChange={(event) => onChange({ layout: event.target.value as TextLayout })}
-          >
-            {layouts.map((layout) => (
-              <option key={layout} value={layout}>
-                {layoutNames[layout]}
-              </option>
-            ))}
-          </Select>
-        </Field>
+        <div className={cn("grid gap-5", pointStyleLayouts.includes(slide.layout) && "sm:grid-cols-2")}>
+          <Field label="Layout" htmlFor={ids("layout")}>
+            <Select
+              id={ids("layout")}
+              value={slide.layout}
+              onChange={(event) => onChange({ layout: event.target.value as TextLayout })}
+            >
+              {layouts.map((layout) => (
+                <option key={layout} value={layout}>
+                  {layoutNames[layout]}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          {pointStyleLayouts.includes(slide.layout) ? (
+            <Field label="Points as" htmlFor={ids("point-style")}>
+              <Select
+                id={ids("point-style")}
+                value={pointStyleOf(slide, theme)}
+                onChange={(event) => onChange({ pointStyle: event.target.value as PointStyle })}
+              >
+                {pointStyles.map((style) => (
+                  <option key={style} value={style}>
+                    {pointStyleNames[style]}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          ) : null}
+        </div>
       )}
       {slide.layout === "title" ? (
         <Field

@@ -16,6 +16,7 @@ import {
   peopleSize,
   pictureBoxes,
   pointsSize,
+  pointStyleOf,
   quoteSize,
   type Slide,
   slideColors,
@@ -285,6 +286,7 @@ export function SlideView({
         className="sd-slide"
         data-layout={slide.layout}
         data-style={theme?.style ?? "paper"}
+        data-points={pointStyleOf(slide, theme)}
         data-highlight={slideColors(theme, slide.layout).highlight ? undefined : "off"}
         data-head={lookOf(theme).heading.bold ? undefined : "regular"}
         data-labels={lookOf(theme).label.upper ? "upper" : undefined}
@@ -811,9 +813,13 @@ export const slideCss = `
 .sd-slide[data-style="split"] :is(.sd-kicker, .sd-hero, .sd-end-title, .sd-section-title) { color: var(--sd-mark-ink); }
 .sd-slide[data-style="split"][data-layout="section"] .sd-labels { color: var(--sd-mark-ink); }
 .sd-slide[data-style="split"] .sd-section-bar { background: var(--sd-mark-ink); }
-.sd-slide[data-style="editorial"] .sd-points li::before, .sd-slide[data-style="minimal"] .sd-points li::before { width: 0.55em; height: max(1px, 0.07em); top: 0.6em; }
-.sd-slide[data-style="editorial"] .sd-points li, .sd-slide[data-style="minimal"] .sd-points li { padding-left: 1.3em; }
-.sd-slide[data-style="bold"] .sd-points li::before, .sd-slide[data-style="chalk"] .sd-points li::before { border-radius: 50%; width: 0.4em; height: 0.4em; top: 0.4em; }
+.sd-slide[data-points="dots"] .sd-points li::before { border-radius: 50%; width: 0.4em; height: 0.4em; top: 0.4em; }
+.sd-slide[data-points="dashes"] .sd-points li::before { width: 0.55em; height: max(1px, 0.07em); top: 0.6em; }
+.sd-slide[data-points="dashes"] .sd-points li { padding-left: 1.3em; }
+.sd-slide:is([data-points="numbers"], [data-points="letters"]) .sd-points { counter-reset: sd-point; }
+.sd-slide:is([data-points="numbers"], [data-points="letters"]) .sd-points li { counter-increment: sd-point; padding-left: 1.7em; }
+.sd-slide:is([data-points="numbers"], [data-points="letters"]) .sd-points li::before { content: counter(sd-point) "."; top: 0; width: auto; height: auto; background: none; color: var(--sd-bullet); font-weight: 700; font-variant-numeric: tabular-nums; }
+.sd-slide[data-points="letters"] .sd-points li::before { content: counter(sd-point, lower-alpha) "."; }
 .sd-slide[data-style="editorial"] :is(.sd-hero, .sd-end-title) { font-style: italic; }
 .sd-edit { outline: none; cursor: text; }
 .sd-edit:hover { box-shadow: 0 0 0 max(1px, ${u(1)}) var(--sd-line); }

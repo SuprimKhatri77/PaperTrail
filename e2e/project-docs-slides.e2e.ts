@@ -99,7 +99,7 @@ test("slides made from the report: edit, reorder, add, keep across a reload and 
   // Edit the objectives' slide, then move it above the problem.
   await list.getByRole("button", { name: "Slide 3: Objectives" }).click();
   await titleInput(page).fill("What we set out to do");
-  await page.getByLabel("Points").fill("List found items\nTell owners by email");
+  await page.getByLabel("Points", { exact: true }).fill("List found items\nTell owners by email");
   await expect(preview.locator("li")).toHaveText(["List found items", "Tell owners by email"]);
   await page.getByRole("button", { name: "Move up" }).click();
   await expect(list.getByRole("button", { name: "Slide 2: What we set out to do" })).toBeVisible();

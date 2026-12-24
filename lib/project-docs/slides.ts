@@ -100,6 +100,17 @@ export const wordsPerPoint = 20;
 
 const pointsSchema = z.array(z.string().max(slideLimits.point)).max(slideLimits.points);
 
+/** How a slide's points are marked: a marker, or counted (1. 2. 3. / a. b. c.). */
+export const pointStyles = ["dots", "squares", "dashes", "numbers", "letters"] as const;
+export type PointStyle = (typeof pointStyles)[number];
+export const pointStyleNames: Record<PointStyle, string> = {
+  dots: "Dots",
+  squares: "Squares",
+  dashes: "Dashes",
+  numbers: "1. 2. 3.",
+  letters: "a. b. c.",
+};
+
 const columnSchema = z.object({ title: z.string().max(slideLimits.title), points: pointsSchema });
 export type SlideColumn = z.infer<typeof columnSchema>;
 
@@ -125,6 +136,8 @@ const slideSchema = z.object({
   figureId: idSchema.optional(),
   /** What the student says on this slide: shown in Present mode and in PowerPoint's notes, never on the slide. */
   notes: z.string().max(slideLimits.notes).optional(),
+  /** How the points are marked (points, picture and two-column slides). Unset: the style's own marker (pointStyleOf). */
+  pointStyle: z.enum(pointStyles).optional(),
   /** A title slide's line above the title: the course or the event. Unset on a defense deck: "Project defense". */
   kicker: z.string().max(slideLimits.kicker).optional(),
   /** A title slide's presenters ("Name, roll no. 12") and who it's presented to, one a line. */
@@ -334,6 +347,16 @@ export const styleLooks: Record<SlideStyle, StyleLook> = {
 
 /** The look of a deck's style (Paper for a deck saved before styles). */
 export const lookOf = (theme?: SlideTheme) => styleLooks[theme?.style ?? "paper"];
+
+const lookPoints: Record<StyleLook["bullet"], PointStyle> = { square: "squares", dash: "dashes", circle: "dots" };
+
+/** The slide's point style: its own pick, else its style's marker. */
+export function pointStyleOf(slide: { pointStyle?: PointStyle }, theme?: SlideTheme): PointStyle {
+  return slide.pointStyle ?? lookPoints[lookOf(theme).bullet];
+}
+
+/** The layouts whose points are a marked list (and so take a point style). */
+export const pointStyleLayouts: readonly SlideLayout[] = ["points", "picture", "columns"];
 
 /**
  * The slides the style gallery draws each style on, so a student sees a style on their own cover, their own content
