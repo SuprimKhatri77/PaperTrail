@@ -49,7 +49,7 @@ describe("subjectMetadata", () => {
 
   test("leads with the subject, then the short context students search with", () => {
     const meta = subjectMetadata({ ...programSubject, ...published });
-    expect(meta.title).toBe("Basic Mathematics question papers and notes · PU BCA Semester 1");
+    expect(meta.title).toBe("Basic Mathematics old questions and notes · PU BCA Semester 1");
     expect(meta.description).toContain("Basic Mathematics, BCA Semester 1 at Pokhara University");
     expect(meta.alternates?.canonical).toBe("/u/pokhara-university/bca/semester-1/basic-mathematics");
     expect(meta.openGraph?.url).toBe("/u/pokhara-university/bca/semester-1/basic-mathematics");
@@ -57,7 +57,7 @@ describe("subjectMetadata", () => {
 
   test("a school subject names its class", () => {
     const meta = subjectMetadata({ ...classSubject, ...published });
-    expect(meta.title).toBe("English question papers and notes · Class 10");
+    expect(meta.title).toBe("English old questions and notes · Class 10");
     expect(meta.alternates?.canonical).toBe("/class/class-10/english");
   });
 
@@ -67,7 +67,7 @@ describe("subjectMetadata", () => {
       ...published,
       university: { ...programSubject.university, shortName: null },
     });
-    expect(meta.title).toBe("Basic Mathematics question papers and notes · Pokhara University BCA Semester 1");
+    expect(meta.title).toBe("Basic Mathematics old questions and notes · Pokhara University BCA Semester 1");
   });
 });
 

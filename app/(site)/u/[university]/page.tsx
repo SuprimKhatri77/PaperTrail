@@ -27,10 +27,10 @@ export async function generateMetadata({ params }: PageProps<"/u/[university]">)
   const names = university.programs.map((program) => program.shortName ?? program.name);
   const name = university.shortName ? `${university.name} (${university.shortName})` : university.name;
   return {
-    title: `${name} question papers and notes`,
+    title: `${name} old questions and notes`,
     description: names.length
-      ? `Past question papers and notes for ${names.slice(0, 6).join(", ")} and more at ${university.name}, sorted by semester and subject.`
-      : `Past question papers and notes at ${university.name}, sorted by semester and subject.`,
+      ? `Old questions (past papers) and notes for ${names.slice(0, 6).join(", ")} and more at ${university.name}, sorted by semester and subject.`
+      : `Old questions (past papers) and notes at ${university.name}, sorted by semester and subject.`,
     ...pageUrls(universityHref(university.slug)),
   };
 }

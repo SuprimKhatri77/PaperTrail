@@ -61,12 +61,19 @@ export function DropdownSelect({
     </Select.Item>
   );
 
+  // Given as children, Select.Value shows the label in the server HTML too; without them Radix copies the checked
+  // item's text, which exists only once the closed list has mounted in the browser.
+  const selectedLabel = value
+    ? ([...options, ...groups.flatMap((group) => group.options)].find((option) => option.value === value)?.label ??
+      value)
+    : allLabel;
+
   return (
     <Select.Root value={value || ALL} onValueChange={(next) => onValueChange(next === ALL ? "" : next)} name={name}>
       <Select.Trigger aria-label={label} className={filterTriggerClasses(Boolean(value), className)}>
         <span className="shrink-0 font-mono text-[11px] text-ink-muted">{label}</span>
         <span className="min-w-0 truncate font-medium">
-          <Select.Value />
+          <Select.Value>{selectedLabel}</Select.Value>
         </span>
         <CaretDown
           size={11}
