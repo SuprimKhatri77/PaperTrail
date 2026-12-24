@@ -27,7 +27,8 @@ function sendLater(message: Parameters<typeof sendEmail>[0]) {
   after(() =>
     sendEmail(message).catch((error) => {
       console.error("[auth] Email failed", { subject: message.subject, error });
-      reportEmailFailure(error, message.subject);
+      // Returned, so the request stays alive until the report is sent.
+      return reportEmailFailure(error, message.subject);
     }),
   );
 }
