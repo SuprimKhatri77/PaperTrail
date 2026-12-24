@@ -50,7 +50,7 @@ export function SearchField({
         aria-label={label}
         autoComplete="off"
         spellCheck={false}
-        className="min-w-0 flex-1 appearance-none bg-transparent pr-2 font-mono text-xs text-ink outline-none placeholder:text-ink-faint [&::-webkit-search-cancel-button]:hidden"
+        className="min-w-0 flex-1 appearance-none bg-transparent pr-2 font-mono text-xs text-ink outline-none placeholder:text-ink-muted [&::-webkit-search-cancel-button]:hidden"
       />
       {value ? (
         <button
