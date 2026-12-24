@@ -3,7 +3,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 
-import { ThemeShortcut } from "@/components/theme-switcher";
+import { ThemeBar, ThemeShortcut } from "@/components/theme-switcher";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
 function makeQueryClient() {
@@ -24,6 +24,7 @@ export function Providers({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeShortcut />
+      <ThemeBar />
       <TooltipProvider>{children}</TooltipProvider>
     </QueryClientProvider>
   );
