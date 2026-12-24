@@ -2,7 +2,7 @@
 
 import { ArrowLeft, ArrowsClockwise } from "@phosphor-icons/react";
 import type { Route } from "next";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Dialog } from "radix-ui";
 import { toast } from "sonner";
 
@@ -23,7 +23,7 @@ import {
   slidesFromReport,
   type SlideTheme,
 } from "@/lib/project-docs/slides";
-import { loadDeck, loadDraft, loadImages, saveDeck } from "@/lib/project-docs/storage";
+import { loadDeck, loadDraft, loadImages, newestDraft, saveDeck } from "@/lib/project-docs/storage";
 import { writerHref } from "@/lib/project-docs/universities";
 import { drawUseCases } from "@/lib/project-docs/use-case";
 import { DeckLoading, DeckTopBar, DeckWorkspace, download, useDeckSaving } from "./deck-workspace";
@@ -108,16 +108,31 @@ export function SlidesEditor() {
   const [exporting, setExporting] = useState(false);
   // The dialog that asks which figures the new slides get.
   const [rebuildOpen, setRebuildOpen] = useState(false);
+  // The report the slides are made from (?report=<id>, else the last edited report), set as they load.
+  const [reportId, setReportId] = useState<string | null>(null);
+  const reportIdNow = useRef<string | null>(null);
   // Its own channel, so a slides save doesn't make the writer stale and a report save doesn't make the slides so.
-  const saving = useDeckSaving<Deck>("papertrail-project-docs-slides", saveDeck);
+  // One for every report's slides: two tabs on two reports' slides each think the other changed theirs.
+  const saving = useDeckSaving<Deck>("papertrail-project-docs-slides", (deck) => {
+    const id = reportIdNow.current;
+    return id ? saveDeck(id, deck) : Promise.reject(new Error("No report is open"));
+  });
   const { deck, edit, show, showAndSave } = saving;
 
   // Each time the page shows (Next keeps it mounted, hidden, after leaving): the report may have changed meanwhile.
   useEffect(() => {
     let live = true;
     (async () => {
-      const [report, stored, saved] = await Promise.all([loadDraft("report"), loadImages(), loadDeck()]);
+      const asked = new URLSearchParams(window.location.search).get("report");
+      const found = asked
+        ? await loadDraft(asked).then((doc) => (doc ? { id: asked, doc } : null))
+        : await newestDraft("report");
+      const id = found && found.doc.kind === "report" ? found.id : null;
+      const report = id ? found!.doc : null;
+      const [stored, saved] = await Promise.all([loadImages(), id ? loadDeck(id) : Promise.resolve(null)]);
       if (!live) return;
+      reportIdNow.current = id;
+      setReportId(id);
       setImages(new Map([...stored].map(([id, image]) => [id, withUrl(image)])));
       setDoc(report);
       const opened = saved ?? (report ? slidesFromReport(report) : null);
@@ -258,7 +273,11 @@ export function SlidesEditor() {
         }
         back={
           <ButtonLink
-            href={writerHref(undefined, "report") as Route}
+            href={
+              (reportId
+                ? `/tools/project-docs?draft=${encodeURIComponent(reportId)}`
+                : writerHref(undefined, "report")) as Route
+            }
             variant="ghost"
             size="sm"
             aria-label="Back to the report"

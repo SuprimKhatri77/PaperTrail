@@ -42,7 +42,7 @@ async function openSlides(page: Page) {
     "Students lose things on campus every week. Owners rarely get them back.",
   );
   await page.getByRole("button", { name: "Slides" }).click();
-  await expect(page).toHaveURL(/\/tools\/project-docs\/slides$/);
+  await expect(page).toHaveURL(/\/tools\/project-docs\/slides\?report=[^&]+$/);
   const list = page.getByRole("navigation", { name: "Slides" });
   await expect(list.getByRole("button", { name: "Slide 1: Campus Lost and Found" })).toBeVisible();
   await expect(page.getByRole("status").getByText("Saved in this browser")).toBeVisible();
@@ -72,7 +72,7 @@ test("slides made from the report: edit, reorder, add, keep across a reload and 
 
   // Straight to the slides: the report is saved first, so its last words are on them.
   await page.getByRole("button", { name: "Slides" }).click();
-  await expect(page).toHaveURL(/\/tools\/project-docs\/slides$/);
+  await expect(page).toHaveURL(/\/tools\/project-docs\/slides\?report=[^&]+$/);
   const list = page.getByRole("navigation", { name: "Slides" });
   await expect(list.getByRole("button", { name: "Slide 1: Campus Lost and Found" })).toBeVisible();
   expect(await slideNames(page)).toEqual([
@@ -166,7 +166,7 @@ test("the report changed since the slides were made: the student can make them a
 
   await expect(page.getByRole("link", { name: "Back to the report" })).toHaveAttribute(
     "href",
-    "/tools/project-docs?kind=report",
+    /^\/tools\/project-docs\?draft=[^&]+$/,
   );
   // Client-side, back to the writer Next kept: it reads its draft again as it shows, which must not land over the
   // typing below.
@@ -176,7 +176,7 @@ test("the report changed since the slides were made: the student can make them a
     const get = IDBObjectStore.prototype.get;
     IDBObjectStore.prototype.get = function (...args) {
       const request = get.apply(this, args);
-      if (args[0] !== "report") return request;
+      if (typeof args[0] !== "string" || !args[0].startsWith("draft:")) return request;
       Object.defineProperty(request, "onsuccess", {
         set: (handler: ((event: Event) => void) | null) => {
           request.addEventListener("success", (event) => setTimeout(() => handler?.(event), 800));
@@ -311,7 +311,7 @@ test("a second tab of the slides notices a save in the first, stops saving and o
 }) => {
   const { list } = await openSlides(page);
   const second = await context.newPage();
-  await second.goto("/tools/project-docs/slides");
+  await second.goto(page.url());
   const secondList = second.getByRole("navigation", { name: "Slides" });
   await expect(secondList.getByRole("button", { name: "Slide 2: Problem statement" })).toBeVisible();
   await expect(second.getByText("Changed in another tab")).toHaveCount(0);
