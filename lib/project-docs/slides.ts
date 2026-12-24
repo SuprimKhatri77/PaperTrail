@@ -201,10 +201,25 @@ const closingParts: { title: string; patterns: RegExp[] }[] = [
 /** A picture counts as a diagram when its caption says so (a screenshot doesn't). */
 const diagramCaption = /diagram|\bdfd\b|\berd?\b|architecture|flow ?chart|schema|uml/i;
 
-/** The figures a defense shows: the drawn diagrams, pictures of diagrams, and Gantt charts with tasks. */
-function figuresOf(sections: Section[]) {
+/** Most appendix screenshots that become slides: a defense shows a few screens, not the whole appendix. */
+export const screenshotSlides = 6;
+
+/** The appendix's own sections (the report's APPENDIX and what is under it), found by heading. */
+function appendixSections(sections: Section[]): Section[] {
+  return sections
+    .filter((section) => /^appendi(x|ces)\b/i.test(plainText(section.title).trim()))
+    .flatMap((section) => allSections([section]));
+}
+
+/**
+ * The figures a defense shows: the drawn diagrams, pictures of diagrams, Gantt charts with tasks, and the
+ * appendix's screenshots (pictures that aren't diagrams), at most `screenshotSlides` of them.
+ */
+export function figuresOf(sections: Section[]) {
   const diagrams: { block: FigureBlock; section: Section }[] = [];
   const gantts: { block: FigureBlock; section: Section }[] = [];
+  const screenshots: { block: FigureBlock; section: Section }[] = [];
+  const inAppendix = new Set(appendixSections(sections));
   for (const section of allSections(sections)) {
     for (const block of section.blocks) {
       if (block.type !== "figure") continue;
@@ -212,10 +227,12 @@ function figuresOf(sections: Section[]) {
         if (block.gantt.tasks.length > 0) gantts.push({ block, section });
       } else if (figureDrawn(block) || (block.imageId && diagramCaption.test(`${block.caption} ${section.title}`))) {
         diagrams.push({ block, section });
+      } else if (block.imageId && inAppendix.has(section) && screenshots.length < screenshotSlides) {
+        screenshots.push({ block, section });
       }
     }
   }
-  return { diagrams, gantts };
+  return { diagrams, gantts, screenshots };
 }
 
 /** A part's points as slides: `pointsPerSlide` to a slide, at most `slidesPerPart`; an empty part is one empty slide. */
@@ -275,7 +292,7 @@ export function slidesFromReport(doc: ProjectDoc): Deck {
     slides.push(...pointSlides(title, pointsOf(section)));
   };
   parts.forEach(addPart);
-  const { diagrams, gantts } = figuresOf(doc.sections);
+  const { diagrams, gantts, screenshots } = figuresOf(doc.sections);
   for (const { block, section } of diagrams) {
     const title = plainText(block.caption).trim() || plainText(section.title).trim();
     slides.push({ id: newId(), layout: "figure", title, points: [], figureId: block.id });
@@ -285,6 +302,10 @@ export function slidesFromReport(doc: ProjectDoc): Deck {
     slides.push({ id: newId(), layout: "gantt", title, points: [], figureId: block.id });
   }
   closingParts.forEach(addPart);
+  for (const { block } of screenshots) {
+    const title = plainText(block.caption).trim() || "Screenshot";
+    slides.push({ id: newId(), layout: "figure", title, points: [], figureId: block.id });
+  }
   slides.push({ id: newId(), layout: "end", title: "Thank you", points: ["Questions?"] });
   const now = new Date().toISOString();
   return { version: 1, slides, builtFrom: doc.updatedAt, updatedAt: now };
