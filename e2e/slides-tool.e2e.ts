@@ -474,6 +474,39 @@ test("a style changes the whole deck's look, shows on the deck's own first slide
   expect(download.suggestedFilename()).toBe("solar-power-in-nepal-slides.pptx");
 });
 
+test("every style is shown on your own slides, and picking one there changes the deck", async ({ page }) => {
+  await startBlank(page);
+  await form(page).getByLabel("Slide title").fill("Solar power in Nepal");
+  const preview = page.locator("main .sd-slide").first();
+  await page.getByRole("button", { name: "Theme" }).click();
+  await page.getByRole("button", { name: "See every style on your slides" }).click();
+  const gallery = page.getByRole("dialog", { name: "Styles" });
+  await expect(gallery).toBeVisible();
+  // One row a style, each with three of the deck's slides (a title, a points and a closing slide).
+  await expect(gallery.locator("button[aria-pressed]")).toHaveCount(8);
+  await expect(gallery.locator("button[aria-pressed]").first().locator(".sd-slide")).toHaveCount(3);
+
+  const chalk = gallery.getByRole("button", { name: "Chalk", exact: true });
+  await chalk.click();
+  await expect(chalk).toHaveAttribute("aria-pressed", "true");
+  await expect(gallery).toBeVisible();
+  await expect(preview).toHaveAttribute("data-style", "chalk");
+
+  // Keyboard: a row takes focus with Tab and applies with Enter.
+  const split = gallery.getByRole("button", { name: "Split", exact: true });
+  await split.focus();
+  await page.keyboard.press("Enter");
+  await expect(split).toHaveAttribute("aria-pressed", "true");
+  await expect(preview).toHaveAttribute("data-style", "split");
+
+  await gallery.getByText("Dark", { exact: true }).click();
+  await expect
+    .poll(() => preview.evaluate((element) => getComputedStyle(element).getPropertyValue("--sd-paper").trim()))
+    .not.toBe("#FFFFFF");
+  await gallery.getByRole("button", { name: "Done" }).click();
+  await expect(gallery).toBeHidden();
+});
+
 for (const [style, name] of [
   ["campus", "Campus"],
   ["minimal", "Minimal"],
