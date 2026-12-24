@@ -3,6 +3,7 @@ import "server-only";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 
+import { sessionRank } from "@/lib/catalog/sessions";
 import { db } from "@/lib/db";
 import { resources, subjectQuestions, subjectQuestionSources, type SubjectQuestionKind } from "@/lib/db/schema";
 
@@ -134,10 +135,4 @@ export async function listSubjectQuestionsForAdmin(subjectId: string): Promise<A
       (a, b) => a.year - b.year || sessionRank(a.session) - sessionRank(b.session),
     ),
   }));
-}
-
-/** Within a year, Spring sits before Fall, and an old-course sitting after its new-course twin. */
-function sessionRank(session: string) {
-  const season = /spring/i.test(session) ? 0 : /fall/i.test(session) ? 2 : 4;
-  return season + (/old/i.test(session) ? 1 : 0);
 }

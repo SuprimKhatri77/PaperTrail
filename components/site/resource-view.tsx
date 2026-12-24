@@ -178,10 +178,13 @@ function SubjectTabs({
   path: SubjectPath;
   current: Resource["kind"];
 }) {
+  const questions = subject.questions.repeated.length + subject.questions.practice.length;
   const tabs = [
-    { id: "papers", kind: "question_paper", label: "Question papers", count: subject.papers.length },
-    { id: "notes", kind: "note", label: "Notes", count: subject.notes.length },
-    { id: "syllabus", kind: "syllabus", label: "Syllabus", count: subject.syllabi.length },
+    { id: "papers", kind: "question_paper", label: "Question papers", short: "Papers", count: subject.papers.length },
+    { id: "notes", kind: "note", label: "Notes", short: null, count: subject.notes.length },
+    { id: "syllabus", kind: "syllabus", label: "Syllabus", short: null, count: subject.syllabi.length },
+    // As on the subject page: only once some are published.
+    ...(questions ? [{ id: "questions", kind: null, label: "Questions", short: null, count: questions }] : []),
   ] as const;
   return (
     <nav aria-label={`${subject.name}: papers and notes`} className="border-b border-line px-4 pt-2 sm:px-6">
@@ -192,14 +195,21 @@ function SubjectTabs({
               href={`${subjectHref(path)}#${tab.id}`}
               aria-current={tab.kind === current ? "true" : undefined}
               className={cn(
-                "flex h-11 items-center gap-2 px-3 text-[14px] transition-colors duration-200",
+                "flex h-11 items-center gap-2 px-2.5 text-[14px] whitespace-nowrap transition-colors duration-200 sm:px-3",
                 tab.id === "papers" && "pl-0",
                 tab.kind === current
                   ? "text-ink shadow-[inset_0_-2px_0_var(--color-ink)]"
                   : "text-ink-muted hover:text-ink",
               )}
             >
-              {tab.label}
+              {tab.short ? (
+                <>
+                  <span className="sm:hidden">{tab.short}</span>
+                  <span className="hidden sm:inline">{tab.label}</span>
+                </>
+              ) : (
+                tab.label
+              )}
               <span className="tabular font-mono text-[11px] text-ink-muted">{tab.count}</span>
             </Link>
           </li>

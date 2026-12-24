@@ -95,9 +95,9 @@ describe.skipIf(!hasDb)("catalog edits list (database)", () => {
       `added code ${suffix}`,
       `fixed year ${suffix}`,
     ]);
-    expect(rows[0]).toMatchObject({ targetTitle: null, subjectName: null });
-    expect(rows[1]).toMatchObject({ targetTitle: `Edit Subject ${suffix}`, subjectName: null });
-    expect(rows[2]).toMatchObject({ targetTitle: `Edit Paper ${suffix}`, subjectName: `Edit Subject ${suffix}` });
+    expect(rows[0]).toMatchObject({ targetTitle: null, contextName: null });
+    expect(rows[1]).toMatchObject({ targetTitle: `Edit Subject ${suffix}`, contextName: null });
+    expect(rows[2]).toMatchObject({ targetTitle: `Edit Paper ${suffix}`, contextName: `Edit Subject ${suffix}` });
   });
 
   test("search needs every word and matches reason, title or subject", async () => {

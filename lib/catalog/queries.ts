@@ -35,6 +35,7 @@ import { matchesSearch } from "@/lib/db/text-search";
 import { FILTER_PAGE_SIZE, type FilterOptionsPage, PAGE_SIZE, pageOffset } from "@/lib/list-params";
 import { CATALOG_TAG } from "./cache";
 import { missingPaperYears } from "./missing-years";
+import { publishedQuestionsOf } from "./questions";
 import { resourceOrder } from "./resource-order";
 import { EXPLORE_PAGE_SIZE, type ExploreFilters, type ExploreWhere } from "./explore";
 import { resourceHref, subjectPathOf } from "./paths";
@@ -464,7 +465,7 @@ export async function getSubject(path: SubjectPath) {
   const subject = await findSubject(path);
   if (!subject) return null;
 
-  const [items, streams] = await Promise.all([
+  const [items, streams, questions] = await Promise.all([
     db.query.resources.findMany({
       columns: resourceListColumns,
       where: and(eq(resources.subjectId, subject.id), published),
@@ -475,6 +476,7 @@ export async function getSubject(path: SubjectPath) {
       },
     }),
     subject.parent === "class" ? subjectStreamsOf(subject.id, subject.schoolClass.id) : null,
+    publishedQuestionsOf(subject.id),
   ]);
 
   const papers = items.filter((item) => item.kind === "question_paper");
@@ -485,6 +487,8 @@ export async function getSubject(path: SubjectPath) {
     papers,
     notes: items.filter((item) => item.kind === "note"),
     syllabi: items.filter((item) => item.kind === "syllabus"),
+    /** Published questions: repeated ones asked in 2+ exams (most asked first), then practice ones. */
+    questions,
     // Read here, inside the cache, so the page stays prerendered: "this year"
     // is as old as the cache entry (an hour at most).
     missingPaperYears: missingPaperYears(papers, new Date().getFullYear()),
