@@ -69,6 +69,29 @@ function publishedCount(kind: "question_paper" | "note") {
   );
 }
 
+/**
+ * Published papers and notes under each university, and each school class. A
+ * place with none is listed after the ones with some and labelled "No papers
+ * yet" (it stays reachable: students can send papers for it).
+ */
+// Written out by hand: inside db.query Drizzle qualifies every column with the
+// outer table's alias, and in a one-table select it leaves the outer column
+// unqualified (ambiguous here). The outer table's own name works in both.
+const universityItems = sql<number>`(
+  select count(*) from resources r
+  join subjects s on s.id = r.subject_id
+  join programs p on p.id = s.program_id
+  where p.university_id = "universities"."id" and r.status = 'published'
+)::int`;
+const classItems = sql<number>`(
+  select count(*) from resources r
+  join subjects s on s.id = r.subject_id
+  where s.class_id = "school_classes"."id" and r.status = 'published'
+)::int`;
+/** Places with papers first. */
+const universityOrder = [sql`${universityItems} = 0`, asc(universities.name)];
+const classOrder = [sql`${classItems} = 0`, desc(schoolClasses.grade)];
+
 const subjectSummaryColumns = {
   id: subjects.id,
   slug: subjects.slug,
@@ -86,7 +109,8 @@ export async function listUniversities() {
 
   return db.query.universities.findMany({
     columns: { id: true, slug: true, name: true, shortName: true, location: true },
-    orderBy: asc(universities.name),
+    extras: { items: universityItems.as("items") },
+    orderBy: universityOrder,
     with: {
       programs: {
         columns: {
@@ -259,9 +283,10 @@ export async function listSchoolClasses() {
       name: schoolClasses.name,
       grade: schoolClasses.grade,
       subjectCount: db.$count(subjects, eq(subjects.classId, schoolClasses.id)),
+      items: classItems,
     })
     .from(schoolClasses)
-    .orderBy(desc(schoolClasses.grade));
+    .orderBy(...classOrder);
 }
 
 export async function getSchoolClass(slug: string) {
@@ -972,7 +997,7 @@ export async function getNavCatalog() {
   const [universityRows, classRows, [totals]] = await Promise.all([
     db.query.universities.findMany({
       columns: { id: true, slug: true, name: true, shortName: true },
-      orderBy: asc(universities.name),
+      orderBy: universityOrder,
       limit: NAV_UNIVERSITIES,
       with: {
         programs: {
@@ -985,7 +1010,7 @@ export async function getNavCatalog() {
     db
       .select({ id: schoolClasses.id, slug: schoolClasses.slug, name: schoolClasses.name })
       .from(schoolClasses)
-      .orderBy(desc(schoolClasses.grade))
+      .orderBy(...classOrder)
       .limit(NAV_CLASSES),
     db
       .select({
@@ -1152,7 +1177,7 @@ export async function listUniversityPage({ q, program, page }: { q: string; prog
       .select({ id: universities.id })
       .from(universities)
       .where(where)
-      .orderBy(asc(universities.name), asc(universities.id))
+      .orderBy(...universityOrder, asc(universities.id))
       .limit(PAGE_SIZE)
       .offset(pageOffset(page)),
     db.select({ count: count() }).from(universities).where(where),
@@ -1160,11 +1185,12 @@ export async function listUniversityPage({ q, program, page }: { q: string; prog
   const rows = ids.length
     ? await db.query.universities.findMany({
         columns: { id: true, slug: true, name: true, shortName: true, location: true },
+        extras: { items: universityItems.as("items") },
         where: inArray(
           universities.id,
           ids.map((row) => row.id),
         ),
-        orderBy: asc(universities.name),
+        orderBy: universityOrder,
         with: {
           programs: { columns: { id: true, slug: true, name: true, shortName: true }, orderBy: asc(programs.name) },
         },
@@ -1198,10 +1224,11 @@ export async function listClassPage({ q, page }: { q: string; page: number }) {
         slug: schoolClasses.slug,
         name: schoolClasses.name,
         grade: schoolClasses.grade,
+        items: classItems,
       })
       .from(schoolClasses)
       .where(where)
-      .orderBy(desc(schoolClasses.grade))
+      .orderBy(...classOrder)
       .limit(PAGE_SIZE)
       .offset(pageOffset(page)),
     db.select({ count: count() }).from(schoolClasses).where(where),

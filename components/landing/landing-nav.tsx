@@ -33,6 +33,11 @@ export type NavUniversity = {
   programs: { slug: string; label: string; items: number }[];
 };
 export type NavClass = { slug: string; name: string; items: number };
+
+/** "12 items", or "No papers yet" for a place listed before its papers arrive (empty ones are listed last). */
+function itemsLabel(items: number) {
+  return items === 0 ? "No papers yet" : `${items} ${items === 1 ? "item" : "items"}`;
+}
 /** How many universities and classes exist, for the "All …" links. */
 export type NavTotals = { universities: number; classes: number };
 
@@ -172,7 +177,7 @@ export function LandingNav({
                           >
                             <span className="underline-offset-4 group-hover:underline">{university.name}</span>
                             <span className="font-mono text-[11px] font-normal text-ink-muted">
-                              {university.items} items
+                              {itemsLabel(university.items)}
                             </span>
                           </MenuLink>
                           {/* Programs hang off the university with tree(1)-style connectors. */}
@@ -233,7 +238,9 @@ export function LandingNav({
                             className="flex items-center justify-between px-3 py-2 text-[13px] text-ink-soft transition-colors hover:text-ink"
                           >
                             {schoolClass.name}
-                            <span className="font-mono text-[11px] text-ink-muted">{schoolClass.items} items</span>
+                            <span className="font-mono text-[11px] text-ink-muted">
+                              {itemsLabel(schoolClass.items)}
+                            </span>
                           </MenuLink>
                         </li>
                       ))}

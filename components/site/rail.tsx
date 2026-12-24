@@ -109,7 +109,16 @@ export async function PlaceActivity({
   const topRows = popular.filter(keep).slice(0, 5);
   const newRows = recent.filter(keep).slice(0, 4);
   const suffix = place ? ` in ${place}` : "";
-  if (topRows.length === 0 && newRows.length === 0) return null;
+  if (topRows.length === 0 && newRows.length === 0) {
+    // A place with nothing yet still fills its rail (the page's skeleton drew one), and says how papers arrive.
+    return place ? (
+      <RailSection title="No papers yet">
+        <p className="text-[13px] leading-relaxed text-ink-soft">
+          Papers and notes{suffix} show up here once they&rsquo;re added. Have one? Open its subject and send it.
+        </p>
+      </RailSection>
+    ) : null;
+  }
 
   return (
     <>
