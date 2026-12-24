@@ -1,6 +1,6 @@
 "use client";
 
-import { FilePlus, SquaresFour, Sparkle } from "@phosphor-icons/react";
+import { FilePlus, Sparkle } from "@phosphor-icons/react";
 import type { Route } from "next";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -37,6 +37,7 @@ import {
 import type { SlideFigure } from "./slide-view";
 import { DeckLoading, DeckTopBar, DeckWorkspace, download, useDeckSaving } from "./deck-workspace";
 import { PresentationHome } from "./presentation-home";
+import { PresentationMenu } from "./presentation-menu";
 import { PresentationStart } from "./presentation-start";
 import { SlidesAgentChat } from "./slides-agent-chat";
 
@@ -430,17 +431,7 @@ function DeckEditor({
       }
       actions={
         <>
-          <Tip label="All your presentations" side="bottom">
-            <ButtonLink
-              href={hrefFor()}
-              variant="ghost"
-              size="sm"
-              aria-label="Your presentations"
-              className="max-md:w-7 max-md:px-0"
-            >
-              <SquaresFour size={14} aria-hidden /> <span className="hidden md:inline">All</span>
-            </ButtonLink>
-          </Tip>
+          <PresentationMenu current={{ ...deck, id }} hrefFor={hrefFor} />
           {demoAgent ? (
             <Tip label="Chat with the agent (a demo)" side="bottom">
               <Button

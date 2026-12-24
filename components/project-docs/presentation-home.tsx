@@ -19,7 +19,7 @@ const menuItem =
   "flex cursor-default items-center gap-2.5 px-2.5 py-2 text-[13px] text-ink outline-none data-[highlighted]:bg-sunken";
 
 /** "Edited today, 14:05", "Edited Dec 3". */
-function edited(updatedAt: string) {
+export function edited(updatedAt: string) {
   const date = new Date(updatedAt);
   if (Number.isNaN(date.getTime())) return "";
   const today = new Date().toDateString() === date.toDateString();
@@ -28,7 +28,7 @@ function edited(updatedAt: string) {
     : `Edited ${date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: date.getFullYear() === new Date().getFullYear() ? undefined : "numeric" })}`;
 }
 
-const nameOf = (presentation: Presentation) => presentationName(presentation.slides) || "Untitled presentation";
+export const nameOf = (presentation: Presentation) => presentationName(presentation.slides) || "Untitled presentation";
 
 export function PresentationHome({
   presentations,

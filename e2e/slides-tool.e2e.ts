@@ -46,6 +46,12 @@ async function answersStep(page: Page, button: "Skip" | "Next") {
   await page.getByRole("button", { name: button }).click();
 }
 
+/** From a presentation to the list of them all, through the All menu. */
+async function toList(page: Page) {
+  await page.getByRole("button", { name: "Your presentations" }).click();
+  await page.getByRole("menuitem", { name: "See all presentations" }).click();
+}
+
 async function addSlide(page: Page, layout: string) {
   await page.getByRole("button", { name: "Add a slide" }).click();
   await page.getByRole("menuitem", { name: layout }).click();
@@ -448,8 +454,32 @@ test("several presentations: New starts another, the list shows both, and a dele
   await form(page).getByLabel("Slide title").fill("Agile in Nepal");
   await expect(page.getByRole("status").getByText("Saved in this browser")).toBeVisible();
 
+  // The All menu: the open one ticked and named as open, the editor still in view behind it.
+  await page.getByRole("button", { name: "Your presentations" }).click();
+  const menu = page.getByRole("menu");
+  await expect(menu.getByRole("menuitem")).toHaveText([
+    /^Agile in Nepal/,
+    /^Solar power in Nepal/,
+    "See all presentations",
+  ]);
+  await expect(menu.getByRole("menuitem", { name: "Agile in Nepal, 3 slides, open now" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  // (The open menu hides the page from the accessibility tree, so this looks at what's drawn.)
+  await expect(page.locator(".sd-hero").filter({ hasText: "Agile in Nepal" }).first()).toBeVisible();
+  // Picking the other one opens it; the menu shows it as the open one next time.
+  await menu.getByRole("menuitem", { name: /^Solar power in Nepal, 3 slides$/ }).click();
+  await expect(page).toHaveURL(first);
+  await expect(form(page).getByLabel("Slide title")).toHaveValue("Solar power in Nepal");
+  await page.getByRole("button", { name: "Your presentations" }).click();
+  await expect(menu.getByRole("menuitem", { name: "Solar power in Nepal, 3 slides, open now" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Your presentations" })).toBeFocused();
+
   // The list: the last edited first, each with its first slide.
-  await page.getByRole("link", { name: "Your presentations" }).click();
+  await toList(page);
   const list = page.getByRole("list", { name: "Your presentations" });
   await expect(list.getByRole("link")).toHaveText([/^Agile in Nepal/, /^Solar power in Nepal/]);
   await expect(list.getByRole("link", { name: /^Solar power in Nepal, 3 slides/ }).locator(".sd-hero")).toHaveText(
@@ -506,7 +536,7 @@ test("a presentation saved before there could be several is still there, in the 
   await list.getByRole("link").click();
   await expect(form(page).getByLabel("Slide title")).toHaveValue("Old seminar");
   // Moved once: a reload lists it once still.
-  await page.getByRole("link", { name: "Your presentations" }).click();
+  await toList(page);
   await expect(list.getByRole("link")).toHaveCount(1);
   await page.reload();
   await expect(list.getByRole("link")).toHaveCount(1);
