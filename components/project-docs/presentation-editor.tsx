@@ -39,6 +39,7 @@ import { DeckLoading, DeckTopBar, DeckWorkspace, download, useDeckSaving } from 
 import { PresentationHome } from "./presentation-home";
 import { PresentationMenu } from "./presentation-menu";
 import { PresentationStart } from "./presentation-start";
+import { ToolFrame } from "./tool-frame";
 import { SlidesAgentChat } from "./slides-agent-chat";
 
 /*
@@ -188,27 +189,31 @@ function Home({
   if (!presentations) return <DeckLoading heading={heading} />;
   if (presentations.length === 0 || starting) {
     return (
-      <div className="flex min-h-0 flex-1 flex-col">
-        <DeckTopBar heading={heading} />
-        <PresentationStart
-          current={[]}
-          onStart={onStart}
-          onCancel={presentations.length > 0 ? () => setStarting(false) : undefined}
-          onChat={onChat}
-        />
-      </div>
+      <ToolFrame>
+        <div className="flex min-h-0 flex-1 flex-col">
+          <DeckTopBar heading={heading} />
+          <PresentationStart
+            current={[]}
+            onStart={onStart}
+            onCancel={presentations.length > 0 ? () => setStarting(false) : undefined}
+            onChat={onChat}
+          />
+        </div>
+      </ToolFrame>
     );
   }
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <DeckTopBar heading={heading} />
-      <PresentationHome
-        presentations={presentations}
-        hrefFor={hrefFor}
-        onNew={() => setStarting(true)}
-        onDelete={remove}
-      />
-    </div>
+    <ToolFrame>
+      <div className="flex min-h-0 flex-1 flex-col">
+        <DeckTopBar heading={heading} />
+        <PresentationHome
+          presentations={presentations}
+          hrefFor={hrefFor}
+          onNew={() => setStarting(true)}
+          onDelete={remove}
+        />
+      </div>
+    </ToolFrame>
   );
 }
 
@@ -370,15 +375,17 @@ function DeckEditor({
   if (!loaded) return <DeckLoading heading={heading} />;
   if (!deck) {
     return (
-      <div className="flex min-h-0 flex-1 flex-col">
-        <DeckTopBar heading={heading} />
-        <div className="flex flex-1 flex-col items-center justify-center gap-4 px-4 text-center">
-          <p className="text-sm text-ink-soft">This presentation isn&rsquo;t in this browser.</p>
-          <ButtonLink href={hrefFor()} variant="secondary" size="sm">
-            Your presentations
-          </ButtonLink>
+      <ToolFrame>
+        <div className="flex min-h-0 flex-1 flex-col">
+          <DeckTopBar heading={heading} />
+          <div className="flex flex-1 flex-col items-center justify-center gap-4 px-4 text-center">
+            <p className="text-sm text-ink-soft">This presentation isn&rsquo;t in this browser.</p>
+            <ButtonLink href={hrefFor()} variant="secondary" size="sm">
+              Your presentations
+            </ButtonLink>
+          </div>
         </div>
-      </div>
+      </ToolFrame>
     );
   }
   if (starting) {
