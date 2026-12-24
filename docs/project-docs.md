@@ -52,7 +52,7 @@ image) as a to-do list next to the download buttons.
 
 ## Defense slides
 
-`/tools/project-docs/slides` (`components/project-docs/slides-editor.tsx`) turns the report draft into slides for the
+`/tools/project-docs/slides?report=<id>` (`components/project-docs/slides-editor.tsx`; without an id, the last edited report) turns a report into slides for the
 project defense, without AI. The writer opens it from its **Slides** button, shown while the report is open; without a
 report draft the page sends the student to write one.
 
@@ -75,8 +75,14 @@ report draft the page sends the student to write one.
 
 ## Drafts
 
-- `storage.ts` keeps one draft per kind, the report's defense slides, and the images they use, in IndexedDB. The database is still named
-  `papertrail-project-docs`, after the site's old name, so drafts saved before the rename still open.
+- `storage.ts` keeps the student's proposals and reports (`draft:<id>`), each report's defense slides
+  (`slides:<reportId>`), and the images they use, in IndexedDB. The database is still named `papertrail-project-docs`,
+  after the site's old name, so drafts saved before the rename still open. Drafts from before there could be several
+  (one per kind, under `current` and `report`, with the slides under `slides`) move once to the ids `proposal` and
+  `report`.
+- With drafts saved, `/tools/project-docs` lists them (`drafts-home.tsx`); `?draft=<id>` opens one, and `?kind=` the
+  last edited of that kind. New starts another draft and keeps the open one; Delete has an Undo. Opening a draft file
+  always makes a new draft.
 - `draft-file.ts` downloads and opens a draft as one `.json` file, images included, to move it to another device.
 - When a second tab saves the same draft, the first one stops saving, so the two can't overwrite each other.
 

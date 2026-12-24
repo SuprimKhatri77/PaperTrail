@@ -110,7 +110,7 @@ test("write a proposal, preview its pages, keep and reopen the draft", async ({ 
   ]);
   const draftPath = (await draft.path())!;
   await page.getByRole("button", { name: "New" }).click();
-  await page.getByRole("button", { name: "Start over" }).click();
+  await page.getByRole("button", { name: "Start it" }).click();
   await expect(page.getByLabel("Project title")).toHaveValue("");
   await expect(page.getByLabel("College", { exact: true })).toHaveValue("Test College of Technology");
   await expect(page.getByRole("region", { name: /^2 Aim and Scope/ })).toBeVisible();
@@ -166,8 +166,8 @@ test("on a phone the top bar fits the screen: Open, Draft file and New are under
   await page.getByRole("button", { name: "More" }).click();
   await page.getByRole("menuitem", { name: "Start a new proposal…" }).click();
   const dialog = page.getByRole("alertdialog", { name: "Start a new proposal?" });
-  await expect(dialog.getByRole("button", { name: "Keep my draft" })).toBeFocused();
-  await dialog.getByRole("button", { name: "Start over" }).click();
+  await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await dialog.getByRole("button", { name: "Start it" }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByLabel("Project title")).toHaveValue("");
 });
@@ -215,7 +215,9 @@ test("a second tab that saves makes the first one stop saving", async ({ context
   await expect(first.getByText("Saved in this browser")).toBeVisible();
 
   const second = await context.newPage();
-  await second.goto("/tools/project-docs");
+  // The second tab opens the same draft (a draft's address names it): only a save of that draft makes a tab stale.
+  await expect(first).toHaveURL(/\/tools\/project-docs\?draft=[^&]+$/);
+  await second.goto(first.url());
   await expect(second.getByLabel("Project title")).toHaveValue("From the first tab");
   await second.getByLabel("Project title").fill("From the second tab");
   await expect(second.getByText("Saved in this browser")).toBeVisible();
@@ -281,8 +283,7 @@ test("a tab writing the report doesn't stop another tab saving the proposal", as
   await expect(proposal.getByText("Saved in this browser")).toBeVisible();
 
   const report = await context.newPage();
-  await report.goto("/tools/project-docs");
-  await report.getByRole("tab", { name: "Report" }).click();
+  await report.goto("/tools/project-docs?kind=report");
   await report.getByRole("button", { name: "Start writing" }).click();
   await report.getByLabel("Project title").fill("Report v1");
   await expect(report.getByText("Saved in this browser")).toBeVisible();
@@ -295,7 +296,7 @@ test("a tab writing the report doesn't stop another tab saving the proposal", as
   await expect(report.getByLabel("Project title")).toHaveValue("Proposal v2");
 });
 
-test("opening a draft file of the other kind asks before replacing that draft", async ({ page }) => {
+test("opening a draft file of the other kind makes a new draft and keeps the one that was open", async ({ page }) => {
   await page.goto("/tools/project-docs");
   await page.getByRole("tab", { name: "Report" }).click();
   await page.getByRole("button", { name: "Start writing" }).click();
@@ -313,19 +314,18 @@ test("opening a draft file of the other kind asks before replacing that draft", 
   await page.getByRole("button", { name: "Start writing" }).click();
   const fileInput = page.locator('input[type=file][accept*="json"]');
 
+  // No question: the file opens as a new report, and "Report Two" stays.
   await fileInput.setInputFiles(draftPath);
-  const dialog = page.getByRole("alertdialog");
-  await expect(dialog).toContainText("Replace your saved report?");
-  await expect(dialog).toContainText('"Report Two"');
-  await dialog.getByRole("button", { name: "Keep my report" }).click();
-  await expect(page.getByRole("tab", { name: "Proposal", selected: true })).toBeVisible();
-
-  await fileInput.setInputFiles(draftPath);
-  await page.getByRole("alertdialog").getByRole("button", { name: "Replace it" }).click();
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
   await expect(page.getByRole("tab", { name: "Report", selected: true })).toBeVisible();
   await expect(page.getByLabel("Project title")).toHaveValue("Report One");
   await page.reload();
   await expect(page.getByLabel("Project title")).toHaveValue("Report One");
+
+  await page.getByRole("button", { name: "Drafts" }).click();
+  await expect(page.getByRole("heading", { name: "Your drafts" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Report One, report" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Report Two, report" })).toBeVisible();
 });
 
 test("the writer fills the window, and the parts list moves the form and the pages", async ({ page }) => {
@@ -532,7 +532,7 @@ test("a link picks the format; the format menu switches it, keeping what was typ
 
   // A link to another format doesn't replace the draft: it offers to switch it.
   await page.goto("/tools/project-docs?format=pu&kind=report");
-  await expect(page).toHaveURL(/\/tools\/project-docs$/);
+  await expect(page).toHaveURL(/\/tools\/project-docs\?draft=[^&]+$/);
   await page.getByRole("button", { name: "Switch to PU · BCA" }).click();
   await expect(page.getByRole("button", { name: /^Format: PU · BCA/ })).toBeVisible();
   await expect(page.getByLabel("Project title")).toHaveValue("Queue Manager");

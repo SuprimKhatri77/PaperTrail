@@ -57,7 +57,7 @@ export function StartScreen({
   kind: DocKind;
   /** The university picked at first: the other kind's, when it has a draft. */
   university: UniversityKey;
-  /** The other kind whose cover details this one starts from, when it has a draft. */
+  /** The draft whose cover details this one starts from: the last of this kind, else the other kind's, if any. */
   carriesFrom: DocKind | null;
   onKind: (kind: DocKind) => void;
   onStart: (key: OutlineKey, university: UniversityKey) => void;
@@ -106,7 +106,9 @@ export function StartScreen({
           </p>
           {carriesFrom ? (
             <p className="mt-2 text-sm leading-relaxed text-ink-soft">
-              The cover details (college, students, supervisor, title) carry over from the {carriesFrom}.
+              {carriesFrom === kind
+                ? `The cover details (college, students, supervisor) carry over from your last ${kind}.`
+                : `The cover details (college, students, supervisor, title) carry over from the ${carriesFrom}.`}
             </p>
           ) : null}
 

@@ -1,7 +1,9 @@
 "use client";
 
 import {
-  ArrowCounterClockwise,
+  FilePlus,
+  Files,
+  Trash,
   ArrowDown,
   ArrowsInLineVertical,
   ArrowsOutLineVertical,
@@ -40,7 +42,14 @@ import { mimeOf, type StoredImage } from "@/lib/project-docs/images";
 import { findBlock, patchBlock, sectionIdOfBlock } from "@/lib/project-docs/edit";
 import { ganttEdits } from "@/lib/project-docs/gantt";
 import { listStylesOf } from "@/lib/project-docs/list-style";
-import { type Details, type DocKind, type ListStyle, newId, type ProjectDoc } from "@/lib/project-docs/model";
+import {
+  type Details,
+  type DocKind,
+  imageIdsOf,
+  type ListStyle,
+  newId,
+  type ProjectDoc,
+} from "@/lib/project-docs/model";
 import { headingLabel, type NumberedSection, numberSections } from "@/lib/project-docs/numbering";
 import {
   isUniversityLogo,
@@ -67,23 +76,28 @@ import {
 import { plainText } from "@/lib/project-docs/markup";
 import { parseAbbreviations } from "@/lib/project-docs/report-pages";
 import {
+  deleteDraft,
+  holdImages,
   imageFromFile,
   imagesInDrafts,
+  listDrafts,
   loadDeck,
   loadDraft,
   loadImages,
-  loadLastKind,
+  newestDraft,
   pruneImages,
   putImage,
+  restoreDraft,
+  type SavedDraft,
   saveDeck,
   saveDraft,
-  saveLastKind,
 } from "@/lib/project-docs/storage";
 import { cn } from "@/lib/utils";
 import { AgentChat } from "./agent-chat";
 import { AgentMenu, PastePanel } from "./agent-menu";
 import { TextEditor } from "./block-editors";
 import { DetailsForm } from "./details-form";
+import { DraftsHome } from "./drafts-home";
 import { drawSkeleton } from "./draw-diagram";
 import { FormatButton, FormatMenu } from "./format-picker";
 import { StartScreen } from "./start-screen";
@@ -174,19 +188,32 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
   // Not window.location: on a link within the site the address changes after this page's first effects run.
   const query = useSearchParams();
   const router = useRouter();
-  const link = useRef({ format: parseFormat(query.get("format")), kind: query.get("kind"), path: usePathname() });
-  // The kind that is open; each kind has its own draft (null until one is started).
+  const link = useRef({
+    format: parseFormat(query.get("format")),
+    kind: query.get("kind"),
+    draft: query.get("draft"),
+    path: usePathname(),
+  });
+  // The kind that is open, or that the start panel starts.
   const [kind, setKind] = useState<DocKind>("proposal");
+  // The open draft's id (null on the start panel and the list). Kept in a ref set at once, beside the state: a save
+  // in flight must go under the id of the draft it saves.
+  const [draftId, setDraftIdState] = useState<string | null>(null);
+  const openId = useRef<string | null>(null);
+  const setDraftId = (id: string | null) => {
+    openId.current = id;
+    setDraftIdState(id);
+  };
+  // The student's drafts, while the list of them shows in place of a draft.
+  const [home, setHome] = useState<SavedDraft[] | null>(null);
   const [doc, setDoc] = useState<ProjectDoc | null>(null);
   /** The draft as it is now, for a toast's Undo that runs later. */
   const latestDoc = useLatest(doc);
-  // When the open kind has no draft yet: the other kind's cover details it can start from.
-  const [carryFrom, setCarryFrom] = useState<Details | null>(null);
+  // On the start panel: the cover details of the draft it starts from (the last of this kind, else of the other).
+  const [carryFrom, setCarryFrom] = useState<{ details: Details; kind: DocKind } | null>(null);
   const [switching, setSwitching] = useState(false);
   // The format a link (?format=) asks for: the start screen starts on it.
   const [linkFormat, setLinkFormat] = useState<UniversityKey | null>(null);
-  // A draft file waiting for the student's OK to replace the saved draft of the other kind.
-  const [replacing, setReplacing] = useState<{ decoded: DecodedDraft; existing: ProjectDoc } | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [images, setImages] = useState(new Map<string, LoadedImage>());
   const [saveState, setSaveState] = useState<SaveState>("idle");
@@ -244,19 +271,15 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
   // Another tab of this page saved the draft that's open here: this one is out of date and stops saving.
   const [stale, setStale] = useState(false);
   const channel = useRef<{ tab: string; channel: BroadcastChannel } | null>(null);
-  const openKind = useRef(kind);
-  useEffect(() => {
-    openKind.current = kind;
-  }, [kind]);
-
   useEffect(() => {
     if (typeof BroadcastChannel === "undefined") return;
     // Made here, not during render: the page is prerendered.
     const tab = newId();
     const opened = new BroadcastChannel("papertrail-project-docs");
-    opened.onmessage = (event: MessageEvent<{ tab?: string; kind?: DocKind }>) => {
-      // Only a save of the same kind makes this tab out of date (one without a kind is from before reports: the proposal).
-      if (event.data?.tab && event.data.tab !== tab && (event.data.kind ?? "proposal") === openKind.current)
+    opened.onmessage = (event: MessageEvent<{ tab?: string; id?: string }>) => {
+      // Only a save (or the delete) of the draft open here makes this tab out of date. A tab of the version before
+      // there were several drafts posts no id: it saves under the old keys, which no longer hold this tab's drafts.
+      if (event.data?.tab && event.data.tab !== tab && event.data.id && event.data.id === openId.current)
         setStale(true);
     };
     channel.current = { tab, channel: opened };
@@ -289,11 +312,24 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
   useEffect(() => {
     let live = true;
     (async () => {
-      const { format: linked, kind: askedKind, path } = link.current;
-      const lastKind = askedKind === "proposal" || askedKind === "report" ? askedKind : await loadLastKind();
-      const [draft, stored] = await Promise.all([loadDraft(lastKind), loadImages()]);
-      const other = draft ? null : await loadDraft(otherKind(lastKind));
+      const { format: linked, kind: askedKind, draft: askedDraft, path } = link.current;
+      // Revealed again (see below), the draft that was open opens again, not the link's.
+      const wantedId = openId.current ?? askedDraft;
+      const linkedKind = askedKind === "proposal" || askedKind === "report" ? askedKind : null;
+      const [found, stored] = await Promise.all([
+        wantedId
+          ? loadDraft(wantedId).then((doc) => (doc ? { id: wantedId, doc } : null))
+          : linkedKind
+            ? newestDraft(linkedKind)
+            : Promise.resolve(null),
+        loadImages(),
+      ]);
+      // No draft asked for (or the one asked for isn't in this browser): the list of them, when there are some.
+      const listed = found || linkedKind ? null : await listDrafts();
+      const lastKind = found?.doc.kind ?? linkedKind ?? "proposal";
+      const carry = found || listed?.length ? null : await carrySource(lastKind);
       if (!live) return;
+      if (wantedId && !found && !latestDoc.current) toast.error("That draft isn't in this browser any more.");
       // Followed once (and only by the run that opens the page): a reload goes by the drafts. Only once the address
       // is this page's, so the page linked from keeps its own.
       if (window.location.pathname === path && window.location.search) window.history.replaceState(null, "", path);
@@ -301,8 +337,11 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
       // when it's revealed, so this load can land after the student has typed. An open document of the same kind
       // that is at least as new as the stored one is what's on screen: keep it whole, and only finish loading.
       const open = latestDoc.current;
-      if (open && open.kind === lastKind && (!draft || open.updatedAt >= draft.updatedAt)) return;
+      if (open && found && found.id === openId.current && open.updatedAt >= found.doc.updatedAt) return;
+      const draft = found?.doc ?? null;
       savedDoc.current = draft;
+      setDraftId(found?.id ?? null);
+      setHome(listed?.length ? listed : null);
       setKind(lastKind);
       setLinkFormat(linked);
       // A draft in another format stays as it is: offer to switch it rather than replace it.
@@ -320,9 +359,9 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
         });
       }
       setDoc(draft);
-      setCarryFrom(other?.details ?? null);
+      setCarryFrom(carry);
       setImages(new Map([...stored].map(([id, image]) => [id, withUrl(image)])));
-      // Both kinds' drafts count: the other kind's images stay.
+      // Every draft's images count: only the ones no draft uses go.
       imagesInDrafts()
         .then((keep) => keep && pruneImages(keep))
         .catch((error) => console.error(error));
@@ -340,12 +379,169 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  /** Saves a draft now and tells other tabs, so they know they're out of date. */
-  async function persist(draft: ProjectDoc) {
-    await saveDraft(draft);
+  /** Saves a draft now (the open one, unless `id` says which) and tells other tabs, so they know they're out of date. */
+  async function persist(draft: ProjectDoc, id = openId.current) {
+    if (!id) throw new Error("No draft is open to save");
+    // Deleted (a save already waiting when Delete was picked): it stays deleted unless Undo brings it back.
+    if (gone.current.has(id)) return;
+    await saveDraft(id, draft);
     savedDoc.current = draft;
-    if (channel.current) channel.current.channel.postMessage({ tab: channel.current.tab, kind: draft.kind });
+    if (channel.current) channel.current.channel.postMessage({ tab: channel.current.tab, id, kind: draft.kind });
   }
+
+  /** Saves the open draft now, if it changed (not after the 500 ms wait). False when that failed: it stays open. */
+  async function saveOpen(): Promise<boolean> {
+    if (!doc || stale || doc === savedDoc.current) return true;
+    try {
+      await persist(doc);
+      return true;
+    } catch (error) {
+      console.error(error);
+      toast.error(`Couldn't save the ${kind} in this browser, so it stays open. Download a draft file first.`);
+      return false;
+    }
+  }
+
+  /**
+   * Shows another draft (or, for null, the start panel of `nextKind`) in place of the open one. Whatever was open
+   * must be saved first (saveOpen).
+   */
+  function show(target: SavedDraft | null, nextKind: DocKind, carry: { details: Details; kind: DocKind } | null) {
+    // A loaded draft isn't a change to save; starting one (start) is.
+    skipSave.current = Boolean(target);
+    savedDoc.current = target?.doc ?? null;
+    generation.current += 1;
+    setOpened((count) => count + 1);
+    // Just read from this browser's storage, so it's current, whatever another tab did to another draft.
+    setStale(false);
+    setDraftId(target?.id ?? null);
+    setHome(null);
+    setKind(nextKind);
+    setDoc(target?.doc ?? null);
+    setCarryFrom(target ? null : carry);
+    setLinkFormat(null);
+    setSaveState("idle");
+    setView("edit");
+  }
+
+  /** Saves what is open, then opens one of the student's drafts. */
+  async function openSaved(id: string) {
+    if (switching) return;
+    setSwitching(true);
+    try {
+      if (!(await saveOpen())) return;
+      const target = await loadDraft(id);
+      if (!target) {
+        toast.error("That draft isn't in this browser any more.");
+        await showDrafts();
+        return;
+      }
+      show({ id, doc: target }, target.kind, null);
+    } catch (error) {
+      console.error(error);
+      toast.error("Couldn't open that draft.");
+    } finally {
+      setSwitching(false);
+    }
+  }
+
+  /** Saves what is open, then lists the student's drafts (or, with none, the start panel). */
+  async function showDrafts() {
+    if (!(await saveOpen())) return;
+    try {
+      const drafts = await listDrafts();
+      const carry = drafts.length ? null : await carrySource(kind);
+      show(null, kind, carry);
+      setHome(drafts.length ? drafts : null);
+    } catch (error) {
+      console.error(error);
+      toast.error("Couldn't read your drafts in this browser.");
+    }
+  }
+
+  /** Saves what is open, then the start panel of a new draft of `nextKind`. */
+  async function startAnother(nextKind: DocKind) {
+    if (!(await saveOpen())) return;
+    try {
+      show(null, nextKind, await carrySource(nextKind));
+    } catch (error) {
+      console.error(error);
+      toast.error(`Couldn't start a ${nextKind}.`);
+    }
+  }
+
+  /**
+   * Deletes a draft from this browser; the toast's Undo puts it back as it was (with what was typed in the last
+   * moment, when it is the open one). Its pictures are held from pruning while the Undo is offered.
+   */
+  async function removeDraft(id: string, deleted: ProjectDoc) {
+    const release = holdImages(imageIdsOf(deleted));
+    let slides: unknown;
+    try {
+      // Nothing of it may be saved again: not the moment's save, nor one on leaving.
+      gone.current.add(id);
+      if (id === openId.current) {
+        skipSave.current = true;
+        savedDoc.current = deleted;
+      }
+      slides = await deleteDraft(id);
+    } catch (error) {
+      gone.current.delete(id);
+      release();
+      console.error(error);
+      toast.error("Couldn't delete it from this browser.");
+      return;
+    }
+    if (channel.current) channel.current.channel.postMessage({ tab: channel.current.tab, id, kind: deleted.kind });
+    if (id === openId.current) {
+      setDraftId(null);
+      setDoc(null);
+      await showDrafts();
+    } else {
+      setHome((current) => {
+        const left = current?.filter((item) => item.id !== id) ?? null;
+        return left?.length ? left : null;
+      });
+    }
+    const name = plainText(deleted.details.title).trim() || `Untitled ${deleted.kind}`;
+    toast(`Deleted “${name}”`, {
+      duration: 10000,
+      onDismiss: release,
+      onAutoClose: release,
+      action: {
+        label: "Undo",
+        onClick: () => {
+          gone.current.delete(id);
+          restoreDraft(id, deleted, slides)
+            .then(() => listDrafts())
+            .then((drafts) => {
+              // Back in the list, if that's what shows; a draft or the start panel stays as it is.
+              if (!latestDoc.current) setHome(drafts);
+            })
+            .catch((error) => {
+              console.error(error);
+              toast.error("Couldn't bring it back.");
+            })
+            .finally(release);
+        },
+      },
+    });
+  }
+
+  /** Drafts deleted in this tab, which no save may write again (until Undo). */
+  const gone = useRef(new Set<string>());
+
+  // The address names the open draft (?draft=<id>), so a reload, or the address copied to another tab, opens it.
+  // Only while the address is this page's: Next keeps the writer mounted, hidden, while another page shows.
+  const hasDoc = doc !== null;
+  useEffect(() => {
+    if (!loaded) return;
+    const { path } = link.current;
+    if (window.location.pathname !== path) return;
+    const wanted = draftId && hasDoc ? `${path}?draft=${encodeURIComponent(draftId)}` : path;
+    if (`${window.location.pathname}${window.location.search}` !== wanted)
+      window.history.replaceState(null, "", wanted);
+  }, [loaded, draftId, hasDoc]);
 
   const leaving = useRef<ProjectDoc | null>(null);
   // Save a moment after the last change.
@@ -358,7 +554,8 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
     setSaveState("saving");
     const timer = window.setTimeout(() => {
       if (doc === leaving.current) return;
-      persist(doc)
+      // Under this render's id: the document and its id change together.
+      persist(doc, draftId)
         .then(() => setSaveState("saved"))
         .catch((error) => {
           console.error(error);
@@ -366,18 +563,23 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
         });
     }, 500);
     return () => window.clearTimeout(timer);
+    // draftId changes only with doc (show, start), so it doesn't add a save of its own.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [doc, stale]);
 
   // A reload, a closed tab or a hidden one inside that moment saves at once: they don't unmount the page, so the wait
   // would lose the last edit. `leaving` is the draft such a save wrote, so the second event of a reload, and the
   // moment's own save, don't write it again.
   const staleNow = useLatest(stale);
+  // The open draft with its id, updated together after each render: while another draft is being shown, the id set
+  // at once (openId) can already be the next one's while latestDoc is still the last one's.
+  const openNow = useLatest(useMemo(() => ({ id: draftId, doc }), [draftId, doc]));
   useSaveOnLeave(() => {
-    const draft = latestDoc.current;
-    if (!draft || staleNow.current || draft === savedDoc.current || draft === leaving.current) return;
+    const { id, doc: draft } = openNow.current;
+    if (!draft || !id || staleNow.current || draft === savedDoc.current || draft === leaving.current) return;
     leaving.current = draft;
     setSaveState("saving");
-    persist(draft)
+    persist(draft, id)
       .then(() => setSaveState("saved"))
       .catch((error) => {
         console.error(error);
@@ -612,12 +814,24 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
     skipSave.current = false;
     generation.current += 1;
     setOpened((count) => count + 1);
+    const carried = carryFrom
+      ? carryDetails(switchFormat(carryFrom.details, carryFrom.kind, university ?? carryFrom.details.university), kind)
+      : null;
     const details = doc
       ? { ...doc.details, title: "" }
-      : carryFrom
-        ? carryDetails(switchFormat(carryFrom, otherKind(kind), university ?? carryFrom.university), kind)
+      : carried
+        ? // From an earlier draft of this kind, the cover but not its title.
+          { ...carried, title: carryFrom?.kind === kind ? "" : carried.title }
         : defaultDetails(kind, university);
+    // A new draft of its own: the one that was open (on New) stays as it was saved.
+    setDraftId(newId());
+    setHome(null);
     setDoc(newDoc(kind, key, details));
+  }
+
+  /** New, from an open draft: saves it, then starts another from its cover details. */
+  async function startNew(key: OutlineKey) {
+    if (await saveOpen()) start(key);
   }
 
   /** Moves the open document to another format; its writing stays (switchFormat). */
@@ -639,35 +853,14 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
     });
   }
 
-  /** Saves what is open right now (not after the 500 ms wait), then opens the other kind's draft or its start panel. */
+  /** Saves what is open, then opens the last edited draft of the other kind, or its start panel. */
   async function switchKind(next: DocKind) {
     if (next === kind || switching) return;
     setSwitching(true);
     try {
-      if (doc && !stale && doc !== savedDoc.current) {
-        try {
-          await persist(doc);
-        } catch (error) {
-          console.error(error);
-          toast.error(`Couldn't save the ${kind} in this browser, so it stays open. Download a draft file first.`);
-          return;
-        }
-      }
-      const target = await loadDraft(next);
-      await saveLastKind(next);
-      // A loaded draft isn't a change to save; starting one (start) is.
-      skipSave.current = Boolean(target);
-      savedDoc.current = target;
-      generation.current += 1;
-      setOpened((count) => count + 1);
-      // Just read from this browser's storage, so it's current, whatever another tab did to the other kind.
-      setStale(false);
-      setKind(next);
-      setDoc(target);
-      setCarryFrom(target ? null : (doc?.details ?? null));
-      setLinkFormat(null);
-      setSaveState("idle");
-      setView("edit");
+      if (!(await saveOpen())) return;
+      const target = await newestDraft(next);
+      show(target, next, target ? null : doc ? { details: doc.details, kind } : await carrySource(next));
     } catch (error) {
       console.error(error);
       toast.error(`Couldn't open the ${next}.`);
@@ -743,46 +936,33 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
     preview.current?.reveal(anchor);
   }
 
+  /** Opens a draft file as a new draft of its own (no saved draft is replaced): what's open is saved first. */
   async function openDraft(file: File | undefined) {
     if (!file) return;
+    let decoded: DecodedDraft;
     try {
-      const decoded = decodeDraft(await file.text());
-      // A draft of the other kind would replace one that isn't on screen: ask first.
-      const existing = decoded.doc.kind === kind ? null : await loadDraft(decoded.doc.kind);
-      if (existing) setReplacing({ decoded, existing });
-      else await applyDraft(decoded);
+      decoded = decodeDraft(await file.text());
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Couldn't open that draft.");
+      return;
     }
-  }
-
-  /** Opens a draft file: what's open is saved first, the file's draft is saved in its kind's place, then unused images go. */
-  async function applyDraft(decoded: DecodedDraft) {
     try {
-      const opened = decoded.doc.kind;
-      if (opened !== kind && doc && !stale && doc !== savedDoc.current) await persist(doc);
+      if (!(await saveOpen())) return;
       for (const image of decoded.images) await putImage(image);
+      const id = newId();
       const draft = { ...decoded.doc };
-      await persist(draft);
-      // The slides come with the report. A file without them leaves the saved deck alone: the "report changed" notice
-      // (builtFrom against updatedAt) already tells when it is out of date.
-      if (decoded.slides && opened === "report") await saveDeck(decoded.slides);
-      await saveLastKind(opened);
+      await persist(draft, id);
+      // The slides come with the report.
+      if (decoded.slides && draft.kind === "report") await saveDeck(id, decoded.slides);
       // Pruned only now that the opened draft is saved, so a failure can't leave it pointing at deleted images.
       const keep = await imagesInDrafts();
       if (keep) await pruneImages(keep);
       setImages((current) => {
-        const next = new Map(keep ? [...current].filter(([id]) => keep.has(id)) : current);
+        const next = new Map(keep ? [...current].filter(([imageId]) => keep.has(imageId)) : current);
         for (const image of decoded.images) next.set(image.id, withUrl(image));
         return next;
       });
-      skipSave.current = true;
-      generation.current += 1;
-      setOpened((count) => count + 1);
-      setStale(false);
-      setKind(opened);
-      setCarryFrom(null);
-      setDoc(draft);
+      show({ id, doc: draft }, draft.kind, null);
       setSaveState("saved");
       toast.success("Draft opened");
     } catch (error) {
@@ -794,7 +974,8 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
   async function downloadDraft() {
     if (!doc) return;
     // A report's slides go in the file, so they follow it to another device.
-    const deck = doc.kind === "report" ? await loadDeck().catch(() => null) : null;
+    const id = openId.current;
+    const deck = doc.kind === "report" && id ? await loadDeck(id).catch(() => null) : null;
     download(new Blob([encodeDraft(doc, images, deck)], { type: "application/json" }), draftFileName(doc, "json"));
   }
 
@@ -838,7 +1019,7 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
         console.error(error);
       }
     }
-    router.push("/tools/project-docs/slides");
+    router.push(`/tools/project-docs/slides?report=${encodeURIComponent(openId.current ?? "")}` as Route);
   }
 
   async function exportPdf() {
@@ -869,26 +1050,37 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
           event.target.value = "";
         }}
       />
-      <ReplaceDraft
-        pending={replacing}
-        onCancel={() => setReplacing(null)}
-        onConfirm={() => {
-          if (replacing) void applyDraft(replacing.decoded);
-          setReplacing(null);
-        }}
-      />
     </>
   );
+
+  if (!doc && home) {
+    return (
+      <ToolFrame>
+        <div className="flex min-h-0 flex-1 flex-col">
+          {fileInput}
+          <TopBar />
+          <DraftsHome
+            drafts={home}
+            onOpen={(id) => void openSaved(id)}
+            onNew={(next) => void startAnother(next)}
+            onDelete={(draft) => void removeDraft(draft.id, draft.doc)}
+            onOpenFile={() => opener.current?.click()}
+          />
+        </div>
+      </ToolFrame>
+    );
+  }
 
   if (!doc || !numbering) {
     return (
       <StartPanel
         kind={kind}
-        carriesFrom={carryFrom ? otherKind(kind) : null}
-        university={linkFormat ?? carryFrom?.university ?? "pu"}
+        carriesFrom={carryFrom?.kind ?? null}
+        university={linkFormat ?? carryFrom?.details.university ?? "pu"}
         onStart={start}
         onKind={switchKind}
         onOpen={() => opener.current?.click()}
+        onDrafts={() => void showDrafts()}
         fileInput={fileInput}
         switcher={<KindSwitch kind={kind} disabled={switching} onChange={switchKind} />}
       />
@@ -901,6 +1093,8 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
       {fileInput}
 
       <TopBar parts={{ open: partsOpen, onToggle: () => setPartsOpen(!partsOpen) }}>
+        {/* Below sm it's under More ("All your drafts"): the bar has no room on a phone. */}
+        <DraftsButton onClick={() => void showDrafts()} className="max-sm:hidden" />
         <KindSwitch kind={kind} disabled={switching} onChange={switchKind} />
         {/* Below sm it sits in the Edit / Preview row, where there's room. */}
         <FormatMenu
@@ -922,6 +1116,8 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
             onOpen={() => opener.current?.click()}
             onDownload={() => void downloadDraft()}
             onStartOver={() => setStartingOver(true)}
+            onDelete={() => draftId && void removeDraft(draftId, doc)}
+            onDrafts={() => void showDrafts()}
             onSlides={kind === "report" ? openSlides : undefined}
           />
           {kind === "report" ? (
@@ -964,7 +1160,7 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
             university={doc.details.university}
             open={startingOver}
             onOpenChange={setStartingOver}
-            onConfirm={(key) => start(key)}
+            onConfirm={(key) => void startNew(key)}
           />
           <span aria-hidden className="mx-1 hidden h-5 w-px bg-line sm:block" />
           <Tip label="Download as a Word file" side="bottom">
@@ -1180,7 +1376,7 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
         ) : null}
         {chatShown ? (
           <AgentChat
-            key={kind}
+            key={draftId ?? kind}
             doc={doc}
             onApply={applyFromChat}
             onRevert={revertFromChat}
@@ -1532,6 +1728,29 @@ const iconBelowXl = "max-xl:w-7 max-xl:px-0";
 const kindLabels: Record<DocKind, string> = { proposal: "Proposal", report: "Report" };
 
 /** Proposal and report each keep their own draft; this switches between them. */
+/** Back to the list of the student's drafts. */
+function DraftsButton({ onClick, className }: { onClick: () => void; className?: string }) {
+  return (
+    <Tip label="All your proposals and reports" side="bottom">
+      <Button
+        variant="ghost"
+        size="sm"
+        onClick={onClick}
+        aria-label="Drafts"
+        className={cn("mr-1 w-7 px-0 sm:w-auto sm:px-2", className)}
+      >
+        <Files size={14} aria-hidden /> <span className="hidden sm:inline">Drafts</span>
+      </Button>
+    </Tip>
+  );
+}
+
+/** The cover details a new draft of `kind` starts from: the last edited of that kind, else of the other kind. */
+async function carrySource(kind: DocKind): Promise<{ details: Details; kind: DocKind } | null> {
+  const from = (await newestDraft(kind)) ?? (await newestDraft(otherKind(kind)));
+  return from ? { details: from.doc.details, kind: from.doc.kind } : null;
+}
+
 function KindSwitch({
   kind,
   disabled,
@@ -1567,16 +1786,21 @@ function KindSwitch({
 function StartPanel({
   fileInput,
   switcher,
+  onDrafts,
   ...screen
 }: React.ComponentProps<typeof StartScreen> & {
   fileInput: React.ReactNode;
   switcher: React.ReactNode;
+  onDrafts: () => void;
 }) {
   return (
     <ToolFrame>
       <div className="flex min-h-0 flex-1 flex-col">
         {fileInput}
-        <TopBar>{switcher}</TopBar>
+        <TopBar>
+          <DraftsButton onClick={onDrafts} />
+          {switcher}
+        </TopBar>
         <div className="lp-hatch min-h-0 flex-1 overflow-y-auto">
           <StartScreen {...screen} />
         </div>
@@ -1605,7 +1829,7 @@ function StartOver({
       <Tip label={`Start a new ${kind}`} side="bottom">
         <AlertDialog.Trigger asChild>
           <Button variant="ghost" size="sm" aria-label="New" className={cn(iconBelowXl, "max-md:hidden")}>
-            <ArrowCounterClockwise size={14} aria-hidden /> <span className="hidden xl:inline">New</span>
+            <FilePlus size={14} aria-hidden /> <span className="hidden xl:inline">New</span>
           </Button>
         </AlertDialog.Trigger>
       </Tip>
@@ -1615,8 +1839,8 @@ function StartOver({
           <Corners />
           <AlertDialog.Title className="text-lg font-medium tracking-[-0.01em]">Start a new {kind}?</AlertDialog.Title>
           <AlertDialog.Description className="mt-2 text-sm leading-relaxed text-ink-soft">
-            The sections and the title start again; the college and the students stay. Download a draft file first if
-            you want to keep this one.
+            A new draft, from this one&apos;s cover details (the college and the students) with its own title and
+            sections. This {kind} stays as it is, under Drafts.
           </AlertDialog.Description>
           <ChoiceGroup<OutlineKey>
             name="restart-outline"
@@ -1629,12 +1853,10 @@ function StartOver({
           />
           <div className="mt-6 flex justify-end gap-2">
             <AlertDialog.Cancel asChild>
-              <Button variant="secondary">Keep my draft</Button>
+              <Button variant="secondary">Cancel</Button>
             </AlertDialog.Cancel>
             <AlertDialog.Action asChild>
-              <Button variant="danger" onClick={() => onConfirm(key)}>
-                Start over
-              </Button>
+              <Button onClick={() => onConfirm(key)}>Start it</Button>
             </AlertDialog.Action>
           </div>
         </AlertDialog.Content>
@@ -1646,18 +1868,25 @@ function StartOver({
 const menuItem =
   "flex cursor-default items-center gap-2.5 px-2.5 py-2 text-[13px] text-ink outline-none data-[highlighted]:bg-sunken";
 
-/** Below md, where the bar has no room for them: Slides (for a report), Open, Draft file and New, in one menu. */
+/**
+ * Slides (for a report), Open, Draft file and New, which fold in here below md, where the bar has no room for them;
+ * and, at every width, the list of drafts and Delete.
+ */
 function MoreMenu({
   kind,
   onOpen,
   onDownload,
   onStartOver,
+  onDelete,
+  onDrafts,
   onSlides,
 }: {
   kind: DocKind;
   onOpen: () => void;
   onDownload: () => void;
   onStartOver: () => void;
+  onDelete: () => void;
+  onDrafts: () => void;
   onSlides?: () => void;
 }) {
   // Starting over opens a dialog, which takes the focus: the menu doesn't hand it back to its button.
@@ -1665,7 +1894,7 @@ function MoreMenu({
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>
-        <Button variant="ghost" size="sm" aria-label="More" className="w-7 px-0 md:hidden">
+        <Button variant="ghost" size="sm" aria-label="More" className="w-7 px-0">
           <DotsThree size={16} weight="bold" aria-hidden />
         </Button>
       </DropdownMenu.Trigger>
@@ -1681,75 +1910,42 @@ function MoreMenu({
             event.preventDefault();
           }}
         >
-          {onSlides ? (
-            <>
-              <DropdownMenu.Item className={menuItem} onSelect={onSlides}>
-                <PresentationChart size={16} aria-hidden className="shrink-0 text-ink-soft" /> Make defense slides
-              </DropdownMenu.Item>
-              <DropdownMenu.Separator className="my-1 h-px bg-line" />
-            </>
-          ) : null}
-          <DropdownMenu.Item className={menuItem} onSelect={onOpen}>
-            <FolderOpen size={16} aria-hidden className="shrink-0 text-ink-soft" /> Open a draft file
-          </DropdownMenu.Item>
-          <DropdownMenu.Item className={menuItem} onSelect={onDownload}>
-            <DownloadSimple size={16} aria-hidden className="shrink-0 text-ink-soft" /> Download a draft file
+          <DropdownMenu.Item className={menuItem} onSelect={onDrafts}>
+            <Files size={16} aria-hidden className="shrink-0 text-ink-soft" /> All your drafts
           </DropdownMenu.Item>
           <DropdownMenu.Separator className="my-1 h-px bg-line" />
-          <DropdownMenu.Item
-            className={menuItem}
-            onSelect={() => {
-              toDialog.current = true;
-              onStartOver();
-            }}
-          >
-            <ArrowCounterClockwise size={16} aria-hidden className="shrink-0 text-ink-soft" /> Start a new {kind}…
+          {/* What the bar shows from md up. */}
+          <div className="md:hidden">
+            {onSlides ? (
+              <>
+                <DropdownMenu.Item className={menuItem} onSelect={onSlides}>
+                  <PresentationChart size={16} aria-hidden className="shrink-0 text-ink-soft" /> Make defense slides
+                </DropdownMenu.Item>
+                <DropdownMenu.Separator className="my-1 h-px bg-line" />
+              </>
+            ) : null}
+            <DropdownMenu.Item className={menuItem} onSelect={onOpen}>
+              <FolderOpen size={16} aria-hidden className="shrink-0 text-ink-soft" /> Open a draft file
+            </DropdownMenu.Item>
+            <DropdownMenu.Item className={menuItem} onSelect={onDownload}>
+              <DownloadSimple size={16} aria-hidden className="shrink-0 text-ink-soft" /> Download a draft file
+            </DropdownMenu.Item>
+            <DropdownMenu.Separator className="my-1 h-px bg-line" />
+            <DropdownMenu.Item
+              className={menuItem}
+              onSelect={() => {
+                toDialog.current = true;
+                onStartOver();
+              }}
+            >
+              <FilePlus size={16} aria-hidden className="shrink-0 text-ink-soft" /> Start a new {kind}…
+            </DropdownMenu.Item>
+          </div>
+          <DropdownMenu.Item className={menuItem} onSelect={onDelete}>
+            <Trash size={16} aria-hidden className="shrink-0 text-ink-soft" /> Delete this {kind}
           </DropdownMenu.Item>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>
-  );
-}
-
-/** Asks before a draft file replaces the saved draft of the other kind (the one not on screen). */
-function ReplaceDraft({
-  pending,
-  onCancel,
-  onConfirm,
-}: {
-  pending: { decoded: DecodedDraft; existing: ProjectDoc } | null;
-  onCancel: () => void;
-  onConfirm: () => void;
-}) {
-  const kind = pending?.existing.kind ?? "report";
-  const title = pending ? plainText(pending.existing.details.title).trim() : "";
-  const saved = pending ? new Date(pending.existing.updatedAt) : null;
-  return (
-    <AlertDialog.Root open={pending !== null} onOpenChange={(open) => !open && onCancel()}>
-      <AlertDialog.Portal>
-        <AlertDialog.Overlay className="fixed inset-0 z-50 bg-ink/25 backdrop-blur-[2px] animate-fade" />
-        <AlertDialog.Content className="fixed top-1/2 left-1/2 z-50 w-[min(92vw,460px)] -translate-x-1/2 -translate-y-1/2 border border-line-strong bg-surface p-6 shadow-float animate-fade">
-          <Corners />
-          <AlertDialog.Title className="text-lg font-medium tracking-[-0.01em]">
-            Replace your saved {kind}?
-          </AlertDialog.Title>
-          <AlertDialog.Description className="mt-2 text-sm leading-relaxed text-ink-soft">
-            This file is a {kind}, and this browser already has one{title ? ` ("${title}")` : ""}
-            {saved && !Number.isNaN(saved.getTime()) ? `, last changed ${saved.toLocaleString()}` : ""}. Opening the
-            file replaces it. Switch to the {kind} and download a draft file first if you want to keep it.
-          </AlertDialog.Description>
-          <div className="mt-6 flex justify-end gap-2">
-            <AlertDialog.Cancel asChild>
-              <Button variant="secondary">Keep my {kind}</Button>
-            </AlertDialog.Cancel>
-            <AlertDialog.Action asChild>
-              <Button variant="danger" onClick={onConfirm}>
-                Replace it
-              </Button>
-            </AlertDialog.Action>
-          </div>
-        </AlertDialog.Content>
-      </AlertDialog.Portal>
-    </AlertDialog.Root>
   );
 }

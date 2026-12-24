@@ -1,25 +1,34 @@
 "use client";
 
 import type { ImageType, StoredImage } from "./images";
-import { type DocKind, docKinds, imageIdsOf, type ProjectDoc, projectDocSchema } from "./model";
+import { type DocKind, imageIdsOf, type ProjectDoc, projectDocSchema } from "./model";
 import { type Deck, deckSchema, type Presentation, presentationImageIds, presentationSchema } from "./slides";
 
 /*
  * Where drafts live between visits: IndexedDB in the student's browser (no
- * account needed). One draft per kind (the proposal and the report), which
- * kind was open last, the report's defense slides (slides.ts), the Slides
- * tool's own presentations, and the images
- * the drafts use, which are too big for localStorage. Nothing here reaches the
- * server.
+ * account needed). The student's proposals and reports, each under its id,
+ * each report's defense slides (slides.ts), the Slides tool's own
+ * presentations, and the images the drafts use, which are too big for
+ * localStorage. Nothing here reaches the server.
  */
 
 /** Keeps the site's old name (PaperTrail): a new name would open an empty database and hide saved drafts. */
 const dbName = "papertrail-project-docs";
-/** The proposal keeps the key it had before reports existed, so earlier drafts still open. */
-const draftKeys: Record<DocKind, string> = { proposal: "current", report: "report" };
-const lastKindKey = "last-kind";
-/** The slides keep no images of their own: a figure's slide shows the report's, by the figure's id. */
-const deckKey = "slides";
+/** Each proposal and report under "draft:" and its id. */
+const draftPrefix = "draft:";
+/** Each report's defense slides under "slides:" and the report's id. They keep no images of their own: a figure's slide shows the report's, by the figure's id. */
+const deckPrefix = "slides:";
+/**
+ * Before there could be several, there was one draft of each kind (the proposal under "current", the key it had
+ * before reports existed), the report's slides under "slides", and the kind open last. They move once (migrate) to
+ * these ids: the same in every tab, so two tabs moving them at once make one draft each, not two.
+ */
+const oldKeys = [
+  { key: "current", to: `${draftPrefix}proposal` },
+  { key: "report", to: `${draftPrefix}report` },
+  { key: "slides", to: `${deckPrefix}report` },
+] as const;
+const oldLastKindKey = "last-kind";
 /**
  * The Slides tool's presentations, apart from the defense slides (neither tool
  * overwrites the other): each under "presentation:" and its id. The one saved
@@ -90,27 +99,142 @@ async function run<T>(
   });
 }
 
-/** The saved draft of `kind`, or null when there is none (or it no longer reads as one). */
-export async function loadDraft(kind: DocKind): Promise<ProjectDoc | null> {
-  const value = await run("drafts", "readonly", (store) => store.get(draftKeys[kind]));
-  const parsed = projectDocSchema.safeParse(value);
-  return parsed.success && parsed.data.kind === kind ? parsed.data : null;
+let migrating: Promise<void> | null = null;
+
+/**
+ * Moves the single drafts of before (oldKeys) to their ids, in one transaction: readwrite transactions on a store run
+ * one at a time, across tabs too, so no tab can read an old key another tab is moving. Values move as they are, read
+ * or not (one from a newer version must not be lost), and never over a draft already there: a tab of the old version
+ * still open may save under an old key again, and that copy then becomes a draft of its own. Once per page; again
+ * after a failure.
+ */
+function migrate(): Promise<void> {
+  migrating ??= (async () => {
+    const db = await open();
+    await new Promise<void>((resolve, reject) => {
+      const transaction = db.transaction("drafts", "readwrite");
+      const store = transaction.objectStore("drafts");
+      transaction.oncomplete = () => resolve();
+      transaction.onabort = transaction.onerror = () =>
+        reject(transaction.error ?? new Error("IndexedDB transaction failed"));
+      for (const { key, to } of oldKeys) {
+        const read = store.get(key);
+        read.onsuccess = () => {
+          if (read.result === undefined) return;
+          const taken = store.count(to);
+          taken.onsuccess = () => {
+            const prefix = to.slice(0, to.indexOf(":") + 1);
+            store.put(read.result, taken.result === 0 ? to : prefix + crypto.randomUUID());
+            store.delete(key);
+          };
+        };
+      }
+      store.delete(oldLastKindKey);
+    });
+  })().catch((error: unknown) => {
+    migrating = null;
+    throw error;
+  });
+  return migrating;
 }
 
-/** Saves the draft in its kind's place. (Which kind is open is saved apart, by saveLastKind.) */
-export async function saveDraft(doc: ProjectDoc) {
-  await run("drafts", "readwrite", (store) => store.put(doc, draftKeys[doc.kind]));
+/** Every value saved under `prefix`, with the rest of its key, in one transaction. */
+async function entries(prefix: string): Promise<{ id: string; value: unknown }[]> {
+  const db = await open();
+  return await new Promise((resolve, reject) => {
+    const found: { id: string; value: unknown }[] = [];
+    const transaction = db.transaction("drafts", "readonly");
+    const request = transaction.objectStore("drafts").openCursor(IDBKeyRange.bound(prefix, `${prefix}\uffff`));
+    request.onsuccess = () => {
+      const cursor = request.result;
+      if (!cursor) return resolve(found);
+      found.push({ id: String(cursor.key).slice(prefix.length), value: cursor.value });
+      cursor.continue();
+    };
+    transaction.onabort = transaction.onerror = () =>
+      reject(transaction.error ?? new Error("IndexedDB transaction failed"));
+  });
 }
 
-/** The saved slides, or null when there are none (or they no longer read as a deck). */
-export async function loadDeck(): Promise<Deck | null> {
-  const value = await run("drafts", "readonly", (store) => store.get(deckKey));
+export type SavedDraft = { id: string; doc: ProjectDoc };
+
+/** The student's proposals and reports, the last edited first (ones that no longer read as a draft left out). */
+export async function listDrafts(): Promise<SavedDraft[]> {
+  await migrate();
+  return (await entries(draftPrefix))
+    .flatMap(({ id, value }) => {
+      const parsed = projectDocSchema.safeParse(value);
+      return parsed.success ? [{ id, doc: parsed.data }] : [];
+    })
+    .sort((a, b) => b.doc.updatedAt.localeCompare(a.doc.updatedAt));
+}
+
+/** The last edited draft of `kind`, or null when there is none. */
+export async function newestDraft(kind: DocKind): Promise<SavedDraft | null> {
+  return (await listDrafts()).find((draft) => draft.doc.kind === kind) ?? null;
+}
+
+/** One draft, or null when it isn't in this browser (or no longer reads as one). */
+export async function loadDraft(id: string): Promise<ProjectDoc | null> {
+  await migrate();
+  const parsed = projectDocSchema.safeParse(await run("drafts", "readonly", (store) => store.get(draftPrefix + id)));
+  return parsed.success ? parsed.data : null;
+}
+
+/**
+ * Saves a draft under its id. It starts its transaction at once (no migrate first): a save as the page goes away
+ * can't wait, and a draft only has an id once listDrafts or loadDraft has run, or it is new.
+ */
+export async function saveDraft(id: string, doc: ProjectDoc) {
+  await run("drafts", "readwrite", (store) => store.put(doc, draftPrefix + id));
+}
+
+/** Deletes a draft and its slides. Returns the slides as they were saved, for an Undo (restoreDraft). */
+export async function deleteDraft(id: string): Promise<unknown> {
+  const deck = await run("drafts", "readonly", (store) => store.get(deckPrefix + id));
+  await run("drafts", "readwrite", (store) => store.delete(draftPrefix + id));
+  await run("drafts", "readwrite", (store) => store.delete(deckPrefix + id));
+  return deck;
+}
+
+/** Puts a deleted draft back, with the slides deleteDraft returned. */
+export async function restoreDraft(id: string, doc: ProjectDoc, deck: unknown) {
+  await saveDraft(id, doc);
+  if (deck !== undefined) await run("drafts", "readwrite", (store) => store.put(deck, deckPrefix + id));
+}
+
+/** A report's saved slides, or null when there are none (or they no longer read as a deck). */
+export async function loadDeck(reportId: string): Promise<Deck | null> {
+  await migrate();
+  const value = await run("drafts", "readonly", (store) => store.get(deckPrefix + reportId));
   const parsed = deckSchema.safeParse(value);
   return parsed.success ? parsed.data : null;
 }
 
-export async function saveDeck(deck: Deck) {
-  await run("drafts", "readwrite", (store) => store.put(deck, deckKey));
+export async function saveDeck(reportId: string, deck: Deck) {
+  await run("drafts", "readwrite", (store) => store.put(deck, deckPrefix + reportId));
+}
+
+/**
+ * Images a deleted draft used, kept while its Undo is offered: pruning (another draft opening) mustn't drop them.
+ * Counted, so two holds of one image need two releases.
+ */
+const held = new Map<string, number>();
+
+/** Holds these images from pruning until the returned function is called (once). */
+export function holdImages(ids: Iterable<string>): () => void {
+  const list = [...ids];
+  for (const id of list) held.set(id, (held.get(id) ?? 0) + 1);
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    for (const id of list) {
+      const count = (held.get(id) ?? 1) - 1;
+      if (count > 0) held.set(id, count);
+      else held.delete(id);
+    }
+  };
 }
 
 export type SavedPresentation = Presentation & { id: string };
@@ -154,16 +278,6 @@ export async function deletePresentation(id: string) {
   await run("drafts", "readwrite", (store) => store.delete(presentationPrefix + id));
 }
 
-/** The kind the student had open last (the proposal for a first visit). */
-export async function loadLastKind(): Promise<DocKind> {
-  const value = await run("drafts", "readonly", (store) => store.get(lastKindKey));
-  return docKinds.includes(value) ? value : "proposal";
-}
-
-export async function saveLastKind(kind: DocKind) {
-  await run("drafts", "readwrite", (store) => store.put(kind, lastKindKey));
-}
-
 /**
  * Image ids the saved drafts and presentations use, so pruning one kind's
  * images never drops the other's. Null when a saved draft or presentation
@@ -171,10 +285,18 @@ export async function saveLastKind(kind: DocKind) {
  * images it needs, so keep them all.
  */
 export async function imagesInDrafts(): Promise<Set<string> | null> {
-  const ids = new Set<string>();
-  for (const kind of docKinds) {
-    const value = await run("drafts", "readonly", (store) => store.get(draftKeys[kind]));
-    if (value === undefined) continue;
+  const ids = new Set<string>(held.keys());
+  // Every draft as saved, not through listDrafts (which skips the ones it can't read), and a single draft of before
+  // that a tab of the old version saved after the move.
+  const drafts = [
+    ...(await entries(draftPrefix)).map((entry) => entry.value),
+    ...(await Promise.all(
+      oldKeys
+        .filter(({ to }) => to.startsWith(draftPrefix))
+        .map(({ key }) => run("drafts", "readonly", (store) => store.get(key))),
+    )),
+  ].filter((value) => value !== undefined);
+  for (const value of drafts) {
     const parsed = projectDocSchema.safeParse(value);
     if (!parsed.success) return null;
     for (const id of imageIdsOf(parsed.data)) ids.add(id);
