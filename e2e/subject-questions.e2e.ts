@@ -73,18 +73,12 @@ test("a subject's Questions tab lists the most repeated questions and practice o
   await expect(repeated.first().getByRole("link", { name: "2025 Fall, old course · Q4(a)" })).toBeVisible();
   await expect(panel).not.toContainText("A draft nobody should see.");
   await expect(panel.locator("#practice")).toContainText("Design a mod-6 counter with T flip-flops.");
-  await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.screenshot({ path: "/private/tmp/claude-501/s/221553511930/scratchpad/public-questions-1440.png" });
   // A phone opens the page at its own width: four tabs fit, the papers tab shortened.
   await page.setViewportSize({ width: 375, height: 812 });
   await page.reload();
   await expect(page.getByRole("tab", { name: /^Papers\s*1/ })).toBeVisible();
   await expect(page.getByRole("tab", { name: /Questions\s*3/ })).toHaveAttribute("aria-selected", "true");
-  await page.waitForTimeout(400);
-  await page.screenshot({
-    path: "/private/tmp/claude-501/s/221553511930/scratchpad/public-questions-375.png",
-    fullPage: true,
-  });
+  await expect(page.getByRole("heading", { name: /Most repeated/ })).toBeVisible();
 
   await page.setViewportSize({ width: 1280, height: 900 });
   // An exam links to the paper it is printed in, whose page has the Questions tab too.
