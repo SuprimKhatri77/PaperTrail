@@ -43,7 +43,9 @@ function paperGroups(papers: Item[]): Group[] {
       meta: "",
       items: [],
     };
-    group.items.push({ item: paper, label: paper.examLabel || paper.title });
+    // Under the "2026" heading a paper titled "2026" reads "Question paper", not "2026" again.
+    const label = paper.examLabel || (paper.title === years ? "Question paper" : paper.title);
+    group.items.push({ item: paper, label });
     groups.set(key, group);
   }
   return [...groups.values()].map((group) => ({ ...group, meta: plural(group.items.length, "paper") }));

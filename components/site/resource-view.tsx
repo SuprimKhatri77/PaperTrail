@@ -17,7 +17,7 @@ import { viewerId } from "@/components/site/viewer-id";
 import { Card } from "@/components/ui/card";
 import { resourceHref, subjectHref } from "@/lib/catalog/paths";
 import { getResource, getSubject, type SubjectPath } from "@/lib/catalog/queries";
-import { formatFileSize, resourceKindLabel } from "@/lib/catalog/resources";
+import { formatFileSize, resourceKindLabel, withSubject } from "@/lib/catalog/resources";
 import { yearsLabel } from "@/lib/catalog/years";
 import { cn } from "@/lib/utils";
 
@@ -113,7 +113,8 @@ export function ResourceView({
     >
       <ViewBeacon resourceId={resource.id} />
       <PageTitle
-        title={resource.title}
+        // "Mathematics I · 2026": most titles are just a year or "Syllabus".
+        title={withSubject(subject.name, resource.title)}
         // Without a description of its own, a sentence on what it is: a page holding only a PDF gives search
         // engines little to read.
         description={resource.description || resourceSummary(resource)}

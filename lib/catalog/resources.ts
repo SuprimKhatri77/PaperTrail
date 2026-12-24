@@ -66,3 +66,11 @@ export function formatFileSize(bytes: number) {
   if (bytes >= KB) return `${Math.round(bytes / KB)} KB`;
   return `${bytes} B`;
 }
+
+/**
+ * A paper's or note's label where its subject isn't on screen: "Mathematics I · 2026", or the title as it is when
+ * it already names the subject ("Mathematics I model questions").
+ */
+export function withSubject(subjectName: string, title: string) {
+  return title.toLowerCase().includes(subjectName.toLowerCase()) ? title : `${subjectName} · ${title}`;
+}

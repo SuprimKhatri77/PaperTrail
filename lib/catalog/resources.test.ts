@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { dedupeSlug, defaultResourceTitle, formatFileSize, resourceSlug } from "./resources";
+import { dedupeSlug, defaultResourceTitle, formatFileSize, resourceSlug, withSubject } from "./resources";
 
 describe("defaultResourceTitle", () => {
   test("papers use year and exam label", () => {
@@ -58,5 +58,13 @@ describe("formatFileSize", () => {
     expect(formatFileSize(2048)).toBe("2 KB");
     expect(formatFileSize(1.5 * 1024 * 1024)).toBe("1.5 MB");
     expect(formatFileSize(24 * 1024 * 1024)).toBe("24 MB");
+  });
+});
+
+describe("withSubject", () => {
+  test("leads with the subject unless the title names it already", () => {
+    expect(withSubject("Mathematics I", "2026")).toBe("Mathematics I · 2026");
+    expect(withSubject("Mathematics I", "Syllabus")).toBe("Mathematics I · Syllabus");
+    expect(withSubject("Mathematics I", "mathematics i model questions")).toBe("mathematics i model questions");
   });
 });
