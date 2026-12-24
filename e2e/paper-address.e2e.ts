@@ -62,10 +62,15 @@ test("fixing a paper's years keeps its address; a new address redirects from the
     .poll(async () => (await sql`select slug from resources where id = ${resourceId}`)[0].slug)
     .toBe("2023-2026");
 
-  // The page streams, so a browser (and Googlebot) gets an instant refresh, which Google counts as a permanent
-  // redirect. Crawlers Next waits for (link previews, Bing) get a real 308.
+  // The page streams, so a browser gets an instant refresh. Crawlers Next waits for (Googlebot, link previews, Bing:
+  // htmlLimitedBots in next.config.ts) get a real 308.
   const streamed = await page.request.get(`${subjectPath}/2026`, { maxRedirects: 0 });
   expect(await streamed.text()).toContain(`http-equiv="refresh" content="0;url=${subjectPath}/2023-2026"`);
+  const googlebot = await page.request.get(`${subjectPath}/2026`, {
+    maxRedirects: 0,
+    headers: { "user-agent": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)" },
+  });
+  expect(googlebot.status()).toBe(308);
   const bot = await page.request.get(`${subjectPath}/2026`, {
     maxRedirects: 0,
     headers: { "user-agent": "facebookexternalhit/1.1" },
