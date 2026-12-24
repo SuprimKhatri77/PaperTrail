@@ -298,3 +298,30 @@ test("speaker notes are kept and show in Present mode", async ({ page }) => {
   await page.keyboard.press("n");
   await expect(presenting.getByText("Say hello, then the problem.")).toBeVisible();
 });
+
+test("a second tab of the slides notices a save in the first, stops saving and offers a reload", async ({
+  page,
+  context,
+}) => {
+  const { list } = await openSlides(page);
+  const second = await context.newPage();
+  await second.goto("/tools/project-docs/slides");
+  const secondList = second.getByRole("navigation", { name: "Slides" });
+  await expect(secondList.getByRole("button", { name: "Slide 2: Problem statement" })).toBeVisible();
+  await expect(second.getByText("Changed in another tab")).toHaveCount(0);
+
+  await list.getByRole("button", { name: "Slide 2: Problem statement" }).click();
+  await titleInput(page).fill("From the first tab");
+  await expect(page.getByRole("status").getByText("Saved in this browser")).toBeVisible();
+  await expect(second.getByText("Changed in another tab; this tab no longer saves.")).toBeVisible();
+  // The first tab stays the live one.
+  await expect(page.getByText("Changed in another tab")).toHaveCount(0);
+
+  // The out-of-date tab's edit isn't saved over the first one's.
+  await secondList.getByRole("button", { name: "Slide 3: Objectives" }).click();
+  await second.locator('input[id^="sd-title-"]').fill("Never saved");
+  await second.waitForTimeout(1200);
+  await second.getByRole("button", { name: "Reload" }).click();
+  await expect(secondList.getByRole("button", { name: "Slide 2: From the first tab" })).toBeVisible();
+  await expect(secondList.getByRole("button", { name: /Never saved/ })).toHaveCount(0);
+});

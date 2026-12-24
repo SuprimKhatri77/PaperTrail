@@ -150,8 +150,34 @@ export function SlidesEditor() {
   const [presentFrom, setPresentFrom] = useState<number | null>(null);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const latestDeck = useLatest(deck);
+  // Another tab of this page saved the slides: this one is out of date and stops saving (as the writer does).
+  const [stale, setStale] = useState(false);
+  const staleNow = useLatest(stale);
+  const channel = useRef<{ tab: string; channel: BroadcastChannel } | null>(null);
   // Set by the student's edits (and a new deck), so loading one isn't saved straight back.
   const dirty = useRef(false);
+
+  useEffect(() => {
+    if (typeof BroadcastChannel === "undefined") return;
+    // Made here, not during render: the page is prerendered. Its own channel, so a slides save doesn't make the
+    // writer stale and a report save doesn't make the slides so.
+    const tab = crypto.randomUUID();
+    const opened = new BroadcastChannel("papertrail-project-docs-slides");
+    opened.onmessage = (event: MessageEvent<{ tab?: string }>) => {
+      if (event.data?.tab && event.data.tab !== tab) setStale(true);
+    };
+    channel.current = { tab, channel: opened };
+    return () => {
+      opened.close();
+      channel.current = null;
+    };
+  }, []);
+
+  /** Saves the slides and tells other tabs, so they know they're out of date. */
+  async function persist(saving: Deck) {
+    await saveDeck(saving);
+    channel.current?.channel.postMessage({ tab: channel.current.tab });
+  }
 
   // Each time the page shows (Next keeps it mounted, hidden, after leaving): the report may have changed meanwhile.
   useEffect(() => {
@@ -166,7 +192,7 @@ export function SlidesEditor() {
       // A deck just made is saved straight away, so it's what the next visit compares the report with.
       if (!saved && opened) {
         setSaveState("saving");
-        saveDeck(opened)
+        persist(opened)
           .then(() => setSaveState("saved"))
           .catch((error) => {
             console.error(error);
@@ -196,11 +222,11 @@ export function SlidesEditor() {
 
   // Save a moment after the last change.
   useEffect(() => {
-    if (!deck || !dirty.current) return;
+    if (!deck || !dirty.current || stale) return;
     setSaveState("saving");
     const timer = window.setTimeout(() => {
       dirty.current = false;
-      saveDeck(deck)
+      persist(deck)
         .then(() => setSaveState("saved"))
         .catch((error) => {
           console.error(error);
@@ -208,14 +234,14 @@ export function SlidesEditor() {
         });
     }, 500);
     return () => window.clearTimeout(timer);
-  }, [deck]);
+  }, [deck, stale]);
 
   // Leaving (or Next hiding the page) inside that moment saves at once; the page shows how that went when it's back.
   useEffect(
     () => () => {
-      if (dirty.current && latestDeck.current) {
+      if (dirty.current && latestDeck.current && !staleNow.current) {
         dirty.current = false;
-        saveDeck(latestDeck.current)
+        persist(latestDeck.current)
           .then(() => setSaveState("saved"))
           .catch((error) => {
             console.error(error);
@@ -223,7 +249,7 @@ export function SlidesEditor() {
           });
       }
     },
-    [latestDeck],
+    [latestDeck, staleNow],
   );
 
   const pictures = useMemo(() => (doc ? picturesOf(doc, images) : new Map<string, SlideFigure>()), [doc, images]);
@@ -431,7 +457,7 @@ export function SlidesEditor() {
         >
           <ArrowLeft size={14} aria-hidden /> <span className="hidden sm:inline">Report</span>
         </ButtonLink>
-        <SaveStatus state={saveState} />
+        {stale ? null : <SaveStatus state={saveState} />}
         <div className="ml-auto flex shrink-0 items-center gap-1">
           <Tip label="Make the slides again from the report" side="bottom">
             <Button variant="ghost" size="sm" onClick={rebuild} aria-label="Rebuild" className="max-md:w-7 max-md:px-0">
@@ -481,6 +507,22 @@ export function SlidesEditor() {
           </Button>
         </div>
       </TopBar>
+
+      {stale ? (
+        <p
+          role="alert"
+          className="flex shrink-0 items-center gap-2 border-b border-line bg-danger-soft px-4 py-2 text-xs text-danger"
+        >
+          Changed in another tab; this tab no longer saves.
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="font-medium underline underline-offset-4"
+          >
+            Reload
+          </button>
+        </p>
+      ) : null}
 
       {reportChanged ? (
         <div
