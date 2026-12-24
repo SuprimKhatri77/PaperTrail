@@ -86,6 +86,15 @@ test("streams: manage them, tick a subject's, and browse a class by stream", asy
   await expect(subjects.getByRole("row").filter({ hasText: `English ${suffix}` })).toContainText("Common");
   await shoot(page, "admin-class");
 
+  // The sidebar away from the class: nothing seeded, so a stream branch fetches its subjects when opened.
+  await page.goto("/overview");
+  const sidebar = page.getByRole("navigation", { name: "Library" }).filter({ visible: true });
+  await sidebar.getByRole("button", { name: "Expand Class 11" }).click();
+  const loaded = page.waitForResponse((response) => /\/api\/catalog\/subjects\?class=.+&stream=/.test(response.url()));
+  await sidebar.getByRole("button", { name: "Expand Science" }).click();
+  expect((await loaded).ok()).toBe(true);
+  await expect(sidebar.getByRole("link", { name: `Maths ${suffix}` })).toBeVisible();
+
   // The class page: a band per stream, Maths in both, English in the common band.
   await page.goto("/class/class-11");
   await expect(page.getByText("7 streams")).toBeVisible();
@@ -95,18 +104,52 @@ test("streams: manage them, tick a subject's, and browse a class by stream", asy
   await expect(table.getByText("Common to all streams")).toBeVisible();
   await shoot(page, "class-page");
 
+  // The sidebar: under the open class, the common subjects then a branch per stream.
+  await expect(sidebar.getByRole("link", { name: "Common to all streams" })).toBeVisible();
+  await expect(sidebar.getByRole("link", { name: "Management", exact: true })).toHaveAttribute(
+    "href",
+    "/class/class-11?group=management",
+  );
+  await sidebar.getByRole("button", { name: "Expand Science" }).click();
+  await expect(sidebar.getByRole("link", { name: `Maths ${suffix}` })).toBeVisible();
+  await sidebar.getByRole("button", { name: "Expand Common to all streams" }).click();
+  await expect(sidebar.getByRole("link", { name: `English ${suffix}` })).toBeVisible();
+  // A stream with no subjects is a plain link.
+  await expect(sidebar.getByRole("button", { name: "Expand Law" })).toHaveCount(0);
+  await expect(sidebar.getByRole("link", { name: "Law", exact: true })).toBeVisible();
+  await shoot(page, "sidebar-class");
+
   // Picking Management keeps the common subjects in view.
   await page.goto("/class/class-11?group=management");
   await expect(table.getByRole("link", { name: `Maths ${suffix}` })).toHaveCount(1);
   await expect(table.getByRole("link", { name: `English ${suffix}` })).toHaveCount(1);
   await expect(table.getByText("Science", { exact: true })).toHaveCount(0);
+  // The sidebar marks the stream, not the class, and opens it.
+  await expect(sidebar.getByRole("link", { name: "Management", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(sidebar.getByRole("link", { name: "Class 11", exact: true })).not.toHaveAttribute("aria-current");
+  await expect(sidebar.getByRole("button", { name: "Collapse Management" })).toBeVisible();
   await shoot(page, "class-page-management");
 
-  // The subject page names its streams.
+  // The sidebar links to empty streams too: the dropdown still names the one picked.
+  await page.goto("/class/class-11?group=law");
+  await expect(page.getByRole("combobox", { name: "Stream" })).toContainText("Law");
+  await expect(table.getByRole("link", { name: `English ${suffix}` })).toHaveCount(1);
+  await page.goto("/class/class-11?group=management");
+
+  // The subject page names its streams; the sidebar opens the streams it's in.
   await table.getByRole("link", { name: `Maths ${suffix}` }).click();
   await expect(page.getByRole("heading", { name: `Maths ${suffix}`, level: 1 })).toBeVisible();
   await expect(page.getByText("Management", { exact: true }).first()).toBeVisible();
+  await expect(sidebar.getByRole("button", { name: "Collapse Science" })).toBeVisible();
+  await expect(sidebar.getByRole("button", { name: "Collapse Management" })).toBeVisible();
+  await expect(sidebar.getByRole("button", { name: "Expand Common to all streams" })).toBeVisible();
   await shoot(page, "subject-page");
+
+  // The API behind the stream branches.
+  const unknown = crypto.randomUUID();
+  expect((await page.request.get(`/api/catalog/subjects?class=${unknown}&stream=nope`)).status()).toBe(400);
+  const common = await page.request.get(`/api/catalog/subjects?class=${unknown}&stream=common`);
+  expect(await common.json()).toEqual({ subjects: [] });
 
   // Deleting a stream keeps its subjects.
   await openClass(page, "Class 11");

@@ -1,6 +1,20 @@
 import "server-only";
 
-import { and, asc, count, desc, eq, ilike, inArray, or, type SQL, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  exists,
+  ilike,
+  inArray,
+  isNotNull,
+  notExists,
+  or,
+  type SQL,
+  sql,
+} from "drizzle-orm";
 import { cacheLife, cacheTag } from "next/cache";
 import { alias, union } from "drizzle-orm/pg-core";
 
@@ -1000,11 +1014,58 @@ export type NavCatalog = Awaited<ReturnType<typeof getNavCatalog>>;
 // --------------------------------------------------------------- sidebar tree
 
 /**
- * The subjects of one semester/year of a program, or of one school class:
- * what a sidebar branch shows when it opens. Loaded on demand (see
- * app/api/catalog/subjects), so the sidebar never ships the whole catalog.
+ * Every class stream with how many subjects it has, and per class how many
+ * subjects are in no stream (common to all), for the sidebar's stream
+ * branches. Classes without streams have no rows in `streams`.
  */
-export async function listSubjectsInPlace(place: { programId: string; term: number } | { classId: string }) {
+export async function listClassStreamCounts() {
+  "use cache: remote";
+  cacheLife("catalog");
+  cacheTag(CATALOG_TAG);
+
+  const [streams, common] = await Promise.all([
+    db
+      .select({
+        id: classStreams.id,
+        classId: classStreams.classId,
+        slug: classStreams.slug,
+        name: classStreams.name,
+        subjectCount: db.$count(subjectStreams, eq(subjectStreams.streamId, classStreams.id)),
+      })
+      .from(classStreams)
+      .orderBy(asc(classStreams.position), asc(classStreams.name)),
+    db
+      .select({ classId: sql<string>`${subjects.classId}`, count: count() })
+      .from(subjects)
+      .where(and(isNotNull(subjects.classId), notExists(subjectsLinkedToStream())))
+      .groupBy(subjects.classId),
+  ]);
+  return { streams, common };
+}
+
+/** A class subject's stream links, for `exists` / `not exists` on `subjects`. */
+function subjectsLinkedToStream(streamId?: string) {
+  return db
+    .select({ one: sql`1` })
+    .from(subjectStreams)
+    .where(
+      and(
+        eq(subjectStreams.subjectId, subjects.id),
+        streamId === undefined ? undefined : eq(subjectStreams.streamId, streamId),
+      ),
+    );
+}
+
+/** A sidebar branch: one term of a program, a class, or a class's stream (an id, or "common": in no stream). */
+export type SubjectPlace = { programId: string; term: number } | { classId: string; stream?: string };
+
+/**
+ * The subjects of one semester/year of a program, of one school class, or of
+ * one of a class's streams: what a sidebar branch shows when it opens.
+ * Loaded on demand (see app/api/catalog/subjects), so the sidebar never
+ * ships the whole catalog.
+ */
+export async function listSubjectsInPlace(place: SubjectPlace) {
   "use cache: remote";
   cacheLife("catalog");
   cacheTag(CATALOG_TAG);
@@ -1014,7 +1075,14 @@ export async function listSubjectsInPlace(place: { programId: string; term: numb
     .from(subjects)
     .where(
       "classId" in place
-        ? eq(subjects.classId, place.classId)
+        ? and(
+            eq(subjects.classId, place.classId),
+            place.stream === undefined
+              ? undefined
+              : place.stream === "common"
+                ? notExists(subjectsLinkedToStream())
+                : exists(subjectsLinkedToStream(place.stream)),
+          )
         : and(eq(subjects.programId, place.programId), eq(subjects.term, place.term)),
     )
     .orderBy(asc(subjects.name))

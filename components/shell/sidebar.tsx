@@ -4,7 +4,7 @@ import { SearchButton } from "@/components/site/command-palette";
 import { ActiveMarker } from "@/components/ui/active-marker";
 import { HoverGlide } from "@/components/ui/hover-glide";
 import { Bone } from "@/components/ui/skeletons";
-import { listSchoolClasses, listSubjectCounts, listUniversities } from "@/lib/catalog/queries";
+import { listClassStreamCounts, listSchoolClasses, listSubjectCounts, listUniversities } from "@/lib/catalog/queries";
 import { cn } from "@/lib/utils";
 import { CatalogTree, CatalogTreeView, SidebarLinks, SidebarLinksView } from "./catalog-tree";
 
@@ -43,11 +43,13 @@ export function SiteSidebar() {
 async function Catalog() {
   // Universities, programs and how many subjects each branch has: the
   // subjects themselves load when a branch opens (CatalogTree).
-  const [universities, classes, counts] = await Promise.all([
+  const [universities, classes, counts, streamCounts] = await Promise.all([
     listUniversities(),
     listSchoolClasses(),
     listSubjectCounts(),
+    listClassStreamCounts(),
   ]);
+  const streamsOf = Map.groupBy(streamCounts.streams, (stream) => stream.classId);
   const termCounts = (programId: string, termCount: number) =>
     Array.from(
       { length: termCount },
@@ -68,7 +70,14 @@ async function Catalog() {
         subjectCounts: termCounts(id, termCount),
       })),
     })),
-    classes: classes.map(({ id, slug, name, subjectCount }) => ({ id, slug, name, subjectCount })),
+    classes: classes.map(({ id, slug, name, subjectCount }) => ({
+      id,
+      slug,
+      name,
+      subjectCount,
+      streams: (streamsOf.get(id) ?? []).map(({ id, slug, name, subjectCount }) => ({ id, slug, name, subjectCount })),
+      commonCount: streamCounts.common.find((row) => row.classId === id)?.count ?? 0,
+    })),
   };
   return (
     <Suspense fallback={<CatalogTreeView {...tree} pathname={null} />}>

@@ -36,3 +36,34 @@ test("a class is one branch, unless it has no subjects", () => {
   ]);
   expect(classBranches({ id: "c1", subjects: [] })).toEqual([]);
 });
+
+test("a class with streams also seeds each stream and the subjects common to all", () => {
+  const schoolClass = {
+    id: "c12",
+    streams: [{ id: "sci" }, { id: "mgmt" }],
+    subjects: [
+      { slug: "english", name: "English", streamIds: [] },
+      { slug: "maths", name: "Maths", streamIds: ["sci", "mgmt"] },
+      { slug: "physics", name: "Physics", streamIds: ["sci"] },
+    ],
+  };
+  expect(classBranches(schoolClass)).toEqual([
+    {
+      place: { classId: "c12" },
+      subjects: [
+        { slug: "english", name: "English" },
+        { slug: "maths", name: "Maths" },
+        { slug: "physics", name: "Physics" },
+      ],
+    },
+    { place: { classId: "c12", stream: "common" }, subjects: [{ slug: "english", name: "English" }] },
+    {
+      place: { classId: "c12", stream: "sci" },
+      subjects: [
+        { slug: "maths", name: "Maths" },
+        { slug: "physics", name: "Physics" },
+      ],
+    },
+    { place: { classId: "c12", stream: "mgmt" }, subjects: [{ slug: "maths", name: "Maths" }] },
+  ]);
+});
