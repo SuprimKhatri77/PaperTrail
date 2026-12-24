@@ -10,7 +10,7 @@ import {
   BrowsePreview,
   type BrowseProgram,
   ExplorerPreview,
-  OverviewPreview,
+  SemesterPreview,
   PeekPreview,
   type PreviewRow,
   SearchPreview,
@@ -96,8 +96,6 @@ const sections = [
 ];
 
 const shortDate = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", timeZone: "UTC" });
-const monthShort = new Intl.DateTimeFormat("en", { month: "short", timeZone: "UTC" });
-const monthLong = new Intl.DateTimeFormat("en", { month: "long", year: "numeric", timeZone: "UTC" });
 
 type Place = {
   university: { shortName: string | null } | null;
@@ -215,16 +213,6 @@ export default async function LandingPage() {
     downloads: row.downloadCount,
   }));
 
-  const months = dashboard.months.map((month) => {
-    const date = new Date(`${month.month}-01T00:00:00Z`);
-    return {
-      key: month.month,
-      label: monthShort.format(date),
-      title: monthLong.format(date),
-      values: [month.papers, month.notes],
-    };
-  });
-
   const oldestYear = years.at(-1);
   const newestYear = years[0];
 
@@ -291,29 +279,19 @@ export default async function LandingPage() {
         />
       ),
     },
-    {
-      id: "overview",
-      label: "Overview",
-      summary:
-        "See what the library holds: papers and notes per month and exam year, and what other students open most.",
-      href: "/overview" as Route,
-      cta: "Open the overview",
-      preview: (
-        <OverviewPreview
-          months={months}
-          metrics={[
-            { label: "Question papers", value: totals.papers, hint: `+${totals.papersRecent} in 30 days` },
-            { label: "Notes", value: totals.notes, hint: `+${totals.notesRecent} in 30 days` },
-            {
-              label: "Subjects",
-              value: totals.subjects,
-              hint: plural(totals.universities, "university", "universities"),
-            },
-            { label: "Views", value: totals.views, hint: plural(totals.downloads, "download", "downloads") },
-          ]}
-        />
-      ),
-    },
+    ...(browse
+      ? [
+          {
+            id: "my-semester",
+            label: "My semester",
+            summary:
+              "Pick your semester once: its subjects, the newest paper, the syllabus and the repeated questions are one tap away, with the papers you opened last.",
+            href: "/my-semester" as Route,
+            cta: "Open my semester",
+            preview: <SemesterPreview data={browse} />,
+          },
+        ]
+      : []),
   ];
 
   return (

@@ -56,7 +56,7 @@ test("every admin page, and the main public ones, fit a phone's screen", async (
     "/admin/resources/new",
     "/admin/resources/bulk",
     "/",
-    "/overview",
+    "/my-semester",
     "/papers",
     "/search?q=micro",
     "/universities",

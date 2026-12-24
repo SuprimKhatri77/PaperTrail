@@ -182,7 +182,7 @@ export function SidebarLinks() {
 
 export function SidebarLinksView({ pathname }: { pathname: string | null }) {
   const links = [
-    { href: "/overview", label: "Overview", Icon: House, active: pathname === "/overview" },
+    { href: "/my-semester", label: "My semester", Icon: House, active: pathname === "/my-semester" },
     { href: "/papers", label: "Papers and notes", Icon: Files, active: pathname === "/papers" },
     { href: "/search", label: "Search", Icon: MagnifyingGlass, active: pathname === "/search" },
     {

@@ -22,7 +22,7 @@ export function buildSitemap(entries: Awaited<ReturnType<typeof querySitemapEntr
 
   return [
     url("/"),
-    url("/overview"),
+    url("/my-semester"),
     url(universitiesHref),
     url(classesHref),
     url(papersHref),
