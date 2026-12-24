@@ -119,6 +119,10 @@ test("streams: manage them, tick a subject's, and browse a class by stream", asy
   await expect(sidebar.getByRole("link", { name: "Law", exact: true })).toBeVisible();
   await shoot(page, "sidebar-class");
 
+  // The Stream filter names the picked stream in the server's HTML too, before the page hydrates.
+  const html = await (await page.request.get("/class/class-11?group=management")).text();
+  expect(html).toMatch(/Stream<\/span><span[^>]*><span[^>]*>Management</);
+
   // Picking Management keeps the common subjects in view.
   await page.goto("/class/class-11?group=management");
   await expect(table.getByRole("link", { name: `Maths ${suffix}` })).toHaveCount(1);
