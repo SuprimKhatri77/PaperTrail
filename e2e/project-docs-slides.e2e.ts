@@ -167,11 +167,29 @@ test("the report changed since the slides were made: the student can make them a
     "href",
     "/tools/project-docs?kind=report",
   );
-  // A fresh load: the writer kept from before (Next keeps it, hidden) reads its draft again as it shows, which could
-  // land after the typing below.
-  await page.goto("/tools/project-docs?kind=report");
+  // Client-side, back to the writer Next kept: it reads its draft again as it shows, which must not land over the
+  // typing below.
+  // Reads are slowed (the value is read now and handed over late), so the draft read lands after the typing, as it
+  // can on a slow disk.
+  await page.evaluate(() => {
+    const get = IDBObjectStore.prototype.get;
+    IDBObjectStore.prototype.get = function (...args) {
+      const request = get.apply(this, args);
+      if (args[0] !== "report") return request;
+      Object.defineProperty(request, "onsuccess", {
+        set: (handler: ((event: Event) => void) | null) => {
+          request.addEventListener("success", (event) => setTimeout(() => handler?.(event), 800));
+        },
+      });
+      return request;
+    };
+  });
+  await page.getByRole("link", { name: "Back to the report" }).click();
   await expect(page.getByLabel("Project title")).toHaveValue("First title");
   await page.getByLabel("Project title").fill("Second title");
+  // Long enough for the draft read to have landed: the typing must still be there.
+  await page.waitForTimeout(1000);
+  await expect(page.getByLabel("Project title")).toHaveValue("Second title");
   await page.getByRole("button", { name: "Slides" }).click();
   await expect(page.getByText("Your report changed since these slides were made.")).toBeVisible();
   await page.getByRole("button", { name: "Make them again" }).click();

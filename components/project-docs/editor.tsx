@@ -293,6 +293,11 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
       // Followed once (and only by the run that opens the page): a reload goes by the drafts. Only once the address
       // is this page's, so the page linked from keeps its own.
       if (window.location.pathname === path && window.location.search) window.history.replaceState(null, "", path);
+      // With Cache Components the writer stays alive, hidden, while another page shows, and its effects run again
+      // when it's revealed, so this load can land after the student has typed. An open document of the same kind
+      // that is at least as new as the stored one is what's on screen: keep it whole, and only finish loading.
+      const open = latestDoc.current;
+      if (open && open.kind === lastKind && (!draft || open.updatedAt >= draft.updatedAt)) return;
       savedDoc.current = draft;
       setKind(lastKind);
       setLinkFormat(linked);
