@@ -338,7 +338,11 @@ export function DeckWorkspace({
         {stale ? null : <SaveStatus state={saveState} />}
         <div className="ml-auto flex shrink-0 items-center gap-1">
           {actions}
-          <ThemeButton theme={theme ?? defaultTheme} onChange={onTheme} />
+          <ThemeButton
+            theme={theme ?? defaultTheme}
+            onChange={onTheme}
+            preview={slides[0] ? { slide: slides[0], label, defaultKicker, total } : undefined}
+          />
           <Tip label="Shortcuts" side="bottom">
             <Button
               variant="ghost"

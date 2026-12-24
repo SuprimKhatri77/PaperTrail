@@ -9,8 +9,8 @@ import {
   columnPointsSize,
   columnsOf,
   columnWidth,
-  deckColors,
   figureOfSlide,
+  filledSlide,
   fitInto,
   ganttSizes,
   hasPeople,
@@ -18,9 +18,12 @@ import {
   peopleSize,
   pointsSize,
   quoteSize,
+  lookOf,
   type Slide,
+  slideColors,
   slideDesign,
   type SlideTheme,
+  type StyleLook,
   statSize,
 } from "./slides";
 import { diagramImageKey } from "./use-case";
@@ -30,14 +33,28 @@ import { diagramImageKey } from "./use-case";
  * defense slides (with the report's figures) or a presentation of the
  * student's own. Only the slides pages load this module, and only when the student downloads
  * (a dynamic import), so pptxgenjs stays out of every other page.
- * PowerPoint gets Arial, which every computer has: the site's IBM Plex is
- * rarely installed, and PowerPoint would swap it for something else.
+ * Each style's fonts are ones every computer has (styleLooks): the site's
+ * IBM Plex is rarely installed, so Paper gets Arial, and PowerPoint would
+ * swap a missing font for something else.
  */
 
-const font = "Arial";
-const mono = "Courier New";
 const { left, textWidth } = slideDesign;
-type Colors = ReturnType<typeof deckColors>;
+/** One slide's colours (slideColors) and its deck's style. */
+type Colors = ReturnType<typeof slideColors> & { look: StyleLook };
+
+/** The heading type of the style, for a title-like box. */
+const heading = (colors: Colors) => ({ fontFace: colors.look.heading.pptx, bold: colors.look.heading.bold });
+/** A small label in the style's label type (upper case in some styles). */
+const labelText = (colors: Colors, text: string) => (colors.look.label.upper ? text.toUpperCase() : text);
+const labelType = (colors: Colors) => ({
+  fontFace: colors.look.label.pptx,
+  ...(colors.look.label.upper ? { charSpacing: 1 } : {}),
+});
+/** Text on the highlight, when the slide has one; else plain. */
+const marked = (colors: Colors, text: string) => [
+  { text, options: colors.highlight ? { highlight: colors.mark, color: colors.markInk } : {} },
+];
+const bulletCodes = { square: "25A0", dash: "2013", circle: "25CF" } as const;
 
 function base64(data: Uint8Array) {
   let binary = "";
@@ -47,9 +64,36 @@ function base64(data: Uint8Array) {
   return btoa(binary);
 }
 
-/** The hairline frame and its crop marks. */
-function frame(pptx: PptxGenJS, slide: PptxGenJS.Slide, colors: Colors) {
+/** The style's frame: crop marks, rules, a band across the top or a bar down the side. */
+function frame(pptx: PptxGenJS, slide: PptxGenJS.Slide, colors: Colors, layout: Slide["layout"]) {
   const { frame: inset, tick, width, height } = slideDesign;
+  const { look } = colors;
+  const fill = (color: string) => ({ fill: { color }, line: { color, width: 0 } });
+  if (look.frame === "rules") {
+    const rule = { line: { color: colors.line, width: 0.75 } };
+    if (layout !== "title" && layout !== "end") {
+      slide.addShape(pptx.ShapeType.line, { x: left, y: slideDesign.rules.top, w: textWidth, h: 0, ...rule });
+    }
+    slide.addShape(pptx.ShapeType.line, { x: left, y: slideDesign.rules.foot, w: textWidth, h: 0, ...rule });
+    return;
+  }
+  // A slide filled with the accent (Bold's covers) has no band or bar: it's all accent already.
+  if (look.frame === "band" || look.frame === "bar") {
+    if (filledSlide(look, layout)) return;
+    if (look.frame === "band")
+      slide.addShape(pptx.ShapeType.rect, { x: 0, y: 0, w: width, h: slideDesign.band, ...fill(colors.mark) });
+    else {
+      const { bar } = slideDesign;
+      slide.addShape(pptx.ShapeType.rect, {
+        x: bar.x,
+        y: inset,
+        w: bar.w,
+        h: height - inset * 2,
+        ...fill(colors.mark),
+      });
+    }
+    return;
+  }
   slide.addShape(pptx.ShapeType.rect, {
     x: inset,
     y: inset,
@@ -73,8 +117,21 @@ function frame(pptx: PptxGenJS, slide: PptxGenJS.Slide, colors: Colors) {
 /** The mono labels on top: the project's name on the left, the slide's number on the right. */
 function labels(slide: PptxGenJS.Slide, colors: Colors, project: string, number: string) {
   const { label } = slideDesign;
-  const style = { fontFace: mono, fontSize: label.size, color: colors.muted, valign: "middle" as const, margin: 0 };
-  slide.addText(project, { ...style, x: left, y: label.y, w: textWidth - 1.5, h: label.h, fit: "shrink" });
+  const style = {
+    ...labelType(colors),
+    fontSize: label.size,
+    color: colors.muted,
+    valign: "middle" as const,
+    margin: 0,
+  };
+  slide.addText(labelText(colors, project), {
+    ...style,
+    x: left,
+    y: label.y,
+    w: textWidth - 1.5,
+    h: label.h,
+    fit: "shrink",
+  });
   slide.addText(number, { ...style, x: left + textWidth - 1.5, y: label.y, w: 1.5, h: label.h, align: "right" });
 }
 
@@ -85,9 +142,8 @@ function title(slide: PptxGenJS.Slide, colors: Colors, text: string) {
     y: box.y,
     w: textWidth,
     h: box.h,
-    fontFace: font,
+    ...heading(colors),
     fontSize: box.size,
-    bold: true,
     color: colors.ink,
     valign: "bottom",
     margin: 0,
@@ -112,11 +168,15 @@ function points(
   slide.addText(
     items.map((text) => ({
       text,
-      options: { bullet: { characterCode: "25A0", indent: size * 1.1 }, breakLine: true, paraSpaceAfter: size * 0.55 },
+      options: {
+        bullet: { characterCode: bulletCodes[colors.look.bullet], indent: size * 1.1 },
+        breakLine: true,
+        paraSpaceAfter: size * 0.55,
+      },
     })),
     {
       ...box,
-      fontFace: font,
+      fontFace: colors.look.body.pptx,
       fontSize: size,
       color: colors.soft,
       valign: "top",
@@ -129,13 +189,14 @@ function points(
 /** Plain lines of text, one under the other. */
 function lines(
   slide: PptxGenJS.Slide,
+  colors: Colors,
   items: string[],
   options: PptxGenJS.TextPropsOptions & { x: number; y: number; w: number; h: number },
 ) {
   if (items.length === 0) return;
   slide.addText(
     items.map((text) => ({ text, options: { breakLine: true } })),
-    { fontFace: font, valign: "top", margin: 0, ...options },
+    { fontFace: colors.look.body.pptx, valign: "top", margin: 0, ...options },
   );
 }
 
@@ -147,7 +208,7 @@ function missing(slide: PptxGenJS.Slide, colors: Colors, text: string) {
     y: body.y,
     w: textWidth,
     h: body.h,
-    fontFace: font,
+    fontFace: colors.look.body.pptx,
     fontSize: 16,
     color: colors.muted,
     align: "center",
@@ -163,7 +224,14 @@ function ganttTable(slide: PptxGenJS.Slide, colors: Colors, gantt: Gantt) {
   const nameW = textWidth * 0.3;
   const periodW = (textWidth - nameW) / gantt.periods;
   const border = { type: "solid" as const, pt: 0.5, color: colors.line };
-  const cell = { fontFace: font, fontSize: size, color: colors.ink, border, valign: "middle" as const, margin: 0.03 };
+  const cell = {
+    fontFace: colors.look.body.pptx,
+    fontSize: size,
+    color: colors.ink,
+    border,
+    valign: "middle" as const,
+    margin: 0.03,
+  };
   const header: PptxGenJS.TableRow = [
     { text: ganttUnitNames[gantt.unit].plural, options: { ...cell, bold: true } },
     ...Array.from({ length: gantt.periods }, (_, index) => ({
@@ -249,33 +317,32 @@ function coverSlide(slide: PptxGenJS.Slide, colors: Colors, deckSlide: Slide, de
   const { cover } = slideDesign;
   const kicker = kickerOf(deckSlide, defaultKicker);
   if (kicker) {
-    slide.addText(kicker, {
+    slide.addText(labelText(colors, kicker), {
       x: left,
       y: cover.kicker.y,
       w: textWidth,
       h: cover.kicker.h,
-      fontFace: mono,
+      ...labelType(colors),
       fontSize: cover.kicker.size,
       color: colors.muted,
       margin: 0,
       fit: "shrink",
     });
   }
-  slide.addText([{ text: deckSlide.title, options: { highlight: colors.mark, color: colors.markInk } }], {
+  slide.addText(marked(colors, deckSlide.title), {
     x: left,
     y: cover.hero.y,
     w: textWidth,
     h: cover.hero.h,
-    fontFace: font,
+    ...heading(colors),
     fontSize: cover.hero.size,
-    bold: true,
     color: colors.ink,
     valign: "top",
     margin: 0,
     fit: "shrink",
   });
   const people = hasPeople(deckSlide);
-  lines(slide, deckSlide.points, {
+  lines(slide, colors, deckSlide.points, {
     x: left,
     y: cover.lines.y,
     w: textWidth,
@@ -291,20 +358,20 @@ function coverSlide(slide: PptxGenJS.Slide, colors: Colors, deckSlide: Slide, de
     ["Presented by", deckSlide.by ?? [], left],
     ["Presented to", deckSlide.to ?? [], left + half + 0.6],
   ] as const;
-  for (const [heading, names, x] of groups) {
+  for (const [group, names, x] of groups) {
     if (names.length === 0) continue;
-    slide.addText(heading, {
+    slide.addText(labelText(colors, group), {
       x,
       y: cover.people.y,
       w: half,
       h: cover.people.labelH,
-      fontFace: mono,
+      ...labelType(colors),
       fontSize: cover.people.labelSize,
       color: colors.muted,
       valign: "middle",
       margin: 0,
     });
-    lines(slide, names, {
+    lines(slide, colors, names, {
       x,
       y: cover.people.y + cover.people.labelH + cover.people.gap,
       w: half,
@@ -318,20 +385,19 @@ function coverSlide(slide: PptxGenJS.Slide, colors: Colors, deckSlide: Slide, de
 }
 
 function endSlide(slide: PptxGenJS.Slide, colors: Colors, deckSlide: Slide) {
-  slide.addText([{ text: deckSlide.title, options: { highlight: colors.mark, color: colors.markInk } }], {
+  slide.addText(marked(colors, deckSlide.title), {
     x: left,
     y: 2.4,
     w: textWidth,
     h: 1.4,
-    fontFace: font,
+    ...heading(colors),
     fontSize: 54,
-    bold: true,
     color: colors.ink,
     align: "center",
     valign: "bottom",
     margin: 0,
   });
-  lines(slide, deckSlide.points, {
+  lines(slide, colors, deckSlide.points, {
     x: left,
     y: 4.0,
     w: textWidth,
@@ -357,15 +423,14 @@ function sectionSlide(slide: PptxGenJS.Slide, colors: Colors, deckSlide: Slide) 
     y: section.title.y,
     w: textWidth,
     h: section.title.h,
-    fontFace: font,
+    ...heading(colors),
     fontSize: section.title.size,
-    bold: true,
     color: colors.ink,
     valign: "top",
     margin: 0,
     fit: "shrink",
   });
-  lines(slide, deckSlide.points, {
+  lines(slide, colors, deckSlide.points, {
     x: left,
     y: section.lines.y,
     w: textWidth,
@@ -387,9 +452,8 @@ function columnsSlide(slide: PptxGenJS.Slide, colors: Colors, deckSlide: Slide) 
       y: body.y,
       w: columnWidth,
       h: columns.head.h,
-      fontFace: font,
+      ...heading(colors),
       fontSize: columns.head.size,
-      bold: true,
       color: colors.ink,
       valign: "bottom",
       margin: 0,
@@ -412,25 +476,54 @@ function columnsSlide(slide: PptxGenJS.Slide, colors: Colors, deckSlide: Slide) 
   });
 }
 
-function statSlide(slide: PptxGenJS.Slide, colors: Colors, deckSlide: Slide) {
+/**
+ * How wide a line of text is, in inches, at `size` points in a font: measured
+ * by the browser (which has the same fonts as the computer that opens the
+ * file, near enough), or guessed when it can't.
+ */
+function textWidthOf(text: string, font: string, size: number, bold: boolean) {
+  const context = typeof document === "undefined" ? null : document.createElement("canvas").getContext("2d");
+  if (!context) return (text.length * size * 0.62) / 72;
+  context.font = `${bold ? "bold " : ""}${size}px "${font}", Arial, sans-serif`;
+  return context.measureText(text).width / 72;
+}
+
+function statSlide(pptx: PptxGenJS, slide: PptxGenJS.Slide, colors: Colors, deckSlide: Slide) {
   const { stat } = slideDesign;
   const value = deckSlide.value?.trim() ?? "";
   if (value) {
-    slide.addText([{ text: value, options: { highlight: colors.mark, color: colors.markInk } }], {
-      x: left,
+    const size = statSize(value);
+    const em = size / 72;
+    const type = heading(colors);
+    // The highlight is a box behind the number, not PowerPoint's text highlight: Keynote and Google Slides drop that,
+    // and a big number in the highlight's ink would vanish on dark paper. Its band is the screen's (18% to 92% of
+    // the line); the number sits 0.08em in, as the screen's padding.
+    if (colors.highlight) {
+      const width = Math.min(textWidth, textWidthOf(value, type.fontFace, size, type.bold) + 0.16 * em);
+      const top = stat.value.y + (stat.value.h - em) / 2;
+      slide.addShape(pptx.ShapeType.rect, {
+        x: left,
+        y: top + 0.18 * em,
+        w: width,
+        h: 0.74 * em,
+        fill: { color: colors.mark },
+        line: { color: colors.mark, width: 0 },
+      });
+    }
+    slide.addText(value, {
+      x: left + (colors.highlight ? 0.08 * em : 0),
       y: stat.value.y,
       w: textWidth,
       h: stat.value.h,
-      fontFace: font,
-      fontSize: statSize(value),
-      bold: true,
-      color: colors.ink,
+      ...type,
+      fontSize: size,
+      color: colors.highlight ? colors.markInk : colors.ink,
       valign: "middle",
       margin: 0,
       fit: "shrink",
     });
   }
-  lines(slide, deckSlide.points, {
+  lines(slide, colors, deckSlide.points, {
     x: left,
     y: stat.lines.y,
     w: textWidth,
@@ -459,7 +552,7 @@ function quoteSlide(slide: PptxGenJS.Slide, colors: Colors, deckSlide: Slide) {
     y: quote.text.y,
     w: textWidth,
     h: quote.text.h,
-    fontFace: font,
+    fontFace: colors.look.heading.pptx,
     fontSize: quoteSize(deckSlide.title),
     color: colors.ink,
     valign: "middle",
@@ -469,6 +562,7 @@ function quoteSlide(slide: PptxGenJS.Slide, colors: Colors, deckSlide: Slide) {
   });
   lines(
     slide,
+    colors,
     deckSlide.points.map((line, index) => (index === 0 ? `\u2014 ${line}` : line)),
     {
       x: left,
@@ -489,7 +583,7 @@ export async function deckPptxBlob(
   deck: { slides: Slide[]; theme?: SlideTheme },
   options: PptxOptions,
 ): Promise<{ blob: Blob; failed: number }> {
-  const colors = deckColors(deck.theme);
+  const look = lookOf(deck.theme);
   const pptx = new PptxGenJS();
   pptx.layout = "LAYOUT_WIDE";
   pptx.title = options.title;
@@ -498,8 +592,9 @@ export async function deckPptxBlob(
   const total = deck.slides.length;
   deck.slides.forEach((deckSlide, index) => {
     const slide = pptx.addSlide();
+    const colors: Colors = { ...slideColors(deck.theme, deckSlide.layout), look };
     slide.background = { color: colors.paper };
-    frame(pptx, slide, colors);
+    frame(pptx, slide, colors, deckSlide.layout);
     // Whatever the slide, the notes go with it.
     if (deckSlide.notes?.trim()) slide.addNotes(deckSlide.notes.trim());
     const number = `${String(index + 1).padStart(2, "0")} / ${String(total).padStart(2, "0")}`;
@@ -511,7 +606,7 @@ export async function deckPptxBlob(
     title(slide, colors, deckSlide.title);
     if (deckSlide.layout === "points") points(slide, colors, deckSlide.points);
     else if (deckSlide.layout === "columns") columnsSlide(slide, colors, deckSlide);
-    else if (deckSlide.layout === "stat") statSlide(slide, colors, deckSlide);
+    else if (deckSlide.layout === "stat") statSlide(pptx, slide, colors, deckSlide);
     else if (!figure(slide, colors, deckSlide, options.report)) failed++;
   });
   const blob = (await pptx.write({ outputType: "blob" })) as Blob;
