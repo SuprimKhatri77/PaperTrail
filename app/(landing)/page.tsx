@@ -649,7 +649,10 @@ export default async function LandingPage() {
               <Frame className="lp-reveal mt-10">
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-lp-line px-5 py-3">
                   <Mono>Defense slides</Mono>
-                  <ArrowLink href={"/tools/project-docs/slides" as Route}>Make your slides</ArrowLink>
+                  <span className="flex flex-wrap items-center gap-x-5 gap-y-1">
+                    <ArrowLink href={"/tools/project-docs/slides" as Route}>Make your slides</ArrowLink>
+                    <ArrowLink href={"/tools/slides" as Route}>Slides for any other class</ArrowLink>
+                  </span>
                 </div>
                 <div className="p-5 sm:p-8">
                   <SlidesPreview />
@@ -657,7 +660,7 @@ export default async function LandingPage() {
                 <dl className="grid border-t border-lp-line sm:grid-cols-2 lg:grid-cols-4">
                   {[
                     ["Type on the slide", "Click a title or a point and change it right there."],
-                    ["Your colours", "Pick the highlight, or your own, and light or dark paper."],
+                    ["Your style", "Four styles, your own colour, and light or dark paper."],
                     ["Present full screen", "Arrows to move on, N for your notes, B to blank the screen."],
                     ["PowerPoint and PDF", "Take a .pptx to the defense, notes included, or print it."],
                   ].map(([term, detail]) => (

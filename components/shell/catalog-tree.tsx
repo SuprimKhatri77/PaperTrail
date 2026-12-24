@@ -1,6 +1,6 @@
 "use client";
 
-import { CaretRight, Files, House, MagnifyingGlass, PencilLine } from "@phosphor-icons/react";
+import { CaretRight, Files, House, MagnifyingGlass, PencilLine, PresentationChart } from "@phosphor-icons/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Route } from "next";
 import Link from "next/link";
@@ -169,6 +169,7 @@ export function SidebarLinksView({ pathname }: { pathname: string | null }) {
       Icon: PencilLine,
       active: pathname === "/tools/project-docs",
     },
+    { href: "/tools/slides", label: "Slides", Icon: PresentationChart, active: pathname === "/tools/slides" },
   ];
   return (
     <ul className="grid gap-px">

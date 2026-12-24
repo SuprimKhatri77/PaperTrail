@@ -1,0 +1,178 @@
+import { describe, expect, test } from "bun:test";
+
+import { presentationSchema } from "./slides";
+import {
+  parseSlidesReply,
+  slidesFromReply,
+  slidesPrompt,
+  structureOf,
+  structureSlides,
+  structures,
+} from "./slides-prompt";
+
+const reply = `Sure! Here are your slides:
+
+\`\`\`
+@@ title
+# Solar Power in Rural Nepal
+- How micro-grids reach villages
+> Introduce the topic.
+@@ points
+# Why it matters
+- **Many villages** are far from the grid.
+* Diesel is costly to carry
+• Kerosene lamps are unsafe
+> Talk about Jumla.
+> Mention the cost.
+@@ two columns
+# Grid and micro-grid
+## National grid
+- Cheap where it reaches
+## Micro-grid
+- Built in a few months
+- Run by the village
+@@ stat
+# Homes without power
+= [check: a real figure]
+- in the districts we looked at
+@@ quote
+# "Light changed how our children study."
+- A teacher in Humla, 2019
+@@ section
+# What we found
+@@ fancy-layout
+# Next steps
+- Visit two sites
+@@ end
+# Thank you
+- Questions?
+\`\`\`
+Let me know if you want changes!`;
+
+describe("reading the AI's reply", () => {
+  const slides = parseSlidesReply(reply);
+
+  test("every slide, in order, each in its layout; an unknown layout is a points slide", () => {
+    expect(slides.map((slide) => slide.layout)).toEqual([
+      "title",
+      "points",
+      "columns",
+      "stat",
+      "quote",
+      "section",
+      "points",
+      "end",
+    ]);
+    expect(slides.map((slide) => slide.title)).toEqual([
+      "Solar Power in Rural Nepal",
+      "Why it matters",
+      "Grid and micro-grid",
+      "Homes without power",
+      "Light changed how our children study.",
+      "What we found",
+      "Next steps",
+      "Thank you",
+    ]);
+  });
+
+  test("points lose their bullets, bold and full stop; notes join; the words around the code block go", () => {
+    expect(slides[1].points).toEqual([
+      "Many villages are far from the grid",
+      "Diesel is costly to carry",
+      "Kerosene lamps are unsafe",
+    ]);
+    expect(slides[1].notes).toBe("Talk about Jumla. Mention the cost.");
+    expect(slides[0].points).toEqual(["How micro-grids reach villages"]);
+  });
+
+  test("two columns get their headings and points, a big number its value, a quote who said it", () => {
+    expect(slides[2].columns).toEqual([
+      { title: "National grid", points: ["Cheap where it reaches"] },
+      { title: "Micro-grid", points: ["Built in a few months", "Run by the village"] },
+    ]);
+    expect(slides[3].value).toBe("[check: a real figure]");
+    expect(slides[3].points).toEqual(["in the districts we looked at"]);
+    expect(slides[4].points).toEqual(["A teacher in Humla, 2019"]);
+  });
+
+  test("the slides read as a saved presentation", () => {
+    expect(presentationSchema.safeParse({ version: 1, slides, updatedAt: "x" }).success).toBe(true);
+  });
+
+  test("a reply cut off halfway still gives the slides that came; one with no slides gives none", () => {
+    const cut = parseSlidesReply("```\n@@ title\n# A\n@@ points\n# B\n- one\n@@ po");
+    expect(cut.map((slide) => slide.title)).toEqual(["A", "B"]);
+    expect(parseSlidesReply("I can't help with that.")).toEqual([]);
+  });
+
+  test("long lines are cut to what a saved deck allows", () => {
+    const [slide] = parseSlidesReply(`@@ points\n# ${"t".repeat(400)}\n- ${"p".repeat(1200)}`);
+    expect(slide.title).toHaveLength(300);
+    expect(slide.points[0]).toHaveLength(1000);
+  });
+
+  test("the title slide keeps the student's own line above, Presented by and Presented to", () => {
+    const current = [
+      {
+        id: "a",
+        layout: "title" as const,
+        title: "Old",
+        points: [],
+        kicker: "Physics",
+        by: ["Sita (12)"],
+        to: ["Ram"],
+      },
+    ];
+    const [cover] = slidesFromReply(reply, current, "Energy, BSc 2nd year");
+    expect(cover).toMatchObject({
+      title: "Solar Power in Rural Nepal",
+      kicker: "Physics",
+      by: ["Sita (12)"],
+      to: ["Ram"],
+    });
+    const [fresh] = slidesFromReply(reply, [], "Energy, BSc 2nd year");
+    expect(fresh).toMatchObject({ kicker: "Energy, BSc 2nd year", by: [], to: [] });
+  });
+});
+
+describe("the prompt", () => {
+  const options = { topic: "", course: "", slides: 10, density: "standard" as const, structure: structures[0] };
+
+  test("asks for the slide count and the outline, the format, and no personal details", () => {
+    const prompt = slidesPrompt({ ...options, topic: "Solar power in rural Nepal", course: "Energy, BSc" });
+    expect(prompt).toContain("Topic: Solar power in rural Nepal");
+    expect(prompt).toContain("Course or occasion: Energy, BSc");
+    expect(prompt).toContain("Slides: exactly 10");
+    expect(prompt).toContain('points "What it is": A plain definition');
+    expect(prompt).toContain("@@ columns");
+    expect(prompt).toContain("No names, roll numbers or teachers");
+    expect(prompt).not.toContain("Wait for it");
+  });
+
+  test("without a topic it waits for the student to give one; the count stays within bounds", () => {
+    const prompt = slidesPrompt({ ...options, slides: 99 });
+    expect(prompt).toContain("Wait for it");
+    expect(prompt).toContain(`Slides: exactly 30`);
+  });
+
+  test("the density sets how much a slide says", () => {
+    expect(slidesPrompt({ ...options, density: "minimal" })).toContain("At most 3 points a slide");
+    expect(slidesPrompt({ ...options, density: "detailed" })).toContain("At most 6 points a slide");
+  });
+
+  test("its own example reads back as slides", () => {
+    const example = slidesPrompt(options).match(/```\n([\s\S]*?)```/)?.[1] ?? "";
+    expect(parseSlidesReply(example).map((slide) => slide.layout)).toEqual(["title", "stat", "columns", "end"]);
+  });
+});
+
+describe("starting structures", () => {
+  test("each starts with a title slide and ends with a closing one, and its slides save", () => {
+    for (const structure of [...structures, structureOf("blank")]) {
+      const slides = structureSlides(structure);
+      expect(slides[0].layout).toBe("title");
+      expect(slides.at(-1)?.layout).toBe("end");
+      expect(presentationSchema.safeParse({ version: 1, slides, updatedAt: "x" }).success).toBe(true);
+    }
+  });
+});

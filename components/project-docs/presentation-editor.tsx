@@ -7,7 +7,6 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Tip } from "@/components/ui/tooltip";
 import {
-  newPresentation,
   type Presentation,
   presentationName,
   type Slide,
@@ -15,13 +14,15 @@ import {
   type SlideTheme,
 } from "@/lib/project-docs/slides";
 import { loadPresentation, savePresentation } from "@/lib/project-docs/storage";
-import { DeckLoading, DeckWorkspace, download, useDeckSaving } from "./deck-workspace";
+import { DeckLoading, DeckTopBar, DeckWorkspace, download, useDeckSaving } from "./deck-workspace";
+import { PresentationStart } from "./presentation-start";
 
 /*
  * The Slides tool: a presentation of the student's own, for any class, not
- * built from a report. It opens as a title slide, a slide of points and a
- * closing one, edited in the shared slides editor (deck-workspace.tsx), and
- * saves in this browser apart from the defense slides.
+ * built from a report. It starts from a structure or the student's own AI's
+ * reply (presentation-start.tsx), is edited in the shared slides editor
+ * (deck-workspace.tsx), and saves in this browser apart from the defense
+ * slides.
  */
 
 const heading = "Slides";
@@ -34,17 +35,18 @@ export function PresentationEditor() {
   const saving = useDeckSaving<Presentation>("hernehoraa-slides-presentation", savePresentation);
   const { deck, edit, show, showAndSave } = saving;
 
+  // The start screen, over the slides (New), or instead of them (a first visit: nothing saved yet).
+  const [starting, setStarting] = useState(false);
+
   // Each time the page shows (Next keeps it mounted, hidden, after leaving): another tab may have changed it.
   useEffect(() => {
     let live = true;
     loadPresentation()
       .then((saved) => {
         if (!live) return;
-        const opened = saved ?? newPresentation();
-        if (saved) show(saved);
-        else showAndSave(opened);
+        show(saved);
         setSelectedId((current) =>
-          opened.slides.some((slide) => slide.id === current) ? current : (opened.slides[0]?.id ?? null),
+          saved?.slides.some((slide) => slide.id === current) ? current : (saved?.slides[0]?.id ?? null),
         );
       })
       .catch((error) => {
@@ -55,24 +57,26 @@ export function PresentationEditor() {
     return () => {
       live = false;
     };
-  }, [show, showAndSave]);
+  }, [show]);
 
-  const onSlides = useCallback(
-    (change: (slides: Slide[]) => Slide[]) => edit((current) => ({ ...current, slides: change(current.slides) })),
-    [edit],
-  );
-  const onTheme = (theme: SlideTheme) => edit((current) => ({ ...current, theme }));
-
-  /** Starts again from a fresh presentation, keeping the theme; the toast can bring the old one back. */
-  function startOver() {
-    if (!deck) return;
+  /** The deck becomes these slides, keeping its style; a deck replaced can come back from the toast. */
+  function start(slides: Slide[], from: "structure" | "reply") {
+    setStarting(false);
+    setSelectedId(slides[0]?.id ?? null);
+    const said =
+      from === "reply"
+        ? `${slides.length} slides from your AI's reply. Pick a style under Theme.`
+        : "Type on each slide, or in the boxes under it.";
+    if (!deck) {
+      showAndSave({ version: 1, slides, updatedAt: new Date().toISOString() });
+      toast.success("Your slides are ready", { description: said });
+      return;
+    }
     const previous = deck;
     const previousSelected = selectedId;
-    const fresh = { ...newPresentation(), theme: deck.theme };
-    edit(() => fresh);
-    setSelectedId(fresh.slides[0]?.id ?? null);
+    edit((current) => ({ ...current, slides }));
     toast("Started a new presentation", {
-      description: "The old one is gone from this browser unless you undo.",
+      description: `${said} The old one is gone from this browser unless you undo.`,
       action: {
         label: "Undo",
         onClick: () => {
@@ -82,6 +86,12 @@ export function PresentationEditor() {
       },
     });
   }
+
+  const onSlides = useCallback(
+    (change: (slides: Slide[]) => Slide[]) => edit((current) => ({ ...current, slides: change(current.slides) })),
+    [edit],
+  );
+  const onTheme = (theme: SlideTheme) => edit((current) => ({ ...current, theme }));
 
   async function exportPptx() {
     if (!deck) return;
@@ -108,10 +118,15 @@ export function PresentationEditor() {
   }
 
   if (!loaded) return <DeckLoading heading={heading} />;
-  if (!deck) {
+  if (!deck || starting) {
     return (
-      <div className="flex flex-1 items-center justify-center px-6 text-center text-sm text-ink-soft">
-        This browser won&apos;t let the page keep your slides. Try a normal (not private) window.
+      <div className="flex min-h-0 flex-1 flex-col">
+        <DeckTopBar heading={heading} />
+        <PresentationStart
+          current={deck?.slides ?? []}
+          onStart={start}
+          onCancel={deck ? () => setStarting(false) : undefined}
+        />
       </div>
     );
   }
@@ -135,7 +150,13 @@ export function PresentationEditor() {
       emptyText="Add a slide to start again."
       actions={
         <Tip label="Start a new presentation" side="bottom">
-          <Button variant="ghost" size="sm" onClick={startOver} aria-label="New" className="max-md:w-7 max-md:px-0">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setStarting(true)}
+            aria-label="New"
+            className="max-md:w-7 max-md:px-0"
+          >
             <FilePlus size={14} aria-hidden /> <span className="hidden md:inline">New</span>
           </Button>
         </Tip>
