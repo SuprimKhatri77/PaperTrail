@@ -9,6 +9,9 @@
  *   the last MAX_PAGES public pages are kept, so lists are never stale for long.
  * - Built assets (/_next/static, hashed): cache first. Icons and the manifest:
  *   from the cache, refreshed in the background.
+ * - The diagram canvas's fonts (/excalidraw/fonts, copied from Excalidraw at
+ *   build): cache first, in their own cache, only the ones a canvas asked for
+ *   (never precached: about 13 MB in all, most of them Chinese subsets).
  * - Papers and notes (UploadThing files, also linked as /files/<app>/<key>):
  *   cache first, as CORS responses (readable, so their real size counts and
  *   opaque padding never eats the quota), capped at MAX_FILE_BYTES in all.
@@ -23,13 +26,16 @@
 const PAGES = "hh-pages-v1";
 const STATIC = "hh-static-v1";
 const FILES = "hh-files-v1";
-const CURRENT = [PAGES, STATIC, FILES];
+// Most of Excalidraw's font names carry a content hash; bump this if an upgrade changes one that doesn't (Liberation).
+const FONTS = "hh-fonts-v1";
+const CURRENT = [PAGES, STATIC, FILES, FONTS];
 
 const OFFLINE_URL = "/offline";
 const NAV_TIMEOUT_MS = 4000;
 const MAX_PAGES = 40;
 const MAX_STATIC = 300;
 const MAX_FILES = 300;
+const MAX_FONTS = 80;
 const MAX_FILE_BYTES = 100 * 1024 * 1024;
 /** Bigger than any upload (PDFs are capped at 32 MB), so only odd files skip the cache. */
 const MAX_ONE_FILE_BYTES = 40 * 1024 * 1024;
@@ -99,7 +105,11 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   if (url.pathname.startsWith("/_next/static/")) {
-    event.respondWith(cacheFirst(event, request));
+    event.respondWith(cacheFirst(event, request, STATIC, trimStatic));
+    return;
+  }
+  if (url.pathname.startsWith("/excalidraw/fonts/")) {
+    event.respondWith(cacheFirst(event, request, FONTS, () => trim(FONTS, MAX_FONTS, Infinity)));
     return;
   }
   if (ICONS.has(url.pathname)) {
@@ -175,14 +185,14 @@ async function savePage(key, response) {
 
 /* Static ----------------------------------------------------------------- */
 
-async function cacheFirst(event, request) {
-  const cache = await caches.open(STATIC);
-  // Hashed names: the same path is the same file, whatever the query (?dpl=…).
+async function cacheFirst(event, request, name, trimmed) {
+  const cache = await caches.open(name);
+  // Hashed or versioned names: the same path is the same file, whatever the query (?dpl=…).
   const saved = await cache.match(request, { ignoreSearch: true });
   if (saved) return saved;
   const response = await fetch(request);
   if (response.ok && response.type === "basic") {
-    event.waitUntil(cache.put(request, response.clone()).then(trimStatic));
+    event.waitUntil(cache.put(request, response.clone()).then(trimmed));
   }
   return response;
 }

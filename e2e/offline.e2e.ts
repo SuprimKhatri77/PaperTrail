@@ -84,3 +84,30 @@ test("a paper opened once opens again offline, PDF included", async ({ page, con
   expect(fresh?.status()).toBe(200);
   expect(fresh?.headers()["x-hh-saved-at"]).toBeUndefined();
 });
+
+test("a diagram font loaded once loads again offline", async ({ page, context }) => {
+  // One the canvas asks for (copied from Excalidraw by scripts/copy-excalidraw-assets.ts at build).
+  const font = "/excalidraw/fonts/Liberation/LiberationSans-Regular.woff2";
+  const savedFonts = () =>
+    page.evaluate(async () =>
+      (await (await caches.open("hh-fonts-v1")).keys()).map((request) => new URL(request.url).pathname),
+    );
+  const load = (path: string) =>
+    page.evaluate(async (url) => {
+      const response = await fetch(url);
+      return { ok: response.ok, type: response.headers.get("content-type"), bytes: (await response.blob()).size };
+    }, path);
+
+  await page.goto("/");
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true);
+
+  const online = await load(font);
+  expect(online.ok).toBe(true);
+  expect(online.bytes).toBeGreaterThan(1000);
+  await expect.poll(savedFonts).toEqual([font]);
+
+  await context.setOffline(true);
+  expect(await load(font)).toEqual(online);
+  await context.setOffline(false);
+});
