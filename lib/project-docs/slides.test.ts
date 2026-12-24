@@ -20,6 +20,7 @@ import {
   slidesFileName,
   statSize,
   figureOfSlide,
+  fitTitleLines,
   pointsFromText,
   pointsPerSlide,
   reportFigures,
@@ -418,6 +419,25 @@ describe("presentations of the student's own (the Slides tool)", () => {
 
   test("a short big number is drawn bigger than a long one", () => {
     expect(statSize("68%")).toBeGreaterThan(statSize("Rs 1.2 lakh"));
+  });
+
+  test("a title for the PowerPoint file breaks into lines that fit, and steps down in size when they don't", () => {
+    // Every letter (and space) is 0.5em wide: at 72pt, half an inch.
+    const measure = (line: string, size: number) => (line.length * size * 0.5) / 72;
+    const box = { w: 5, h: 3, size: 72, min: 24, lineHeight: 1 };
+    expect(fitTitleLines("Solar power", box, measure)).toEqual({ size: 72, lines: ["Solar", "power"] });
+    // Four lines at 72pt would be 4in, so it steps down until three fit.
+    expect(fitTitleLines("Solar micro grids in Nepal", box, measure).lines).toHaveLength(3);
+    const long = fitTitleLines("Solar micro-grids for rural homes in the hills of Nepal", box, measure);
+    expect(long.size).toBeLessThan(72);
+    expect((long.lines.length * long.size) / 72).toBeLessThanOrEqual(3);
+    expect(long.lines.join(" ")).toBe("Solar micro-grids for rural homes in the hills of Nepal");
+    // A word wider than the box keeps its own line, and the size never goes under the minimum.
+    expect(fitTitleLines("Antidisestablishmentarianism", { ...box, w: 1, h: 0.1 }, measure)).toEqual({
+      size: 24,
+      lines: ["Antidisestablishmentarianism"],
+    });
+    expect(fitTitleLines("   ", box, measure).lines).toEqual([]);
   });
 });
 

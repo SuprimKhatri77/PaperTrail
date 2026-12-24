@@ -670,6 +670,41 @@ export function statSize(value: string): number {
   return 72;
 }
 
+/**
+ * A title broken into lines that fit a box, for the PowerPoint file, where the
+ * highlight is drawn as a box behind each line. `measure` gives a line's width
+ * in inches at a size in points. The size steps down by 2 points from `size`
+ * until the lines fit the box's height, but not below `min`. A word wider than
+ * the box sits on a line of its own.
+ */
+export function fitTitleLines(
+  text: string,
+  box: { w: number; h: number; size: number; min: number; lineHeight: number },
+  measure: (line: string, size: number) => number,
+): { size: number; lines: string[] } {
+  const words = text.split(/\s+/).filter(Boolean);
+  const linesAt = (size: number) => {
+    const lines: string[] = [];
+    let line = "";
+    for (const word of words) {
+      const next = line ? `${line} ${word}` : word;
+      if (line && measure(next, size) > box.w) {
+        lines.push(line);
+        line = word;
+      } else line = next;
+    }
+    if (line) lines.push(line);
+    return lines;
+  };
+  let size = box.size;
+  let lines = linesAt(size);
+  while (size - 2 >= box.min && (lines.length * size * box.lineHeight) / 72 > box.h) {
+    size -= 2;
+    lines = linesAt(size);
+  }
+  return { size, lines };
+}
+
 /** A quote's size in points: longer quotes get smaller. */
 export function quoteSize(text: string): number {
   const length = text.trim().length;
