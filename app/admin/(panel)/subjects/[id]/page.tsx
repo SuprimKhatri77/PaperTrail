@@ -28,6 +28,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { ListToolbar } from "@/components/ui/list-toolbar";
 import { Pagination } from "@/components/ui/pagination";
 import { getSubjectForAdmin } from "@/lib/admin/queries";
+import { listSubjectQuestionsForAdmin } from "@/lib/admin/questions";
 import { listResourceOrder, listResourcesForAdmin } from "@/lib/admin/resource-queries";
 import { requireAdmin } from "@/lib/auth/session";
 import { subjectHref } from "@/lib/catalog/paths";
@@ -35,6 +36,7 @@ import { termLabel, termSlug } from "@/lib/catalog/terms";
 import { isUuid, type SearchParams } from "@/lib/list-params";
 import { SubjectForm, type SubjectParent } from "../subject-form";
 import { DeleteSubject } from "./delete-subject";
+import { QuestionReview } from "./question-review";
 
 export const metadata: Metadata = { title: "Subject" };
 
@@ -44,6 +46,21 @@ const uploadsSection = {
   description: "Drafts included. Open one to publish it, change its details or delete it.",
 };
 const uploadsSearch = "Search this subject";
+const questionsSection = {
+  id: "questions",
+  title: "Questions",
+  description:
+    "Drafted by your agent from the papers and the syllabus. Tick the right ones and publish them; open one to edit it. When the agent saves again, it replaces the drafts, not the published ones.",
+};
+
+const questionColumns = [
+  { label: "", bar: "w-3" },
+  { label: "Question", bar: "w-72" },
+  { label: "Topic", bar: "w-32" },
+  { label: "Marks", num: true, bar: "w-4" },
+  { label: "Asked in", bar: "w-24" },
+  { label: "Status", bar: "w-14" },
+];
 
 export default function SubjectPage({ params, searchParams }: PageProps<"/admin/subjects/[id]">) {
   return (
@@ -69,6 +86,9 @@ export default function SubjectPage({ params, searchParams }: PageProps<"/admin/
             <ToolbarSkeleton placeholder={uploadsSearch} filters={["Status", "Type"]} />
             <TableSkeleton rows={8} minWidth={560} columns={resourceListColumns(false)} />
           </AdminSection>
+          <AdminSection {...questionsSection}>
+            <TableSkeleton rows={6} minWidth={720} columns={questionColumns} />
+          </AdminSection>
           <AdminSection {...detailsSection}>
             <FormSkeleton groups={subjectForm(true)} aside={["Preview", "Good to know"]} />
           </AdminSection>
@@ -91,10 +111,11 @@ async function SubjectDetail({
   const [{ id }, query] = await Promise.all([params, searchParams]);
   if (!isUuid(id)) notFound();
   const filters = readResourceListParams(query);
-  const [subject, uploads, order] = await Promise.all([
+  const [subject, uploads, order, questions] = await Promise.all([
     getSubjectForAdmin(id),
     listResourcesForAdmin({ ...filters, subjectId: id }),
     listResourceOrder(id),
+    listSubjectQuestionsForAdmin(id),
   ]);
   const ordered = order.question_paper.length + order.note.length + order.syllabus.length;
   if (!subject) notFound();
@@ -219,6 +240,10 @@ async function SubjectDetail({
           total={uploads.total}
           className="border-b-0"
         />
+      </AdminSection>
+
+      <AdminSection {...questionsSection} count={questions.length}>
+        <QuestionReview subjectId={subject.id} questions={questions} />
       </AdminSection>
 
       {ordered ? (

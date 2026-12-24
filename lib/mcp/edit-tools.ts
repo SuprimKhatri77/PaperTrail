@@ -1,10 +1,11 @@
 import "server-only";
 
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { db } from "@/lib/db";
-import { catalogEdits, resources, subjects, type CatalogEditChanges } from "@/lib/db/schema";
+import { setQuestionStatus } from "@/lib/admin/questions";
+import { catalogEdits, resources, subjectQuestions, subjects, type CatalogEditChanges } from "@/lib/db/schema";
 import { catalogChanged } from "./catalog-changed";
 import { defineTool, ToolError } from "./protocol";
 
@@ -14,7 +15,9 @@ import { defineTool, ToolError } from "./protocol";
  * these fields, the admin form's limits, and never a page's address (the
  * slug stays, so links and search results keep working). Every edit is
  * logged in catalog_edits with its reason and the values before, so the
- * admin can see it and put it back. Nothing here deletes or (un)publishes.
+ * admin can see it and put it back. Nothing here deletes: publish_questions
+ * (un)publishes questions, and hide_paper can only take a paper back to
+ * drafts (a duplicate scan, say); publishing a paper stays with the admin.
  */
 
 const madeBy = "Claude (MCP)";
@@ -146,7 +149,7 @@ export const listCatalogEdits = defineTool({
   name: "list_catalog_edits",
   title: "List your catalog edits",
   description:
-    "The edits made through update_paper and update_subject, newest first, with each field's value before and " +
+    "The edits made through update_paper, update_subject, publish_questions and hide_paper, newest first, with each field's value before and " +
     "after: to check what you changed, or to put a value back with the same tool.",
   input: z.object({
     targetId: z.uuid().optional().describe("Only the edits to this paper or subject"),
@@ -164,4 +167,93 @@ export const listCatalogEdits = defineTool({
   },
 });
 
-export const editTools = [updatePaper, updateSubject, listCatalogEdits];
+const publishedCount = (executor: Pick<typeof db, "select">, subjectId: string) =>
+  executor
+    .select({ count: sql<number>`count(*)::int` })
+    .from(subjectQuestions)
+    .where(and(eq(subjectQuestions.subjectId, subjectId), eq(subjectQuestions.status, "published")))
+    .then(([row]) => row?.count ?? 0);
+
+export const publishQuestions = defineTool({
+  name: "publish_questions",
+  title: "Publish or unpublish questions",
+  description:
+    "Publishes a subject's questions, so students see them on the subject's page, or moves published ones back " +
+    "to drafts. Only when the admin asks you to: drafts are there for the admin to review. Give questionIds (from " +
+    "get_subject), or kind to change every question of that kind. Logged with your reason for the admin.",
+  input: z.object({
+    subjectId: z.uuid(),
+    status: z.enum(["published", "draft"]).describe("published: students see them; draft: hide them again"),
+    questionIds: z.array(z.uuid()).min(1).max(500).optional(),
+    kind: z.enum(["repeated", "practice"]).optional().describe("Without questionIds: every question of this kind"),
+    reason,
+  }),
+  annotations: { destructiveHint: false, idempotentHint: true },
+  async run({ subjectId, status, questionIds, kind, reason }) {
+    if (!questionIds && !kind) throw new ToolError("Give questionIds, or kind to change every question of a kind.");
+    const [subject] = await db.select({ id: subjects.id }).from(subjects).where(eq(subjects.id, subjectId));
+    if (!subject) throw new ToolError(`No subject with id ${subjectId}; find it with list_subjects.`);
+
+    const rows = await db
+      .select({ id: subjectQuestions.id, status: subjectQuestions.status })
+      .from(subjectQuestions)
+      .where(
+        and(
+          eq(subjectQuestions.subjectId, subjectId),
+          questionIds ? inArray(subjectQuestions.id, questionIds) : eq(subjectQuestions.kind, kind!),
+        ),
+      );
+    if (questionIds) {
+      const found = new Set(rows.map((row) => row.id));
+      const unknown = questionIds.filter((id) => !found.has(id));
+      if (unknown.length) {
+        throw new ToolError(`Not questions of this subject: ${unknown.join(", ")}. get_subject lists its questions.`);
+      }
+    }
+    const ids = rows.filter((row) => row.status !== status).map((row) => row.id);
+    if (!ids.length)
+      throw new ToolError(
+        `Nothing to change: they are all ${status === "published" ? "published" : "drafts"} already.`,
+      );
+
+    const result = await db.transaction(async (tx) => {
+      const before = await publishedCount(tx, subjectId);
+      const changed = await setQuestionStatus({ subjectId, ids, status }, tx);
+      const after = await publishedCount(tx, subjectId);
+      const changes: CatalogEditChanges = { publishedQuestions: { from: before, to: after } };
+      await tx.insert(catalogEdits).values({ target: "subject", targetId: subjectId, changes, reason, madeBy });
+      return { changed, published: after };
+    });
+    catalogChanged();
+    return { ...result, subjectId };
+  },
+});
+
+export const hidePaper = defineTool({
+  name: "hide_paper",
+  title: "Hide a paper",
+  description:
+    "Takes a published question paper, syllabus or note back to drafts, so students no longer see it: for a " +
+    "duplicate (the same exams scanned twice) or a wrong upload. It is not deleted, and the admin can publish it " +
+    "again. Before hiding a duplicate, cite its exams from the other PDF in the questions (save_draft_questions). " +
+    "Logged with your reason for the admin.",
+  input: z.object({ resourceId: z.uuid(), reason }),
+  annotations: { destructiveHint: false, idempotentHint: true },
+  async run({ resourceId, reason }) {
+    const [current] = await db
+      .select({ status: resources.status, title: resources.title })
+      .from(resources)
+      .where(eq(resources.id, resourceId));
+    if (!current) throw new ToolError(`No paper with id ${resourceId}; get_subject lists a subject's papers.`);
+    if (current.status === "draft") throw new ToolError("Nothing to change: it is already a draft.");
+    const changes: CatalogEditChanges = { status: { from: "published", to: "draft" } };
+    await db.transaction(async (tx) => {
+      await tx.update(resources).set({ status: "draft", publishedAt: null }).where(eq(resources.id, resourceId));
+      await tx.insert(catalogEdits).values({ target: "resource", targetId: resourceId, changes, reason, madeBy });
+    });
+    catalogChanged();
+    return { hidden: true, resourceId, title: current.title };
+  },
+});
+
+export const editTools = [updatePaper, updateSubject, publishQuestions, hidePaper, listCatalogEdits];
