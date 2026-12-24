@@ -135,19 +135,21 @@ export function FeedIndex({ sections }: { sections: FeedIndexGroup[] }) {
                   <a href={`#${group.id}`} className={link(false)}>
                     {group.label}
                   </a>
-                  <ul className="lp-tree [--tree-mid:0.875rem]">
-                    {group.items.map((item) => (
-                      <li key={item.id}>
-                        <a
-                          href={`#${item.id}`}
-                          aria-current={active === item.id ? "location" : undefined}
-                          className={link(active === item.id)}
-                        >
-                          {item.label}
-                        </a>
-                      </li>
-                    ))}
-                  </ul>
+                  {group.items.length ? (
+                    <ul className="lp-tree [--tree-mid:0.875rem]">
+                      {group.items.map((item) => (
+                        <li key={item.id}>
+                          <a
+                            href={`#${item.id}`}
+                            aria-current={active === item.id ? "location" : undefined}
+                            className={link(active === item.id)}
+                          >
+                            {item.label}
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
                 </li>
               ))}
             </ul>
@@ -161,10 +163,17 @@ export function FeedIndex({ sections }: { sections: FeedIndexGroup[] }) {
 /** Fired on window when the feed switches tab, so the index re-reads what is visible. */
 const TAB_EVENT = "feed-tab-change";
 
-export type FeedTab = { id: string; label: string; count: number; panel: ReactNode };
+export type FeedTab = {
+  id: string;
+  label: string;
+  /** A shorter label for phones, where four tabs don't fit ("Papers"). */
+  shortLabel?: string;
+  count: number;
+  panel: ReactNode;
+};
 
 /**
- * Question papers | Notes | Syllabus as tabs (papers first), with an
+ * Question papers | Notes | Syllabus (| Questions) as tabs (papers first), with an
  * underline that slides to the selected one. Every panel is server-rendered;
  * the others are hidden, so their PDFs don't load until opened. The tab lives in the URL
  * hash (#notes), and a link to an item in the hidden tab (the rail index)
@@ -185,9 +194,15 @@ export function FeedTabs({
   const [bar, setBar] = useState({ left: 0, width: 0 });
 
   useLayoutEffect(() => {
-    const button = listRef.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[selected];
-    if (button) setBar({ left: button.offsetLeft, width: button.offsetWidth });
+    const measure = () => {
+      const button = listRef.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[selected];
+      if (button) setBar({ left: button.offsetLeft, width: button.offsetWidth });
+    };
+    measure();
     window.dispatchEvent(new Event(TAB_EVENT));
+    // A phone turned sideways switches the tabs between short and long labels: follow it.
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
   }, [selected]);
 
   // Follow the hash: #notes, or #r-<slug> of an item in either tab.
@@ -254,11 +269,18 @@ export function FeedTabs({
               tabIndex={index === selected ? 0 : -1}
               onClick={() => choose(index)}
               className={cn(
-                "flex h-11 items-center gap-2 px-3 text-[14px] transition-colors duration-200 first:pl-0",
+                "flex h-11 items-center gap-2 px-2.5 text-[14px] whitespace-nowrap transition-colors duration-200 first:pl-0 sm:px-3",
                 index === selected ? "text-ink" : "text-ink-muted hover:text-ink",
               )}
             >
-              {tab.label}
+              {tab.shortLabel ? (
+                <>
+                  <span className="sm:hidden">{tab.shortLabel}</span>
+                  <span className="hidden sm:inline">{tab.label}</span>
+                </>
+              ) : (
+                tab.label
+              )}
               <span className="tabular font-mono text-[11px] text-ink-muted">{tab.count}</span>
             </button>
           ))}
