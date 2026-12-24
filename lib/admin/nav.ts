@@ -3,6 +3,7 @@ import {
   BookOpenText,
   Buildings,
   Chalkboard,
+  ClockCounterClockwise,
   Files,
   GraduationCap,
   HandWaving,
@@ -29,6 +30,7 @@ export const adminNav: AdminNavGroup[] = [
       { href: "/admin/resources/new", label: "Upload", icon: UploadSimple },
       { href: "/admin/submissions", label: "Submissions", icon: Tray },
       { href: "/admin/requests", label: "Requests", icon: HandWaving },
+      { href: "/admin/edits", label: "Agent edits", icon: ClockCounterClockwise },
     ],
   },
   {
