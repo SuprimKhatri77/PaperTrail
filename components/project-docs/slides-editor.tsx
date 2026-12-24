@@ -39,6 +39,8 @@ import {
   figureOfSlide,
   pointsFromText,
   pointsText,
+  type ReportFigure,
+  reportFigures,
   type Slide,
   slideEdits,
   slidesFromReport,
@@ -149,9 +151,37 @@ export function SlidesEditor() {
   // Present mode (the slide it starts on), and the list of keys.
   const [presentFrom, setPresentFrom] = useState<number | null>(null);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  // The dialog that asks which figures the new slides get.
+  const [rebuildOpen, setRebuildOpen] = useState(false);
   const latestDeck = useLatest(deck);
+  // Another tab of this page saved the slides: this one is out of date and stops saving (as the writer does).
+  const [stale, setStale] = useState(false);
+  const staleNow = useLatest(stale);
+  const channel = useRef<{ tab: string; channel: BroadcastChannel } | null>(null);
   // Set by the student's edits (and a new deck), so loading one isn't saved straight back.
   const dirty = useRef(false);
+
+  useEffect(() => {
+    if (typeof BroadcastChannel === "undefined") return;
+    // Made here, not during render: the page is prerendered. Its own channel, so a slides save doesn't make the
+    // writer stale and a report save doesn't make the slides so.
+    const tab = crypto.randomUUID();
+    const opened = new BroadcastChannel("papertrail-project-docs-slides");
+    opened.onmessage = (event: MessageEvent<{ tab?: string }>) => {
+      if (event.data?.tab && event.data.tab !== tab) setStale(true);
+    };
+    channel.current = { tab, channel: opened };
+    return () => {
+      opened.close();
+      channel.current = null;
+    };
+  }, []);
+
+  /** Saves the slides and tells other tabs, so they know they're out of date. */
+  async function persist(saving: Deck) {
+    await saveDeck(saving);
+    channel.current?.channel.postMessage({ tab: channel.current.tab });
+  }
 
   // Each time the page shows (Next keeps it mounted, hidden, after leaving): the report may have changed meanwhile.
   useEffect(() => {
@@ -166,7 +196,7 @@ export function SlidesEditor() {
       // A deck just made is saved straight away, so it's what the next visit compares the report with.
       if (!saved && opened) {
         setSaveState("saving");
-        saveDeck(opened)
+        persist(opened)
           .then(() => setSaveState("saved"))
           .catch((error) => {
             console.error(error);
@@ -196,11 +226,11 @@ export function SlidesEditor() {
 
   // Save a moment after the last change.
   useEffect(() => {
-    if (!deck || !dirty.current) return;
+    if (!deck || !dirty.current || stale) return;
     setSaveState("saving");
     const timer = window.setTimeout(() => {
       dirty.current = false;
-      saveDeck(deck)
+      persist(deck)
         .then(() => setSaveState("saved"))
         .catch((error) => {
           console.error(error);
@@ -208,14 +238,14 @@ export function SlidesEditor() {
         });
     }, 500);
     return () => window.clearTimeout(timer);
-  }, [deck]);
+  }, [deck, stale]);
 
   // Leaving (or Next hiding the page) inside that moment saves at once; the page shows how that went when it's back.
   useEffect(
     () => () => {
-      if (dirty.current && latestDeck.current) {
+      if (dirty.current && latestDeck.current && !staleNow.current) {
         dirty.current = false;
-        saveDeck(latestDeck.current)
+        persist(latestDeck.current)
           .then(() => setSaveState("saved"))
           .catch((error) => {
             console.error(error);
@@ -223,7 +253,7 @@ export function SlidesEditor() {
           });
       }
     },
-    [latestDeck],
+    [latestDeck, staleNow],
   );
 
   const pictures = useMemo(() => (doc ? picturesOf(doc, images) : new Map<string, SlideFigure>()), [doc, images]);
@@ -283,11 +313,18 @@ export function SlidesEditor() {
     setSelectedId(select);
   }
 
-  function rebuild() {
+  /** Asks which figures to include; a report with none has nothing to ask. */
+  function askRebuild() {
+    if (!doc) return;
+    if (reportFigures(doc).length === 0) rebuild();
+    else setRebuildOpen(true);
+  }
+
+  function rebuild(figures?: ReadonlySet<string>) {
     if (!doc || !deck) return;
     const previous = deck;
     const previousSelected = selectedId;
-    const next = { ...slidesFromReport(doc), theme: deck.theme };
+    const next = { ...slidesFromReport(doc, { figures }), theme: deck.theme };
     dirty.current = true;
     setDeck(next);
     setSelectedId(next.slides[0]?.id ?? null);
@@ -431,10 +468,16 @@ export function SlidesEditor() {
         >
           <ArrowLeft size={14} aria-hidden /> <span className="hidden sm:inline">Report</span>
         </ButtonLink>
-        <SaveStatus state={saveState} />
+        {stale ? null : <SaveStatus state={saveState} />}
         <div className="ml-auto flex shrink-0 items-center gap-1">
           <Tip label="Make the slides again from the report" side="bottom">
-            <Button variant="ghost" size="sm" onClick={rebuild} aria-label="Rebuild" className="max-md:w-7 max-md:px-0">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={askRebuild}
+              aria-label="Rebuild"
+              className="max-md:w-7 max-md:px-0"
+            >
               <ArrowsClockwise size={14} aria-hidden /> <span className="hidden md:inline">Rebuild</span>
             </Button>
           </Tip>
@@ -482,6 +525,22 @@ export function SlidesEditor() {
         </div>
       </TopBar>
 
+      {stale ? (
+        <p
+          role="alert"
+          className="flex shrink-0 items-center gap-2 border-b border-line bg-danger-soft px-4 py-2 text-xs text-danger"
+        >
+          Changed in another tab; this tab no longer saves.
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="font-medium underline underline-offset-4"
+          >
+            Reload
+          </button>
+        </p>
+      ) : null}
+
       {reportChanged ? (
         <div
           role="status"
@@ -491,7 +550,7 @@ export function SlidesEditor() {
             Your report changed since these slides were made. Figures follow it already; the words don&apos;t.
           </span>
           <span className="flex items-center gap-3">
-            <button type="button" onClick={rebuild} className="font-medium text-ink underline underline-offset-4">
+            <button type="button" onClick={askRebuild} className="font-medium text-ink underline underline-offset-4">
               Make them again
             </button>
             <button type="button" onClick={keepSlides} className="text-ink-muted underline underline-offset-4">
@@ -553,7 +612,7 @@ export function SlidesEditor() {
                 <Button size="sm" onClick={add}>
                   <Plus size={14} aria-hidden /> Add a slide
                 </Button>
-                <Button size="sm" variant="secondary" onClick={rebuild}>
+                <Button size="sm" variant="secondary" onClick={askRebuild}>
                   <ArrowsClockwise size={14} aria-hidden /> Make them again
                 </Button>
               </div>
@@ -577,6 +636,15 @@ export function SlidesEditor() {
         />
       ) : null}
       <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
+      <RebuildDialog
+        open={rebuildOpen}
+        onOpenChange={setRebuildOpen}
+        figures={reportFigures(doc)}
+        onConfirm={(chosen) => {
+          setRebuildOpen(false);
+          rebuild(chosen);
+        }}
+      />
     </div>
   );
 }
@@ -776,6 +844,82 @@ function SlideForm({
         />
       </Field>
     </section>
+  );
+}
+
+/** Asks which of the report's figures the slides made again should show; all are on to begin with. */
+function RebuildDialog({
+  open,
+  onOpenChange,
+  figures,
+  onConfirm,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  figures: ReportFigure[];
+  onConfirm: (chosen: Set<string>) => void;
+}) {
+  // The ones switched off; reset on each opening (the content isn't mounted while closed).
+  const [off, setOff] = useState<ReadonlySet<string>>(new Set());
+  const groups = [...new Set(figures.map((figure) => figure.group))];
+  return (
+    <Dialog.Root
+      open={open}
+      onOpenChange={(next) => {
+        if (next) setOff(new Set());
+        onOpenChange(next);
+      }}
+    >
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-ink/25 backdrop-blur-[2px] animate-fade" />
+        <Dialog.Content className="fixed top-1/2 left-1/2 z-50 max-h-[90dvh] w-[min(92vw,460px)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto border border-line-strong bg-surface p-6 shadow-float animate-fade">
+          <Corners />
+          <Dialog.Title className="text-lg font-medium tracking-[-0.01em]">Make the slides again</Dialog.Title>
+          <Dialog.Description className="mt-2 text-sm leading-relaxed text-ink-soft">
+            Your edits to the old slides go (you can undo right after). Pick the figures that get a slide.
+          </Dialog.Description>
+          <div className="mt-5 grid gap-5">
+            {groups.map((group) => (
+              <fieldset key={group}>
+                <legend className="mb-2 font-mono text-[11px] text-ink-muted">{group}</legend>
+                <ul className="grid gap-2">
+                  {figures
+                    .filter((figure) => figure.group === group)
+                    .map((figure) => (
+                      <li key={figure.id}>
+                        <label className="flex cursor-pointer items-start gap-2.5 text-sm text-ink-soft">
+                          <input
+                            type="checkbox"
+                            checked={!off.has(figure.id)}
+                            onChange={(event) =>
+                              setOff((current) => {
+                                const next = new Set(current);
+                                if (event.target.checked) next.delete(figure.id);
+                                else next.add(figure.id);
+                                return next;
+                              })
+                            }
+                            className="mt-0.5 size-3.5 shrink-0 cursor-pointer accent-ink"
+                          />
+                          <span className="min-w-0 break-words">{figure.title}</span>
+                        </label>
+                      </li>
+                    ))}
+                </ul>
+              </fieldset>
+            ))}
+          </div>
+          <div className="mt-6 flex justify-end gap-2">
+            <Dialog.Close asChild>
+              <Button variant="secondary">Cancel</Button>
+            </Dialog.Close>
+            <Button onClick={() => onConfirm(new Set(figures.filter((f) => !off.has(f.id)).map((f) => f.id)))}>
+              Make them again
+            </Button>
+          </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }
 

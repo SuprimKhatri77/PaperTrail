@@ -3,7 +3,8 @@ import { describe, expect, test } from "bun:test";
 import { decodeDraft, draftFileName, encodeDraft } from "./draft-file";
 import type { StoredImage } from "./images";
 import { figureBlock } from "./model";
-import { newProposal } from "./outlines";
+import { newDoc, newProposal } from "./outlines";
+import { slidesFromReport } from "./slides";
 
 function image(id: string, size: number): StoredImage {
   const data = Uint8Array.from({ length: size }, (_, index) => index % 256);
@@ -56,5 +57,22 @@ describe("draft files", () => {
     expect(draftFileName(doc, "json")).toBe("project-proposal.json");
     doc.details.title = "QueueUp - Multi-Tenant Digital Queue Management Platform";
     expect(draftFileName(doc, "docx")).toBe("queueup-multi-tenant-digital-queue-management-platform-proposal.docx");
+  });
+
+  test("slides travel in the file, and a file without them still opens", () => {
+    const doc = newDoc("report");
+    const deck = slidesFromReport(doc);
+    expect(decodeDraft(encodeDraft(doc, new Map(), deck)).slides).toEqual(deck);
+    const plain = encodeDraft(doc, new Map());
+    expect(JSON.parse(plain)).not.toHaveProperty("slides");
+    expect(decodeDraft(plain).slides).toBeUndefined();
+  });
+
+  test("slides that aren't a deck are dropped, the document still opens", () => {
+    const doc = newDoc("report");
+    const file = { ...JSON.parse(encodeDraft(doc, new Map())), slides: { version: 1, slides: "nope" } };
+    const decoded = decodeDraft(JSON.stringify(file));
+    expect(decoded.doc).toEqual(doc);
+    expect(decoded.slides).toBeUndefined();
   });
 });

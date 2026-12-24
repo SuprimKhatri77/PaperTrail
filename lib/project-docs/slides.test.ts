@@ -10,6 +10,7 @@ import {
   figureOfSlide,
   pointsFromText,
   pointsPerSlide,
+  reportFigures,
   slideEdits,
   slidesFromReport,
   splitSentences,
@@ -169,6 +170,80 @@ describe("slides from the report", () => {
     expect(titles).toContain("Level 1 DFD");
     expect(titles).not.toContain("Login screen");
     expect(titles).not.toContain("Empty plan");
+  });
+
+  test("the appendix's screenshots become figure slides before the closing slides, at most screenshotSlides", () => {
+    const doc = report();
+    const shots = (count: number, caption = "Screen") =>
+      Array.from({ length: count }, (_, at) => ({
+        ...figureBlock(caption ? `${caption} ${at + 1}` : ""),
+        imageId: `s${at}`,
+      }));
+    const appendix: Section = {
+      id: "appendix",
+      title: "APPENDIX",
+      blocks: [],
+      children: [
+        {
+          id: "shots",
+          title: "Screenshots",
+          blocks: [...shots(7), { ...figureBlock(""), imageId: "bare" }],
+          children: [],
+        },
+      ],
+    };
+    const elsewhere: Section = {
+      id: "body",
+      title: "Chapter",
+      blocks: [{ ...figureBlock("Login screen"), imageId: "x" }],
+      children: [],
+    };
+    const deck = slidesFromReport({ ...doc, sections: [...doc.sections, elsewhere, appendix] });
+    const titles = deck.slides.map((slide) => slide.title);
+    const first = titles.indexOf("Screen 1");
+    expect(titles.slice(first, first + 6)).toEqual([
+      "Screen 1",
+      "Screen 2",
+      "Screen 3",
+      "Screen 4",
+      "Screen 5",
+      "Screen 6",
+    ]);
+    expect(titles).not.toContain("Screen 7");
+    expect(titles).not.toContain("Login screen");
+    expect(titles.slice(-2)).toEqual(["Screen 6", "Thank you"]);
+    expect(deck.slides.find((slide) => slide.title === "Screen 1")?.layout).toBe("figure");
+
+    // A caption left empty falls back to "Screenshot".
+    const bare = {
+      ...appendix,
+      children: [{ ...appendix.children[0], blocks: [{ ...figureBlock(""), imageId: "bare" }] }],
+    };
+    expect(slidesFromReport({ ...doc, sections: [...doc.sections, bare] }).slides.at(-2)?.title).toBe("Screenshot");
+  });
+
+  test("only the chosen figures get slides", () => {
+    const doc = report();
+    const diagram = { ...figureBlock("Level 1 DFD"), imageId: "a" };
+    const shot = { ...figureBlock("Home screen"), imageId: "b" };
+    const sections: Section[] = [
+      { id: "x", title: "Design", blocks: [diagram], children: [] },
+      { id: "app", title: "APPENDIX", blocks: [shot], children: [] },
+    ];
+    const full = { ...doc, sections: [...doc.sections, ...sections] };
+    expect(reportFigures(full).map(({ title, group }) => [title, group])).toEqual(
+      expect.arrayContaining([
+        ["Level 1 DFD", "Diagrams"],
+        ["Home screen", "Appendix screenshots"],
+      ]),
+    );
+    const titles = (figures?: Set<string>) =>
+      slidesFromReport(full, { figures })
+        .slides.filter((slide) => slide.figureId)
+        .map((slide) => slide.title);
+    expect(titles()).toContain("Home screen");
+    expect(titles(new Set([diagram.id]))).toEqual(["Level 1 DFD"]);
+    expect(titles(new Set())).toEqual([]);
   });
 
   test("an empty report still gives a deck to fill in, titled for the student to change", () => {
