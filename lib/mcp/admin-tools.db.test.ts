@@ -27,6 +27,7 @@ describe.skipIf(!hasDb)("admin MCP tools (database)", () => {
     paper2023Copy: "",
     annualProgram: "",
     annualSubject: "",
+    publishSubject: "",
   };
 
   async function load() {
@@ -109,7 +110,7 @@ describe.skipIf(!hasDb)("admin MCP tools (database)", () => {
     if (!ids.university) return;
     const { db, schema, drizzle } = await load();
     const { eq, inArray } = drizzle;
-    const subjectIds = [ids.subject, ids.otherSubject, ids.annualSubject].filter(Boolean);
+    const subjectIds = [ids.subject, ids.otherSubject, ids.annualSubject, ids.publishSubject].filter(Boolean);
     const resourceIds = Object.values(ids).filter(Boolean);
     await db.delete(schema.catalogEdits).where(inArray(schema.catalogEdits.targetId, resourceIds));
     await db.delete(schema.subjectQuestions).where(inArray(schema.subjectQuestions.subjectId, subjectIds));
@@ -416,5 +417,123 @@ describe.skipIf(!hasDb)("admin MCP tools (database)", () => {
     await expect(
       run(edits.updateSubject, { subjectId: crypto.randomUUID(), code: "X", reason: "A reason for the test" }),
     ).rejects.toThrow("No subject");
+  });
+
+  test("publish_questions publishes by kind or by id, only this subject's, and logs the counts", async () => {
+    const { db, schema, drizzle } = await load();
+    const edits = await import("./edit-tools");
+    const { and, eq } = drizzle;
+    const [subject] = await db
+      .insert(schema.subjects)
+      .values({ programId: ids.program, term: 4, slug: "publish-test", name: "Publish Test" })
+      .returning({ id: schema.subjects.id });
+    ids.publishSubject = subject!.id;
+    const [a, b, c] = await db
+      .insert(schema.subjectQuestions)
+      .values(
+        ["First practice question", "Second practice question", "A repeated one"].map((text, position) => ({
+          subjectId: ids.publishSubject,
+          kind: position < 2 ? ("practice" as const) : ("repeated" as const),
+          text,
+          position,
+        })),
+      )
+      .returning({ id: schema.subjectQuestions.id });
+    const statusOf = async (id: string) =>
+      (
+        await db
+          .select({ status: schema.subjectQuestions.status, publishedAt: schema.subjectQuestions.publishedAt })
+          .from(schema.subjectQuestions)
+          .where(eq(schema.subjectQuestions.id, id))
+      )[0]!;
+    const before = catalogChanges;
+
+    expect(
+      await run(edits.publishQuestions, {
+        subjectId: ids.publishSubject,
+        status: "published",
+        kind: "practice",
+        reason: "The admin asked to publish the practice questions",
+      }),
+    ).toMatchObject({ changed: 2, published: 2 });
+    expect((await statusOf(a!.id)).status).toBe("published");
+    expect((await statusOf(a!.id)).publishedAt).toBeInstanceOf(Date);
+    // Another kind is untouched.
+    expect((await statusOf(c!.id)).status).toBe("draft");
+    expect(catalogChanges).toBe(before + 1);
+
+    const [edit] = await db
+      .select()
+      .from(schema.catalogEdits)
+      .where(and(eq(schema.catalogEdits.target, "subject"), eq(schema.catalogEdits.targetId, ids.publishSubject)));
+    expect(edit).toMatchObject({ changes: { publishedQuestions: { from: 0, to: 2 } }, madeBy: "Claude (MCP)" });
+
+    await expect(
+      run(edits.publishQuestions, {
+        subjectId: ids.publishSubject,
+        status: "published",
+        kind: "practice",
+        reason: "Publishing them a second time",
+      }),
+    ).rejects.toThrow("Nothing to change");
+    // A question of another subject is refused, and nothing changes.
+    await expect(
+      run(edits.publishQuestions, {
+        subjectId: ids.otherSubject,
+        status: "draft",
+        questionIds: [b!.id],
+        reason: "Not this subject's question",
+      }),
+    ).rejects.toThrow("Not questions of this subject");
+    expect((await statusOf(b!.id)).status).toBe("published");
+    await expect(
+      run(edits.publishQuestions, { subjectId: ids.publishSubject, status: "draft", reason: "Neither ids nor kind" }),
+    ).rejects.toThrow("Give questionIds");
+
+    expect(
+      await run(edits.publishQuestions, {
+        subjectId: ids.publishSubject,
+        status: "draft",
+        questionIds: [b!.id],
+        reason: "The admin wants this one hidden again",
+      }),
+    ).toMatchObject({ changed: 1, published: 1 });
+    expect(await statusOf(b!.id)).toEqual({ status: "draft", publishedAt: null });
+  });
+
+  test("hide_paper takes a published paper back to drafts, keeps it, and logs it", async () => {
+    const { db, schema, drizzle } = await load();
+    const edits = await import("./edit-tools");
+    const { eq } = drizzle;
+    const [copy] = await db
+      .insert(schema.resources)
+      .values({
+        subjectId: ids.subject,
+        kind: "question_paper",
+        slug: crypto.randomUUID(),
+        title: "Duplicate scan",
+        year: 2023,
+        status: "published",
+        publishedAt: new Date(),
+      })
+      .returning({ id: schema.resources.id });
+    expect(
+      await run(edits.hidePaper, { resourceId: copy!.id, reason: "The same 2023 exam is in the other PDF" }),
+    ).toMatchObject({ hidden: true, title: "Duplicate scan" });
+    const [row] = await db
+      .select({ status: schema.resources.status, publishedAt: schema.resources.publishedAt })
+      .from(schema.resources)
+      .where(eq(schema.resources.id, copy!.id));
+    expect(row).toEqual({ status: "draft", publishedAt: null });
+    const [edit] = await db.select().from(schema.catalogEdits).where(eq(schema.catalogEdits.targetId, copy!.id));
+    expect(edit).toMatchObject({ target: "resource", changes: { status: { from: "published", to: "draft" } } });
+    await db.delete(schema.catalogEdits).where(eq(schema.catalogEdits.targetId, copy!.id));
+
+    await expect(run(edits.hidePaper, { resourceId: copy!.id, reason: "Hiding it twice" })).rejects.toThrow(
+      "already a draft",
+    );
+    await expect(
+      run(edits.hidePaper, { resourceId: crypto.randomUUID(), reason: "A paper that is not there" }),
+    ).rejects.toThrow("No paper");
   });
 });
