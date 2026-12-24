@@ -18,6 +18,7 @@ import {
   imageOf,
   kickerOf,
   peopleSize,
+  creditShown,
   pictureBoxes,
   pointsSize,
   quoteSize,
@@ -351,13 +352,38 @@ function picture(
 /** Picture and text: the points on the left, the picture on the right. */
 function pictureSlide(slide: PptxGenJS.Slide, colors: Colors, deckSlide: Slide, options: PptxOptions) {
   points(slide, colors, deckSlide.points, pictureBoxes.points, columnPointsSize(deckSlide.points));
-  picture(slide, colors, deckSlide, options.images, pictureBoxes.image, "contain");
+  const { image } = pictureBoxes;
+  if (!creditShown(deckSlide)) return picture(slide, colors, deckSlide, options.images, image, "contain");
+  // The credit takes a strip under the picture, as on the screen.
+  const strip = slideDesign.credit.h;
+  picture(slide, colors, deckSlide, options.images, { ...image, h: image.h - strip }, "contain");
+  creditLine(slide, colors, deckSlide, { x: image.x, y: image.y + image.h - strip, w: image.w, h: strip });
+}
+
+/** A picture's credit in a small muted line, right-aligned in its box. */
+function creditLine(
+  slide: PptxGenJS.Slide,
+  colors: Colors,
+  deckSlide: Slide,
+  box: { x: number; y: number; w: number; h: number },
+) {
+  slide.addText(deckSlide.image?.credit ?? "", {
+    ...box,
+    fontFace: colors.look.body.pptx,
+    fontSize: slideDesign.credit.size,
+    color: colors.muted,
+    align: "right",
+    valign: "middle",
+    margin: 0,
+    fit: "shrink",
+  });
 }
 
 /** Full picture: the picture covers the slide, the title is on a band of paper across the bottom. */
 function photoSlide(slide: PptxGenJS.Slide, colors: Colors, deckSlide: Slide, options: PptxOptions) {
   const { width, height, photo } = slideDesign;
   const top = height - photo.band.h;
+  const credited = creditShown(deckSlide);
   picture(slide, colors, deckSlide, options.images, { x: 0, y: 0, w: width, h: top }, "cover");
   slide.addShape("rect", {
     x: 0,
@@ -370,7 +396,7 @@ function photoSlide(slide: PptxGenJS.Slide, colors: Colors, deckSlide: Slide, op
   slide.addText(deckSlide.title, {
     x: left,
     y: top,
-    w: textWidth,
+    w: credited ? textWidth - slideDesign.credit.bandWidth : textWidth,
     h: photo.band.h,
     ...heading(colors),
     fontSize: photo.size,
@@ -379,6 +405,10 @@ function photoSlide(slide: PptxGenJS.Slide, colors: Colors, deckSlide: Slide, op
     margin: 0,
     fit: "shrink",
   });
+  if (credited) {
+    const { h, bandWidth } = slideDesign.credit;
+    creditLine(slide, colors, deckSlide, { x: left + textWidth - bandWidth, y: height - 0.12 - h, w: bandWidth, h });
+  }
 }
 
 /** The report a defense deck's figures come from: its images, plus a PNG of each drawn diagram (diagram-images.ts). */

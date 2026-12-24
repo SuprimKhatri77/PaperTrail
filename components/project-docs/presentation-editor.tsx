@@ -17,6 +17,7 @@ import {
   presentationImageIds,
   presentationName,
   type Slide,
+  slideEdits,
   slidesFileName,
   type SlideTheme,
 } from "@/lib/project-docs/slides";
@@ -318,12 +319,26 @@ function DeckEditor({
   }, [deck, pictures]);
 
   /** Stores the picked picture and points the slide at it, keeping what the student said it shows. */
-  async function onImage(slideId: string, file: File) {
+  async function onImage(slideId: string, file: File, extra?: { credit?: string; source?: string; alt?: string }) {
     const image = await imageFromFile(file, newId());
     await putImage(image);
-    onSlides((all) =>
-      all.map((slide) => (slide.id === slideId ? { ...slide, image: { ...imageOf(slide), id: image.id } } : slide)),
-    );
+    // One edit sets the picture and its credit together. A picture of the student's own (no `extra`) clears the credit
+    // of the one it replaces: it isn't that work any more.
+    onSlides((all) => {
+      const slide = all.find((each) => each.id === slideId);
+      if (!slide) return all;
+      const { alt } = imageOf(slide);
+      // Through the slide's patch, which clamps: what Openverse sends (a long title, an odd link) must never make the
+      // saved presentation fail to read back.
+      return slideEdits.patch(all, slideId, {
+        image: {
+          id: image.id,
+          alt: alt.trim() ? alt : (extra?.alt ?? alt),
+          ...(extra?.credit ? { credit: extra.credit } : {}),
+          ...(extra?.source ? { source: extra.source } : {}),
+        },
+      });
+    });
   }
 
   async function exportPptx() {
