@@ -1,3 +1,4 @@
+import { Analytics } from "@vercel/analytics/next";
 import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
 import Script from "next/script";
@@ -62,6 +63,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             data-domains={new URL(site.url).hostname}
           />
         ) : null}
+        {/* Vercel Web Analytics: cookieless page views, only where Vercel serves /_vercel/insights (its deploys). */}
+        <Analytics />
       </body>
     </html>
   );
