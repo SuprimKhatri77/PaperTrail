@@ -4,6 +4,7 @@ import type { Gantt } from "@/lib/project-docs/model";
 import {
   columnPointsSize,
   columnsOf,
+  creditShown,
   filledSlide,
   ganttSizes,
   hasPeople,
@@ -45,7 +46,8 @@ const inch = (inches: number) => u(inches * 96);
 const pt = (points: number) => u((points * 96) / 72);
 const hex = (color: string) => `#${color}`;
 
-const { left, textWidth, label, title, body, frame, tick, cover, section, columns, stat, quote, photo } = slideDesign;
+const { left, textWidth, label, title, body, frame, tick, cover, section, columns, stat, quote, photo, credit } =
+  slideDesign;
 
 /** Typing on the slide: given only to the editor's big preview. */
 export type SlideEdit = (patch: SlidePatch) => void;
@@ -212,6 +214,7 @@ export function SlideView({
   className?: string;
 }) {
   const counter = `${String(number).padStart(2, "0")} / ${String(total).padStart(2, "0")}`;
+  const credited = creditShown(slide);
   const onTitle = edit ? (value: string) => edit({ title: value }) : undefined;
   const onPoints = edit ? (points: string[]) => edit({ points }) : undefined;
   const head = (
@@ -315,13 +318,14 @@ export function SlideView({
             <div className="sd-photo-band">
               <Text
                 as="h2"
-                className="sd-photo-title"
+                className={cn("sd-photo-title", credited && "sd-photo-credited")}
                 value={slide.title}
                 onChange={onTitle}
                 label="Slide title"
                 placeholder="A title for this slide"
                 placeholders={placeholders}
               />
+              {credited ? <p className="sd-credit sd-photo-credit">{slide.image?.credit}</p> : null}
             </div>
           </>
         ) : (
@@ -339,8 +343,9 @@ export function SlideView({
                     itemLabel="Point"
                     addLabel="Click to add a point"
                   />
-                  <div className="sd-picture-box">
+                  <div className={cn("sd-picture-box", credited && "sd-picture-credited")}>
                     <Picture slide={slide} figure={figure} placeholders={placeholders} />
+                    {credited ? <p className="sd-credit">{slide.image?.credit}</p> : null}
                   </div>
                 </>
               ) : slide.layout === "points" ? (
@@ -610,6 +615,10 @@ export const slideCss = `
 .sd-picture-points { position: absolute; left: 0; top: 0; width: ${inch(pictureBoxes.points.w)}; height: 100%; overflow: hidden; }
 .sd-picture-box { position: absolute; left: ${inch(pictureBoxes.image.x - left)}; top: 0; width: ${inch(pictureBoxes.image.w)}; height: 100%; }
 .sd-picture-empty { box-sizing: border-box; display: flex; width: 100%; height: 100%; align-items: center; justify-content: center; padding: ${inch(0.3)}; overflow: hidden; border: max(1px, ${u(1)}) dashed var(--sd-line); text-align: center; font-size: ${pt(16)}; color: var(--sd-muted); overflow-wrap: anywhere; }
+.sd-credit { position: absolute; right: 0; bottom: 0; box-sizing: border-box; width: 100%; height: ${inch(credit.h)}; overflow: hidden; display: flex; align-items: center; justify-content: flex-end; white-space: nowrap; text-overflow: ellipsis; text-align: right; font-size: ${pt(credit.size)}; color: var(--sd-muted); }
+.sd-picture-credited { padding-bottom: ${inch(credit.h)}; }
+.sd-photo-credited { max-width: calc(100% - ${inch(credit.bandWidth)}); }
+.sd-photo-credit { right: ${inch(left)}; bottom: ${inch(0.12)}; width: ${inch(credit.bandWidth)}; }
 .sd-photo { position: absolute; left: 0; top: 0; width: 100%; height: calc(100% - ${inch(photo.band.h)}); }
 .sd-photo-band { position: absolute; left: 0; bottom: 0; box-sizing: border-box; display: flex; align-items: center; width: 100%; height: ${inch(photo.band.h)}; padding: 0 ${inch(left)}; background: var(--sd-paper); border-top: max(1px, ${u(1)}) solid var(--sd-line); }
 .sd-photo-title { max-height: 100%; overflow: hidden; font-size: ${pt(photo.size)}; font-weight: 600; line-height: 1.1; letter-spacing: -0.01em; color: var(--sd-ink); }

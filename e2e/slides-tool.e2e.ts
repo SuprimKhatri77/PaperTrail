@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { inflateRawSync } from "node:zlib";
 
 import { expect as baseExpect, type Page, test } from "@playwright/test";
 
@@ -124,6 +125,32 @@ test("a presentation of your own: who presents, the new layouts, kept across a r
   expect(pptx.includes("ppt/slides/slide8.xml")).toBe(false);
 });
 
+/**
+ * The text of a zip's files whose names match, read from its central directory with Node's own zlib (a .pptx is a
+ * zip): enough for a test to look inside a PowerPoint file without a zip library.
+ */
+function zipEntries(zip: Buffer, name: RegExp): string[] {
+  const end = zip.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+  const count = zip.readUInt16LE(end + 10);
+  let at = zip.readUInt32LE(end + 16);
+  const found: string[] = [];
+  for (let index = 0; index < count; index++) {
+    const method = zip.readUInt16LE(at + 10);
+    const size = zip.readUInt32LE(at + 20);
+    const nameLength = zip.readUInt16LE(at + 28);
+    const skip = nameLength + zip.readUInt16LE(at + 30) + zip.readUInt16LE(at + 32);
+    const local = zip.readUInt32LE(at + 42);
+    const entry = zip.subarray(at + 46, at + 46 + nameLength).toString();
+    if (name.test(entry)) {
+      const start = local + 30 + zip.readUInt16LE(local + 26) + zip.readUInt16LE(local + 28);
+      const data = zip.subarray(start, start + size);
+      found.push((method === 8 ? inflateRawSync(data) : data).toString());
+    }
+    at += 46 + skip;
+  }
+  return found;
+}
+
 /** A 1x1 PNG: the smallest picture the browser still opens. */
 const tinyPng = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
@@ -202,6 +229,131 @@ test("a picture slide: a picture chosen from a file shows on the slide, is kept 
   ]);
   const pptx = await readFile((await download.path())!);
   expect(pptx.includes("ppt/media/")).toBe(true);
+});
+
+/** Openverse, answered from here: the e2e never reaches the real one (it allows 10 searches a day). */
+async function mockOpenverse(page: Page, searches: string[], status = 200) {
+  const result = (id: string, title: string, creator: string) => ({
+    id,
+    title,
+    thumbnail: `https://api.openverse.org/v1/images/${id}/thumb/`,
+    width: 800,
+    height: 600,
+    creator,
+    license: "by",
+    license_version: "2.0",
+    foreign_landing_url: `https://www.flickr.com/photos/${id}`,
+    mature: false,
+  });
+  await page.route("https://api.openverse.org/v1/images/?**", (route) => {
+    searches.push(new URL(route.request().url()).searchParams.get("q") ?? "");
+    return route.fulfill({
+      status,
+      contentType: "application/json",
+      headers: { "access-control-allow-origin": "*" },
+      body: JSON.stringify({
+        result_count: 2,
+        results: [
+          result("aaa", "Water Filter", "HomeSpot HQ"),
+          result("bbb", "Clay Pot", "Sita Rai"),
+          { ...result("ccc", "Not shown", "Nobody"), mature: true },
+        ],
+      }),
+    });
+  });
+  await page.route("https://api.openverse.org/v1/images/*/thumb/", (route) =>
+    route.fulfill({
+      contentType: "image/png",
+      headers: { "access-control-allow-origin": "*" },
+      body: tinyPng,
+    }),
+  );
+}
+
+test("a picture slide: a picture found by search fills the slide with its credit, on the slide and under the field", async ({
+  page,
+}) => {
+  const searches: string[] = [];
+  await mockOpenverse(page, searches);
+  await startBlank(page);
+  const preview = page.locator("main .sd-slide");
+  await addSlide(page, "Picture and text");
+  await form(page).getByLabel("Slide title").fill("Our water filter");
+  await form(page).getByLabel("Describe the picture").fill("water filter");
+
+  await form(page).getByRole("button", { name: "Search pictures" }).click();
+  const dialog = page.getByRole("dialog", { name: "Search pictures" });
+  await expect(dialog.getByText("A network gets 10 searches a day.")).toBeVisible();
+  // The box starts from what the slide says the picture shows, and nothing is searched until it's asked for.
+  const box = dialog.getByRole("textbox", { name: "Search for" });
+  await expect(box).toHaveValue("water filter");
+  await box.fill("clay water filter");
+  await page.waitForTimeout(500);
+  expect(searches).toEqual([]);
+
+  await box.press("Enter");
+  const list = dialog.getByRole("list", { name: "Pictures found" });
+  await expect(list.getByRole("button")).toHaveCount(2);
+  expect(searches).toEqual(["clay water filter"]);
+  await expect(list.getByRole("button", { name: "Water Filter by HomeSpot HQ" })).toBeVisible();
+
+  await list.getByRole("button", { name: "Water Filter by HomeSpot HQ" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(preview.locator("img.sd-image")).toHaveAttribute("src", /^blob:/);
+  const credit = "\u201CWater Filter\u201D by HomeSpot HQ, CC BY 2.0";
+  await expect(preview.locator(".sd-credit")).toHaveText(credit);
+  await expect(form(page).getByText(`Credit: ${credit}`)).toBeVisible();
+  await expect(form(page).getByRole("link", { name: "source" })).toHaveAttribute(
+    "href",
+    "https://www.flickr.com/photos/aaa",
+  );
+  // The slide already said what it shows, so that stays.
+  await expect(form(page).getByLabel("Describe the picture")).toHaveValue("water filter");
+
+  // Full picture: the credit moves to the band's right edge.
+  await form(page).getByLabel("Layout").selectOption("photo");
+  await expect(preview.locator(".sd-photo-band .sd-credit")).toHaveText(credit);
+
+  // A picture of one's own isn't that work: the credit goes.
+  await form(page)
+    .locator("input[type=file]")
+    .setInputFiles({ name: "own.png", mimeType: "image/png", buffer: tinyPng });
+  await expect(preview.locator(".sd-credit")).toHaveCount(0);
+  await expect(form(page).getByText("Credit:")).toHaveCount(0);
+
+  // Found again, then removed: the credit goes with the picture.
+  await form(page).getByRole("button", { name: "Search pictures" }).click();
+  await dialog.getByRole("textbox", { name: "Search for" }).press("Enter");
+  await dialog.getByRole("button", { name: "Clay Pot by Sita Rai" }).click();
+  await expect(preview.locator(".sd-credit")).toHaveText("\u201CClay Pot\u201D by Sita Rai, CC BY 2.0");
+  await form(page).getByRole("button", { name: "Remove picture" }).click();
+  await expect(preview.locator(".sd-credit")).toHaveCount(0);
+  await expect(form(page).getByText("Credit:")).toHaveCount(0);
+
+  // The credit is in the PowerPoint file too.
+  await form(page).getByRole("button", { name: "Search pictures" }).click();
+  await dialog.getByRole("textbox", { name: "Search for" }).press("Enter");
+  await dialog.getByRole("button", { name: "Water Filter by HomeSpot HQ" }).click();
+  await expect(preview.locator(".sd-credit")).toBeVisible();
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "PowerPoint" }).click(),
+  ]);
+  const slideXml = zipEntries(await readFile((await download.path())!), /^ppt\/slides\/slide\d+\.xml$/);
+  expect(slideXml.some((xml) => xml.includes("HomeSpot HQ, CC BY 2.0"))).toBe(true);
+});
+
+test("a picture search that hits Openverse's daily limit says so", async ({ page }) => {
+  const searches: string[] = [];
+  await mockOpenverse(page, searches, 429);
+  await startBlank(page);
+  await addSlide(page, "Full picture");
+  await form(page).getByRole("button", { name: "Search pictures" }).click();
+  const dialog = page.getByRole("dialog", { name: "Search pictures" });
+  await dialog.getByRole("textbox", { name: "Search for" }).fill("filter");
+  await dialog.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(dialog.getByText(/10 searches a day from this network are used up/)).toBeVisible();
+  expect(searches).toEqual(["filter"]);
 });
 
 test("several presentations: New starts another, the list shows both, and a deleted one comes back with Undo", async ({

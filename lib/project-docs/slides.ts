@@ -81,6 +81,8 @@ export const slideLimits = {
   person: 200,
   value: 40,
   alt: 300,
+  credit: 300,
+  source: 500,
 } as const;
 
 /** Most points a slide shows before the rest move to a slide of their own. */
@@ -127,9 +129,23 @@ const slideSchema = z.object({
   value: z.string().max(slideLimits.value).optional(),
   /**
    * A picture slide's picture: `id` is the stored image's (unset: a placeholder still to fill) and `alt` says what it
-   * shows, as its alt text and as what the placeholder says ("a photo of the water filter").
+   * shows, as its alt text and as what the placeholder says ("a photo of the water filter"). A picture found by search
+   * keeps its `credit` line (shown on the slide) and `source` (the work's page); the student's own picture has neither.
    */
-  image: z.object({ id: idSchema.optional(), alt: z.string().max(slideLimits.alt) }).optional(),
+  image: z
+    .object({
+      id: idSchema.optional(),
+      alt: z.string().max(slideLimits.alt),
+      credit: z.string().max(slideLimits.credit).optional(),
+      // Only web pages: the source becomes a link, and a `javascript:` one must never be.
+      source: z
+        .string()
+        .url()
+        .max(slideLimits.source)
+        .refine((url) => /^https?:\/\//i.test(url))
+        .optional(),
+    })
+    .optional(),
 });
 
 /** The highlighter colours offered for the project's name (the first is the site's own). */
@@ -509,7 +525,14 @@ function clampPatch(change: SlidePatch): SlidePatch {
   if (change.by) clamped.by = clampLines(change.by, slideLimits.people, slideLimits.person);
   if (change.to) clamped.to = clampLines(change.to, slideLimits.people, slideLimits.person);
   if (change.value !== undefined) clamped.value = change.value.slice(0, slideLimits.value);
-  if (change.image) clamped.image = { ...change.image, alt: change.image.alt.slice(0, slideLimits.alt) };
+  if (change.image) {
+    const { credit, source, ...image } = change.image;
+    clamped.image = { ...image, alt: image.alt.slice(0, slideLimits.alt) };
+    if (credit) clamped.image.credit = credit.slice(0, slideLimits.credit);
+    // A source cut short would no longer be a link, so one that's too long is left out.
+    if (source && source.length <= slideLimits.source && /^https?:\/\//i.test(source) && URL.canParse(source))
+      clamped.image.source = source;
+  }
   if (change.columns) {
     clamped.columns = change.columns.slice(0, 2).map((column) => ({
       title: column.title.slice(0, slideLimits.title),
@@ -680,9 +703,14 @@ export const slideDesign = {
   quote: { mark: { y: 1.15, h: 1.2, size: 110 }, text: { y: 2.25, h: 2.85 }, by: { y: 5.35, h: 0.9, size: 16 } },
   /** Picture and text: the points take `points` of the width on the left, the picture the rest, after the gap. */
   picture: { points: 0.45, gap: 0.5 },
+  /** The credit line of a picture found by search: under the picture (picture and text), or on the band's right edge (full picture). */
+  credit: { h: 0.3, size: 9, bandWidth: 3.6 },
   /** Full picture: the picture covers the slide, the title sits on a band of paper across the bottom. */
   photo: { band: { h: 1.5 }, size: 30 },
 } as const;
+
+/** Whether a slide shows a picture's credit: it has the picture and the credit that came with it. */
+export const creditShown = (slide: Slide) => Boolean(slide.image?.id && slide.image.credit);
 
 /** Picture and text: the points' box and the picture's box in the body (inches, from the slide's corner). */
 export const pictureBoxes = (() => {

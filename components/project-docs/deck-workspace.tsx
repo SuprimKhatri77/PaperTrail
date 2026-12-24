@@ -8,6 +8,7 @@ import {
   FilePdf,
   Image as ImageIcon,
   Keyboard,
+  MagnifyingGlass,
   Play,
   Plus,
   PresentationChart,
@@ -29,6 +30,7 @@ import { Kbd } from "@/components/ui/kbd";
 import { Select } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { Tip } from "@/components/ui/tooltip";
+import { creditOf, type OpenversePicture, pictureFile } from "@/lib/project-docs/openverse";
 import {
   columnsOf,
   defaultTheme,
@@ -38,6 +40,7 @@ import {
   newSlide,
   pointsFromText,
   pointsText,
+  slideLimits,
   type Slide,
   slideEdits,
   type SlidePatch,
@@ -46,6 +49,7 @@ import {
   textLayouts,
 } from "@/lib/project-docs/slides";
 import { cn } from "@/lib/utils";
+import { PictureSearch } from "./picture-search";
 import { useSaveOnLeave } from "./save-on-leave";
 import { SlidePresenter } from "./slide-presenter";
 import { ThemeButton } from "./slide-theme";
@@ -203,7 +207,7 @@ export type DeckWorkspaceProps = {
    * Gives a picture slide the file the student chose, dropped or pasted (it stores the image and points the slide
    * at it). Without it, the picture layouts aren't offered: the defense slides take their figures from the report.
    */
-  onImage?: (slideId: string, file: File) => Promise<void>;
+  onImage?: (slideId: string, file: File, extra?: PictureExtra) => Promise<void>;
   /**
    * A panel beside the slide (the agent's chat): a third column from lg, in the slide's place below it. Kept on the
    * page while closed, so it keeps what it holds.
@@ -275,19 +279,21 @@ export function DeckWorkspace({
   /** The layouts offered when adding or switching a slide: the picture ones only where pictures can be added. */
   const layouts = onImage ? textLayouts : textLayouts.filter((layout) => !hasPicture(layout));
 
-  /** A picture the student gave a slide; what goes wrong is said, not thrown. */
+  /** A picture the student gave a slide; what goes wrong is said, not thrown. Says whether it went in. */
   const receiveImage = useCallback(
-    async (slideId: string, file: File) => {
-      if (!onImage) return;
+    async (slideId: string, file: File, extra?: PictureExtra) => {
+      if (!onImage) return false;
       if (!file.type.startsWith("image/")) {
         toast.error("That isn't a picture. Use a PNG or JPEG.");
-        return;
+        return false;
       }
       try {
-        await onImage(slideId, file);
+        await onImage(slideId, file, extra);
+        return true;
       } catch (error) {
         console.error(error);
         toast.error(error instanceof Error ? error.message : "Couldn't add that picture.");
+        return false;
       }
     },
     [onImage],
@@ -504,7 +510,7 @@ export function DeckWorkspace({
                 slide={selected}
                 layouts={layouts}
                 pictureUrl={selectedFigure?.kind === "image" ? selectedFigure.url : undefined}
-                onFile={onImage ? (file) => receiveImage(selected.id, file) : undefined}
+                onFile={onImage ? (file, extra) => receiveImage(selected.id, file, extra) : undefined}
                 number={index + 1}
                 total={total}
                 defaultKicker={defaultKicker}
@@ -697,8 +703,8 @@ function SlideForm({
   layouts: readonly TextLayout[];
   /** The picture a picture slide shows, once it has one. */
   pictureUrl?: string;
-  /** Given a file for the picture; unset where the deck takes no pictures of its own. */
-  onFile?: (file: File) => Promise<void>;
+  /** Given a file for the picture (with the credit of one found by search); unset where the deck takes no pictures. */
+  onFile?: (file: File, extra?: PictureExtra) => Promise<boolean>;
   number: number;
   total: number;
   defaultKicker: string;
@@ -805,6 +811,8 @@ function SlideForm({
       {onFile && hasPicture(slide.layout) ? (
         <ImageField
           alt={imageOf(slide).alt}
+          credit={imageOf(slide).id ? imageOf(slide).credit : undefined}
+          source={imageOf(slide).source}
           pictureUrl={pictureUrl}
           onFile={onFile}
           onAlt={(alt) => onChange({ image: { ...imageOf(slide), alt } })}
@@ -916,12 +924,14 @@ function SlideForm({
  * Takes a picture dropped on what it wraps (the big slide, or the picture field). Without `onFile` it wraps nothing
  * extra. While a file is over it, the wrapped box gets an outline.
  */
+type PictureExtra = { credit?: string; source?: string; alt?: string };
+
 function FileDrop({
   onFile,
   className,
   children,
 }: {
-  onFile?: (file: File) => Promise<void>;
+  onFile?: (file: File) => Promise<unknown>;
   className?: string;
   children: ReactNode;
 }) {
@@ -955,31 +965,51 @@ function FileDrop({
 /** A picture slide's picture: choose, drop or paste one, see it small, replace or remove it, and say what it shows. */
 function ImageField({
   alt,
+  credit,
+  source,
   pictureUrl,
   onFile,
   onAlt,
   onRemove,
 }: {
   alt: string;
+  /** The credit of a picture found by search, and its work's page. */
+  credit?: string;
+  source?: string;
   pictureUrl?: string;
-  onFile: (file: File) => Promise<void>;
+  onFile: (file: File, extra?: PictureExtra) => Promise<boolean>;
   onAlt: (alt: string) => void;
   onRemove: () => void;
 }) {
   const ids = useFieldIds();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
-  async function give(file: File) {
+  const [searching, setSearching] = useState(false);
+  async function give(file: File, extra?: PictureExtra) {
     setBusy(true);
     try {
-      await onFile(file);
+      return await onFile(file, extra);
     } finally {
       setBusy(false);
     }
   }
+  /** Gets the picked picture from Openverse and gives it to the slide with its credit; throws so the dialog can say so. */
+  async function givePicked(picture: OpenversePicture) {
+    const file = await pictureFile(picture);
+    const link = picture.foreign_landing_url;
+    const extra: PictureExtra = {
+      credit: creditOf(picture).slice(0, slideLimits.credit),
+      source: link && /^https?:\/\//i.test(link) && link.length <= slideLimits.source ? link : undefined,
+      alt: picture.title.trim().slice(0, slideLimits.alt) || undefined,
+    };
+    if (!(await give(file, extra))) throw new Error("The slide didn't take the picture.");
+  }
   return (
     <div className="grid gap-5">
-      <FileDrop onFile={give} className="border border-dashed border-line-strong p-3">
+      <FileDrop
+        onFile={(file) => give(file).then(() => undefined)}
+        className="border border-dashed border-line-strong p-3"
+      >
         <div className="flex items-center gap-4">
           {pictureUrl ? (
             // eslint-disable-next-line @next/next/no-img-element -- a blob URL made in the browser
@@ -989,6 +1019,9 @@ function ImageField({
             <div className="flex flex-wrap items-center gap-2">
               <Button variant="secondary" size="sm" pending={busy} onClick={() => input.current?.click()}>
                 <ImageIcon size={14} aria-hidden /> {pictureUrl ? "Replace" : "Choose a picture"}
+              </Button>
+              <Button variant="secondary" size="sm" disabled={busy} onClick={() => setSearching(true)}>
+                <MagnifyingGlass size={14} aria-hidden /> Search pictures
               </Button>
               {pictureUrl ? (
                 <Button
@@ -1003,6 +1036,26 @@ function ImageField({
               ) : null}
             </div>
             <p className="text-xs text-ink-muted">Drop one here, or paste one (Ctrl+V).</p>
+            {credit ? (
+              <p className="text-xs text-ink-muted">
+                Credit: {credit}
+                {source ? (
+                  <>
+                    {" "}
+                    (
+                    <a
+                      href={source}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="underline underline-offset-2 hover:text-ink"
+                    >
+                      source
+                    </a>
+                    )
+                  </>
+                ) : null}
+              </p>
+            ) : null}
           </div>
         </div>
         <input
@@ -1018,6 +1071,7 @@ function ImageField({
           }}
         />
       </FileDrop>
+      <PictureSearch open={searching} onOpenChange={setSearching} initialQuery={alt} onPick={givePicked} />
       <Field
         label="Describe the picture"
         htmlFor={ids("alt")}

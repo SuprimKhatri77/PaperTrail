@@ -443,6 +443,24 @@ describe("presentations of the student's own (the Slides tool)", () => {
   });
 });
 
+describe("a searched picture's credit", () => {
+  test("whatever the search sent, the slide still reads back as a slide", () => {
+    const slide = newSlide("picture");
+    const [patched] = slideEdits.patch([slide], slide.id, {
+      image: { id: "pic-1", alt: "x".repeat(900), credit: "c".repeat(900), source: "https://a b" },
+    });
+    expect(patched.image?.alt).toHaveLength(slideLimits.alt);
+    expect(patched.image?.credit).toHaveLength(slideLimits.credit);
+    expect(patched.image?.source).toBeUndefined();
+    const deck = { ...newPresentation([patched]) };
+    expect(presentationSchema.safeParse(deck).success).toBe(true);
+    const [linked] = slideEdits.patch([slide], slide.id, {
+      image: { id: "pic-1", alt: "", source: "javascript:alert(1)" },
+    });
+    expect(linked.image?.source).toBeUndefined();
+  });
+});
+
 describe("the deck's style", () => {
   test("a deck saved before styles gets Paper, and a style that isn't one doesn't load", () => {
     expect(lookOf(undefined).name).toBe("Paper");
