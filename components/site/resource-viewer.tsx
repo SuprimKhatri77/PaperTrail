@@ -3,6 +3,7 @@ import { ArrowSquareOut, FilePdf } from "@phosphor-icons/react/ssr";
 import { DownloadButton } from "@/components/site/download-button";
 import { downloadName } from "@/components/site/download-name";
 import { FullscreenTarget } from "@/components/site/fullscreen";
+import { PdfFrame } from "@/components/site/pdf-frame";
 import { viewerId } from "@/components/site/viewer-id";
 import { buttonClasses } from "@/components/ui/button";
 import { formatFileSize } from "@/lib/catalog/resources";
@@ -98,13 +99,9 @@ function PdfViewer({ file, title, fill }: { file: ViewerFile; title: string; fil
         </a>
       </div>
 
-      <iframe
+      <PdfFrame
         src={href}
         title={`${title} (PDF)`}
-        // Always lazy: a hidden (display: none) iframe still fetches its PDF
-        // unless it is lazy, so phones, which get the card above, would
-        // download the whole file. In view on wider screens, it loads at once.
-        loading="lazy"
         className={cn(
           fill
             ? "hidden min-h-0 w-full flex-1 bg-surface-raised sm:block"
