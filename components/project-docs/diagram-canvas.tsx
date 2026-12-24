@@ -1,5 +1,6 @@
 "use client";
 
+import "@/lib/project-docs/excalidraw-assets";
 import "@excalidraw/excalidraw/index.css";
 
 import {
