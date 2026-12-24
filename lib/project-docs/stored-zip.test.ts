@@ -1,0 +1,77 @@
+import { describe, expect, test } from "bun:test";
+
+import { deckColors, defaultTheme, newSlide, type Slide, type SlideTheme } from "./slides";
+import { deckPptxBlob, withBulletColors } from "./slides-pptx";
+import { crc32, editStoredZip, readZip } from "./stored-zip";
+
+const options = { label: "Solar power", title: "Solar power", author: "Asha", defaultKicker: "BCA" };
+
+async function pptxOf(slides: Slide[], theme: SlideTheme) {
+  const { blob } = await deckPptxBlob({ slides, theme }, options);
+  return new Uint8Array(await blob.arrayBuffer());
+}
+
+const slideXml = (file: Uint8Array, number: number) =>
+  new TextDecoder().decode(readZip(file).find((entry) => entry.name === `ppt/slides/slide${number}.xml`)!.data);
+
+describe("the zip of a PowerPoint download", () => {
+  test("reads back whole: every entry stored and its CRC right", async () => {
+    const file = await pptxOf([{ ...newSlide("points"), points: ["One", "Two"] }], defaultTheme);
+    const entries = readZip(file);
+    expect(entries.length).toBeGreaterThan(10);
+    for (const entry of entries) {
+      expect(entry.method).toBe(0);
+      expect(crc32(entry.data)).toBe(entry.crc);
+      expect(entry.data.length).toBe(entry.size);
+    }
+  });
+
+  test("an edit changes only the files it names, and keeps every CRC right", async () => {
+    const file = await pptxOf([newSlide("points")], defaultTheme);
+    const edited = editStoredZip(file, (name) =>
+      name === "ppt/slides/slide1.xml" ? (xml) => `${xml}<!-- x -->` : undefined,
+    );
+    const before = readZip(file);
+    const after = readZip(edited);
+    expect(after.map((entry) => entry.name)).toEqual(before.map((entry) => entry.name));
+    after.forEach((entry, index) => {
+      expect(crc32(entry.data)).toBe(entry.crc);
+      if (entry.name === "ppt/slides/slide1.xml") expect(slideXml(edited, 1).endsWith("<!-- x -->")).toBe(true);
+      else expect(entry.data).toEqual(before[index].data);
+    });
+  });
+
+  test("isn't a zip: an error, which the bullets' pass turns into the file as it was", () => {
+    const junk = new Uint8Array([1, 2, 3, 4, 5]);
+    expect(() => readZip(junk)).toThrow();
+    expect(withBulletColors(junk, ["FFFFFF"])).toBe(junk);
+  });
+});
+
+describe("the bullets in the PowerPoint download", () => {
+  test("take each slide's bullet colour, as on screen, on dark paper too", async () => {
+    const theme: SlideTheme = { ...defaultTheme, paper: "dark", mark: "F1F47E" };
+    const slides = [
+      { ...newSlide("title"), title: "Solar power" },
+      { ...newSlide("points"), points: ["Far from the grid", "Diesel is dear"] },
+      {
+        ...newSlide("columns"),
+        columns: [
+          { title: "Before", points: ["Lamps", "No charging"] },
+          { title: "After", points: ["Solar"] },
+        ],
+      },
+    ];
+    const file = await pptxOf(slides, theme);
+    const { bullet } = deckColors(theme);
+    const points = slideXml(file, 2);
+    const colored = `<a:buClr><a:srgbClr val="${bullet}"/></a:buClr><a:buSzPct val="100000"/><a:buChar`;
+    expect(points.split("<a:buChar").length - 1).toBe(2);
+    expect(points.split(colored).length - 1).toBe(2);
+    // Every bullet of the columns slide too, and nothing added to a slide without bullets.
+    const columns = slideXml(file, 3);
+    expect(columns.split("<a:buChar").length - 1).toBe(3);
+    expect(columns.split(colored).length - 1).toBe(3);
+    expect(slideXml(file, 1)).not.toContain("<a:buClr>");
+  });
+});

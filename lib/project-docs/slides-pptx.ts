@@ -38,6 +38,7 @@ import {
   timelineOf,
   timelineSizes,
 } from "./slides";
+import { editStoredZip } from "./stored-zip";
 import { diagramImageKey } from "./use-case";
 
 /*
@@ -903,9 +904,11 @@ export async function deckPptxBlob(
   pptx.author = options.author;
   let failed = 0;
   const total = deck.slides.length;
+  const bullets: string[] = [];
   deck.slides.forEach((deckSlide, index) => {
     const slide = pptx.addSlide();
     const colors: Colors = { ...slideColors(deck.theme, deckSlide.layout), look };
+    bullets.push(colors.bullet);
     slide.background = { color: colors.paper };
     // A full picture has no frame: the picture covers it.
     if (deckSlide.layout !== "photo") frame(pptx, slide, colors, deckSlide.layout);
@@ -928,6 +931,33 @@ export async function deckPptxBlob(
     else if (deckSlide.layout === "timeline") timelineSlide(pptx, slide, colors, deckSlide);
     else if (!figure(slide, colors, deckSlide, options.report)) failed++;
   });
-  const blob = (await pptx.write({ outputType: "blob" })) as Blob;
-  return { blob, failed };
+  const file = (await pptx.write({ outputType: "uint8array" })) as Uint8Array<ArrayBuffer>;
+  return { blob: new Blob([withBulletColors(file, bullets)], { type: pptxType }), failed };
+}
+
+const pptxType = "application/vnd.openxmlformats-officedocument.presentationml.presentation";
+
+/**
+ * The file with each slide's bullets in its bullet colour, as on screen. pptxgenjs has no option for a bullet's
+ * colour, and without one PowerPoint draws the bullet in the text's colour, while Keynote and Quick Look take the
+ * master's black: invisible on dark paper. So `<a:buClr>` goes into every bulleted paragraph, before the bullet's
+ * size, where the format wants it. pptxgenjs writes the zip stored (JSZip's default), so its XML is edited in place;
+ * should a file ever come out otherwise, it's kept as it is, with the bullets in their old colour.
+ */
+export function withBulletColors(file: Uint8Array<ArrayBuffer>, bullets: string[]): Uint8Array<ArrayBuffer> {
+  try {
+    return editStoredZip(file, (name) => {
+      const slide = /^ppt\/slides\/slide(\d+)\.xml$/.exec(name);
+      const color = slide ? bullets[Number(slide[1]) - 1] : undefined;
+      if (!color) return undefined;
+      return (xml) =>
+        xml.replaceAll(
+          '<a:buSzPct val="100000"/><a:buChar',
+          `<a:buClr><a:srgbClr val="${color}"/></a:buClr><a:buSzPct val="100000"/><a:buChar`,
+        );
+    });
+  } catch (error) {
+    console.warn("Couldn't colour the PowerPoint's bullets", error);
+    return file;
+  }
 }
