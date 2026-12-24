@@ -59,10 +59,11 @@ async function Catalog() {
       (_, index) => counts.find((row) => row.programId === programId && row.term === index + 1)?.count ?? 0,
     );
   const tree = {
-    universities: universities.map(({ slug, name, shortName, programs }) => ({
+    universities: universities.map(({ slug, name, shortName, items, programs }) => ({
       slug,
       name,
       shortName,
+      items,
       programs: programs.map(({ id, slug, name, shortName, termSystem, termCount }) => ({
         id,
         slug,
@@ -73,11 +74,12 @@ async function Catalog() {
         subjectCounts: termCounts(id, termCount),
       })),
     })),
-    classes: classes.map(({ id, slug, name, subjectCount }) => ({
+    classes: classes.map(({ id, slug, name, subjectCount, items }) => ({
       id,
       slug,
       name,
       subjectCount,
+      items,
       streams: (streamsOf.get(id) ?? []).map(({ id, slug, name, subjectCount }) => ({ id, slug, name, subjectCount })),
       commonCount: streamCounts.common.find((row) => row.classId === id)?.count ?? 0,
     })),
