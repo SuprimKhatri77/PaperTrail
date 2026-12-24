@@ -15,10 +15,11 @@ import { sendPaperSubject } from "@/components/site/subject-view";
 import { ViewBeacon } from "@/components/site/view-beacon";
 import { viewerId } from "@/components/site/viewer-id";
 import { Card } from "@/components/ui/card";
-import { resourceHref } from "@/lib/catalog/paths";
+import { resourceHref, subjectHref } from "@/lib/catalog/paths";
 import { getResource, getSubject, type SubjectPath } from "@/lib/catalog/queries";
 import { formatFileSize, resourceKindLabel } from "@/lib/catalog/resources";
 import { yearsLabel } from "@/lib/catalog/years";
+import { cn } from "@/lib/utils";
 
 type Resource = NonNullable<Awaited<ReturnType<typeof getResource>>>;
 
@@ -129,6 +130,7 @@ export function ResourceView({
           />
         }
       />
+      {siblings ? <SubjectTabs subject={siblings} path={path} current={resource.kind} /> : null}
       <PageBody>
         <div className="min-w-0 lg:min-h-[75vh]">
           <ResourceViewer
@@ -160,5 +162,49 @@ export function ResourceView({
         </div>
       </PageBody>
     </SitePage>
+  );
+}
+
+/**
+ * The subject page's Question papers | Notes | Syllabus tabs, as links from a paper's own page to that tab
+ * (the subject page opens the tab its hash names), this paper's kind underlined.
+ */
+function SubjectTabs({
+  subject,
+  path,
+  current,
+}: {
+  subject: NonNullable<Awaited<ReturnType<typeof getSubject>>>;
+  path: SubjectPath;
+  current: Resource["kind"];
+}) {
+  const tabs = [
+    { id: "papers", kind: "question_paper", label: "Question papers", count: subject.papers.length },
+    { id: "notes", kind: "note", label: "Notes", count: subject.notes.length },
+    { id: "syllabus", kind: "syllabus", label: "Syllabus", count: subject.syllabi.length },
+  ] as const;
+  return (
+    <nav aria-label={`${subject.name}: papers and notes`} className="border-b border-line px-4 pt-2 sm:px-6">
+      <ul className="-mb-px flex">
+        {tabs.map((tab) => (
+          <li key={tab.id}>
+            <Link
+              href={`${subjectHref(path)}#${tab.id}`}
+              aria-current={tab.kind === current ? "true" : undefined}
+              className={cn(
+                "flex h-11 items-center gap-2 px-3 text-[14px] transition-colors duration-200",
+                tab.id === "papers" && "pl-0",
+                tab.kind === current
+                  ? "text-ink shadow-[inset_0_-2px_0_var(--color-ink)]"
+                  : "text-ink-muted hover:text-ink",
+              )}
+            >
+              {tab.label}
+              <span className="tabular font-mono text-[11px] text-ink-muted">{tab.count}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
   );
 }
