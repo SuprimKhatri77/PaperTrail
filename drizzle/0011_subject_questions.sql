@@ -1,4 +1,16 @@
+CREATE TYPE "public"."catalog_edit_target" AS ENUM('resource', 'subject');--> statement-breakpoint
 CREATE TYPE "public"."subject_question_kind" AS ENUM('repeated', 'practice');--> statement-breakpoint
+CREATE TABLE "catalog_edits" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"target" "catalog_edit_target" NOT NULL,
+	"target_id" uuid NOT NULL,
+	"changes" jsonb NOT NULL,
+	"reason" text NOT NULL,
+	"made_by" text NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "catalog_edits_reason_present" CHECK (length(trim("catalog_edits"."reason")) > 0)
+);
+--> statement-breakpoint
 CREATE TABLE "paper_texts" (
 	"resource_id" uuid PRIMARY KEY NOT NULL,
 	"text" text NOT NULL,
@@ -39,5 +51,7 @@ ALTER TABLE "paper_texts" ADD CONSTRAINT "paper_texts_resource_id_resources_id_f
 ALTER TABLE "subject_question_sources" ADD CONSTRAINT "subject_question_sources_question_id_subject_questions_id_fk" FOREIGN KEY ("question_id") REFERENCES "public"."subject_questions"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "subject_question_sources" ADD CONSTRAINT "subject_question_sources_resource_id_resources_id_fk" FOREIGN KEY ("resource_id") REFERENCES "public"."resources"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "subject_questions" ADD CONSTRAINT "subject_questions_subject_id_subjects_id_fk" FOREIGN KEY ("subject_id") REFERENCES "public"."subjects"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "catalog_edits_target_idx" ON "catalog_edits" USING btree ("target","target_id","created_at" DESC NULLS LAST);--> statement-breakpoint
+CREATE INDEX "catalog_edits_created_idx" ON "catalog_edits" USING btree ("created_at" DESC NULLS LAST);--> statement-breakpoint
 CREATE INDEX "subject_question_sources_resource_idx" ON "subject_question_sources" USING btree ("resource_id");--> statement-breakpoint
 CREATE INDEX "subject_questions_subject_idx" ON "subject_questions" USING btree ("subject_id","kind","status","position");

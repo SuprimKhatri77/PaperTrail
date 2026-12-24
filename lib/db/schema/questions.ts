@@ -3,6 +3,7 @@ import {
   check,
   index,
   integer,
+  jsonb,
   pgEnum,
   pgTable,
   primaryKey,
@@ -108,6 +109,38 @@ export const subjectQuestionSources = pgTable(
   ],
 );
 
+/** What changes a catalog edit made, field by field: `{ title: { from: "2026", to: "2023–2026" } }`. */
+export type CatalogEditChanges = Record<string, { from: unknown; to: unknown }>;
+
+/** What an agent edit touched: a paper (any resource) or a subject. */
+export const catalogEditTarget = pgEnum("catalog_edit_target", ["resource", "subject"]);
+
+/**
+ * Every change the admin's agent makes to the live catalog (a paper's
+ * years, a subject's code) through the MCP server, with its reason and the
+ * values before and after, so the admin can see what changed and put it
+ * back. No foreign key: the log outlives a deleted paper.
+ */
+export const catalogEdits = pgTable(
+  "catalog_edits",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    target: catalogEditTarget().notNull(),
+    targetId: uuid().notNull(),
+    changes: jsonb().$type<CatalogEditChanges>().notNull(),
+    reason: text().notNull(),
+    /** Who made it, e.g. "Claude (MCP)". */
+    madeBy: text().notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("catalog_edits_target_idx").on(t.target, t.targetId, t.createdAt.desc()),
+    index("catalog_edits_created_idx").on(t.createdAt.desc()),
+    check("catalog_edits_reason_present", sql`length(trim(${t.reason})) > 0`),
+  ],
+);
+
+export type CatalogEdit = typeof catalogEdits.$inferSelect;
 export type PaperText = typeof paperTexts.$inferSelect;
 export type SubjectQuestion = typeof subjectQuestions.$inferSelect;
 export type SubjectQuestionSource = typeof subjectQuestionSources.$inferSelect;

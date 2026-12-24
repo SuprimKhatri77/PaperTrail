@@ -1,5 +1,5 @@
 {
-  "id": "75de6242-34d2-447e-90f8-848b796a3d8b",
+  "id": "10eb82c9-2724-47cd-a30c-027f2578216b",
   "prevId": "2e16b5ec-0a20-45bc-889e-03ac6efe9dad",
   "version": "7",
   "dialect": "postgresql",
@@ -2069,6 +2069,112 @@
       },
       "isRLSEnabled": false
     },
+    "public.catalog_edits": {
+      "name": "catalog_edits",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "target": {
+          "name": "target",
+          "type": "catalog_edit_target",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "target_id": {
+          "name": "target_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "changes": {
+          "name": "changes",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "made_by": {
+          "name": "made_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "catalog_edits_target_idx": {
+          "name": "catalog_edits_target_idx",
+          "columns": [
+            {
+              "expression": "target",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "target_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "catalog_edits_created_idx": {
+          "name": "catalog_edits_created_idx",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "catalog_edits_reason_present": {
+          "name": "catalog_edits_reason_present",
+          "value": "length(trim(\"catalog_edits\".\"reason\")) > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.paper_texts": {
       "name": "paper_texts",
       "schema": "",
@@ -2423,6 +2529,14 @@
       "values": [
         "semester",
         "annual"
+      ]
+    },
+    "public.catalog_edit_target": {
+      "name": "catalog_edit_target",
+      "schema": "public",
+      "values": [
+        "resource",
+        "subject"
       ]
     },
     "public.subject_question_kind": {

@@ -1,4 +1,8 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, mock, test } from "bun:test";
+
+// Edits refresh the public cache and ping IndexNow, which need a Next request; here they are only counted.
+let catalogChanges = 0;
+void mock.module("./catalog-changed", () => ({ catalogChanged: () => catalogChanges++ }));
 
 /*
  * Runs against a real database (CI, or locally with
@@ -106,6 +110,8 @@ describe.skipIf(!hasDb)("admin MCP tools (database)", () => {
     const { db, schema, drizzle } = await load();
     const { eq, inArray } = drizzle;
     const subjectIds = [ids.subject, ids.otherSubject, ids.annualSubject].filter(Boolean);
+    const resourceIds = Object.values(ids).filter(Boolean);
+    await db.delete(schema.catalogEdits).where(inArray(schema.catalogEdits.targetId, resourceIds));
     await db.delete(schema.subjectQuestions).where(inArray(schema.subjectQuestions.subjectId, subjectIds));
     await db.delete(schema.resources).where(inArray(schema.resources.subjectId, subjectIds));
     await db.delete(schema.subjects).where(inArray(schema.subjects.id, subjectIds));
@@ -297,5 +303,118 @@ describe.skipIf(!hasDb)("admin MCP tools (database)", () => {
       "repeated:published",
       "practice:draft",
     ]);
+  });
+
+  test("update_paper fixes a paper's years and title, keeps its address, and logs the change", async () => {
+    const { db, schema, tools, drizzle } = await load();
+    const edits = await import("./edit-tools");
+    const { eq } = drizzle;
+    const [before] = await db
+      .select({ slug: schema.resources.slug })
+      .from(schema.resources)
+      .where(eq(schema.resources.id, ids.paper2024to2025));
+    const changesBefore = catalogChanges;
+
+    const result = await run(edits.updatePaper, {
+      resourceId: ids.paper2024to2025,
+      years: { from: 2023, to: 2025 },
+      title: "Digital Logic 2023–2025",
+      examLabel: "Fall and Spring",
+      reason: "The PDF holds the 2023 Fall to 2025 Spring exams",
+    });
+    expect(result).toMatchObject({
+      updated: true,
+      changes: {
+        yearFrom: { from: 2024, to: 2023 },
+        title: { from: "2024–2025 papers", to: "Digital Logic 2023–2025" },
+        examLabel: { from: null, to: "Fall and Spring" },
+      },
+    });
+    // The newest year was already 2025: not a change.
+    expect(result.changes).not.toHaveProperty("year");
+    expect(catalogChanges).toBe(changesBefore + 1);
+    const [after] = await db.select().from(schema.resources).where(eq(schema.resources.id, ids.paper2024to2025));
+    expect(after).toMatchObject({ year: 2025, yearFrom: 2023, title: "Digital Logic 2023–2025", slug: before!.slug });
+
+    // Now the 2023 exam in that PDF can be cited.
+    expect(
+      await run(tools.saveDraftQuestions, {
+        subjectId: ids.subject,
+        kind: "repeated",
+        questions: [
+          {
+            text: "Convert a number between binary, octal and hexadecimal.",
+            askedIn: [
+              { resourceId: ids.paper2024to2025, year: 2023, session: "Spring" },
+              { resourceId: ids.paper2023, year: 2023, session: "Fall" },
+            ],
+          },
+        ],
+      }),
+    ).toMatchObject({ savedDrafts: 1 });
+
+    // One year on its own clears the range.
+    await run(edits.updatePaper, {
+      resourceId: ids.paper2024to2025,
+      years: { from: 2025, to: 2025 },
+      reason: "Checking that a single year clears the range",
+    });
+    const [single] = await db
+      .select({ year: schema.resources.year, yearFrom: schema.resources.yearFrom })
+      .from(schema.resources)
+      .where(eq(schema.resources.id, ids.paper2024to2025));
+    expect(single).toEqual({ year: 2025, yearFrom: null });
+
+    const log = await run<{ targetId: string; reason: string; madeBy: string; changes: unknown }[]>(
+      edits.listCatalogEdits,
+      { targetId: ids.paper2024to2025 },
+    );
+    expect(log.map((edit) => edit.reason)).toEqual([
+      "Checking that a single year clears the range",
+      "The PDF holds the 2023 Fall to 2025 Spring exams",
+    ]);
+    expect(log[1]).toMatchObject({ madeBy: "Claude (MCP)", changes: { yearFrom: { from: 2024, to: 2023 } } });
+  });
+
+  test("update_paper refuses fields of another kind, the future, and edits that change nothing", async () => {
+    const edits = await import("./edit-tools");
+    const reason = "A reason for the test";
+    await expect(run(edits.updatePaper, { resourceId: ids.paper2023, year: 2022, reason })).rejects.toThrow("`years`");
+    await expect(
+      run(edits.updatePaper, { resourceId: ids.note, years: { from: 2022, to: 2023 }, reason }),
+    ).rejects.toThrow("only question papers");
+    await expect(
+      run(edits.updatePaper, { resourceId: ids.paper2023, years: { from: 2023, to: 2099 }, reason }),
+    ).rejects.toThrow("in the future");
+    await expect(run(edits.updatePaper, { resourceId: ids.paper2023, title: "2023 paper", reason })).rejects.toThrow(
+      "Nothing to change",
+    );
+    expect(() => edits.updatePaper.input.parse({ resourceId: ids.paper2023, title: "x", reason: "no" })).toThrow();
+    expect(() =>
+      edits.updatePaper.input.parse({ resourceId: ids.paper2023, years: { from: 2024, to: 2023 }, reason }),
+    ).toThrow();
+  });
+
+  test("update_subject fixes a code, clears a description, and logs both", async () => {
+    const { db, schema, drizzle } = await load();
+    const edits = await import("./edit-tools");
+    const { eq } = drizzle;
+    await db.update(schema.subjects).set({ description: "Old text" }).where(eq(schema.subjects.id, ids.subject));
+    expect(
+      await run(edits.updateSubject, {
+        subjectId: ids.subject,
+        code: "CMP 214",
+        description: null,
+        reason: "The syllabus prints CMP 214",
+      }),
+    ).toMatchObject({ changes: { code: { from: null, to: "CMP 214" }, description: { from: "Old text", to: null } } });
+    const [subject] = await db
+      .select({ code: schema.subjects.code, description: schema.subjects.description, slug: schema.subjects.slug })
+      .from(schema.subjects)
+      .where(eq(schema.subjects.id, ids.subject));
+    expect(subject).toEqual({ code: "CMP 214", description: null, slug: "digital-logic" });
+    await expect(
+      run(edits.updateSubject, { subjectId: crypto.randomUUID(), code: "X", reason: "A reason for the test" }),
+    ).rejects.toThrow("No subject");
   });
 });

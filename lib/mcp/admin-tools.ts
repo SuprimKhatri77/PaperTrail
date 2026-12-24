@@ -16,6 +16,7 @@ import {
   subjects,
   universities,
 } from "@/lib/db/schema";
+import { editTools } from "./edit-tools";
 import { defineTool, ToolError, type Tool } from "./protocol";
 
 /*
@@ -38,7 +39,13 @@ const placeOf = sql<string>`case when ${subjects.programId} is not null then con
 
 function subjectRows() {
   return db
-    .select({ id: subjects.id, name: subjects.name, code: subjects.code, place: placeOf })
+    .select({
+      id: subjects.id,
+      name: subjects.name,
+      code: subjects.code,
+      description: subjects.description,
+      place: placeOf,
+    })
     .from(subjects)
     .leftJoin(programs, eq(programs.id, subjects.programId))
     .leftJoin(universities, eq(universities.id, programs.universityId))
@@ -139,6 +146,7 @@ export const getSubject = defineTool({
         year: resources.year,
         yearFrom: resources.yearFrom,
         examLabel: resources.examLabel,
+        description: resources.description,
         status: resources.status,
         textSavedAt: paperTexts.updatedAt,
       })
@@ -169,6 +177,7 @@ export const getSubject = defineTool({
       title: row.title,
       years: row.year === null ? null : { from: row.yearFrom ?? row.year, to: row.year },
       examLabel: row.examLabel,
+      description: row.description,
       published: row.status === "published",
       textSaved: row.textSavedAt !== null,
       files: files
@@ -179,6 +188,7 @@ export const getSubject = defineTool({
       id: subject.id,
       name: subject.name,
       code: subject.code,
+      description: subject.description,
       place: subject.place,
       questionPapers: rows.filter((row) => row.kind === "question_paper").map(resource),
       syllabus: rows.filter((row) => row.kind === "syllabus").map(resource),
@@ -351,8 +361,8 @@ export const saveDraftQuestions = defineTool({
           // Don't let the agent relabel the exam to fit: the record is what's wrong, and the admin fixes it.
           throw new ToolError(
             `${where}: paper ${source.resourceId} is recorded as ${covers}, not ${source.year}. If the PDF really ` +
-              `holds the ${source.year} exam, its years are wrong on the site: leave that exam out of askedIn, and ` +
-              `tell the admin to set the paper's years (admin panel → Resources) so it covers ${source.year}.`,
+              `holds the ${source.year} exam, its years are wrong on the site: fix them with update_paper (years: ` +
+              `the oldest and newest exam it holds), then save again.`,
           );
         }
         const key = `${source.year}:${source.session.toLowerCase()}`;
@@ -426,7 +436,14 @@ export const saveDraftQuestions = defineTool({
   },
 });
 
-export const adminTools: Tool[] = [listSubjects, getSubject, getPaperText, savePaperText, saveDraftQuestions];
+export const adminTools: Tool[] = [
+  listSubjects,
+  getSubject,
+  getPaperText,
+  savePaperText,
+  saveDraftQuestions,
+  ...editTools,
+];
 
 export const adminInstructions = `Hernehoraa's admin tools: the site's past papers (scanned PDFs) and the questions worked out from them.
 To make a subject's questions:
@@ -435,4 +452,5 @@ To make a subject's questions:
 3. Group the questions asked in more than one exam and save_draft_questions with kind "repeated", listing every exam (year + session, once each) in askedIn. A PDF can hold several exams; read each exam's year and session from its own header, not from the PDF's title.
    When a PDF prints the same sitting for a new and an old course ("Numerical Methods (New)" and "(Old)"), use only the current course's questions: save the old course's text, but don't count it.
 4. From the syllabus, suggest practice questions for topics the papers cover little, and save them with kind "practice".
-Everything you save is a draft: the admin publishes it. Don't invent years or papers; only cite papers get_subject lists.`;
+5. Fix what you find wrong on the site while reading, with update_paper and update_subject: a PDF's years (it holds more exams than it is recorded for), a vague title, the course code the syllabus prints. Give a reason; each edit is live at once and logged for the admin. Don't change things for taste.
+Questions you save are drafts: the admin publishes them. Don't invent years or papers; only cite papers get_subject lists. Report what you can't fix (a paper scanned twice, a missing page) in your reply to the admin.`;
