@@ -17,7 +17,7 @@ import { Pagination } from "@/components/ui/pagination";
 import { programHref, universitiesHref, universityHref } from "@/lib/catalog/paths";
 import { getCatalogCounts, getUniversity, noCounts, sumCounts } from "@/lib/catalog/queries";
 import { programLevelLabel, termSystemLabel } from "@/lib/catalog/terms";
-import { universities as formats, writerHref } from "@/lib/project-docs/universities";
+import { universities as formats, offersKind, writerHref } from "@/lib/project-docs/universities";
 import { matchesWords, pageParam, param, type SearchParams, slicePage } from "@/lib/list-params";
 
 export async function generateMetadata({ params }: PageProps<"/u/[university]">): Promise<Metadata> {
@@ -116,10 +116,17 @@ async function UniversityDetail({
           {writable.length ? (
             <RailSection title="Proposal & report">
               <RailLinks
-                links={writable.map((format) => ({
-                  href: writerHref(format) as Route,
-                  label: `Write a ${formats[format].programme} project`,
-                }))}
+                links={writable.flatMap((format) => [
+                  { href: writerHref(format) as Route, label: `Write a ${formats[format].programme} project` },
+                  ...(offersKind(format, "internship")
+                    ? [
+                        {
+                          href: writerHref(format, "internship") as Route,
+                          label: `Write a ${formats[format].programme} internship report`,
+                        },
+                      ]
+                    : []),
+                ])}
               />
             </RailSection>
           ) : null}

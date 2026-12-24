@@ -2,7 +2,13 @@ import { PencilLine } from "@phosphor-icons/react/ssr";
 import type { Route } from "next";
 
 import { ArrowLink } from "@/components/ui/arrow-link";
-import { formatForProgramme, type UniversityKey, universities, writerHref } from "@/lib/project-docs/universities";
+import {
+  formatForProgramme,
+  offersKind,
+  type UniversityKey,
+  universities,
+  writerHref,
+} from "@/lib/project-docs/universities";
 
 type Named = { slug: string; shortName?: string | null };
 
@@ -20,6 +26,7 @@ export function writerFormat(university: Named, program: Named): UniversityKey |
  */
 export function WriterStrip({ format }: { format: UniversityKey }) {
   const { name, programme } = universities[format];
+  const internship = offersKind(format, "internship");
   return (
     <aside
       aria-label="Project proposal and report"
@@ -30,12 +37,14 @@ export function WriterStrip({ format }: { format: UniversityKey }) {
         <PencilLine size={16} aria-hidden className="mt-0.5 shrink-0 text-ink-muted" />
         <p className="min-w-0 text-[13px] leading-relaxed text-ink-soft">
           <span className="font-medium text-ink">Writing your {programme} project?</span> Write the proposal and the
-          report in {name}&rsquo;s {programme} format, then download a PDF or a Word file.
+          report{internship ? ", or the internship report," : ""} in {name}&rsquo;s {programme} format, then download a
+          PDF or a Word file.
         </p>
       </div>
       <div className="flex shrink-0 gap-5 pl-7 text-[13px] sm:pl-0">
         <ArrowLink href={writerHref(format, "proposal") as Route}>Proposal</ArrowLink>
         <ArrowLink href={writerHref(format, "report") as Route}>Report</ArrowLink>
+        {internship ? <ArrowLink href={writerHref(format, "internship") as Route}>Internship</ArrowLink> : null}
       </div>
     </aside>
   );

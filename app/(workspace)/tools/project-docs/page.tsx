@@ -15,7 +15,7 @@ const tinos = Tinos({
 export const metadata: Metadata = {
   title: "Project proposal and report writer",
   description:
-    "Write your project proposal or final report in your university's format and download it as a PDF or a Word file: Pokhara University's BCA and BCSIT, Tribhuvan University's BCA and BSc CSIT. A4, Times New Roman, the binding margin, numbered headings and captions, the contents page and, for the report, the approval pages.",
+    "Write your project proposal or final report in your university's format and download it as a PDF or a Word file: Pokhara University's BCA and BCSIT, Tribhuvan University's BCA and BSc CSIT, and Pokhara University's BCA internship report with its weekly log. A4, Times New Roman, the binding margin, numbered headings and captions, the contents page and, for the report, the approval pages.",
 };
 
 /** The writer takes the whole window (see app/(workspace)/layout.tsx). */

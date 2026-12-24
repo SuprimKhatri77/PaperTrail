@@ -5,8 +5,10 @@ import {
   type DocKind,
   type Gantt,
   type ProjectDoc,
+  reportLike,
   studentNumbers,
   studentsInOrder,
+  weekLogPoints,
 } from "./model";
 import {
   captionList,
@@ -14,7 +16,7 @@ import {
   flattenSections,
   headingLabel,
   type NumberedSection,
-  numberSections,
+  numberDoc,
   startsPage,
 } from "./numbering";
 import { ganttRows, ganttUnitNames } from "./gantt";
@@ -32,19 +34,25 @@ import {
   listStylesOf,
 } from "./list-style";
 import { coverLogoId, logoSourceOf } from "./logos";
-import { type Layout, textWidthInches, type UniversityKey, universities, universityOf } from "./universities";
+import { type Layout, layoutOf, textWidthInches, type UniversityKey, universityOf } from "./universities";
 import {
   acceptanceRuns,
+  acknowledgementSignature,
   approvalRuns,
   approvingSignatures,
   declarationRuns,
   declarationSignatures,
   evaluatedRuns,
   type FixedRun,
+  type FrontPage,
+  frontTitleOf,
   frontTitles,
   fulfillmentLines,
   hodSignature,
+  internshipSupervisorSignature,
   letterHeading,
+  mentorRecommendationRuns,
+  mentorSignature,
   parseAbbreviations,
   proposalHasAbstract,
   recommendationRuns,
@@ -53,7 +61,10 @@ import {
   type Signature,
   supervisorLogNames,
   supervisorLogSignatures,
+  supervisorRecommendationRuns,
   supervisorSignature,
+  unnumberedFrontPages,
+  weekLogNames,
 } from "./report-pages";
 
 /*
@@ -183,7 +194,7 @@ function blockHtml(
       if (!image) {
         return `<figure class="pd-figure" ${id}><p class="pd-missing">[Image for ${escapeHtml(label ?? "this figure")} goes here]</p>${caption}</figure>`;
       }
-      const size = figureSize(image, block.width, textWidthInches(universityOf(details).layout));
+      const size = figureSize(image, block.width, textWidthInches(layoutOf(details, kind)));
       return `<figure class="pd-figure" ${id} data-resize="width" data-percent="${block.width}"><img src="${escapeHtml(image.url)}" width="${size.width}" height="${size.height}" alt="">${caption}</figure>`;
     }
     case "table":
@@ -201,7 +212,42 @@ function blockHtml(
           .map((lines) => signatureHtml(lines, "pd-sign pd-sign-wide"))
           .join("")}</div>`
       );
+    case "weekLog":
+      return weekLogHtml(block, details);
   }
+}
+
+/** The weekly log's three lists, as the sample heads them. */
+const weekLogLists = [
+  ["responsibilities", "Responsibilities"],
+  ["activities", "Activities"],
+  ["observations", "Observations"],
+] as const;
+
+/** A week of the internship's log: the names, the date, then each list as a one-column table, a point per row. */
+function weekLogHtml(block: Extract<Block, { type: "weekLog" }>, details: Details) {
+  const date = block.date.trim();
+  const names = [
+    ...weekLogNames(details),
+    [
+      { text: "Date: ", bold: true, italic: false },
+      date ? { text: date, bold: false, italic: false } : { text: "[Date]", bold: false, italic: false, blank: true },
+    ],
+  ]
+    .map((runs) => `<p class="pd-week-name">${runsHtml(runs)}</p>`)
+    .join("");
+  const lists = weekLogLists
+    .map(([key, label]) => {
+      const points = weekLogPoints(block[key]);
+      const rows = points.length
+        ? points.map(
+            (point) => `<tr><td><span class="pd-week-bullet">•</span>${runsHtml(parseInline(point))}</td></tr>`,
+          )
+        : [`<tr><td><span class="pd-blank">[${label}, a point per line]</span></td></tr>`];
+      return `<p class="pd-week-label"><strong>${label}:</strong></p><table class="pd-week"><tbody>${rows.join("")}</tbody></table>`;
+    })
+    .join("");
+  return names + lists;
 }
 
 function sectionHtml(
@@ -215,7 +261,13 @@ function sectionHtml(
   const tag = `h${section.depth + 1}`;
   // The report's chapters (and REFERENCES, APPENDIX) start a new page with the title centred; the proposal's References
   // starts a new page as it is.
-  const chapter = startsPage(section, kind) ? (kind === "report" ? ` class="pd-chapter"` : ` class="pd-new-page"`) : "";
+  // A week of the internship's log starts a page too, its heading left-aligned like the sample's.
+  const week = section.blocks.some((block) => block.type === "weekLog");
+  const chapter = startsPage(section, kind)
+    ? reportLike(kind) && !week
+      ? ` class="pd-chapter"`
+      : ` class="pd-new-page"`
+    : "";
   const heading = `<${tag} id="s-${escapeHtml(section.id)}"${chapter}>${escapeHtml(headingLabel(section, kind, details.university))}</${tag}>`;
   const style = lists.objectivesIds.has(section.id) ? lists.objectives : lists.document;
   const blocks = section.blocks
@@ -320,7 +372,9 @@ function tocHtml(
     ${front.map((page) => tocEntry(page.id, page.title, "pd-toc-1")).join("")}
     ${flattenSections(sections)
       // What's under an unnumbered part (the appendix's pages) isn't listed: the approved report's contents ends at APPENDIX.
-      .filter((section) => section.depth === 1 || section.number)
+      .filter(
+        (section) => section.depth === 1 || section.number || section.blocks.some((block) => block.type === "weekLog"),
+      )
       .map((section) => tocEntry(`s-${section.id}`, headingLabel(section, kind, university), `pd-toc-${section.depth}`))
       .join("")}
   </section>`;
@@ -374,7 +428,7 @@ export function numberContents(pages: HTMLElement) {
 }
 
 export function proposalHtml(doc: ProjectDoc, images: PreviewImages) {
-  const { sections, captions } = numberSections(doc.sections);
+  const { sections, captions } = numberDoc(doc);
   const lists = listStylesOf(doc);
   const tribhuvan = universityOf(doc.details).layout.pages === "tribhuvan";
   return `<div class="pd-doc">
@@ -460,6 +514,55 @@ function tribhuvanCoverHtml(details: Details, images: PreviewImages) {
     .join("")}</section>`;
 }
 
+/** A detail inside a cover line: the text, or its placeholder while it's empty. */
+function inlineValue(text: string, label: string) {
+  const trimmed = text.trim();
+  return trimmed ? escapeHtml(trimmed) : `<span class="pd-placeholder">[${escapeHtml(label)}]</span>`;
+}
+
+/**
+ * Pokhara University's internship report cover, as the 2082 sample lays it out: the role and the organization in the
+ * title, the college's logo, whom it's submitted to and by (the student with their registration and symbol
+ * numbers), the degree, then the place and the month.
+ */
+function internshipCoverHtml(details: Details, images: PreviewImages) {
+  const logoId = coverLogoId(details);
+  const logo = logoId ? images.get(logoId) : undefined;
+  // About 1.4 in tall, as the sample's college logo.
+  const logoHtml = logo
+    ? `<img class="pd-logo" src="${escapeHtml(logo.url)}" height="134" width="${Math.round((134 * logo.width) / Math.max(logo.height, 1))}" alt="">`
+    : logoPlaceholder(details, 134);
+  const [student] = studentsInOrder(details.students).filter(
+    (item) => item.name.trim() || item.regNo.trim() || item.rollNo.trim(),
+  );
+  const title = `<p class="pd-big">AN INTERNSHIP REPORT AS "${inlineValue(details.role.toUpperCase(), "Role")}" AT ${inlineValue(details.organization.toUpperCase(), "Organization")}</p>`;
+  const groups = [
+    title,
+    logoHtml,
+    `<p class="pd-medium">Submitted to:</p>${coverLine(universityOf(details).name, "University", "pd-medium")}${coverLine(details.faculty, "Faculty", "pd-medium")}${coverLine(details.college, "College", "pd-medium")}`,
+    `<p class="pd-medium">Submitted by:</p>${coverLine(student?.name ?? "", "Student name", "pd-medium")}<p>Reg. No. : ${inlineValue(student?.regNo ?? "", "PU Reg. No.")}</p><p>Symbol No: ${inlineValue(student?.rollNo ?? "", "Symbol No.")}</p>`,
+    coverLine(details.documentLabel, "AN INTERNSHIP REPORT", "pd-bold") +
+      coverLine(details.fulfillment, "Fulfilment line") +
+      coverLine(details.degree, "Degree", "pd-bold"),
+    coverLine(details.place, "Place") + coverLine(details.date, "Date"),
+  ];
+  return `<section class="pd-cover pd-report-cover">${groups.map((group) => `<div>${group}</div>`).join("")}</section>`;
+}
+
+/** The list of abbreviations as two columns without borders, the short forms on the left (as the internship sample's). */
+function abbreviationColumnsHtml(text: string) {
+  const items = parseAbbreviations(text);
+  if (items.length === 0) return placeholder("Abbreviations: list them in the Abbreviations box");
+  return `<table class="pd-abbr-columns"><tbody>${items
+    .map((item) => `<tr><td>${escapeHtml(item.short)}</td><td>${escapeHtml(item.full)}</td></tr>`)
+    .join("")}</tbody></table>`;
+}
+
+/** An unnumbered recommendation page of the internship report: its title, its text, then the signature. */
+function recommendationPageHtml(id: FrontPage, title: string, text: FixedRun[], signature: Signature) {
+  return `<section class="pd-unnumbered" id="f-${id}"><p class="pd-front-title pd-center">${escapeHtml(title)}</p><p class="pd-wide">${runsHtml(text)}</p>${signatureHtml(signature, "pd-sign pd-sign-wide pd-sign-far")}</section>`;
+}
+
 /** A Tribhuvan University letter: under the university's, faculty's and college's names, its title, then its text. */
 function letterHtml(details: Details, id: string, title: string, text: FixedRun[], signatures: string) {
   const heading = letterHeading(details)
@@ -476,30 +579,56 @@ function frontPage(id: string, title: string, body: string, page: "front" | "app
   return `<section class="pd-${page}" id="f-${id}"><p class="pd-front-title pd-center">${escapeHtml(title)}</p>${body}</section>`;
 }
 
-/** A list of figures or tables, with the page each one is on. */
-function captionListHtml(id: string, title: string, entries: { id: string; text: string }[]) {
-  return `<section class="pd-front pd-toc" id="f-${id}"><p class="pd-front-title pd-center">${escapeHtml(title)}</p>${entries
-    .map((entry) => tocEntry(`b-${entry.id}`, entry.text, "pd-toc-entry"))
-    .join("")}</section>`;
+type CaptionList = { id: string; title: string; entries: { id: string; text: string }[] };
+
+/** A list of figures or tables, with the page each one is on; `next`, a second list on the same page (listsTogether). */
+function captionListHtml(list: CaptionList, next?: CaptionList) {
+  const entries = (items: CaptionList["entries"]) =>
+    items.map((entry) => tocEntry(`b-${entry.id}`, entry.text, "pd-toc-entry")).join("");
+  return `<section class="pd-front pd-toc" id="f-${list.id}"><p class="pd-front-title pd-center">${escapeHtml(list.title)}</p>${entries(list.entries)}${
+    next
+      ? `<p class="pd-front-title pd-center pd-list-next" id="f-${next.id}">${escapeHtml(next.title)}</p>${entries(next.entries)}`
+      : ""
+  }</section>`;
 }
 
 export function reportHtml(doc: ProjectDoc, images: PreviewImages) {
-  const { details } = doc;
-  const { sections, captions } = numberSections(doc.sections);
+  const { details, kind } = doc;
+  const layout = layoutOf(details, kind);
+  const title = (page: FrontPage) => frontTitleOf(layout, page);
+  const { sections, captions } = numberDoc(doc);
   const lists = listStylesOf(doc);
-  const figures = captionList(sections, captions, "figure", "report");
-  const tables = captionList(sections, captions, "table", "report");
+  const figures = captionList(sections, captions, "figure", kind);
+  const tables = captionList(sections, captions, "table", kind);
   const pages = reportFrontPages(doc, { figures: figures.length > 0, tables: tables.length > 0 });
-  const tribhuvan = universityOf(details).layout.pages === "tribhuvan";
+  const tribhuvan = layout.pages === "tribhuvan";
+  // The lists of figures and tables on one page, where the format has them so and both are printed.
+  const together = Boolean(layout.listsTogether) && pages.includes("figures") && pages.includes("tables");
+  const figureList = { id: "figures", title: title("figures"), entries: figures };
+  const tableList = { id: "tables", title: title("tables"), entries: tables };
   const letterhead = details.letterheadId ? images.get(details.letterheadId) : undefined;
   // The letterhead spans the approval page from 1" to 1" (6.27 in on A4).
   const letterheadWidth = Math.round(6.27 * 96);
 
   const html: Record<(typeof pages)[number], () => string> = {
+    mentorRecommendation: () =>
+      recommendationPageHtml(
+        "mentorRecommendation",
+        title("mentorRecommendation"),
+        mentorRecommendationRuns(details),
+        mentorSignature(details),
+      ),
+    supervisorRecommendation: () =>
+      recommendationPageHtml(
+        "supervisorRecommendation",
+        title("supervisorRecommendation"),
+        supervisorRecommendationRuns(details),
+        internshipSupervisorSignature(details),
+      ),
     declaration: () =>
       frontPage(
         "declaration",
-        frontTitles.declaration,
+        title("declaration"),
         `<p>${runsHtml(declarationRuns(details))}</p>${declarationSignatures(details)
           .map((lines) => signatureHtml(lines))
           .join("")}`,
@@ -507,7 +636,7 @@ export function reportHtml(doc: ProjectDoc, images: PreviewImages) {
     acceptance: () =>
       frontPage(
         "acceptance",
-        frontTitles.acceptance,
+        title("acceptance"),
         acceptanceRuns(details)
           .map((runs) => `<p>${runsHtml(runs)}</p>`)
           .join("") + signatureHtml(supervisorSignature(details, false), "pd-sign pd-sign-wide pd-sign-far"),
@@ -516,7 +645,7 @@ export function reportHtml(doc: ProjectDoc, images: PreviewImages) {
       letterHtml(
         details,
         "recommendation",
-        frontTitles.recommendation,
+        title("recommendation"),
         recommendationRuns(details),
         signatureHtml(recommendingSignature(details), "pd-sign pd-sign-wide pd-sign-far"),
       ),
@@ -539,49 +668,61 @@ export function reportHtml(doc: ProjectDoc, images: PreviewImages) {
     acknowledgement: () =>
       frontPage(
         "acknowledgement",
-        frontTitles.acknowledgement,
-        paragraphsHtml(parseText(doc.acknowledgement), lists.document) ||
-          placeholder("Acknowledgement: write it in the Acknowledgement box"),
+        title("acknowledgement"),
+        (paragraphsHtml(parseText(doc.acknowledgement), lists.document) ||
+          placeholder("Acknowledgement: write it in the Acknowledgement box")) +
+          // The internship sample signs it: the student's name and symbol number.
+          (kind === "internship" ? signatureHtml(acknowledgementSignature(details), "pd-sign pd-sign-wide") : ""),
       ),
     abstract: () =>
       frontPage(
         "abstract",
-        frontTitles.abstract,
+        title("abstract"),
         paragraphsHtml(parseText(doc.abstract), lists.document) ||
           placeholder("Abstract: write it in the Abstract box"),
       ),
     abbreviations: () =>
       frontPage(
         "abbreviations",
-        frontTitles.abbreviations,
-        `<ul class="pd-abbr">${parseAbbreviations(doc.abbreviations)
-          .map(
-            (item) =>
-              `<li data-marker="•"><strong>${escapeHtml(item.short)}</strong>\u2002 ${escapeHtml(item.full)}</li>`,
-          )
-          .join("")}</ul>`,
+        title("abbreviations"),
+        layout.abbreviationColumns
+          ? abbreviationColumnsHtml(doc.abbreviations)
+          : `<ul class="pd-abbr">${parseAbbreviations(doc.abbreviations)
+              .map(
+                (item) =>
+                  `<li data-marker="•"><strong>${escapeHtml(item.short)}</strong>\u2002 ${escapeHtml(item.full)}</li>`,
+              )
+              .join("")}</ul>`,
       ),
-    figures: () => captionListHtml("figures", frontTitles.figures, figures),
-    tables: () => captionListHtml("tables", frontTitles.tables, tables),
+    figures: () => captionListHtml(figureList, together ? tableList : undefined),
+    tables: () => (together ? "" : captionListHtml(tableList)),
     contents: () =>
       tocHtml(
         sections,
-        "report",
+        kind,
         details.university,
-        pages.filter((page) => page !== "contents").map((page) => ({ id: `f-${page}`, title: frontTitles[page] })),
+        pages
+          .filter((page) => page !== "contents" && !unnumberedFrontPages.includes(page))
+          .map((page) => ({ id: `f-${page}`, title: title(page) })),
       ),
   };
 
+  const cover =
+    layout.pages === "internship"
+      ? internshipCoverHtml(details, images)
+      : tribhuvan
+        ? tribhuvanCoverHtml(details, images)
+        : reportCoverHtml(details, images);
   return `<div class="pd-doc pd-report">
-    ${tribhuvan ? tribhuvanCoverHtml(details, images) : reportCoverHtml(details, images)}
+    ${cover}
     ${pages.map((page) => html[page]()).join("")}
-    <section class="pd-body">${sections.map((section) => sectionHtml(section, captions, images, "report", lists, doc.details)).join("")}</section>
+    <section class="pd-body">${sections.map((section) => sectionHtml(section, captions, images, kind, lists, doc.details)).join("")}</section>
   </div>`;
 }
 
 /** The document's pages as HTML, in the layout its kind calls for. */
 export function documentHtml(doc: ProjectDoc, images: PreviewImages) {
-  return doc.kind === "report" ? reportHtml(doc, images) : proposalHtml(doc, images);
+  return reportLike(doc.kind) ? reportHtml(doc, images) : proposalHtml(doc, images);
 }
 
 const serif = `"Times New Roman", var(--font-tinos, Tinos), Times, serif`;
@@ -611,6 +752,9 @@ const tribhuvanCss = `
 .pd-doc .pd-sign-grid .pd-sign { margin-top: 60pt; break-inside: avoid; }
 `;
 
+/** The margin box the page number goes in: bottom centre, or bottom right where the format has it there. */
+const numberBox = (layout: Layout) => (layout.pageNumberSide === "right" ? "@bottom-right" : "@bottom-center");
+
 export const proposalCss = (layout: Layout) => `
 @page { size: A4; margin: 1in 1in 1in ${layout.leftMargin}in; }
 /* Body pages count on their own counter, so the cover and front matter stay unnumbered and the body starts at 1.
@@ -619,7 +763,7 @@ export const proposalCss = (layout: Layout) => `
 .pagedjs_pages { counter-reset: pd-body-page pd-front-page; }
 @page body {
   /* Where the approved documents have it: the number's top 62pt above the page's bottom. */
-  @bottom-center { content: counter(pd-body-page); ${footerCss} }
+  ${numberBox(layout)} { content: counter(pd-body-page); ${footerCss} }
 }
 .pd-doc { font-family: ${serif}; font-size: 12pt; line-height: 1.725; color: #000; text-align: left; hyphens: manual; }
 /* Justify only paragraphs: pagedjs justifies the last line of any element it splits across pages when that
@@ -705,8 +849,8 @@ export const reportCss = (layout: Layout) => {
   // From the margin out to 1" from the page's edge.
   const out = `-${layout.leftMargin - 1}in`;
   return `${proposalCss(layout)}
-@page front { @bottom-center { content: counter(pd-front-page, lower-roman); ${footerCss} } }
-@page approval { @bottom-center { content: counter(pd-front-page, lower-roman); ${footerCss} } }
+@page front { ${numberBox(layout)} { content: counter(pd-front-page, lower-roman); ${footerCss} } }
+@page approval { ${numberBox(layout)} { content: counter(pd-front-page, lower-roman); ${footerCss} } }
 
 .pd-doc .pd-report-cover { height: 9.3in; }
 .pd-doc .pd-medium { font-size: 14pt; font-weight: 700; }
@@ -753,11 +897,29 @@ export const reportCss = (layout: Layout) => {
 .pd-doc.pd-report .pd-ref { margin: 0 0 3.8pt 0.24in; }
 
 .pd-doc.pd-report .pd-chapter { break-before: page; text-align: center; margin: 0 0 11.5pt; }
-${layout.reportCaptions === "italic" ? ".pd-doc.pd-report figcaption, .pd-doc.pd-report .pd-caption { font-weight: 400; font-style: italic; }\n" : ""}`;
+${layout.reportCaptions === "italic" ? ".pd-doc.pd-report figcaption, .pd-doc.pd-report .pd-caption { font-weight: 400; font-style: italic; }\n" : ""}${layout.reportCaptions === "plain" ? ".pd-doc.pd-report figcaption, .pd-doc.pd-report .pd-caption { font-weight: 400; }\n" : ""}${layout.plainHeadings ? ".pd-doc.pd-report h2, .pd-doc.pd-report h3, .pd-doc.pd-report h4, .pd-doc.pd-report .pd-front-title, .pd-doc.pd-report .pd-toc-1 { font-weight: 400; }\n" : ""}${layout.pages === "internship" ? internshipCss : ""}`;
 };
+
+/**
+ * Pokhara University's internship report: its recommendation pages unnumbered (on the cover's page style, which has
+ * no number), its lists of figures and tables as written (not in capitals), and each week of the weekly log.
+ */
+const internshipCss = `
+.pd-doc .pd-unnumbered { page: cover; break-after: page; }
+.pd-doc .pd-report-cover .pd-medium { font-weight: 400; }
+.pd-doc .pd-toc-entry { text-transform: none; }
+.pd-doc .pd-list-next { margin-top: 24pt; }
+.pd-doc .pd-week-name { margin: 0 0 4pt; }
+.pd-doc .pd-week-label { margin: 10pt 0 4pt; }
+.pd-doc.pd-report table.pd-week td { padding: 3pt 5pt; }
+.pd-doc .pd-week-bullet { display: inline-block; width: 0.25in; }
+.pd-doc.pd-report table.pd-abbr-columns, .pd-doc.pd-report table.pd-abbr-columns td { border: none; }
+.pd-doc table.pd-abbr-columns td { padding: 0 0 4pt; vertical-align: top; }
+.pd-doc table.pd-abbr-columns td:first-child { width: 2in; }
+`;
 
 /** The CSS for a document of `kind` in `university`'s format. */
 export function documentCss(kind: DocKind, university: UniversityKey) {
-  const { layout } = universities[university];
-  return kind === "report" ? reportCss(layout) : proposalCss(layout);
+  const layout = layoutOf(university, kind);
+  return reportLike(kind) ? reportCss(layout) : proposalCss(layout);
 }

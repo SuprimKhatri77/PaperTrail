@@ -163,8 +163,8 @@ export function AgentMenu({
           ) : null}
           <DropdownMenu.Separator className="my-1 h-px bg-line" />
           <p className="px-2.5 py-1.5 text-xs leading-snug text-ink-muted">
-            The prompt has this {doc.kind}&rsquo;s outline and no names or college. Tell the agent about your project,
-            then paste the code block it writes.
+            The prompt has this {doc.kind === "internship" ? "internship report" : doc.kind}&rsquo;s outline and no
+            names or college. Tell the agent about your project, then paste the code block it writes.
           </p>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
@@ -309,13 +309,14 @@ export function PastePanel({
             ) : null}
             {elsewhere ? (
               <Note tone="warn">
-                Most of it isn&rsquo;t in this {doc.kind}&rsquo;s outline: was the prompt copied for another document or
-                format? Copy the prompt again from Write with AI and give it to your agent. Left out:{" "}
-                {listed(matched.unplaced)}.
+                Most of it isn&rsquo;t in this {doc.kind === "internship" ? "internship report" : doc.kind}&rsquo;s
+                outline: was the prompt copied for another document or format? Copy the prompt again from Write with AI
+                and give it to your agent. Left out: {listed(matched.unplaced)}.
               </Note>
             ) : matched.unplaced.length > 0 ? (
               <Note tone="warn">
-                Not in this {doc.kind}&rsquo;s outline, so left out: {listed(matched.unplaced)}.
+                Not in this {doc.kind === "internship" ? "internship report" : doc.kind}&rsquo;s outline, so left out:{" "}
+                {listed(matched.unplaced)}.
               </Note>
             ) : null}
             {!elsewhere && matched.fills.length > 0 && matched.missing.length > 0 ? (
@@ -331,8 +332,9 @@ export function PastePanel({
 
         <div className="mt-6 grid gap-2 border-t border-line pt-4">
           <p className="text-xs leading-relaxed text-ink-muted">
-            No reply yet? Copy the prompt (it has this {doc.kind}&rsquo;s outline and no names or college), give it to
-            your agent with what your project is, who uses it, what it does and how it&rsquo;s built.
+            No reply yet? Copy the prompt (it has this {doc.kind === "internship" ? "internship report" : doc.kind}
+            &rsquo;s outline and no names or college), give it to your agent with what your project is, who uses it,
+            what it does and how it&rsquo;s built.
           </p>
           <div className="flex flex-wrap items-center gap-3">
             <Button size="sm" variant="secondary" onClick={copy} className="w-fit">

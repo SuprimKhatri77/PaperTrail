@@ -7,9 +7,16 @@ import { Corners } from "@/components/landing/frame";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { universityLogos } from "@/lib/project-docs/logos";
-import type { DocKind } from "@/lib/project-docs/model";
+import { type DocKind, reportLike } from "@/lib/project-docs/model";
 import { type OutlineKey, outlineChoices } from "@/lib/project-docs/outlines";
-import { formatGroups, type UniversityKey, universities } from "@/lib/project-docs/universities";
+import {
+  formatFor,
+  formatGroupsFor,
+  layoutOf,
+  type UniversityKey,
+  universities,
+  wordingOf,
+} from "@/lib/project-docs/universities";
 import { cn } from "@/lib/utils";
 
 import { sameProgramme } from "./format-picker";
@@ -39,11 +46,20 @@ const kindTiles: Tile<DocKind>[] = [
     label: "Final project report",
     hint: "After you build: the big one, with its approval pages, testing and results.",
   },
+  {
+    value: "internship",
+    label: "Internship report",
+    hint: "After the internship: the organization, what you did week by week and what you learned.",
+  },
 ];
+
+/** The kind's name in a sentence ("carry over from the internship report"). */
+const kindNames: Record<DocKind, string> = { proposal: "proposal", report: "report", internship: "internship report" };
 
 const headings: Record<DocKind, { title: string; aside: string }> = {
   proposal: { title: "Start with the proposal", aside: "(tyo wala chai haina hai)" },
   report: { title: "Now the report", aside: "(project sakiyo? babal!)" },
+  internship: { title: "The internship report", aside: "(intern sakiyo? sabaas!)" },
 };
 
 export function StartScreen({
@@ -64,7 +80,10 @@ export function StartScreen({
   onOpen: () => void;
 }) {
   const [key, setKey] = useState<OutlineKey>("guidelines");
-  const [university, setUniversity] = useState(initialUniversity);
+  const [picked, setUniversity] = useState(initialUniversity);
+  // Only formats that have this kind: the internship report is Pokhara BCA's for now.
+  const university = formatFor(picked, kind);
+  const formatGroups = formatGroupsFor(kind);
   const format = universities[university];
   // The outline picked, or the format's first when it has no such outline (after switching universities).
   const outlines = outlineChoices(university, kind);
@@ -101,14 +120,15 @@ export function StartScreen({
             {heading.title} <span className="font-normal text-ink-muted">{heading.aside}</span>
           </h2>
           <p className="mt-1.5 text-sm leading-relaxed text-ink-soft">
-            Pick four things and start writing. The cover, the approval pages, the contents and the captions sort
+            Pick four things and start writing. The cover, the{" "}
+            {kind === "internship" ? "recommendation pages" : "approval pages"}, the contents and the captions sort
             themselves out.
           </p>
           {carriesFrom ? (
             <p className="mt-2 text-sm leading-relaxed text-ink-soft">
               {carriesFrom === kind
-                ? `The cover details (college, students, supervisor) carry over from your last ${kind}.`
-                : `The cover details (college, students, supervisor, title) carry over from the ${carriesFrom}.`}
+                ? `The cover details (college, students, supervisor) carry over from your last ${kindNames[kind]}.`
+                : `The cover details (college, students, supervisor, title) carry over from the ${kindNames[carriesFrom]}.`}
             </p>
           ) : null}
 
@@ -121,7 +141,7 @@ export function StartScreen({
               question="Kun university?"
               options={universityTiles}
               value={format.name}
-              onChange={(name) => setUniversity(sameProgramme(university, name))}
+              onChange={(name) => setUniversity(sameProgramme(university, name, kind))}
               className="sm:grid-cols-2"
             />
             <Tiles<UniversityKey>
@@ -258,35 +278,66 @@ function CoverPreview({
   className?: string;
 }) {
   const format = universities[university];
-  const wording = format.wording[kind];
+  const wording = wordingOf(university, kind);
   const logo = universityLogos[format.logo];
-  const what = wording.documentLabel || (kind === "report" ? "A PROJECT REPORT ON" : "A PROJECT PROPOSAL ON");
+  const what = wording.documentLabel || (reportLike(kind) ? "A PROJECT REPORT ON" : "A PROJECT PROPOSAL ON");
   const rules = [
     "A4",
     "Times New Roman",
-    `${format.layout.leftMargin}″ binding margin`,
-    kind === "report" ? "front pages i, ii, …" : "numbered headings and captions",
+    `${layoutOf(university, kind).leftMargin}″ binding margin`,
+    reportLike(kind) ? "front pages i, ii, …" : "numbered headings and captions",
   ];
-  const sheet = (
+  // The internship's cover starts with what the intern was and where, the college's logo under it (internshipCover).
+  const internshipSheet = (
     <div
       key={`${university}-${kind}`}
       className="flex aspect-[210/297] w-full flex-col items-center gap-2 border border-line bg-paper px-4 py-6 text-center text-ink shadow-float animate-fade"
       style={{ fontFamily: '"Times New Roman", Times, serif' }}
     >
-      {/* eslint-disable-next-line @next/next/no-img-element -- a small static emblem */}
-      <img src={logo.url} alt="" className="h-14 w-auto" />
-      <p className="text-[10.5px] font-bold tracking-wide uppercase">{format.name}</p>
-      <p className="text-[8.5px] text-ink-soft">{format.faculty}</p>
+      <p className="text-[9.5px] leading-snug font-bold">AN INTERNSHIP REPORT AS &quot;ROLE&quot; AT ORGANIZATION</p>
+      <span
+        aria-hidden
+        className="mt-2 flex size-12 items-center justify-center border border-dashed border-line-strong text-[7px] text-ink-muted"
+      >
+        College logo
+      </span>
+      <p className="mt-auto text-[8.5px] leading-snug text-ink-soft">
+        Submitted to: {format.name}
+        <br />
+        {format.faculty}
+      </p>
+      <span aria-hidden className="block h-1.5 w-2/5 bg-line-strong" />
       <p className="mt-auto text-[9px] font-semibold">{what}</p>
-      <span aria-hidden className="block h-2 w-4/5 bg-ink/70" />
-      <span aria-hidden className="block h-2 w-3/5 bg-ink/70" />
-      <p className="mt-auto text-[8px] leading-snug text-ink-soft">
+      <p className="text-[8px] leading-snug text-ink-soft">
         {wording.fulfillment} {wording.degree}
       </p>
-      <span aria-hidden className="mt-auto block h-1.5 w-1/2 bg-line-strong" />
-      <span aria-hidden className="block h-1.5 w-2/5 bg-line-strong" />
+      <span aria-hidden className="mt-auto block h-1.5 w-1/3 bg-line-strong" />
+      <span aria-hidden className="block h-1.5 w-1/4 bg-line-strong" />
     </div>
   );
+  const sheet =
+    kind === "internship" ? (
+      internshipSheet
+    ) : (
+      <div
+        key={`${university}-${kind}`}
+        className="flex aspect-[210/297] w-full flex-col items-center gap-2 border border-line bg-paper px-4 py-6 text-center text-ink shadow-float animate-fade"
+        style={{ fontFamily: '"Times New Roman", Times, serif' }}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element -- a small static emblem */}
+        <img src={logo.url} alt="" className="h-14 w-auto" />
+        <p className="text-[10.5px] font-bold tracking-wide uppercase">{format.name}</p>
+        <p className="text-[8.5px] text-ink-soft">{format.faculty}</p>
+        <p className="mt-auto text-[9px] font-semibold">{what}</p>
+        <span aria-hidden className="block h-2 w-4/5 bg-ink/70" />
+        <span aria-hidden className="block h-2 w-3/5 bg-ink/70" />
+        <p className="mt-auto text-[8px] leading-snug text-ink-soft">
+          {wording.fulfillment} {wording.degree}
+        </p>
+        <span aria-hidden className="mt-auto block h-1.5 w-1/2 bg-line-strong" />
+        <span aria-hidden className="block h-1.5 w-2/5 bg-line-strong" />
+      </div>
+    );
   if (compact) {
     return (
       <div className={cn("flex items-center gap-4 border border-line bg-paper/60 p-3", className)}>
@@ -296,7 +347,8 @@ function CoverPreview({
         </div>
         <div className="min-w-0">
           <p className="text-sm font-medium text-ink">
-            {format.short} · {format.programme} · {kind === "report" ? "Report" : "Proposal"}
+            {format.short} · {format.programme} ·{" "}
+            {kind === "internship" ? "Internship report" : kind === "report" ? "Report" : "Proposal"}
           </p>
           <p className="mt-1 font-mono text-[11px] leading-relaxed text-ink-muted">{rules.join(" · ")}</p>
         </div>

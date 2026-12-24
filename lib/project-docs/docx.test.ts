@@ -509,3 +509,64 @@ describe("Tribhuvan University's BCA format in Word", () => {
     expect((await tuFiles("proposal")).document).toContain("A PROJECT PROPOSAL");
   });
 });
+
+describe("the internship report in Word", () => {
+  async function internshipFiles(edit?: (doc: ProjectDoc) => void) {
+    const doc = newDoc("internship", "guidelines", defaultDetails("internship", "pu"));
+    Object.assign(doc.details, { role: "Web Developer", organization: "Acme Infosys", mentor: "Mr. Sample Mentor" });
+    doc.details.students = [{ ...newStudent(), name: "Sita Rai", regNo: "2021-1-53-0431", rollNo: "21530123" }];
+    edit?.(doc);
+    return unzip(new Uint8Array(await (await documentDocxBlob(doc, new Map())).arrayBuffer()));
+  }
+
+  test("prints the cover and both recommendations, and no letter of approval", async () => {
+    const files = await internshipFiles();
+    const document = files["word/document.xml"];
+    expect(document).toContain("AN INTERNSHIP REPORT AS &quot;WEB DEVELOPER&quot; AT ACME INFOSYS");
+    expect(document).toContain("Symbol No: 21530123");
+    expect(document).toContain("Mentor&apos;s Recommendation");
+    expect(document).toContain("Supervisor Recommendation");
+    expect(document).not.toContain("Letter of Approval");
+    expect(document).not.toContain("Ref. No");
+    // The recommendations' titles are in a style the contents doesn't list.
+    expect(document.match(/<w:pStyle w:val="UnlistedTitle"\/>/g)).toHaveLength(2);
+    // Cover, recommendations, numbered front pages, body: four sections.
+    expect(document.match(/<w:sectPr/g)).toHaveLength(4);
+  });
+
+  test("the lists of figures and tables share a page; captions keep the colon, counted across the report", async () => {
+    const document = (await internshipFiles())["word/document.xml"];
+    const figures = document.indexOf(">List of Figures<");
+    const tables = document.indexOf(">List of Tables<");
+    expect(figures).toBeGreaterThan(-1);
+    expect(tables).toBeGreaterThan(figures);
+    const between = document.slice(figures, tables);
+    expect(between).not.toContain("w:pageBreakBefore");
+    expect(document).toContain("Table 1: Organization&apos;s Contact Information");
+    expect(document).toContain("Figure 1: Organization Hierarchy");
+  });
+
+  test("a week prints its lists as one-column tables, a point per row", async () => {
+    const document = (
+      await internshipFiles((doc) => {
+        const week = doc.sections[2].children[1].children[0];
+        Object.assign(week.blocks[0], { date: "2025-05-25", activities: "Built the login\nWrote tests" });
+      })
+    )["word/document.xml"];
+    expect(document).toContain(">Responsibilities:<");
+    expect(document).toContain(">2025-05-25<");
+    expect(document).toContain(">Built the login<");
+    expect(document).toContain(">Wrote tests<");
+    expect(document).toContain(">Week 1<");
+  });
+
+  test("headings aren't bold, and page numbers sit at the right", async () => {
+    const files = await internshipFiles();
+    const heading1 = files["word/styles.xml"].match(/<w:style [^>]*w:styleId="Heading1"[\s\S]*?<\/w:style>/)![0];
+    expect(heading1).not.toMatch(/<w:b\/>|<w:b w:val="true"\/>/);
+    const footers = Object.entries(files)
+      .filter(([name]) => /^word\/footer\d+\.xml$/.test(name))
+      .map(([, xml]) => xml);
+    expect(footers.some((xml) => xml.includes('<w:jc w:val="right"/>'))).toBe(true);
+  });
+});

@@ -46,6 +46,9 @@ export function DetailsForm({
 }) {
   const ids = useFieldIds();
   const report = kind === "report";
+  const internship = kind === "internship";
+  // The internship report is one student's.
+  const studentsAtMost = internship ? 1 : maxStudents;
   const set = <Key extends keyof Details>(key: Key, value: Details[Key]) => onChange({ ...details, [key]: value });
   const setStudent = (id: string, patch: Partial<Student>) =>
     set(
@@ -84,6 +87,7 @@ export function DetailsForm({
       action={
         <FormatMenu
           current={details.university}
+          kind={kind}
           onSwitch={onSwitchFormat}
           align="end"
           trigger={
@@ -102,6 +106,146 @@ export function DetailsForm({
       <Input id={ids("university")} value={university.name} readOnly className="text-ink-muted" />
     </Field>
   );
+
+  const logoFields = (
+    <>
+      <LogoChoice
+        emblem={university.logo}
+        source={logoSourceOf(details)}
+        ownLogo={logo}
+        onChange={(logoSource) => set("logoSource", logoSource)}
+      />
+      {logoSourceOf(details) === "own" ? (
+        <ImagePicker
+          label="College logo"
+          hint="Shown in the middle of the cover. A PNG with a clear background looks best."
+          removeLabel="Remove logo"
+          image={logo}
+          onPick={onPickLogo}
+          onRemove={() => set("logoId", null)}
+        />
+      ) : null}
+    </>
+  );
+
+  const studentsGroup = (
+    <FormGroup
+      title={internship ? "Student" : "Students"}
+      description={
+        internship
+          ? "On the cover, and under your acknowledgement. The Symbol No. is your exam symbol number."
+          : `Up to ${maxStudents}, in any order: the pages list them A to Z by name.${report && !tribhuvan ? " The Exam Roll No. is printed under each signature on the declaration." : ""}`
+      }
+    >
+      {details.students.slice(0, studentsAtMost).map((student, index) => (
+        <div
+          key={student.id}
+          className="grid gap-x-6 gap-y-5 sm:col-span-6 sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)_minmax(0,2fr)_auto]"
+        >
+          <Field label={`Student ${index + 1} name`} htmlFor={ids(`name-${student.id}`)}>
+            <Input
+              id={ids(`name-${student.id}`)}
+              data-field="name"
+              value={student.name}
+              onChange={(event) => setStudent(student.id, { name: event.target.value })}
+              autoComplete="off"
+            />
+          </Field>
+          <Field label={`${university.short} Reg. No.`} htmlFor={ids(`reg-${student.id}`)}>
+            <Input
+              id={ids(`reg-${student.id}`)}
+              value={student.regNo}
+              onChange={(event) => setStudent(student.id, { regNo: event.target.value })}
+              autoComplete="off"
+            />
+          </Field>
+          <Field label={internship ? "Symbol No." : "Exam Roll No."} htmlFor={ids(`roll-${student.id}`)}>
+            <Input
+              id={ids(`roll-${student.id}`)}
+              data-field="rollNo"
+              value={student.rollNo}
+              onChange={(event) => setStudent(student.id, { rollNo: event.target.value })}
+              inputMode="numeric"
+              autoComplete="off"
+            />
+          </Field>
+          <button
+            type="button"
+            aria-label={`Remove student ${index + 1}`}
+            disabled={details.students.length === 1}
+            onClick={() =>
+              set(
+                "students",
+                details.students.filter((item) => item.id !== student.id),
+              )
+            }
+            className="grid size-8 place-items-center self-end text-ink-muted transition-colors hover:text-danger disabled:opacity-30"
+          >
+            <Trash size={14} aria-hidden />
+          </button>
+        </div>
+      ))}
+      {details.students.length < studentsAtMost ? (
+        <div className="sm:col-span-6">
+          <Button variant="secondary" size="sm" onClick={() => set("students", [...details.students, newStudent()])}>
+            <Plus size={14} aria-hidden /> Add a student
+          </Button>
+        </div>
+      ) : null}
+    </FormGroup>
+  );
+
+  // Pokhara University's internship report: its cover names the role and the organization, its recommendations the
+  // mentor and the supervisor. No approval pages, so no head of department or letterhead.
+  if (internship) {
+    return (
+      <>
+        <FormGroup title="Internship" description="On the cover, the recommendations and each week's log.">
+          {text(
+            "role",
+            "Role or position",
+            "sm:col-span-3",
+            "As on the cover: AN INTERNSHIP REPORT AS “…”, e.g. Web Application Backend Developer",
+          )}
+          {text("organization", "Organization", "sm:col-span-3", "Where you interned, e.g. Reyansh Infosys")}
+          {text(
+            "title",
+            "Project",
+            "sm:col-span-6",
+            "What you worked on there, e.g. an online bookstore; printed on the recommendations and the weekly log",
+          )}
+          {text("place", "Place", "sm:col-span-3", "Above the date on the cover, e.g. Butwal")}
+          {text("date", "Date", "sm:col-span-3", "e.g. September 2025")}
+        </FormGroup>
+
+        <FormGroup title="College and university">
+          {universityField}
+          {text("faculty", "Faculty", "sm:col-span-3", "e.g. Faculty of Science and Technology")}
+          {text("college", "College", "sm:col-span-6", "e.g. Crimson College of Technology")}
+          {text("fulfillment", "Fulfilment line", "sm:col-span-4")}
+          {text("degree", "Degree", "sm:col-span-2")}
+          {logoFields}
+        </FormGroup>
+
+        <FormGroup
+          title="Mentor and supervisor"
+          description="Each signs a recommendation: the mentor at the organization, the supervisor at your college."
+        >
+          {text("mentor", "Mentor's name", "sm:col-span-3", "e.g. Mr. Ram Sharma")}
+          {text("mentorDesignation", "Mentor's designation", "sm:col-span-3", "e.g. Managing Director")}
+          {text("supervisor", "Supervisor", "sm:col-span-3", "e.g. Ms. Sita Thapa")}
+          {text(
+            "supervisorDepartment",
+            "Supervisor's department",
+            "sm:col-span-3",
+            "e.g. Department of Information Technology",
+          )}
+        </FormGroup>
+
+        {studentsGroup}
+      </>
+    );
+  }
 
   return (
     <>
@@ -156,22 +300,7 @@ export function DetailsForm({
           "sm:col-span-2",
           report ? `Also in the ${tribhuvan ? "letters" : "Supervisor Acceptance"}` : undefined,
         )}
-        <LogoChoice
-          emblem={university.logo}
-          source={logoSourceOf(details)}
-          ownLogo={logo}
-          onChange={(logoSource) => set("logoSource", logoSource)}
-        />
-        {logoSourceOf(details) === "own" ? (
-          <ImagePicker
-            label="College logo"
-            hint="Shown in the middle of the cover. A PNG with a clear background looks best."
-            removeLabel="Remove logo"
-            image={logo}
-            onPick={onPickLogo}
-            onRemove={() => set("logoId", null)}
-          />
-        ) : null}
+        {logoFields}
       </FormGroup>
 
       {tribhuvan && !report ? (
@@ -210,66 +339,7 @@ export function DetailsForm({
         </FormGroup>
       ) : null}
 
-      <FormGroup
-        title="Students"
-        description={`Up to ${maxStudents}, in any order: the pages list them A to Z by name.${report && !tribhuvan ? " The Exam Roll No. is printed under each signature on the declaration." : ""}`}
-      >
-        {details.students.map((student, index) => (
-          <div
-            key={student.id}
-            className="grid gap-x-6 gap-y-5 sm:col-span-6 sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)_minmax(0,2fr)_auto]"
-          >
-            <Field label={`Student ${index + 1} name`} htmlFor={ids(`name-${student.id}`)}>
-              <Input
-                id={ids(`name-${student.id}`)}
-                data-field="name"
-                value={student.name}
-                onChange={(event) => setStudent(student.id, { name: event.target.value })}
-                autoComplete="off"
-              />
-            </Field>
-            <Field label={`${university.short} Reg. No.`} htmlFor={ids(`reg-${student.id}`)}>
-              <Input
-                id={ids(`reg-${student.id}`)}
-                value={student.regNo}
-                onChange={(event) => setStudent(student.id, { regNo: event.target.value })}
-                autoComplete="off"
-              />
-            </Field>
-            <Field label="Exam Roll No." htmlFor={ids(`roll-${student.id}`)}>
-              <Input
-                id={ids(`roll-${student.id}`)}
-                data-field="rollNo"
-                value={student.rollNo}
-                onChange={(event) => setStudent(student.id, { rollNo: event.target.value })}
-                inputMode="numeric"
-                autoComplete="off"
-              />
-            </Field>
-            <button
-              type="button"
-              aria-label={`Remove student ${index + 1}`}
-              disabled={details.students.length === 1}
-              onClick={() =>
-                set(
-                  "students",
-                  details.students.filter((item) => item.id !== student.id),
-                )
-              }
-              className="grid size-8 place-items-center self-end text-ink-muted transition-colors hover:text-danger disabled:opacity-30"
-            >
-              <Trash size={14} aria-hidden />
-            </button>
-          </div>
-        ))}
-        {details.students.length < maxStudents ? (
-          <div className="sm:col-span-6">
-            <Button variant="secondary" size="sm" onClick={() => set("students", [...details.students, newStudent()])}>
-              <Plus size={14} aria-hidden /> Add a student
-            </Button>
-          </div>
-        ) : null}
-      </FormGroup>
+      {studentsGroup}
     </>
   );
 }

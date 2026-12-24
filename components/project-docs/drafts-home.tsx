@@ -22,10 +22,20 @@ const menuItem =
 const groups: { kind: DocKind; title: string; add: string }[] = [
   { kind: "proposal", title: "Proposals", add: "New proposal" },
   { kind: "report", title: "Reports", add: "New report" },
+  { kind: "internship", title: "Internship reports", add: "New internship report" },
 ];
 
-export const draftName = (draft: SavedDraft) =>
-  plainText(draft.doc.details.title).trim() || `Untitled ${draft.doc.kind}`;
+/** The draft's name in the list: its title, or for an internship report, where it was. */
+export const draftName = (draft: SavedDraft) => {
+  const { details, kind } = draft.doc;
+  const title = plainText(details.title).trim();
+  if (kind === "internship")
+    return (
+      title ||
+      (details.organization.trim() ? `Internship at ${details.organization.trim()}` : "Untitled internship report")
+    );
+  return title || `Untitled ${kind}`;
+};
 
 export function DraftsHome({
   drafts,
@@ -70,7 +80,7 @@ export function DraftsHome({
                       <button
                         type="button"
                         onClick={() => onOpen(draft.id)}
-                        aria-label={`${name}, ${group.kind}`}
+                        aria-label={`${name}, ${group.kind === "internship" ? "internship report" : group.kind}`}
                         className="flex h-full w-full items-start gap-3 border border-line bg-surface p-4 pr-10 text-left transition-colors hover:border-ink/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                       >
                         <FileText size={20} aria-hidden className="mt-0.5 shrink-0 text-ink-muted" />
