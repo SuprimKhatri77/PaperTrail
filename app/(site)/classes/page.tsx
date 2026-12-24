@@ -4,6 +4,7 @@ import { Suspense } from "react";
 
 import { PageTitle, SitePage } from "@/components/site/page";
 import { PlaceActivity } from "@/components/site/rail";
+import { Badge } from "@/components/ui/badge";
 import { ListToolbar } from "@/components/ui/list-toolbar";
 import { Pagination } from "@/components/ui/pagination";
 import { TableSkeleton, ToolbarSkeleton } from "@/components/ui/skeletons";
@@ -84,6 +85,7 @@ async function Classes({ searchParams }: { searchParams: Promise<SearchParams> }
                     <Link href={classHref(schoolClass.slug)} className={rowLinkClasses}>
                       {schoolClass.name}
                     </Link>
+                    {schoolClass.items === 0 ? <Badge className="ml-3 text-ink-muted">No papers yet</Badge> : null}
                   </Td>
                   <NumTd>{place.subjects}</NumTd>
                   <NumTd>{place.papers}</NumTd>

@@ -110,6 +110,7 @@ async function Universities({ searchParams }: { searchParams: Promise<SearchPara
                     {university.shortName ? (
                       <span className="ml-2 font-mono text-xs text-ink-muted">{university.shortName}</span>
                     ) : null}
+                    {university.items === 0 ? <Badge className="ml-3 text-ink-muted">No papers yet</Badge> : null}
                   </Td>
                   <Td className="hidden text-ink-muted md:table-cell">{university.location ?? "—"}</Td>
                   <Td>
