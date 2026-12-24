@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Route } from "next";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import {
   classesHref,
@@ -84,6 +84,16 @@ export function TreeSubjectsSeed({ branches }: { branches: { place: TreePlace; s
   return null;
 }
 
+const noSubscribe = () => () => {};
+/** False on the server and while hydrating, true on every later client render. */
+function useHydrated() {
+  return useSyncExternalStore(
+    noSubscribe,
+    () => true,
+    () => false,
+  );
+}
+
 /**
  * A branch's subjects, fetched when it opens (one request per branch,
  * cached by React Query and by the server) unless the page already handed
@@ -106,7 +116,12 @@ function BranchSubjects({
     queryFn: () => fetchSubjects(place),
     staleTime: 5 * 60_000,
   });
-  if (subjects.isError) {
+  // The server never has the page's seeded subjects when it renders the
+  // sidebar (the seed sits in the page, which can render after it), but the
+  // client cache may by the time this hydrates. Rows come from the cache only
+  // once hydrated, so both first renders agree (skeleton rows).
+  const hydrated = useHydrated();
+  if (hydrated && subjects.isError) {
     return (
       <li className="flex h-8 items-center px-2 text-[12px] text-ink-muted">
         <button
@@ -119,7 +134,7 @@ function BranchSubjects({
       </li>
     );
   }
-  if (!subjects.data) {
+  if (!hydrated || !subjects.data) {
     return Array.from({ length: Math.min(expected, 6) }, (_, index) => (
       <li key={index} aria-hidden className="flex h-8 items-center px-2">
         <span className="skeleton block h-2.5" style={{ width: `${70 - ((index * 13) % 30)}%` }} />
