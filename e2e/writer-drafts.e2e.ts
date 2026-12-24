@@ -82,7 +82,18 @@ test("drafts from before there could be several are listed once, each with its s
   ]);
   const reports = page.getByRole("list", { name: "Reports" });
   await expect(reports.getByRole("button", { name: /, report$/ })).toHaveText([/Old report/]);
-  expect(await keys(page)).toEqual(["draft:proposal", "draft:report", "slides:report"]);
+  // Copied, and kept where they were for a tab of the old version that may still be open.
+  const after = [
+    "current",
+    "draft:proposal",
+    "draft:report",
+    "last-kind",
+    "moved",
+    "report",
+    "slides",
+    "slides:report",
+  ];
+  expect(await keys(page)).toEqual(after);
 
   // Moved once: a reload lists each once still; the report opens with its slides.
   await page.reload();
@@ -95,7 +106,79 @@ test("drafts from before there could be several are listed once, each with its s
   await expect(
     page.getByRole("navigation", { name: "Slides" }).getByRole("button", { name: /^Slide 1: Old report/ }),
   ).toBeVisible();
-  expect(await keys(page)).toEqual(["draft:proposal", "draft:report", "slides:report"]);
+  expect(await keys(page)).toEqual(after);
+
+  // A tab of the old version saves the proposal again: that goes into the same draft, not a new one.
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const opened = indexedDB.open("papertrail-project-docs", 1);
+        opened.onsuccess = () => {
+          const transaction = opened.result.transaction("drafts", "readwrite");
+          const store = transaction.objectStore("drafts");
+          const read = store.get("current");
+          read.onsuccess = () => {
+            const doc = read.result as { updatedAt: string; details: { title: string } };
+            store.put(
+              {
+                ...doc,
+                updatedAt: new Date(Date.now() + 60_000).toISOString(),
+                details: { ...doc.details, title: "Old proposal, saved again" },
+              },
+              "current",
+            );
+          };
+          transaction.oncomplete = () => {
+            opened.result.close();
+            resolve();
+          };
+          transaction.onerror = () => reject(transaction.error);
+        };
+        opened.onerror = () => reject(opened.error);
+      }),
+  );
+  await page.goto("/tools/project-docs");
+  await expect(page.getByRole("list", { name: "Proposals" }).getByRole("button", { name: /, proposal$/ })).toHaveText([
+    /Old proposal, saved again/,
+  ]);
+  expect(await keys(page)).toEqual(after);
+});
+
+test("Undo brings back the draft as it was saved, even when another tab changed it after the list showed", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/tools/project-docs");
+  await startDraft(page, "Approved minor project", "Shared proposal");
+  const address = page.url();
+  await page.getByRole("button", { name: "Drafts" }).click();
+  await expect(page.getByRole("button", { name: "Shared proposal, proposal" })).toBeVisible();
+
+  const other = await context.newPage();
+  await other.goto(address);
+  await other.getByLabel("Project title").fill("Shared proposal, changed in the other tab");
+  await saved(other);
+  await other.close();
+
+  await page.getByRole("button", { name: "More for Shared proposal" }).click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
+  const toast = page.locator("[data-sonner-toast]").filter({ hasText: "Deleted “Shared proposal”" });
+  await toast.hover();
+  await toast.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByRole("button", { name: "Shared proposal, changed in the other tab, proposal" })).toBeVisible();
+});
+
+test("back from a report's slides, the address names the report again, so a reload keeps it", async ({ page }) => {
+  await page.goto("/tools/project-docs");
+  await startDraft(page, "Final project report", "Report with slides");
+  const address = page.url();
+  await page.getByRole("button", { name: "Slides" }).click();
+  await expect(page).toHaveURL(/\/slides\?report=/);
+  await page.getByRole("link", { name: "Back to the report" }).click();
+  await expect(page.getByLabel("Project title")).toHaveValue("Report with slides");
+  await expect(page).toHaveURL(address);
+  await page.reload();
+  await expect(page.getByLabel("Project title")).toHaveValue("Report with slides");
 });
 
 test("several proposals: New keeps the open one, the list opens each, Delete has an Undo", async ({ page }) => {

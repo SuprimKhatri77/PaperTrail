@@ -19,16 +19,23 @@ const draftPrefix = "draft:";
 /** Each report's defense slides under "slides:" and the report's id. They keep no images of their own: a figure's slide shows the report's, by the figure's id. */
 const deckPrefix = "slides:";
 /**
- * Before there could be several, there was one draft of each kind (the proposal under "current", the key it had
- * before reports existed), the report's slides under "slides", and the kind open last. They move once (migrate) to
- * these ids: the same in every tab, so two tabs moving them at once make one draft each, not two.
+ * Before there could be several, there was one draft of each kind: the proposal under "current" (the key it had before
+ * reports existed), the report under "report", and the report's slides under "slides". Each is copied once (migrate)
+ * to these ids, which are the same in every tab, and stays where it was: a tab of that version still open reads only
+ * those keys, and would otherwise drop the drafts' pictures as unused. "moved" records where each went and how new it
+ * was, so a save that tab makes later goes into the same draft rather than a new one.
  */
-const oldKeys = [
-  { key: "current", to: `${draftPrefix}proposal` },
-  { key: "report", to: `${draftPrefix}report` },
-  { key: "slides", to: `${deckPrefix}report` },
+const oldDrafts = [
+  { key: "current", id: "proposal" },
+  { key: "report", id: "report" },
 ] as const;
-const oldLastKindKey = "last-kind";
+const oldDeckKey = "slides";
+const movedKey = "moved";
+type Moved = Partial<Record<"current" | "report" | "slides", { id: string; updatedAt: string }>>;
+/** Deleted drafts under "trash:" and their id, kept a while for Undo (in any tab: their pictures aren't pruned). */
+const trashPrefix = "trash:";
+const trashFor = 60 * 60 * 1000;
+type Trashed = { doc: unknown; deck: unknown; at: number };
 /**
  * The Slides tool's presentations, apart from the defense slides (neither tool
  * overwrites the other): each under "presentation:" and its id. The one saved
@@ -101,12 +108,17 @@ async function run<T>(
 
 let migrating: Promise<void> | null = null;
 
+const updatedAtOf = (value: unknown) =>
+  value && typeof value === "object" && "updatedAt" in value && typeof value.updatedAt === "string"
+    ? value.updatedAt
+    : "";
+
 /**
- * Moves the single drafts of before (oldKeys) to their ids, in one transaction: readwrite transactions on a store run
- * one at a time, across tabs too, so no tab can read an old key another tab is moving. Values move as they are, read
- * or not (one from a newer version must not be lost), and never over a draft already there: a tab of the old version
- * still open may save under an old key again, and that copy then becomes a draft of its own. Once per page; again
- * after a failure.
+ * Copies the single drafts of before (oldDrafts) to their ids, in one transaction: readwrite transactions on a store
+ * run one at a time, across tabs too, so two tabs can't both copy one. Values move as they are, read or not (one from
+ * a newer version must not be lost), and never over another draft: if the id is taken, the copy gets an id of its own.
+ * An old key saved again since its copy (by a tab of the old version) goes into that same draft, unless the draft was
+ * changed later here. The slides go with the report they were made from. Once per page; again after a failure.
  */
 function migrate(): Promise<void> {
   migrating ??= (async () => {
@@ -117,19 +129,50 @@ function migrate(): Promise<void> {
       transaction.oncomplete = () => resolve();
       transaction.onabort = transaction.onerror = () =>
         reject(transaction.error ?? new Error("IndexedDB transaction failed"));
-      for (const { key, to } of oldKeys) {
-        const read = store.get(key);
-        read.onsuccess = () => {
-          if (read.result === undefined) return;
-          const taken = store.count(to);
-          taken.onsuccess = () => {
-            const prefix = to.slice(0, to.indexOf(":") + 1);
-            store.put(read.result, taken.result === 0 ? to : prefix + crypto.randomUUID());
-            store.delete(key);
-          };
-        };
-      }
-      store.delete(oldLastKindKey);
+      // Requests in a transaction complete in the order they're made: all of these are in when the last one is.
+      const read = (key: string) => store.get(key);
+      const movedRead = read(movedKey);
+      const olds = oldDrafts.map(({ key, id }) => ({ key, id, old: read(key), there: read(draftPrefix + id) }));
+      const oldDeck = read(oldDeckKey);
+      oldDeck.onsuccess = () => {
+        const moved: Moved = movedRead.result && typeof movedRead.result === "object" ? { ...movedRead.result } : {};
+        let changed = false;
+        for (const { key, id, old, there } of olds) {
+          if (old.result === undefined) continue;
+          const updatedAt = updatedAtOf(old.result);
+          const done = moved[key];
+          if (!done) {
+            const to = there.result === undefined ? id : crypto.randomUUID();
+            store.put(old.result, draftPrefix + to);
+            moved[key] = { id: to, updatedAt };
+            changed = true;
+          } else if (updatedAt !== done.updatedAt) {
+            // Saved again by a tab of the old version: into its draft, unless that changed later here.
+            const target = store.get(draftPrefix + done.id);
+            target.onsuccess = () => {
+              if (target.result === undefined || updatedAtOf(target.result) < updatedAt)
+                store.put(old.result, draftPrefix + done.id);
+            };
+            moved[key] = { ...done, updatedAt };
+            changed = true;
+          }
+        }
+        const reportId = moved.report?.id;
+        if (oldDeck.result !== undefined && reportId) {
+          const updatedAt = updatedAtOf(oldDeck.result);
+          const done = moved.slides;
+          if (!done || updatedAt !== done.updatedAt) {
+            const target = store.get(deckPrefix + reportId);
+            target.onsuccess = () => {
+              if (target.result === undefined || updatedAtOf(target.result) < updatedAt)
+                store.put(oldDeck.result, deckPrefix + reportId);
+            };
+            moved.slides = { id: reportId, updatedAt };
+            changed = true;
+          }
+        }
+        if (changed) store.put(moved, movedKey);
+      };
     });
   })().catch((error: unknown) => {
     migrating = null;
@@ -161,6 +204,7 @@ export type SavedDraft = { id: string; doc: ProjectDoc };
 /** The student's proposals and reports, the last edited first (ones that no longer read as a draft left out). */
 export async function listDrafts(): Promise<SavedDraft[]> {
   await migrate();
+  await emptyTrash();
   return (await entries(draftPrefix))
     .flatMap(({ id, value }) => {
       const parsed = projectDocSchema.safeParse(value);
@@ -189,18 +233,60 @@ export async function saveDraft(id: string, doc: ProjectDoc) {
   await run("drafts", "readwrite", (store) => store.put(doc, draftPrefix + id));
 }
 
-/** Deletes a draft and its slides. Returns the slides as they were saved, for an Undo (restoreDraft). */
-export async function deleteDraft(id: string): Promise<unknown> {
-  const deck = await run("drafts", "readonly", (store) => store.get(deckPrefix + id));
-  await run("drafts", "readwrite", (store) => store.delete(draftPrefix + id));
-  await run("drafts", "readwrite", (store) => store.delete(deckPrefix + id));
-  return deck;
+/**
+ * Deletes a draft and its slides, into the trash for an Undo (restoreDraft): what was saved, read in the same
+ * transaction, or `latest` when given (the open draft, with what was typed a moment ago).
+ */
+export async function deleteDraft(id: string, latest?: ProjectDoc) {
+  const db = await open();
+  await new Promise<void>((resolve, reject) => {
+    const transaction = db.transaction("drafts", "readwrite");
+    const store = transaction.objectStore("drafts");
+    transaction.oncomplete = () => resolve();
+    transaction.onabort = transaction.onerror = () =>
+      reject(transaction.error ?? new Error("IndexedDB transaction failed"));
+    const doc = store.get(draftPrefix + id);
+    const deck = store.get(deckPrefix + id);
+    deck.onsuccess = () => {
+      const kept = latest ?? doc.result;
+      if (kept !== undefined)
+        store.put({ doc: kept, deck: deck.result, at: Date.now() } satisfies Trashed, trashPrefix + id);
+      store.delete(draftPrefix + id);
+      store.delete(deckPrefix + id);
+    };
+  });
 }
 
-/** Puts a deleted draft back, with the slides deleteDraft returned. */
-export async function restoreDraft(id: string, doc: ProjectDoc, deck: unknown) {
-  await saveDraft(id, doc);
-  if (deck !== undefined) await run("drafts", "readwrite", (store) => store.put(deck, deckPrefix + id));
+/** Puts a deleted draft back from the trash, with its slides. Its draft, or null when it's no longer there. */
+export async function restoreDraft(id: string): Promise<ProjectDoc | null> {
+  const db = await open();
+  return await new Promise((resolve, reject) => {
+    let restored: ProjectDoc | null = null;
+    const transaction = db.transaction("drafts", "readwrite");
+    const store = transaction.objectStore("drafts");
+    transaction.oncomplete = () => resolve(restored);
+    transaction.onabort = transaction.onerror = () =>
+      reject(transaction.error ?? new Error("IndexedDB transaction failed"));
+    const trashed = store.get(trashPrefix + id);
+    trashed.onsuccess = () => {
+      const value = trashed.result as Trashed | undefined;
+      if (!value) return;
+      store.put(value.doc, draftPrefix + id);
+      if (value.deck !== undefined) store.put(value.deck, deckPrefix + id);
+      store.delete(trashPrefix + id);
+      const parsed = projectDocSchema.safeParse(value.doc);
+      restored = parsed.success ? parsed.data : null;
+    };
+  });
+}
+
+/** Drops deleted drafts older than the time an Undo is offered for, with room to spare. */
+async function emptyTrash() {
+  const now = Date.now();
+  for (const { id, value } of await entries(trashPrefix)) {
+    const at = value && typeof value === "object" && "at" in value && typeof value.at === "number" ? value.at : 0;
+    if (now - at > trashFor) await run("drafts", "readwrite", (store) => store.delete(trashPrefix + id));
+  }
 }
 
 /** A report's saved slides, or null when there are none (or they no longer read as a deck). */
@@ -213,28 +299,6 @@ export async function loadDeck(reportId: string): Promise<Deck | null> {
 
 export async function saveDeck(reportId: string, deck: Deck) {
   await run("drafts", "readwrite", (store) => store.put(deck, deckPrefix + reportId));
-}
-
-/**
- * Images a deleted draft used, kept while its Undo is offered: pruning (another draft opening) mustn't drop them.
- * Counted, so two holds of one image need two releases.
- */
-const held = new Map<string, number>();
-
-/** Holds these images from pruning until the returned function is called (once). */
-export function holdImages(ids: Iterable<string>): () => void {
-  const list = [...ids];
-  for (const id of list) held.set(id, (held.get(id) ?? 0) + 1);
-  let released = false;
-  return () => {
-    if (released) return;
-    released = true;
-    for (const id of list) {
-      const count = (held.get(id) ?? 1) - 1;
-      if (count > 0) held.set(id, count);
-      else held.delete(id);
-    }
-  };
 }
 
 export type SavedPresentation = Presentation & { id: string };
@@ -285,16 +349,13 @@ export async function deletePresentation(id: string) {
  * images it needs, so keep them all.
  */
 export async function imagesInDrafts(): Promise<Set<string> | null> {
-  const ids = new Set<string>(held.keys());
-  // Every draft as saved, not through listDrafts (which skips the ones it can't read), and a single draft of before
-  // that a tab of the old version saved after the move.
+  const ids = new Set<string>();
+  // Every draft as saved, not through listDrafts (which skips the ones it can't read); the deleted ones an Undo can
+  // still bring back; and the single drafts of before, which a tab of that version may still be writing.
   const drafts = [
     ...(await entries(draftPrefix)).map((entry) => entry.value),
-    ...(await Promise.all(
-      oldKeys
-        .filter(({ to }) => to.startsWith(draftPrefix))
-        .map(({ key }) => run("drafts", "readonly", (store) => store.get(key))),
-    )),
+    ...(await entries(trashPrefix)).map((entry) => (entry.value as Trashed | undefined)?.doc),
+    ...(await Promise.all(oldDrafts.map(({ key }) => run("drafts", "readonly", (store) => store.get(key))))),
   ].filter((value) => value !== undefined);
   for (const value of drafts) {
     const parsed = projectDocSchema.safeParse(value);

@@ -42,14 +42,7 @@ import { mimeOf, type StoredImage } from "@/lib/project-docs/images";
 import { findBlock, patchBlock, sectionIdOfBlock } from "@/lib/project-docs/edit";
 import { ganttEdits } from "@/lib/project-docs/gantt";
 import { listStylesOf } from "@/lib/project-docs/list-style";
-import {
-  type Details,
-  type DocKind,
-  imageIdsOf,
-  type ListStyle,
-  newId,
-  type ProjectDoc,
-} from "@/lib/project-docs/model";
+import { type Details, type DocKind, type ListStyle, newId, type ProjectDoc } from "@/lib/project-docs/model";
 import { headingLabel, type NumberedSection, numberSections } from "@/lib/project-docs/numbering";
 import {
   isUniversityLogo,
@@ -77,7 +70,6 @@ import { plainText } from "@/lib/project-docs/markup";
 import { parseAbbreviations } from "@/lib/project-docs/report-pages";
 import {
   deleteDraft,
-  holdImages,
   imageFromFile,
   imagesInDrafts,
   listDrafts,
@@ -200,6 +192,8 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
   // in flight must go under the id of the draft it saves.
   const [draftId, setDraftIdState] = useState<string | null>(null);
   const openId = useRef<string | null>(null);
+  // Whether the load effect has run before (it runs again each time Next reveals the hidden page).
+  const ran = useRef(false);
   const setDraftId = (id: string | null) => {
     openId.current = id;
     setDraftIdState(id);
@@ -312,9 +306,25 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
   useEffect(() => {
     let live = true;
     (async () => {
-      const { format: linked, kind: askedKind, draft: askedDraft, path } = link.current;
-      // Revealed again (see below), the draft that was open opens again, not the link's.
-      const wantedId = openId.current ?? askedDraft;
+      // The first run goes by the link that opened the page (its address isn't the page's yet on a link within the
+      // site). Revealed again (see below), by the address now: the slides' "Report" link names its report, and a
+      // site link asks for a kind; else the draft that was open opens again.
+      const first = !ran.current;
+      ran.current = true;
+      const { path } = link.current;
+      const now =
+        first || window.location.pathname !== path
+          ? link.current
+          : (() => {
+              const params = new URLSearchParams(window.location.search);
+              return {
+                format: parseFormat(params.get("format")),
+                kind: params.get("kind"),
+                draft: params.get("draft"),
+              };
+            })();
+      const { format: linked, kind: askedKind, draft: askedDraft } = now;
+      const wantedId = askedDraft ?? (askedKind ? null : openId.current);
       const linkedKind = askedKind === "proposal" || askedKind === "report" ? askedKind : null;
       const [found, stored] = await Promise.all([
         wantedId
@@ -330,15 +340,26 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
       const carry = found || listed?.length ? null : await carrySource(lastKind);
       if (!live) return;
       if (wantedId && !found && !latestDoc.current) toast.error("That draft isn't in this browser any more.");
-      // Followed once (and only by the run that opens the page): a reload goes by the drafts. Only once the address
-      // is this page's, so the page linked from keeps its own.
-      if (window.location.pathname === path && window.location.search) window.history.replaceState(null, "", path);
+      // The address names the draft this run shows (the link's ?kind= or ?format= is followed once). Only while the
+      // address is this page's, so the page linked from keeps its own. The effect below keeps it so after.
+      if (window.location.pathname === path) {
+        const wanted = found ? `${path}?draft=${encodeURIComponent(found.id)}` : path;
+        if (`${window.location.pathname}${window.location.search}` !== wanted)
+          window.history.replaceState(null, "", wanted);
+      }
       // With Cache Components the writer stays alive, hidden, while another page shows, and its effects run again
       // when it's revealed, so this load can land after the student has typed. An open document of the same kind
       // that is at least as new as the stored one is what's on screen: keep it whole, and only finish loading.
       const open = latestDoc.current;
       if (open && found && found.id === openId.current && open.updatedAt >= found.doc.updatedAt) return;
+      // Another draft replaces the one open (revealed by a link to another): what was typed in it is saved first.
+      const shown = openNow.current;
+      if (shown.doc && shown.id && shown.doc !== savedDoc.current && !staleNow.current)
+        await persist(shown.doc, shown.id).catch((error: unknown) => console.error(error));
+      if (!live) return;
       const draft = found?.doc ?? null;
+      // A draft read from storage isn't a change to save.
+      skipSave.current = Boolean(draft);
       savedDoc.current = draft;
       setDraftId(found?.id ?? null);
       setHome(listed?.length ? listed : null);
@@ -471,12 +492,10 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
   }
 
   /**
-   * Deletes a draft from this browser; the toast's Undo puts it back as it was (with what was typed in the last
-   * moment, when it is the open one). Its pictures are held from pruning while the Undo is offered.
+   * Deletes a draft from this browser, into the trash (storage.ts), whose pictures no tab prunes; the toast's Undo
+   * puts it back as it was stored (with what was typed in the last moment, when it is the open one).
    */
   async function removeDraft(id: string, deleted: ProjectDoc) {
-    const release = holdImages(imageIdsOf(deleted));
-    let slides: unknown;
     try {
       // Nothing of it may be saved again: not the moment's save, nor one on leaving.
       gone.current.add(id);
@@ -484,10 +503,9 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
         skipSave.current = true;
         savedDoc.current = deleted;
       }
-      slides = await deleteDraft(id);
+      await deleteDraft(id, id === openId.current ? deleted : undefined);
     } catch (error) {
       gone.current.delete(id);
-      release();
       console.error(error);
       toast.error("Couldn't delete it from this browser.");
       return;
@@ -506,14 +524,15 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
     const name = plainText(deleted.details.title).trim() || `Untitled ${deleted.kind}`;
     toast(`Deleted “${name}”`, {
       duration: 10000,
-      onDismiss: release,
-      onAutoClose: release,
       action: {
         label: "Undo",
         onClick: () => {
           gone.current.delete(id);
-          restoreDraft(id, deleted, slides)
-            .then(() => listDrafts())
+          restoreDraft(id)
+            .then((restored) => {
+              if (!restored) throw new Error("Not in the trash any more");
+              return listDrafts();
+            })
             .then((drafts) => {
               // Back in the list, if that's what shows; a draft or the start panel stays as it is.
               if (!latestDoc.current) setHome(drafts);
@@ -521,8 +540,7 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
             .catch((error) => {
               console.error(error);
               toast.error("Couldn't bring it back.");
-            })
-            .finally(release);
+            });
         },
       },
     });
