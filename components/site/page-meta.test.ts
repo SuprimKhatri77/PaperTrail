@@ -35,9 +35,20 @@ const classSubject = {
   schoolClass: { id: "c", slug: "class-10", name: "Class 10", grade: 10 },
 };
 
+/** What a subject page with one paper published holds, for its metadata. */
+const published = { papers: [{}], notes: [], syllabi: [] };
+
 describe("subjectMetadata", () => {
+  test("a subject with nothing published stays out of search, and one with anything is indexed", () => {
+    const none = { papers: [], notes: [], syllabi: [] };
+    expect(subjectMetadata({ ...programSubject, ...none }).robots).toEqual({ index: false, follow: true });
+    for (const kind of ["papers", "notes", "syllabi"] as const) {
+      expect(subjectMetadata({ ...programSubject, ...none, [kind]: [{}] }).robots).toBeUndefined();
+    }
+  });
+
   test("leads with the subject, then the short context students search with", () => {
-    const meta = subjectMetadata(programSubject);
+    const meta = subjectMetadata({ ...programSubject, ...published });
     expect(meta.title).toBe("Basic Mathematics question papers and notes · PU BCA Semester 1");
     expect(meta.description).toContain("Basic Mathematics, BCA Semester 1 at Pokhara University");
     expect(meta.alternates?.canonical).toBe("/u/pokhara-university/bca/semester-1/basic-mathematics");
@@ -45,13 +56,17 @@ describe("subjectMetadata", () => {
   });
 
   test("a school subject names its class", () => {
-    const meta = subjectMetadata(classSubject);
+    const meta = subjectMetadata({ ...classSubject, ...published });
     expect(meta.title).toBe("English question papers and notes · Class 10");
     expect(meta.alternates?.canonical).toBe("/class/class-10/english");
   });
 
   test("falls back to the full university name without a short one", () => {
-    const meta = subjectMetadata({ ...programSubject, university: { ...programSubject.university, shortName: null } });
+    const meta = subjectMetadata({
+      ...programSubject,
+      ...published,
+      university: { ...programSubject.university, shortName: null },
+    });
     expect(meta.title).toBe("Basic Mathematics question papers and notes · Pokhara University BCA Semester 1");
   });
 });

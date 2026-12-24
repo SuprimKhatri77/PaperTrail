@@ -72,12 +72,18 @@ export function canonicalSubjectPath(subject: Subject): SubjectPath | null {
   };
 }
 
-export function subjectMetadata(subject: Subject): Metadata {
+export function subjectMetadata(
+  subject: Subject & { papers: unknown[]; notes: unknown[]; syllabi: unknown[] },
+): Metadata {
   const path = canonicalSubjectPath(subject);
+  const empty = subject.papers.length + subject.notes.length + subject.syllabi.length === 0;
   return {
     title: `${subject.name} question papers and notes · ${searchContext(subject)}`,
     description: `Past question papers and notes for ${subject.name}, ${subjectPlace(subject)}. Read them online or download them, free and without signing up.`,
     ...pageUrls(path && subjectHref(path)),
+    // Nothing published yet: a page search engines would count as thin. Its links are still followed, and it's
+    // indexed (and back in the sitemap) once something is published.
+    robots: empty ? { index: false, follow: true } : undefined,
   };
 }
 

@@ -7,6 +7,7 @@ import {
   desc,
   eq,
   exists,
+  gt,
   ilike,
   inArray,
   isNotNull,
@@ -887,7 +888,9 @@ export async function listSitemapEntries() {
       .from(subjects)
       .leftJoin(programs, eq(subjects.programId, programs.id))
       .leftJoin(universities, eq(programs.universityId, universities.id))
-      .leftJoin(schoolClasses, eq(subjects.classId, schoolClasses.id)),
+      .leftJoin(schoolClasses, eq(subjects.classId, schoolClasses.id))
+      // An empty subject page is kept out of search (noindex), so out of the sitemap too.
+      .where(gt(db.$count(resources, and(eq(resources.subjectId, subjects.id), eq(resources.status, "published"))), 0)),
     db
       .select({
         slug: resources.slug,
