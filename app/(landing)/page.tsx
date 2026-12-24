@@ -48,7 +48,7 @@ import { absoluteUrl, site } from "@/lib/site";
 import { yearsLabel } from "@/lib/catalog/years";
 
 const description =
-  "Free past question papers and notes for university courses and school classes in Nepal, sorted by university, program, semester, subject and exam year.";
+  "Free old questions (past question papers), model questions and notes for university courses and school classes in Nepal, sorted by university, program, semester, subject and exam year.";
 
 export const metadata: Metadata = {
   title: { absolute: `${site.name} · Past papers and notes, sorted` },
@@ -409,7 +409,7 @@ export default async function LandingPage() {
                         {university.name}
                       </Link>
                       <span className="tabular shrink-0 font-mono text-[11px] text-ink-muted">
-                        {place.papers + place.notes}
+                        {place.papers + place.notes || "No papers yet"}
                       </span>
                     </li>
                   ))}
@@ -491,7 +491,7 @@ export default async function LandingPage() {
                         href={universityHref(university.slug)}
                         mark={university.shortName ?? university.name}
                         name={university.name}
-                        meta={plural(place.papers, "paper", "papers")}
+                        meta={place.papers + place.notes ? plural(place.papers, "paper", "papers") : "No papers yet"}
                       />
                     ))}
                     {classes.length ? (
@@ -725,8 +725,10 @@ export default async function LandingPage() {
                       ))}
                     </HoverGlide>
                     <Mono className="mt-auto pt-5">
-                      {plural(place.subjects, "subject", "subjects")} · {plural(place.papers, "paper", "papers")} ·{" "}
-                      {plural(place.notes, "note", "notes")}
+                      {plural(place.subjects, "subject", "subjects")} ·{" "}
+                      {place.papers + place.notes
+                        ? `${plural(place.papers, "paper", "papers")} · ${plural(place.notes, "note", "notes")}`
+                        : "No papers yet"}
                     </Mono>
                   </Frame>
                 ))}

@@ -26,8 +26,8 @@ export async function generateMetadata({ params }: PageProps<"/u/[university]/[p
   if (term === null) notFound();
   const label = termLabel(program.termSystem, term);
   return {
-    title: `${program.shortName ?? program.name} ${label} question papers and notes · ${program.university.name}`,
-    description: `Past question papers and notes for every ${label} subject of ${program.name} at ${program.university.name}, sorted by exam year.`,
+    title: `${program.shortName ?? program.name} ${label} old questions and notes · ${program.university.name}`,
+    description: `Old questions (past papers) and notes for every ${label} subject of ${program.name} at ${program.university.name}, sorted by exam year.`,
     ...pageUrls(termHref(program.university.slug, program.slug, program.termSystem, term)),
   };
 }

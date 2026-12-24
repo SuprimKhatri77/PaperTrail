@@ -24,8 +24,8 @@ export async function generateMetadata({ params }: PageProps<"/u/[university]/[p
   if (!program) notFound();
   const unit = program.termSystem === "semester" ? "semester" : "year";
   return {
-    title: `${program.shortName ?? program.name} question papers and notes · ${program.university.name}`,
-    description: `Past question papers and notes for every ${unit} of ${program.name} at ${program.university.name}, sorted by subject and exam year.`,
+    title: `${program.shortName ?? program.name} old questions and notes · ${program.university.name}`,
+    description: `Old questions (past papers) and notes for every ${unit} of ${program.name} at ${program.university.name}, sorted by subject and exam year.`,
     ...pageUrls(programHref(program.university.slug, program.slug)),
   };
 }

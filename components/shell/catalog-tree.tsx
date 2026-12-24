@@ -31,6 +31,8 @@ export type TreeUniversity = {
   slug: string;
   name: string;
   shortName: string | null;
+  /** Published papers and notes; 0 dims the row ("No papers yet"). */
+  items: number;
   programs: {
     id: string;
     slug: string;
@@ -48,6 +50,8 @@ export type TreeClass = {
   slug: string;
   name: string;
   subjectCount: number;
+  /** Published papers and notes; 0 dims the row ("No papers yet"). */
+  items: number;
   /** Classes 11 and 12: one branch per stream, after the subjects common to all (`commonCount`). */
   streams: TreeStream[];
   commonCount: number;
@@ -250,6 +254,7 @@ export function CatalogTreeView({
                 active={pathname === href}
                 open={isOpen(key, auto)}
                 onToggle={() => toggle(key, auto)}
+                empty={university.items === 0}
               >
                 {university.programs.map((program) => {
                   const programPath = programHref(university.slug, program.slug);
@@ -322,7 +327,16 @@ export function CatalogTreeView({
           {classes.map((schoolClass) => {
             const href = classHref(schoolClass.slug);
             if (schoolClass.subjectCount === 0) {
-              return <Leaf key={schoolClass.slug} href={href} label={schoolClass.name} active={within(href)} inset />;
+              return (
+                <Leaf
+                  key={schoolClass.slug}
+                  href={href}
+                  label={schoolClass.name}
+                  active={within(href)}
+                  inset
+                  empty={schoolClass.items === 0}
+                />
+              );
             }
             const key = `c:${schoolClass.slug}`;
             const auto = within(href);
@@ -338,6 +352,7 @@ export function CatalogTreeView({
                 active={pathname === href && !pickedStream}
                 open={isOpen(key, auto)}
                 onToggle={() => toggle(key, auto)}
+                empty={schoolClass.items === 0}
               >
                 {schoolClass.streams.length > 0 ? (
                   <ClassStreams
@@ -499,6 +514,7 @@ function Node({
   active,
   open,
   onToggle,
+  empty = false,
   children,
 }: {
   href: string;
@@ -506,6 +522,8 @@ function Node({
   active: boolean;
   open: boolean;
   onToggle: () => void;
+  /** A place with no papers yet: dimmed, and said so to screen readers and on hover. */
+  empty?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -528,9 +546,11 @@ function Node({
         <Link
           href={href as Route}
           aria-current={active ? "page" : undefined}
+          // Said after the name, so the link keeps its name ("Class 8").
+          aria-description={empty ? "No papers yet" : undefined}
           className={cn(itemClasses, active ? current : idle)}
         >
-          <span className="truncate">{label}</span>
+          <EmptyLabel label={label} empty={empty} />
         </Link>
       </div>
       {open ? (
@@ -548,11 +568,13 @@ function Leaf({
   label,
   active,
   inset = false,
+  empty = false,
 }: {
   href: string;
   label: string;
   active: boolean;
   inset?: boolean;
+  empty?: boolean;
 }) {
   return (
     <li className="flex">
@@ -560,12 +582,19 @@ function Leaf({
       <Link
         href={href as Route}
         aria-current={active ? "page" : undefined}
+        aria-description={empty ? "No papers yet" : undefined}
         className={cn(itemClasses, active ? current : idle)}
       >
-        <span className="truncate" title={label}>
-          {label}
-        </span>
+        <EmptyLabel label={label} empty={empty} />
       </Link>
     </li>
+  );
+}
+
+function EmptyLabel({ label, empty }: { label: string; empty: boolean }) {
+  return (
+    <span className={cn("truncate", empty && "opacity-60")} title={empty ? `${label}: no papers yet` : label}>
+      {label}
+    </span>
   );
 }
