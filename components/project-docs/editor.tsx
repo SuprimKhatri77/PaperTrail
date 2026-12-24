@@ -1132,7 +1132,7 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
                   onChange={(event) => update((current) => ({ ...current, abbreviations: event.target.value }))}
                   placeholder={"API: Application Programming Interface\nUI: User Interface"}
                   rows={3}
-                  className="min-h-20 resize-y font-mono text-[13px] [field-sizing:content] placeholder:text-ink-faint"
+                  className="min-h-20 resize-y font-mono text-[13px] [field-sizing:content] placeholder:text-ink-muted"
                 />
                 <p className="text-xs text-ink-muted">
                   Printed as a bulleted list with the short form in bold; left out when empty.

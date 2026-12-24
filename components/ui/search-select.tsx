@@ -169,7 +169,7 @@ export function SearchSelect({
                   if (item) pick(item.value);
                 }
               }}
-              className="h-full min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-ink-faint sm:text-[13px]"
+              className="h-full min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-ink-muted sm:text-[13px]"
             />
             {options.isFetching && !isFetchingNextPage ? <Spinner className="size-3 text-ink-muted" /> : null}
           </div>
