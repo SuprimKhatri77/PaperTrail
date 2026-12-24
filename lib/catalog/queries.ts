@@ -658,7 +658,7 @@ export async function getDashboard() {
 }
 
 /** `%word%` for ILIKE, with the pattern characters in the word escaped. */
-function containsPattern(word: string) {
+export function containsPattern(word: string) {
   return `%${word.replace(/[\\%_]/g, "\\$&")}%`;
 }
 

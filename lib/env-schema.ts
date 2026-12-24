@@ -44,6 +44,13 @@ const serverSchema = z
     /** Vercel sends it as a bearer token to the cron routes; without it they refuse every call. */
     CRON_SECRET: z.string().min(16, "Use at least 16 characters (openssl rand -hex 32)").optional(),
 
+    /**
+     * The admin MCP server's bearer token (app/api/mcp); the route answers 404 without it. It can write paper
+     * text and draft questions and edit live papers' and subjects' details, so keep it out of chats and files.
+     * Changing it cuts off the old one.
+     */
+    ADMIN_MCP_TOKEN: z.string().min(32, "Use at least 32 characters (openssl rand -hex 32)").optional(),
+
     /** Set by Vercel; IndexNow runs only in production. */
     VERCEL_ENV: z.enum(["production", "preview", "development"]).optional(),
 
