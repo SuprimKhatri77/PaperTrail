@@ -113,7 +113,13 @@ export const subjectQuestionSources = pgTable(
 export type CatalogEditChanges = Record<string, { from: unknown; to: unknown }>;
 
 /** What an agent edit touched: a paper (any resource) or a subject. */
-export const catalogEditTarget = pgEnum("catalog_edit_target", ["resource", "subject"]);
+export const catalogEditTarget = pgEnum("catalog_edit_target", [
+  "resource",
+  "subject",
+  "university",
+  "program",
+  "stream",
+]);
 
 /**
  * Every change the admin's agent makes to the live catalog (a paper's
