@@ -64,7 +64,7 @@ describe.skipIf(!hasServices)("counters (database + redis)", () => {
 
   test("dedupes per visitor and flushes totals in one update", async () => {
     const { recordHit, flushCountersIfDue } = await import("./counters");
-    const { redis } = await import("@/lib/redis");
+    const { redis, redisKey } = await import("@/lib/redis");
     const { db } = await import("@/lib/db");
     const { resources } = await import("@/lib/db/schema");
     const { eq } = await import("drizzle-orm");
@@ -78,7 +78,7 @@ describe.skipIf(!hasServices)("counters (database + redis)", () => {
     expect(await recordHit("download", resourceId, visitorA)).toBe(true);
 
     // Another flush may have run in the last minute; take the lock over.
-    await redis.del("{pt:counters}:lock");
+    await redis.del(redisKey("{pt:counters}:lock"));
     await flushCountersIfDue();
 
     const [row] = await db
@@ -91,7 +91,7 @@ describe.skipIf(!hasServices)("counters (database + redis)", () => {
     expect(row.updatedAt.toISOString()).toBe("2020-01-01T00:00:00.000Z");
 
     // Nothing left pending for this resource and no batch stuck mid-flush.
-    expect(await redis.hget("{pt:counters}:pending", `v:${resourceId}`)).toBeNull();
-    expect(await redis.exists("{pt:counters}:flushing")).toBe(0);
+    expect(await redis.hget(redisKey("{pt:counters}:pending"), `v:${resourceId}`)).toBeNull();
+    expect(await redis.exists(redisKey("{pt:counters}:flushing"))).toBe(0);
   });
 });

@@ -2,7 +2,7 @@ import "server-only";
 
 import { redisRateLimitStorage } from "@/lib/auth/rate-limit";
 import { visitorKey } from "@/lib/catalog/counters";
-import { redis } from "@/lib/redis";
+import { redis, redisKey } from "@/lib/redis";
 
 /*
  * "Request this paper": each visitor counts once per subject and year, and
@@ -28,7 +28,7 @@ export function consumePaperRequest(visitor: string) {
 }
 
 const seenKey = (visitor: string, subjectId: string, year: number) =>
-  `pt:paper-request:${visitor}:${subjectId}:${year}`;
+  redisKey(`pt:paper-request:${visitor}:${subjectId}:${year}`);
 
 /** True the first time this visitor asks for this subject-year; false after. Throws if Redis is down. */
 export async function firstTimeAsking(visitor: string, subjectId: string, year: number) {

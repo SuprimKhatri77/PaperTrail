@@ -2,7 +2,7 @@ import "server-only";
 
 import type { BetterAuthRateLimitStorage } from "@better-auth/core";
 
-import { redis } from "@/lib/redis";
+import { redis, redisKey } from "@/lib/redis";
 
 // Fixed window: the first hit sets the expiry; INCR and EXPIRE run atomically
 // in one script so concurrent requests cannot slip past the limit.
@@ -16,10 +16,11 @@ return { count, ttl }
 export const redisRateLimitStorage: BetterAuthRateLimitStorage = {
   async consume(key, rule) {
     try {
-      const [count, ttl] = (await redis.eval(CONSUME_SCRIPT, [`pt:ratelimit:${key}`], [String(rule.window)])) as [
-        number,
-        number,
-      ];
+      const [count, ttl] = (await redis.eval(
+        CONSUME_SCRIPT,
+        [redisKey(`pt:ratelimit:${key}`)],
+        [String(rule.window)],
+      )) as [number, number];
       if (count <= rule.max) return { allowed: true, retryAfter: null };
       return { allowed: false, retryAfter: Math.max(ttl, 1) };
     } catch (error) {
