@@ -612,6 +612,8 @@ export function carryDetails(from: Details, kind: DocKind): Details {
       : "own",
     faculty: from.faculty || fresh.faculty,
     supervisorDepartment: from.supervisorDepartment || fresh.supervisorDepartment,
+    // The internship report is one student's: the first of a team's (the form has room for one).
+    students: kind === "internship" ? from.students.slice(0, 1) : from.students,
   };
 }
 

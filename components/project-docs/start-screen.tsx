@@ -7,9 +7,16 @@ import { Corners } from "@/components/landing/frame";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { universityLogos } from "@/lib/project-docs/logos";
-import type { DocKind } from "@/lib/project-docs/model";
+import { type DocKind, reportLike } from "@/lib/project-docs/model";
 import { type OutlineKey, outlineChoices } from "@/lib/project-docs/outlines";
-import { formatGroups, layoutOf, type UniversityKey, universities, wordingOf } from "@/lib/project-docs/universities";
+import {
+  formatFor,
+  formatGroupsFor,
+  layoutOf,
+  type UniversityKey,
+  universities,
+  wordingOf,
+} from "@/lib/project-docs/universities";
 import { cn } from "@/lib/utils";
 
 import { sameProgramme } from "./format-picker";
@@ -39,13 +46,20 @@ const kindTiles: Tile<DocKind>[] = [
     label: "Final project report",
     hint: "After you build: the big one, with its approval pages, testing and results.",
   },
+  {
+    value: "internship",
+    label: "Internship report",
+    hint: "After the internship: the organization, what you did week by week and what you learned.",
+  },
 ];
+
+/** The kind's name in a sentence ("carry over from the internship report"). */
+const kindNames: Record<DocKind, string> = { proposal: "proposal", report: "report", internship: "internship report" };
 
 const headings: Record<DocKind, { title: string; aside: string }> = {
   proposal: { title: "Start with the proposal", aside: "(tyo wala chai haina hai)" },
   report: { title: "Now the report", aside: "(project sakiyo? babal!)" },
-  // Not offered on the start screen yet (kindTiles): the UI step adds its tile.
-  internship: { title: "The internship report", aside: "" },
+  internship: { title: "The internship report", aside: "(intern sakiyo? sabaas!)" },
 };
 
 export function StartScreen({
@@ -66,7 +80,10 @@ export function StartScreen({
   onOpen: () => void;
 }) {
   const [key, setKey] = useState<OutlineKey>("guidelines");
-  const [university, setUniversity] = useState(initialUniversity);
+  const [picked, setUniversity] = useState(initialUniversity);
+  // Only formats that have this kind: the internship report is Pokhara BCA's for now.
+  const university = formatFor(picked, kind);
+  const formatGroups = formatGroupsFor(kind);
   const format = universities[university];
   // The outline picked, or the format's first when it has no such outline (after switching universities).
   const outlines = outlineChoices(university, kind);
@@ -103,14 +120,15 @@ export function StartScreen({
             {heading.title} <span className="font-normal text-ink-muted">{heading.aside}</span>
           </h2>
           <p className="mt-1.5 text-sm leading-relaxed text-ink-soft">
-            Pick four things and start writing. The cover, the approval pages, the contents and the captions sort
+            Pick four things and start writing. The cover, the{" "}
+            {kind === "internship" ? "recommendation pages" : "approval pages"}, the contents and the captions sort
             themselves out.
           </p>
           {carriesFrom ? (
             <p className="mt-2 text-sm leading-relaxed text-ink-soft">
               {carriesFrom === kind
-                ? `The cover details (college, students, supervisor) carry over from your last ${kind}.`
-                : `The cover details (college, students, supervisor, title) carry over from the ${carriesFrom}.`}
+                ? `The cover details (college, students, supervisor) carry over from your last ${kindNames[kind]}.`
+                : `The cover details (college, students, supervisor, title) carry over from the ${kindNames[carriesFrom]}.`}
             </p>
           ) : null}
 
@@ -123,7 +141,7 @@ export function StartScreen({
               question="Kun university?"
               options={universityTiles}
               value={format.name}
-              onChange={(name) => setUniversity(sameProgramme(university, name))}
+              onChange={(name) => setUniversity(sameProgramme(university, name, kind))}
               className="sm:grid-cols-2"
             />
             <Tiles<UniversityKey>
@@ -262,12 +280,12 @@ function CoverPreview({
   const format = universities[university];
   const wording = wordingOf(university, kind);
   const logo = universityLogos[format.logo];
-  const what = wording.documentLabel || (kind === "report" ? "A PROJECT REPORT ON" : "A PROJECT PROPOSAL ON");
+  const what = wording.documentLabel || (reportLike(kind) ? "A PROJECT REPORT ON" : "A PROJECT PROPOSAL ON");
   const rules = [
     "A4",
     "Times New Roman",
     `${layoutOf(university, kind).leftMargin}″ binding margin`,
-    kind === "report" ? "front pages i, ii, …" : "numbered headings and captions",
+    reportLike(kind) ? "front pages i, ii, …" : "numbered headings and captions",
   ];
   const sheet = (
     <div
@@ -298,7 +316,8 @@ function CoverPreview({
         </div>
         <div className="min-w-0">
           <p className="text-sm font-medium text-ink">
-            {format.short} · {format.programme} · {kind === "report" ? "Report" : "Proposal"}
+            {format.short} · {format.programme} ·{" "}
+            {kind === "internship" ? "Internship report" : kind === "report" ? "Report" : "Proposal"}
           </p>
           <p className="mt-1 font-mono text-[11px] leading-relaxed text-ink-muted">{rules.join(" · ")}</p>
         </div>

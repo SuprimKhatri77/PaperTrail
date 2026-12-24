@@ -318,6 +318,18 @@ export const formatGroups: { name: string; short: string; formats: UniversityKey
   [] as { name: string; short: string; formats: UniversityKey[] }[],
 );
 
+/** The universities and their formats that have documents of `kind` (the internship report: only some formats). */
+export function formatGroupsFor(kind: DocKind) {
+  return formatGroups
+    .map((group) => ({ ...group, formats: group.formats.filter((key) => offersKind(key, kind)) }))
+    .filter((group) => group.formats.length > 0);
+}
+
+/** `key` when it has documents of `kind`, else the first format that does. */
+export function formatFor(key: UniversityKey, kind: DocKind): UniversityKey {
+  return offersKind(key, kind) ? key : formatGroupsFor(kind)[0].formats[0];
+}
+
 /** A format key from a link (`?format=`), or null when it names none. */
 export function parseFormat(value: string | null | undefined): UniversityKey | null {
   return (universityKeys as readonly string[]).includes(value ?? "") ? (value as UniversityKey) : null;
