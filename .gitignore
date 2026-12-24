@@ -54,3 +54,6 @@ CLAUDE.local.md
 /playwright/.cache/
 /.playwright-mcp/
 /e2e/.auth/
+
+# excalidraw fonts, copied by scripts/copy-excalidraw-assets.ts
+/public/excalidraw/

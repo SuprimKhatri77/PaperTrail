@@ -3,7 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "predev": "bun scripts/copy-excalidraw-assets.ts",
     "dev": "next dev --port 3010",
+    "prebuild": "bun scripts/copy-excalidraw-assets.ts",
     "build": "next build",
     "start": "next start --port 3010",
     "lint": "eslint",
