@@ -12,6 +12,7 @@ import {
   figureOfSlide,
   filledSlide,
   fitInto,
+  fitTitleLines,
   ganttSizes,
   hasPeople,
   kickerOf,
@@ -50,10 +51,13 @@ const labelType = (colors: Colors) => ({
   fontFace: colors.look.label.pptx,
   ...(colors.look.label.upper ? { charSpacing: 1 } : {}),
 });
-/** Text on the highlight, when the slide has one; else plain. */
-const marked = (colors: Colors, text: string) => [
-  { text, options: colors.highlight ? { highlight: colors.mark, color: colors.markInk } : {} },
-];
+/**
+ * The highlight's band behind a line of text, in ems down from the top of the
+ * line's em box (a box of the text's size, centred on the line): as on the
+ * screen, from about the top of the capitals to a little under the baseline.
+ * Measured in Quick Look, Apple's renderer, with Arial.
+ */
+const markBand = { top: 0.09, h: 0.88 };
 const bulletCodes = { square: "25A0", dash: "2013", circle: "25CF" } as const;
 
 function base64(data: Uint8Array) {
@@ -312,8 +316,82 @@ export type PptxOptions = {
   report?: ReportSource;
 };
 
+/**
+ * The title slide's and the closing slide's title. Without a highlight it is one
+ * box that PowerPoint shrinks to fit. With one, the highlight is a box behind
+ * each line, not PowerPoint's text highlight: Keynote, Quick Look and Google
+ * Slides drop that, and the title, in the highlight's ink, would vanish on dark
+ * paper. So the title is broken into lines here (fitTitleLines, measured in its
+ * font), each line its own box that doesn't wrap, with the band (markBand) behind
+ * it and 0.08em of padding either side.
+ */
+function markedTitle(
+  pptx: PptxGenJS,
+  slide: PptxGenJS.Slide,
+  colors: Colors,
+  text: string,
+  box: {
+    y: number;
+    h: number;
+    size: number;
+    min: number;
+    lineHeight: number;
+    align: "left" | "center";
+    valign: "top" | "bottom";
+  },
+) {
+  const type = heading(colors);
+  if (!colors.highlight) {
+    slide.addText(text, {
+      x: left,
+      y: box.y,
+      w: textWidth,
+      h: box.h,
+      ...type,
+      fontSize: box.size,
+      color: colors.ink,
+      align: box.align,
+      valign: box.valign,
+      margin: 0,
+      fit: "shrink",
+    });
+    return;
+  }
+  const measure = (line: string, size: number) => textWidthOf(line, type.fontFace, size, type.bold);
+  const fitted = fitTitleLines(text, { ...box, w: textWidth - (0.16 * box.size) / 72 }, measure);
+  const em = fitted.size / 72;
+  const pad = 0.08 * em;
+  const lineH = em * box.lineHeight;
+  const top = box.valign === "top" ? box.y : box.y + box.h - fitted.lines.length * lineH;
+  fitted.lines.forEach((line, index) => {
+    const y = top + index * lineH;
+    const width = Math.min(textWidth, measure(line, fitted.size) + 2 * pad);
+    slide.addShape(pptx.ShapeType.rect, {
+      x: box.align === "left" ? left : left + (textWidth - width) / 2,
+      y: y + (lineH - em) / 2 + markBand.top * em,
+      w: width,
+      h: markBand.h * em,
+      fill: { color: colors.mark },
+      line: { color: colors.mark, width: 0 },
+    });
+    slide.addText(line, {
+      x: box.align === "left" ? left + pad : left,
+      y,
+      w: box.align === "left" ? textWidth - pad : textWidth,
+      h: lineH,
+      ...type,
+      fontSize: fitted.size,
+      color: colors.markInk,
+      align: box.align,
+      valign: "middle",
+      margin: 0,
+      wrap: false,
+    });
+  });
+}
+
 /** The title slide: the line above, the title on the highlight, the lines under it, Presented by / to. */
-function coverSlide(slide: PptxGenJS.Slide, colors: Colors, deckSlide: Slide, defaultKicker: string) {
+function coverSlide(pptx: PptxGenJS, slide: PptxGenJS.Slide, colors: Colors, deckSlide: Slide, defaultKicker: string) {
   const { cover } = slideDesign;
   const kicker = kickerOf(deckSlide, defaultKicker);
   if (kicker) {
@@ -329,17 +407,14 @@ function coverSlide(slide: PptxGenJS.Slide, colors: Colors, deckSlide: Slide, de
       fit: "shrink",
     });
   }
-  slide.addText(marked(colors, deckSlide.title), {
-    x: left,
+  markedTitle(pptx, slide, colors, deckSlide.title, {
     y: cover.hero.y,
-    w: textWidth,
     h: cover.hero.h,
-    ...heading(colors),
-    fontSize: cover.hero.size,
-    color: colors.ink,
+    size: cover.hero.size,
+    min: 24,
+    lineHeight: 1.15,
+    align: "left",
     valign: "top",
-    margin: 0,
-    fit: "shrink",
   });
   const people = hasPeople(deckSlide);
   lines(slide, colors, deckSlide.points, {
@@ -384,18 +459,15 @@ function coverSlide(slide: PptxGenJS.Slide, colors: Colors, deckSlide: Slide, de
   }
 }
 
-function endSlide(slide: PptxGenJS.Slide, colors: Colors, deckSlide: Slide) {
-  slide.addText(marked(colors, deckSlide.title), {
-    x: left,
+function endSlide(pptx: PptxGenJS, slide: PptxGenJS.Slide, colors: Colors, deckSlide: Slide) {
+  markedTitle(pptx, slide, colors, deckSlide.title, {
     y: 2.4,
-    w: textWidth,
     h: 1.4,
-    ...heading(colors),
-    fontSize: 54,
-    color: colors.ink,
+    size: 54,
+    min: 28,
+    lineHeight: 1.05,
     align: "center",
     valign: "bottom",
-    margin: 0,
   });
   lines(slide, colors, deckSlide.points, {
     x: left,
@@ -496,16 +568,16 @@ function statSlide(pptx: PptxGenJS, slide: PptxGenJS.Slide, colors: Colors, deck
     const em = size / 72;
     const type = heading(colors);
     // The highlight is a box behind the number, not PowerPoint's text highlight: Keynote and Google Slides drop that,
-    // and a big number in the highlight's ink would vanish on dark paper. Its band is the screen's (18% to 92% of
-    // the line); the number sits 0.08em in, as the screen's padding.
+    // and a big number in the highlight's ink would vanish on dark paper. Its band is markBand; the number sits
+    // 0.08em in, as the screen's padding.
     if (colors.highlight) {
       const width = Math.min(textWidth, textWidthOf(value, type.fontFace, size, type.bold) + 0.16 * em);
       const top = stat.value.y + (stat.value.h - em) / 2;
       slide.addShape(pptx.ShapeType.rect, {
         x: left,
-        y: top + 0.18 * em,
+        y: top + markBand.top * em,
         w: width,
-        h: 0.74 * em,
+        h: markBand.h * em,
         fill: { color: colors.mark },
         line: { color: colors.mark, width: 0 },
       });
@@ -598,8 +670,8 @@ export async function deckPptxBlob(
     // Whatever the slide, the notes go with it.
     if (deckSlide.notes?.trim()) slide.addNotes(deckSlide.notes.trim());
     const number = `${String(index + 1).padStart(2, "0")} / ${String(total).padStart(2, "0")}`;
-    if (deckSlide.layout === "title") return coverSlide(slide, colors, deckSlide, options.defaultKicker);
-    if (deckSlide.layout === "end") return endSlide(slide, colors, deckSlide);
+    if (deckSlide.layout === "title") return coverSlide(pptx, slide, colors, deckSlide, options.defaultKicker);
+    if (deckSlide.layout === "end") return endSlide(pptx, slide, colors, deckSlide);
     labels(slide, colors, options.label, number);
     if (deckSlide.layout === "section") return sectionSlide(slide, colors, deckSlide);
     if (deckSlide.layout === "quote") return quoteSlide(slide, colors, deckSlide);
