@@ -9,6 +9,7 @@ import { db } from "@/lib/db";
 import { account, session, user, verification } from "@/lib/db/schema";
 import { passwordChangedMessage, resetPasswordMessage, verifyEmailMessage } from "@/lib/email/messages";
 import { describeRequest } from "@/lib/email/request-details";
+import { reportEmailFailure } from "@/lib/email/report-failure";
 import { sendEmail } from "@/lib/email/send";
 import { env } from "@/lib/env";
 import { isAllowedAdminEmail } from "./allowlist";
@@ -26,6 +27,7 @@ function sendLater(message: Parameters<typeof sendEmail>[0]) {
   after(() =>
     sendEmail(message).catch((error) => {
       console.error("[auth] Email failed", { subject: message.subject, error });
+      reportEmailFailure(error, message.subject);
     }),
   );
 }
