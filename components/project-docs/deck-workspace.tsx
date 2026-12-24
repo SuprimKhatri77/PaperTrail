@@ -6,6 +6,7 @@ import {
   CaretDown,
   CheckCircle,
   FilePdf,
+  Image as ImageIcon,
   Keyboard,
   Play,
   Plus,
@@ -31,6 +32,8 @@ import { Tip } from "@/components/ui/tooltip";
 import {
   columnsOf,
   defaultTheme,
+  hasPicture,
+  imageOf,
   layoutNames,
   newSlide,
   pointsFromText,
@@ -197,6 +200,11 @@ export type DeckWorkspaceProps = {
   /** Under a figure slide's title box: where its picture comes from. */
   figureNote?: string;
   /**
+   * Gives a picture slide the file the student chose, dropped or pasted (it stores the image and points the slide
+   * at it). Without it, the picture layouts aren't offered: the defense slides take their figures from the report.
+   */
+  onImage?: (slideId: string, file: File) => Promise<void>;
+  /**
    * A panel beside the slide (the agent's chat): a third column from lg, in the slide's place below it. Kept on the
    * page while closed, so it keeps what it holds.
    */
@@ -224,6 +232,7 @@ export function DeckWorkspace({
   emptyText,
   emptyActions,
   figureNote,
+  onImage,
   aside,
 }: DeckWorkspaceProps) {
   // The copy of the slides to print is on the page (until the print dialog closes), and the button waits for it.
@@ -262,6 +271,43 @@ export function DeckWorkspace({
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [slides, selectedId, presentFrom, shortcutsOpen, onSelect, onSlides]);
+
+  /** The layouts offered when adding or switching a slide: the picture ones only where pictures can be added. */
+  const layouts = onImage ? textLayouts : textLayouts.filter((layout) => !hasPicture(layout));
+
+  /** A picture the student gave a slide; what goes wrong is said, not thrown. */
+  const receiveImage = useCallback(
+    async (slideId: string, file: File) => {
+      if (!onImage) return;
+      if (!file.type.startsWith("image/")) {
+        toast.error("That isn't a picture. Use a PNG or JPEG.");
+        return;
+      }
+      try {
+        await onImage(slideId, file);
+      } catch (error) {
+        console.error(error);
+        toast.error(error instanceof Error ? error.message : "Couldn't add that picture.");
+      }
+    },
+    [onImage],
+  );
+
+  // Pasting a picture (a screenshot, a copied image) fills the open picture slide, even from a text box, as long as
+  // the clipboard holds no text: then it's the text the student means to paste.
+  const openLayout = slides.find((slide) => slide.id === selectedId)?.layout;
+  useEffect(() => {
+    if (!onImage || !selectedId || !openLayout || !hasPicture(openLayout)) return;
+    function onPaste(event: ClipboardEvent) {
+      const data = event.clipboardData;
+      const file = [...(data?.files ?? [])].find((each) => each.type.startsWith("image/"));
+      if (!file || data?.getData("text/plain")) return;
+      event.preventDefault();
+      void receiveImage(selectedId!, file);
+    }
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+  }, [onImage, selectedId, openLayout, receiveImage]);
 
   function remove(id: string) {
     const previous = slides;
@@ -316,6 +362,7 @@ export function DeckWorkspace({
 
   const index = slides.findIndex((slide) => slide.id === selectedId);
   const selected = index >= 0 ? slides[index] : undefined;
+  const selectedFigure = selected ? figures.get(selected.id) : undefined;
   const total = slides.length;
 
   return (
@@ -436,21 +483,28 @@ export function DeckWorkspace({
         <main className={cn("min-h-0 overflow-y-auto overscroll-contain", aside?.open ? "max-lg:hidden" : undefined)}>
           {selected ? (
             <div className="mx-auto grid max-w-4xl gap-6 px-4 py-5 sm:px-8 sm:py-8">
-              <SlideView
-                slide={selected}
-                number={index + 1}
-                total={total}
-                project={label}
-                defaultKicker={defaultKicker}
-                figure={figures.get(selected.id)}
-                theme={theme}
-                edit={(patch) => onSlides((all) => slideEdits.patch(all, selected.id, patch))}
-                placeholders
-                className="shadow-float"
-              />
+              <FileDrop
+                onFile={onImage && hasPicture(selected.layout) ? (file) => receiveImage(selected.id, file) : undefined}
+              >
+                <SlideView
+                  slide={selected}
+                  number={index + 1}
+                  total={total}
+                  project={label}
+                  defaultKicker={defaultKicker}
+                  figure={figures.get(selected.id)}
+                  theme={theme}
+                  edit={(patch) => onSlides((all) => slideEdits.patch(all, selected.id, patch))}
+                  placeholders
+                  className="shadow-float"
+                />
+              </FileDrop>
               <SlideForm
                 key={selected.id}
                 slide={selected}
+                layouts={layouts}
+                pictureUrl={selectedFigure?.kind === "image" ? selectedFigure.url : undefined}
+                onFile={onImage ? (file) => receiveImage(selected.id, file) : undefined}
                 number={index + 1}
                 total={total}
                 defaultKicker={defaultKicker}
@@ -626,6 +680,9 @@ function LinesField({
 /** The open slide's layout and fields, and the buttons that move, add and remove slides. */
 function SlideForm({
   slide,
+  layouts,
+  pictureUrl,
+  onFile,
   number,
   total,
   defaultKicker,
@@ -636,6 +693,12 @@ function SlideForm({
   onRemove,
 }: {
   slide: Slide;
+  /** The layouts the Layout box offers. */
+  layouts: readonly TextLayout[];
+  /** The picture a picture slide shows, once it has one. */
+  pictureUrl?: string;
+  /** Given a file for the picture; unset where the deck takes no pictures of its own. */
+  onFile?: (file: File) => Promise<void>;
   number: number;
   total: number;
   defaultKicker: string;
@@ -685,7 +748,7 @@ function SlideForm({
               <ArrowDown size={14} aria-hidden />
             </Button>
           </Tip>
-          <AddSlideMenu onAdd={onAdd} />
+          <AddSlideMenu layouts={layouts} onAdd={onAdd} />
           <Button variant="ghost" size="sm" onClick={onRemove} className="hover:text-danger">
             <Trash size={14} aria-hidden /> Remove
           </Button>
@@ -698,7 +761,7 @@ function SlideForm({
             value={slide.layout}
             onChange={(event) => onChange({ layout: event.target.value as TextLayout })}
           >
-            {textLayouts.map((layout) => (
+            {layouts.map((layout) => (
               <option key={layout} value={layout}>
                 {layoutNames[layout]}
               </option>
@@ -739,6 +802,15 @@ function SlideForm({
           )}
         </Field>
       )}
+      {onFile && hasPicture(slide.layout) ? (
+        <ImageField
+          alt={imageOf(slide).alt}
+          pictureUrl={pictureUrl}
+          onFile={onFile}
+          onAlt={(alt) => onChange({ image: { ...imageOf(slide), alt } })}
+          onRemove={() => onChange({ image: { alt: imageOf(slide).alt } })}
+        />
+      ) : null}
       {figure ? (
         <p className="border-l-2 border-line-strong pl-3 text-xs leading-relaxed text-ink-muted">{figureNote}</p>
       ) : slide.layout === "columns" ? (
@@ -785,13 +857,17 @@ function SlideForm({
             rows={3}
           />
         </>
-      ) : (
+      ) : slide.layout === "photo" ? null : (
         <LinesField
           label={
-            slide.layout === "points" ? "Points" : slide.layout === "quote" ? "Who said it" : "Lines under the title"
+            slide.layout === "points" || slide.layout === "picture"
+              ? "Points"
+              : slide.layout === "quote"
+                ? "Who said it"
+                : "Lines under the title"
           }
           hint={
-            slide.layout === "points"
+            slide.layout === "points" || slide.layout === "picture"
               ? "One point a line. Keep them short: you say the rest out loud."
               : slide.layout === "quote"
                 ? 'e.g. "Steve Jobs, 2005". One line each.'
@@ -799,7 +875,7 @@ function SlideForm({
           }
           lines={slide.points}
           onLines={(points) => onChange({ points })}
-          rows={slide.layout === "points" ? 5 : 3}
+          rows={slide.layout === "points" || slide.layout === "picture" ? 5 : 3}
         />
       )}
       {slide.layout === "title" ? (
@@ -836,11 +912,128 @@ function SlideForm({
   );
 }
 
+/**
+ * Takes a picture dropped on what it wraps (the big slide, or the picture field). Without `onFile` it wraps nothing
+ * extra. While a file is over it, the wrapped box gets an outline.
+ */
+function FileDrop({
+  onFile,
+  className,
+  children,
+}: {
+  onFile?: (file: File) => Promise<void>;
+  className?: string;
+  children: ReactNode;
+}) {
+  const [over, setOver] = useState(false);
+  if (!onFile) return <>{children}</>;
+  const carriesFile = (event: React.DragEvent) => [...event.dataTransfer.types].includes("Files");
+  return (
+    <div
+      className={cn(className, over && "outline-2 -outline-offset-2 outline-ink outline-dashed")}
+      onDragOver={(event) => {
+        if (!carriesFile(event)) return;
+        event.preventDefault();
+        setOver(true);
+      }}
+      onDragLeave={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOver(false);
+      }}
+      onDrop={(event) => {
+        if (!carriesFile(event)) return;
+        event.preventDefault();
+        setOver(false);
+        const file = event.dataTransfer.files[0];
+        if (file) void onFile(file);
+      }}
+    >
+      {children}
+    </div>
+  );
+}
+
+/** A picture slide's picture: choose, drop or paste one, see it small, replace or remove it, and say what it shows. */
+function ImageField({
+  alt,
+  pictureUrl,
+  onFile,
+  onAlt,
+  onRemove,
+}: {
+  alt: string;
+  pictureUrl?: string;
+  onFile: (file: File) => Promise<void>;
+  onAlt: (alt: string) => void;
+  onRemove: () => void;
+}) {
+  const ids = useFieldIds();
+  const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  async function give(file: File) {
+    setBusy(true);
+    try {
+      await onFile(file);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="grid gap-5">
+      <FileDrop onFile={give} className="border border-dashed border-line-strong p-3">
+        <div className="flex items-center gap-4">
+          {pictureUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element -- a blob URL made in the browser
+            <img src={pictureUrl} alt="" className="h-16 w-28 shrink-0 border border-line bg-sunken object-contain" />
+          ) : null}
+          <div className="grid min-w-0 gap-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="secondary" size="sm" pending={busy} onClick={() => input.current?.click()}>
+                <ImageIcon size={14} aria-hidden /> {pictureUrl ? "Replace" : "Choose a picture"}
+              </Button>
+              {pictureUrl ? (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={onRemove}
+                  aria-label="Remove picture"
+                  className="hover:text-danger"
+                >
+                  <Trash size={14} aria-hidden /> Remove
+                </Button>
+              ) : null}
+            </div>
+            <p className="text-xs text-ink-muted">Drop one here, or paste one (Ctrl+V).</p>
+          </div>
+        </div>
+        <input
+          ref={input}
+          type="file"
+          accept="image/*"
+          hidden
+          aria-label="Picture file"
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            event.target.value = "";
+            if (file) void give(file);
+          }}
+        />
+      </FileDrop>
+      <Field
+        label="Describe the picture"
+        htmlFor={ids("alt")}
+        hint="What it shows, e.g. a photo of the water filter. It's the picture's alt text, and what the empty box says until you add one."
+      >
+        <Input id={ids("alt")} value={alt} onChange={(event) => onAlt(event.target.value)} />
+      </Field>
+    </div>
+  );
+}
+
 const menuItem =
   "flex cursor-default items-center gap-2.5 px-2.5 py-2 text-[13px] text-ink outline-none data-[highlighted]:bg-sunken";
 
 /** Add a slide after the open one, in the layout picked. */
-function AddSlideMenu({ onAdd }: { onAdd: (layout: TextLayout) => void }) {
+function AddSlideMenu({ layouts, onAdd }: { layouts: readonly TextLayout[]; onAdd: (layout: TextLayout) => void }) {
   // Set when a layout is picked: then the new slide's title box keeps the focus, rather than the menu's button.
   const picked = useRef(false);
   return (
@@ -862,7 +1055,7 @@ function AddSlideMenu({ onAdd }: { onAdd: (layout: TextLayout) => void }) {
             event.preventDefault();
           }}
         >
-          {textLayouts.map((layout) => (
+          {layouts.map((layout) => (
             <DropdownMenu.Item
               key={layout}
               className={menuItem}

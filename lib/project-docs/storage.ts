@@ -2,7 +2,7 @@
 
 import type { ImageType, StoredImage } from "./images";
 import { type DocKind, docKinds, imageIdsOf, type ProjectDoc, projectDocSchema } from "./model";
-import { type Deck, deckSchema, type Presentation, presentationSchema } from "./slides";
+import { type Deck, deckSchema, type Presentation, presentationImageIds, presentationSchema } from "./slides";
 
 /*
  * Where drafts live between visits: IndexedDB in the student's browser (no
@@ -165,9 +165,10 @@ export async function saveLastKind(kind: DocKind) {
 }
 
 /**
- * Image ids the saved drafts use, so pruning one kind's images never drops
- * the other's. Null when a saved draft doesn't read as one (from a newer
- * version, say): then nobody can tell which images it needs, so keep them all.
+ * Image ids the saved drafts and presentations use, so pruning one kind's
+ * images never drops the other's. Null when a saved draft or presentation
+ * doesn't read as one (from a newer version, say): then nobody can tell which
+ * images it needs, so keep them all.
  */
 export async function imagesInDrafts(): Promise<Set<string> | null> {
   const ids = new Set<string>();
@@ -178,12 +179,35 @@ export async function imagesInDrafts(): Promise<Set<string> | null> {
     if (!parsed.success) return null;
     for (const id of imageIdsOf(parsed.data)) ids.add(id);
   }
+  // The Slides tool's presentations, read as they are saved (not through listPresentations, which skips the ones it
+  // can't read and moves the old one): one that can't be read may hold pictures.
+  const saved = [
+    await run("drafts", "readonly", (store) => store.get(oldPresentationKey)),
+    ...(await run<unknown[]>("drafts", "readonly", (store) =>
+      store.getAll(IDBKeyRange.bound(presentationPrefix, `${presentationPrefix}\uffff`)),
+    )),
+  ].filter((value) => value !== undefined);
+  for (const value of saved) {
+    const parsed = presentationSchema.safeParse(value);
+    if (!parsed.success) return null;
+    for (const id of presentationImageIds(parsed.data)) ids.add(id);
+  }
   return ids;
 }
 
 export async function loadImages(): Promise<Map<string, StoredImage>> {
   const all = await run<StoredImage[]>("images", "readonly", (store) => store.getAll());
   return new Map(all.map((image) => [image.id, image]));
+}
+
+/** The images with these ids that are stored (one request each: a transaction commits after its single request). */
+export async function loadImagesById(ids: readonly string[]): Promise<Map<string, StoredImage>> {
+  const images = new Map<string, StoredImage>();
+  for (const id of ids) {
+    const image = await run<StoredImage | undefined>("images", "readonly", (store) => store.get(id));
+    if (image) images.set(id, image);
+  }
+  return images;
 }
 
 export async function putImage(image: StoredImage) {

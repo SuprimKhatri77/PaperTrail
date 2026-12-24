@@ -15,8 +15,10 @@ import {
   fitTitleLines,
   ganttSizes,
   hasPeople,
+  imageOf,
   kickerOf,
   peopleSize,
+  pictureBoxes,
   pointsSize,
   quoteSize,
   lookOf,
@@ -301,6 +303,84 @@ function figure(slide: PptxGenJS.Slide, colors: Colors, deckSlide: Slide, report
   return true;
 }
 
+const imageData = (image: StoredImage) => `data:${mimeOf(image.type)};base64,${base64(image.data)}`;
+
+/**
+ * A picture slide's picture in a box (inches): fitted inside it (`contain`) or covering it (`cover`, cropped to the
+ * box). Without the picture, a hairline box that says what goes there, as the screen's.
+ */
+function picture(
+  slide: PptxGenJS.Slide,
+  colors: Colors,
+  deckSlide: Slide,
+  images: ReadonlyMap<string, StoredImage> | undefined,
+  box: { x: number; y: number; w: number; h: number },
+  mode: "contain" | "cover",
+) {
+  const { alt } = imageOf(deckSlide);
+  const image = deckSlide.image?.id ? images?.get(deckSlide.image.id) : undefined;
+  if (!image) {
+    slide.addText(alt.trim() ? `[image: ${alt.trim()}]` : "", {
+      ...box,
+      fontFace: colors.look.body.pptx,
+      fontSize: 16,
+      color: colors.muted,
+      align: "center",
+      valign: "middle",
+      line: { color: colors.line, width: 0.75, dashType: "dash" },
+    });
+    return;
+  }
+  const common = { data: imageData(image), altText: alt || deckSlide.title };
+  if (mode === "contain") {
+    const fit = fitInto(image.width, image.height, box);
+    slide.addImage({ ...common, x: box.x + fit.x, y: box.y + fit.y, w: fit.w, h: fit.h });
+    return;
+  }
+  // Covering: the image's own size (in any unit) gives its shape, and `sizing` crops it to fill the box.
+  slide.addImage({
+    ...common,
+    x: box.x,
+    y: box.y,
+    w: image.width / 96,
+    h: image.height / 96,
+    sizing: { type: "cover", w: box.w, h: box.h },
+  });
+}
+
+/** Picture and text: the points on the left, the picture on the right. */
+function pictureSlide(slide: PptxGenJS.Slide, colors: Colors, deckSlide: Slide, options: PptxOptions) {
+  points(slide, colors, deckSlide.points, pictureBoxes.points, columnPointsSize(deckSlide.points));
+  picture(slide, colors, deckSlide, options.images, pictureBoxes.image, "contain");
+}
+
+/** Full picture: the picture covers the slide, the title is on a band of paper across the bottom. */
+function photoSlide(slide: PptxGenJS.Slide, colors: Colors, deckSlide: Slide, options: PptxOptions) {
+  const { width, height, photo } = slideDesign;
+  const top = height - photo.band.h;
+  picture(slide, colors, deckSlide, options.images, { x: 0, y: 0, w: width, h: top }, "cover");
+  slide.addShape("rect", {
+    x: 0,
+    y: top,
+    w: width,
+    h: photo.band.h,
+    fill: { color: colors.paper },
+    line: { color: colors.line, width: 0.75 },
+  });
+  slide.addText(deckSlide.title, {
+    x: left,
+    y: top,
+    w: textWidth,
+    h: photo.band.h,
+    ...heading(colors),
+    fontSize: photo.size,
+    color: colors.ink,
+    valign: "middle",
+    margin: 0,
+    fit: "shrink",
+  });
+}
+
 /** The report a defense deck's figures come from: its images, plus a PNG of each drawn diagram (diagram-images.ts). */
 export type ReportSource = { doc: ProjectDoc; images: ReadonlyMap<string, StoredImage> };
 
@@ -314,6 +394,8 @@ export type PptxOptions = {
   defaultKicker: string;
   /** A defense deck's report, for its figure and Gantt slides. */
   report?: ReportSource;
+  /** The pictures of a presentation's picture slides, by id. */
+  images?: ReadonlyMap<string, StoredImage>;
 };
 
 /**
@@ -666,17 +748,20 @@ export async function deckPptxBlob(
     const slide = pptx.addSlide();
     const colors: Colors = { ...slideColors(deck.theme, deckSlide.layout), look };
     slide.background = { color: colors.paper };
-    frame(pptx, slide, colors, deckSlide.layout);
+    // A full picture has no frame: the picture covers it.
+    if (deckSlide.layout !== "photo") frame(pptx, slide, colors, deckSlide.layout);
     // Whatever the slide, the notes go with it.
     if (deckSlide.notes?.trim()) slide.addNotes(deckSlide.notes.trim());
     const number = `${String(index + 1).padStart(2, "0")} / ${String(total).padStart(2, "0")}`;
     if (deckSlide.layout === "title") return coverSlide(pptx, slide, colors, deckSlide, options.defaultKicker);
     if (deckSlide.layout === "end") return endSlide(pptx, slide, colors, deckSlide);
+    if (deckSlide.layout === "photo") return photoSlide(slide, colors, deckSlide, options);
     labels(slide, colors, options.label, number);
     if (deckSlide.layout === "section") return sectionSlide(slide, colors, deckSlide);
     if (deckSlide.layout === "quote") return quoteSlide(slide, colors, deckSlide);
     title(slide, colors, deckSlide.title);
     if (deckSlide.layout === "points") points(slide, colors, deckSlide.points);
+    else if (deckSlide.layout === "picture") pictureSlide(slide, colors, deckSlide, options);
     else if (deckSlide.layout === "columns") columnsSlide(slide, colors, deckSlide);
     else if (deckSlide.layout === "stat") statSlide(pptx, slide, colors, deckSlide);
     else if (!figure(slide, colors, deckSlide, options.report)) failed++;

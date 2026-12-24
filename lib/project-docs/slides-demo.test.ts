@@ -168,6 +168,9 @@ describe("the slides agent demo", () => {
       "1 of the 3 slides is still empty:\n- Slide 2: Untitled",
     );
     expect(emptySlide({ ...newSlide("stat"), value: "42%" })).toBe(false);
+    expect(emptySlide(newSlide("picture"))).toBe(true);
+    expect(emptySlide({ ...newSlide("photo"), image: { id: "a", alt: "" } })).toBe(false);
+    expect(emptySlide({ ...newSlide("photo"), title: "Our site" })).toBe(false);
     expect(slidesDemoTurn(deck, "Make a presentation").say).toContain("What's the topic");
     expect(slidesDemoTurn(deck, "Translate it into Nepali").say).toContain("I can't do that one yet");
   });

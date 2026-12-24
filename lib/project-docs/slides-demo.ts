@@ -253,6 +253,14 @@ export function emptySlide(slide: Slide) {
       return !slide.value?.trim();
     case "quote":
       return !slide.title.trim();
+    case "picture":
+    case "photo":
+      return (
+        !slide.image?.id &&
+        !slide.image?.alt.trim() &&
+        !slide.title.trim() &&
+        !slide.points.some((point) => point.trim())
+      );
     default:
       return !slide.points.some((point) => point.trim());
   }

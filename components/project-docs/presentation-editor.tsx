@@ -3,14 +3,18 @@
 import { FilePlus, SquaresFour, Sparkle } from "@phosphor-icons/react";
 import type { Route } from "next";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Tip } from "@/components/ui/tooltip";
+import { mimeOf, type StoredImage } from "@/lib/project-docs/images";
+import { newId } from "@/lib/project-docs/model";
 import {
+  imageOf,
   newPresentation,
   type Presentation,
+  presentationImageIds,
   presentationName,
   type Slide,
   slidesFileName,
@@ -19,11 +23,17 @@ import {
 import { blankStructure, structureSlides } from "@/lib/project-docs/slides-prompt";
 import {
   deletePresentation,
+  imageFromFile,
+  imagesInDrafts,
   listPresentations,
+  loadImagesById,
   loadPresentation,
+  pruneImages,
+  putImage,
   type SavedPresentation,
   savePresentation,
 } from "@/lib/project-docs/storage";
+import type { SlideFigure } from "./slide-view";
 import { DeckLoading, DeckTopBar, DeckWorkspace, download, useDeckSaving } from "./deck-workspace";
 import { PresentationHome } from "./presentation-home";
 import { PresentationStart } from "./presentation-start";
@@ -39,7 +49,6 @@ import { SlidesAgentChat } from "./slides-agent-chat";
  */
 
 const heading = "Slides";
-const noFigures = new Map();
 
 export function PresentationEditor() {
   // Reading the link's query (useSearchParams) suspends while the page is prerendered.
@@ -128,7 +137,11 @@ function Home({
   useEffect(() => {
     let live = true;
     listPresentations()
-      .then((saved) => live && setPresentations(saved))
+      .then((saved) => {
+        if (live) setPresentations(saved);
+        // A picture taken off a presentation (or left by a deleted one) goes; the writer's drafts' pictures stay.
+        return imagesInDrafts().then((keep) => keep && pruneImages(keep));
+      })
       .catch((error) => {
         console.error(error);
         toast.error("This browser blocked saving your slides (private window?).");
@@ -259,6 +272,60 @@ function DeckEditor({
   );
   const onTheme = (theme: SlideTheme) => edit((current) => ({ ...current, theme }));
 
+  // The pictures the slides show: read from this browser's storage whenever the slides name different ones, each
+  // with a blob URL that is let go of when the pictures change (and when the page goes).
+  const imageIds = useMemo(() => (deck ? presentationImageIds(deck) : []), [deck]);
+  const wantedKey = imageIds.join(" ");
+  const [pictures, setPictures] = useState<ReadonlyMap<string, { image: StoredImage; url: string }>>(new Map());
+  const shownUrls = useRef<string[]>([]);
+  useEffect(() => {
+    let live = true;
+    loadImagesById(wantedKey ? wantedKey.split(" ") : [])
+      .then((found) => {
+        if (!live) return;
+        const next = new Map<string, { image: StoredImage; url: string }>();
+        for (const [id, image] of found) {
+          const url = URL.createObjectURL(new Blob([new Uint8Array(image.data)], { type: mimeOf(image.type) }));
+          next.set(id, { image, url });
+        }
+        shownUrls.current.forEach((url) => URL.revokeObjectURL(url));
+        shownUrls.current = [...next.values()].map((picture) => picture.url);
+        setPictures(next);
+      })
+      .catch((error) => {
+        console.error(error);
+        toast.error("Couldn't read the pictures from this browser.");
+      });
+    return () => {
+      live = false;
+    };
+  }, [wantedKey]);
+  useEffect(() => () => shownUrls.current.forEach((url) => URL.revokeObjectURL(url)), []);
+
+  const figures = useMemo(() => {
+    const shown = new Map<string, SlideFigure>();
+    for (const slide of deck?.slides ?? []) {
+      const picture = slide.image?.id ? pictures.get(slide.image.id) : undefined;
+      if (picture)
+        shown.set(slide.id, {
+          kind: "image",
+          url: picture.url,
+          width: picture.image.width,
+          height: picture.image.height,
+        });
+    }
+    return shown;
+  }, [deck, pictures]);
+
+  /** Stores the picked picture and points the slide at it, keeping what the student said it shows. */
+  async function onImage(slideId: string, file: File) {
+    const image = await imageFromFile(file, newId());
+    await putImage(image);
+    onSlides((all) =>
+      all.map((slide) => (slide.id === slideId ? { ...slide, image: { ...imageOf(slide), id: image.id } } : slide)),
+    );
+  }
+
   async function exportPptx() {
     if (!deck) return;
     setExporting(true);
@@ -266,6 +333,7 @@ function DeckEditor({
       const { deckPptxBlob } = await import("@/lib/project-docs/slides-pptx");
       const name = presentationName(deck.slides);
       const { blob } = await deckPptxBlob(deck, {
+        images: await loadImagesById(imageIds),
         label: name,
         title: name || "Presentation",
         author: deck.slides.find((slide) => slide.layout === "title")?.by?.join(", ") ?? "",
@@ -318,7 +386,8 @@ function DeckEditor({
       theme={deck.theme}
       label={presentationName(deck.slides)}
       defaultKicker=""
-      figures={noFigures}
+      figures={figures}
+      onImage={onImage}
       saveState={saving.saveState}
       stale={saving.stale}
       selectedId={selectedId}

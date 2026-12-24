@@ -193,6 +193,7 @@ Reply with every slide in ONE code block, nothing before or after it. Each slide
 - "- " one point, or one line of text (for a quote slide: who said it and when)
 - "## " a column's heading (two-columns slides only: two headings, each followed by its points)
 - "= " the big number (big-number slides only, short: "68%", "3x", "Rs 1.2 lakh")
+- "! " what a picture should show (picture slides only: one plain line, e.g. "a photo of a village micro-grid control box")
 - "> " what the presenter says on this slide (one or two sentences, never shown on the slide)
 
 The layouts:
@@ -203,6 +204,10 @@ The layouts:
 - @@ quote: "# " the quote, "- " who said it.
 - @@ section: a short section name, and at most one "- " line.
 - @@ end: "# Thank you" or a closing question, and at most one "- " line.
+- @@ picture: a title, two to four short "- " points, and "! " what the picture beside them should show. The student adds the picture in the app.
+- @@ photo: a title, and "! " what the full-slide picture should show.
+
+Where a picture would help (a place, a device, a person, a step in a process), make one or two of the slides @@ picture or @@ photo (they count in the exact number). Don't use more than two, and never ask for a chart or a logo.
 
 An example of the format (not of the content):
 \`\`\`
@@ -266,6 +271,14 @@ const layoutAliases: Record<string, TextLayout> = {
   end: "end",
   closing: "end",
   "thank you": "end",
+  picture: "picture",
+  image: "picture",
+  "picture and text": "picture",
+  "image and text": "picture",
+  photo: "photo",
+  "full picture": "photo",
+  "full image": "photo",
+  "full photo": "photo",
 };
 
 /** A line of the reply without its markdown dressing (bold, italics, trailing full stop on a point). */
@@ -290,6 +303,7 @@ export function parseSlidesReply(reply: string): Slide[] {
       !slide.title &&
       slide.points.length === 0 &&
       !slide.value &&
+      !slide.image?.alt &&
       !slide.columns?.some((each) => each.title || each.points.length > 0);
     if (!empty) slides.push(slide);
     slide = null;
@@ -332,6 +346,9 @@ export function parseSlidesReply(reply: string): Slide[] {
       if (target && target.length < slideLimits.points) target.push(text);
     } else if (line.startsWith("= ")) {
       if (current.layout === "stat") current.value = tidy(line.slice(2)).slice(0, slideLimits.value);
+    } else if (line.startsWith("!")) {
+      const alt = tidy(line.replace(/^!\s*/, "")).slice(0, slideLimits.alt);
+      if (alt && (current.layout === "picture" || current.layout === "photo")) current.image = { alt };
     } else if (line.startsWith(">")) {
       const text = tidy(line.replace(/^>\s*/, ""));
       if (text) notes.push(text);

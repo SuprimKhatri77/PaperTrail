@@ -166,6 +166,51 @@ describe("the prompt", () => {
   });
 });
 
+describe("picture slides in the AI's reply", () => {
+  const slides = parseSlidesReply(`@@ picture
+# The control box
+- Holds the charge controller
+- Sits by the battery
+! a photo of a village micro-grid control box
+@@ photo
+# Our village site
+! the solar panels on a hillside
+@@ points
+# Not a picture
+! ignored here
+@@ full picture
+# Spelled out
+@@ picture
+! only a description`);
+
+  test("'!' gives the picture's description, on picture slides only", () => {
+    expect(slides.map((slide) => slide.layout)).toEqual(["picture", "photo", "points", "photo", "picture"]);
+    expect(slides[0].image).toEqual({ alt: "a photo of a village micro-grid control box" });
+    expect(slides[0].points).toEqual(["Holds the charge controller", "Sits by the battery"]);
+    expect(slides[1].image).toEqual({ alt: "the solar panels on a hillside" });
+    expect(slides[2].image).toBeUndefined();
+  });
+
+  test("a picture slide with only a description is kept; one without a picture or the text isn't", () => {
+    expect(slides[4].image?.alt).toBe("only a description");
+    expect(parseSlidesReply("@@ picture\n")).toEqual([]);
+  });
+
+  test("the prompt teaches the layouts and the '!' line, and the result saves", () => {
+    const prompt = slidesPrompt({
+      topic: "x",
+      course: "",
+      slides: 8,
+      density: "standard",
+      structure: structureOf("seminar"),
+    });
+    expect(prompt).toContain("@@ picture");
+    expect(prompt).toContain("@@ photo");
+    expect(prompt).toContain('"! "');
+    expect(presentationSchema.safeParse({ version: 1, slides, updatedAt: "x" }).success).toBe(true);
+  });
+});
+
 describe("starting structures", () => {
   test("each starts with a title slide and ends with a closing one, and its slides save", () => {
     for (const structure of [...structures, structureOf("blank")]) {

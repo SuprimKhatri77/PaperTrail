@@ -7,9 +7,11 @@ import {
   filledSlide,
   ganttSizes,
   hasPeople,
+  imageOf,
   kickerOf,
   lookOf,
   peopleSize,
+  pictureBoxes,
   pointsSize,
   quoteSize,
   type Slide,
@@ -43,7 +45,7 @@ const inch = (inches: number) => u(inches * 96);
 const pt = (points: number) => u((points * 96) / 72);
 const hex = (color: string) => `#${color}`;
 
-const { left, textWidth, label, title, body, frame, tick, cover, section, columns, stat, quote } = slideDesign;
+const { left, textWidth, label, title, body, frame, tick, cover, section, columns, stat, quote, photo } = slideDesign;
 
 /** Typing on the slide: given only to the editor's big preview. */
 export type SlideEdit = (patch: SlidePatch) => void;
@@ -70,6 +72,8 @@ function themeVars(theme: SlideTheme | undefined, layout: SlideLayout) {
 /** The style's frame: crop marks, rules, a band across the top or a bar down the side. */
 function Frame({ theme, layout }: { theme?: SlideTheme; layout: SlideLayout }) {
   const look = lookOf(theme);
+  // The picture covers the whole slide, so there's no frame to show.
+  if (layout === "photo") return null;
   if (look.frame === "crop") {
     return (
       <span aria-hidden className="sd-border">
@@ -303,11 +307,43 @@ export function SlideView({
               placeholder="Who said it"
             />
           </>
+        ) : slide.layout === "photo" ? (
+          <>
+            <div className="sd-photo">
+              <Picture slide={slide} figure={figure} placeholders={placeholders} cover />
+            </div>
+            <div className="sd-photo-band">
+              <Text
+                as="h2"
+                className="sd-photo-title"
+                value={slide.title}
+                onChange={onTitle}
+                label="Slide title"
+                placeholder="A title for this slide"
+                placeholders={placeholders}
+              />
+            </div>
+          </>
         ) : (
           <>
             {head}
             <div className="sd-body">
-              {slide.layout === "points" ? (
+              {slide.layout === "picture" ? (
+                <>
+                  <Lines
+                    list
+                    className="sd-points sd-picture-points"
+                    style={{ fontSize: pt(columnPointsSize(slide.points)) }}
+                    lines={slide.points}
+                    onLines={onPoints}
+                    itemLabel="Point"
+                    addLabel="Click to add a point"
+                  />
+                  <div className="sd-picture-box">
+                    <Picture slide={slide} figure={figure} placeholders={placeholders} />
+                  </div>
+                </>
+              ) : slide.layout === "points" ? (
                 slide.points.length > 0 || edit ? (
                   <Lines
                     list
@@ -350,6 +386,34 @@ export function SlideView({
           </>
         )}
       </div>
+    </div>
+  );
+}
+
+/**
+ * A picture slide's picture: the image (fitted, or covering the slide), else an empty box that says what goes there
+ * (what the student said it shows, or, in the editor, how to add one).
+ */
+function Picture({
+  slide,
+  figure,
+  placeholders,
+  cover = false,
+}: {
+  slide: Slide;
+  figure?: SlideFigure;
+  placeholders: boolean;
+  cover?: boolean;
+}) {
+  const { alt } = imageOf(slide);
+  if (figure?.kind === "image") {
+    // eslint-disable-next-line @next/next/no-img-element -- a blob URL made in the browser
+    return <img src={figure.url} alt={alt || slide.title} className={cn("sd-image", cover && "sd-image-cover")} />;
+  }
+  const text = alt.trim() ? `[image: ${alt.trim()}]` : placeholders ? "Paste, drop or choose a picture" : "";
+  return (
+    <div className="sd-picture-empty">
+      <span>{text}</span>
     </div>
   );
 }
@@ -542,6 +606,14 @@ export const slideCss = `
 .sd-points li::before { content: ""; position: absolute; left: 0; top: 0.42em; width: 0.34em; height: 0.34em; background: var(--sd-bullet); }
 .sd-note { display: flex; height: 100%; align-items: center; justify-content: center; text-align: center; font-size: ${pt(16)}; }
 .sd-image { display: block; width: 100%; height: 100%; object-fit: contain; }
+.sd-image.sd-image-cover { object-fit: cover; }
+.sd-picture-points { position: absolute; left: 0; top: 0; width: ${inch(pictureBoxes.points.w)}; height: 100%; overflow: hidden; }
+.sd-picture-box { position: absolute; left: ${inch(pictureBoxes.image.x - left)}; top: 0; width: ${inch(pictureBoxes.image.w)}; height: 100%; }
+.sd-picture-empty { box-sizing: border-box; display: flex; width: 100%; height: 100%; align-items: center; justify-content: center; padding: ${inch(0.3)}; overflow: hidden; border: max(1px, ${u(1)}) dashed var(--sd-line); text-align: center; font-size: ${pt(16)}; color: var(--sd-muted); overflow-wrap: anywhere; }
+.sd-photo { position: absolute; left: 0; top: 0; width: 100%; height: calc(100% - ${inch(photo.band.h)}); }
+.sd-photo-band { position: absolute; left: 0; bottom: 0; box-sizing: border-box; display: flex; align-items: center; width: 100%; height: ${inch(photo.band.h)}; padding: 0 ${inch(left)}; background: var(--sd-paper); border-top: max(1px, ${u(1)}) solid var(--sd-line); }
+.sd-photo-title { max-height: 100%; overflow: hidden; font-size: ${pt(photo.size)}; font-weight: 600; line-height: 1.1; letter-spacing: -0.01em; color: var(--sd-ink); }
+.sd-photo-title.sd-empty { color: var(--sd-muted); font-weight: 400; }
 .sd-gantt { width: 100%; table-layout: fixed; border-collapse: collapse; color: var(--sd-ink); }
 .sd-gantt th, .sd-gantt td { border: max(1px, ${u(0.67)}) solid var(--sd-line); padding: 0 ${inch(0.03)}; }
 .sd-gantt th { font-weight: 700; text-align: left; }
@@ -586,8 +658,8 @@ export const slideCss = `
 .sd-quote-by { position: absolute; left: ${inch(left)}; top: ${inch(quote.by.y)}; width: ${inch(textWidth)}; max-height: ${inch(quote.by.h)}; overflow: hidden; font-size: ${pt(quote.by.size)}; color: var(--sd-muted); }
 .sd-quote-by > :first-child::before { content: "— "; }
 .sd-empty { color: var(--sd-muted); font-weight: 400; }
-.sd-title, .sd-hero, .sd-end-title, .sd-section-title, .sd-column-head, .sd-stat, .sd-quote { font-family: var(--sd-head); }
-.sd-slide[data-head="regular"] :is(.sd-title, .sd-hero, .sd-end-title, .sd-section-title, .sd-column-head, .sd-stat) { font-weight: 400; }
+.sd-title, .sd-photo-title, .sd-hero, .sd-end-title, .sd-section-title, .sd-column-head, .sd-stat, .sd-quote { font-family: var(--sd-head); }
+.sd-slide[data-head="regular"] :is(.sd-title, .sd-photo-title, .sd-hero, .sd-end-title, .sd-section-title, .sd-column-head, .sd-stat) { font-weight: 400; }
 .sd-slide[data-labels="upper"] :is(.sd-labels, .sd-kicker, .sd-people-label) { text-transform: uppercase; letter-spacing: 0.08em; }
 .sd-slide[data-highlight="off"] .sd-mark { background: none; padding: 0; color: inherit; }
 .sd-rule { position: absolute; left: ${inch(left)}; width: ${inch(textWidth)}; height: max(1px, ${u(1)}); background: var(--sd-line); }

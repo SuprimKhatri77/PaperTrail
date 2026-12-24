@@ -28,6 +28,8 @@ export const slideLayouts = [
   "columns",
   "stat",
   "quote",
+  "picture",
+  "photo",
 ] as const;
 export type SlideLayout = (typeof slideLayouts)[number];
 
@@ -44,6 +46,8 @@ export const textLayouts = [
   "section",
   "title",
   "end",
+  "picture",
+  "photo",
 ] as const satisfies readonly SlideLayout[];
 export type TextLayout = (typeof textLayouts)[number];
 
@@ -58,7 +62,13 @@ export const layoutNames: Record<SlideLayout, string> = {
   columns: "Two columns",
   stat: "Big number",
   quote: "Quote",
+  picture: "Picture and text",
+  photo: "Full picture",
 };
+
+/** Layouts that show a picture the student adds (stored apart: images.ts), not a figure of the report. */
+export const pictureLayouts = ["picture", "photo"] as const satisfies readonly SlideLayout[];
+export const hasPicture = (layout: SlideLayout) => (pictureLayouts as readonly string[]).includes(layout);
 
 /** Longest a slide's fields get, as a saved deck allows (the editor clamps to these, so a long paste can't break loading). */
 export const slideLimits = {
@@ -70,6 +80,7 @@ export const slideLimits = {
   people: 12,
   person: 200,
   value: 40,
+  alt: 300,
 } as const;
 
 /** Most points a slide shows before the rest move to a slide of their own. */
@@ -114,6 +125,11 @@ const slideSchema = z.object({
   columns: z.array(columnSchema).max(2).optional(),
   /** A big-number slide's number ("68%", "3x", "Rs 1.2 lakh"); its points are the lines under it. */
   value: z.string().max(slideLimits.value).optional(),
+  /**
+   * A picture slide's picture: `id` is the stored image's (unset: a placeholder still to fill) and `alt` says what it
+   * shows, as its alt text and as what the placeholder says ("a photo of the water filter").
+   */
+  image: z.object({ id: idSchema.optional(), alt: z.string().max(slideLimits.alt) }).optional(),
 });
 
 /** The highlighter colours offered for the project's name (the first is the site's own). */
@@ -458,6 +474,7 @@ export function newSlide(layout: SlideLayout = "points"): Slide {
   }
   if (layout === "stat") slide.value = "";
   if (layout === "end") slide.title = "Thank you";
+  if (hasPicture(layout)) slide.image = { alt: "" };
   return slide;
 }
 
@@ -469,6 +486,16 @@ export function columnsOf(slide: Slide): [SlideColumn, SlideColumn] {
 }
 
 export type SlidePatch = Partial<Omit<Slide, "id">>;
+
+/** A picture slide's picture, with the empty one a slide switched to a picture layout doesn't have yet. */
+export const imageOf = (slide: Slide): NonNullable<Slide["image"]> => slide.image ?? { alt: "" };
+
+/** The ids of the stored images a presentation's slides show, each once: what must survive pruning (storage.ts). */
+export function presentationImageIds(presentation: { slides: Slide[] }): string[] {
+  const ids = new Set<string>();
+  for (const slide of presentation.slides) if (slide.image?.id) ids.add(slide.image.id);
+  return [...ids];
+}
 
 const clampLines = (lines: string[], most: number, longest: number) =>
   lines.slice(0, most).map((line) => line.slice(0, longest));
@@ -482,6 +509,7 @@ function clampPatch(change: SlidePatch): SlidePatch {
   if (change.by) clamped.by = clampLines(change.by, slideLimits.people, slideLimits.person);
   if (change.to) clamped.to = clampLines(change.to, slideLimits.people, slideLimits.person);
   if (change.value !== undefined) clamped.value = change.value.slice(0, slideLimits.value);
+  if (change.image) clamped.image = { ...change.image, alt: change.image.alt.slice(0, slideLimits.alt) };
   if (change.columns) {
     clamped.columns = change.columns.slice(0, 2).map((column) => ({
       title: column.title.slice(0, slideLimits.title),
@@ -650,7 +678,22 @@ export const slideDesign = {
   stat: { value: { y: 2.25, h: 2.25 }, lines: { y: 4.75, h: 1.9, size: 20 } },
   /** A quote: the opening mark, the words (centred in their box), who said it. */
   quote: { mark: { y: 1.15, h: 1.2, size: 110 }, text: { y: 2.25, h: 2.85 }, by: { y: 5.35, h: 0.9, size: 16 } },
+  /** Picture and text: the points take `points` of the width on the left, the picture the rest, after the gap. */
+  picture: { points: 0.45, gap: 0.5 },
+  /** Full picture: the picture covers the slide, the title sits on a band of paper across the bottom. */
+  photo: { band: { h: 1.5 }, size: 30 },
 } as const;
+
+/** Picture and text: the points' box and the picture's box in the body (inches, from the slide's corner). */
+export const pictureBoxes = (() => {
+  const { textWidth: width, left: x, body, picture } = slideDesign;
+  const pointsW = width * picture.points;
+  const imageX = x + pointsW + picture.gap;
+  return {
+    points: { x, y: body.y, w: pointsW, h: body.h },
+    image: { x: imageX, y: body.y, w: x + width - imageX, h: body.h },
+  };
+})();
 
 /** Each column's width on a two-column slide (inches). */
 export const columnWidth = (slideDesign.textWidth - slideDesign.columns.gap) / 2;

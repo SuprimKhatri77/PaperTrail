@@ -124,6 +124,86 @@ test("a presentation of your own: who presents, the new layouts, kept across a r
   expect(pptx.includes("ppt/slides/slide8.xml")).toBe(false);
 });
 
+/** A 1x1 PNG: the smallest picture the browser still opens. */
+const tinyPng = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+  "base64",
+);
+
+test("a picture slide: a picture chosen from a file shows on the slide, is kept (even after the writer opens), and goes in PowerPoint", async ({
+  page,
+}) => {
+  await startBlank(page);
+  const preview = page.locator("main .sd-slide");
+  await addSlide(page, "Picture and text");
+  await form(page).getByLabel("Slide title").fill("Our water filter");
+  await form(page).getByLabel("Points").fill("Clay and sand\nCosts Rs 800");
+  await form(page).getByLabel("Describe the picture").fill("a photo of the water filter");
+
+  // No picture yet: the box says what goes there.
+  await expect(preview.locator(".sd-picture-empty")).toHaveText("[image: a photo of the water filter]");
+  await expect(preview.locator("img")).toHaveCount(0);
+
+  await form(page)
+    .locator("input[type=file]")
+    .setInputFiles({ name: "filter.png", mimeType: "image/png", buffer: tinyPng });
+  await expect(preview.locator("img.sd-image")).toHaveAttribute("src", /^blob:/);
+  await expect(preview.locator("img.sd-image")).toHaveAttribute("alt", "a photo of the water filter");
+  await expect(form(page).getByRole("button", { name: "Remove picture" })).toBeVisible();
+  await expect(page.getByRole("status").getByText("Saved in this browser")).toBeVisible();
+
+  // Kept across a reload.
+  await page.reload();
+  await page
+    .getByRole("navigation", { name: "Slides" })
+    .getByRole("button", { name: "Slide 2: Our water filter" })
+    .click();
+  await expect(preview.locator("img.sd-image")).toHaveAttribute("src", /^blob:/);
+  const deckUrl = page.url();
+
+  // Opening the writer (which prunes the pictures nobody uses) and the list leaves the picture alone.
+  await page.goto("/tools/project-docs");
+  await page.getByRole("button", { name: "Start writing" }).click();
+  await expect(page.getByText("Saved in this browser")).toBeVisible();
+  await page.goto("/tools/slides");
+  await expect(page.getByRole("list", { name: "Your presentations" })).toBeVisible();
+  await page.goto(deckUrl);
+  await page
+    .getByRole("navigation", { name: "Slides" })
+    .getByRole("button", { name: "Slide 2: Our water filter" })
+    .click();
+  await expect(preview.locator("img.sd-image")).toHaveAttribute("src", /^blob:/);
+  expect(await preview.locator("img.sd-image").evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(1);
+
+  // Full picture: the same picture covers the slide, with the title on a band.
+  await form(page).getByLabel("Layout").selectOption("photo");
+  await expect(preview.locator(".sd-photo img.sd-image-cover")).toBeVisible();
+  await expect(preview.locator(".sd-photo-title")).toHaveText("Our water filter");
+
+  // Taking the picture off brings the box back; pasting one (here into a text box, as a screenshot is) fills it again.
+  await form(page).getByRole("button", { name: "Remove picture" }).click();
+  await expect(preview.locator(".sd-picture-empty")).toHaveText("[image: a photo of the water filter]");
+  await form(page)
+    .getByLabel("Describe the picture")
+    .evaluate(
+      (element, bytes) => {
+        const data = new DataTransfer();
+        data.items.add(new File([new Uint8Array(bytes)], "screenshot.png", { type: "image/png" }));
+        element.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+      },
+      [...tinyPng],
+    );
+  await expect(preview.locator("img.sd-image-cover")).toBeVisible();
+  await expect(form(page).getByLabel("Describe the picture")).toHaveValue("a photo of the water filter");
+
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "PowerPoint" }).click(),
+  ]);
+  const pptx = await readFile((await download.path())!);
+  expect(pptx.includes("ppt/media/")).toBe(true);
+});
+
 test("several presentations: New starts another, the list shows both, and a deleted one comes back with Undo", async ({
   page,
 }) => {
