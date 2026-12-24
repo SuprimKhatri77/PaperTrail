@@ -8,13 +8,14 @@ import { ListToolbar } from "@/components/ui/list-toolbar";
 import { Pagination } from "@/components/ui/pagination";
 import { TableSkeleton, ToolbarSkeleton } from "@/components/ui/skeletons";
 import { DataTable, EmptyState, NumTd, NumTh, rowLinkClasses, Td, Th, Tr } from "@/components/ui/table";
+import { pageUrls } from "@/components/site/page-meta";
 import { classesHref, classHref } from "@/lib/catalog/paths";
 import { getCatalogCounts, listClassPage, noCounts } from "@/lib/catalog/queries";
 import { pageParam, param, type SearchParams } from "@/lib/list-params";
 
 const description = "Question papers and notes for school classes, organised by subject.";
 
-export const metadata: Metadata = { title: "School classes", description };
+export const metadata: Metadata = { title: "School classes", description, ...pageUrls(classesHref) };
 
 export default function ClassesPage({ searchParams }: PageProps<"/classes">) {
   return (
