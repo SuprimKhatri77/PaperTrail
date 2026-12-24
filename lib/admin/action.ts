@@ -5,6 +5,7 @@ import type { z } from "zod";
 
 import { requireAdmin } from "@/lib/auth/session";
 import { CATALOG_TAG } from "@/lib/catalog/cache";
+import { scheduleIndexNow } from "@/lib/seo/indexnow-server";
 import { describeDbError } from "./db-errors";
 
 export type ActionResult<T = null> =
@@ -15,7 +16,8 @@ type Context = { userId: string };
 /**
  * Builds an admin server action: checks the admin session, validates the
  * input with zod, maps constraint errors to readable messages, and expires
- * the public catalog cache after a successful write.
+ * the public catalog cache and, in production, tells IndexNow what changed,
+ * after a successful write.
  *
  * Use it from a "use server" module:
  *   export const createThing = adminAction(thingInput, async (input) => { ... });
@@ -40,7 +42,10 @@ export function adminAction<Schema extends z.ZodType, Result>(
 
     try {
       const data = await handler(parsed.data, { userId: session.user.id });
-      if (options.invalidate !== false) updateTag(CATALOG_TAG);
+      if (options.invalidate !== false) {
+        updateTag(CATALOG_TAG);
+        scheduleIndexNow();
+      }
       return { ok: true, data };
     } catch (error) {
       if (error instanceof ActionError) {
