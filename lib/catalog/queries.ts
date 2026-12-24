@@ -25,6 +25,7 @@ import {
   programs,
   resourceFiles,
   resources,
+  resourceSlugRedirects,
   schoolClasses,
   subjects,
   subjectStreams,
@@ -37,6 +38,7 @@ import { missingPaperYears } from "./missing-years";
 import { publishedQuestionsOf } from "./questions";
 import { resourceOrder } from "./resource-order";
 import { EXPLORE_PAGE_SIZE, type ExploreFilters, type ExploreWhere } from "./explore";
+import { resourceHref, subjectPathOf } from "./paths";
 import { parseTermSlug } from "./terms";
 
 /*
@@ -511,6 +513,28 @@ export async function getResource(path: SubjectPath, resourceSlug: string) {
   });
 
   return resource ? { ...resource, subject } : null;
+}
+
+/**
+ * Where a paper or note now lives, when `resourceSlug` is one of its old
+ * addresses under this subject (its slug was changed, or it moved to another
+ * subject). Null when nothing moved from there, or it is no longer published.
+ */
+export async function findMovedResource(path: SubjectPath, resourceSlug: string) {
+  "use cache: remote";
+  cacheLife("catalog");
+  cacheTag(CATALOG_TAG);
+
+  const subject = await findSubject(path);
+  if (!subject) return null;
+  const [row] = await resourcesWithPlace()
+    .innerJoin(resourceSlugRedirects, eq(resourceSlugRedirects.resourceId, resources.id))
+    .where(
+      and(eq(resourceSlugRedirects.subjectId, subject.id), eq(resourceSlugRedirects.slug, resourceSlug), published),
+    )
+    .limit(1);
+  const target = row ? subjectPathOf(row) : null;
+  return target ? resourceHref(target, row.slug) : null;
 }
 
 /** Latest published resources across the catalog, with where they belong. */
