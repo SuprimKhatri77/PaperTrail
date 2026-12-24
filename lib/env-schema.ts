@@ -43,6 +43,12 @@ const serverSchema = z
 
     /** Vercel sends it as a bearer token to the cron routes; without it they refuse every call. */
     CRON_SECRET: z.string().min(16, "Use at least 16 characters (openssl rand -hex 32)").optional(),
+
+    /** Put before every Redis key, so local e2e runs sharing one Redis don't share limits and counters. */
+    REDIS_KEY_PREFIX: z
+      .string()
+      .regex(/^[\w-]+$/)
+      .optional(),
   })
   .superRefine((env, context) => {
     if (env.EMAIL_PROVIDER === "resend" && !env.RESEND_API_KEY) {

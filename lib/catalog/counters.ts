@@ -6,7 +6,7 @@ import { sql } from "drizzle-orm";
 
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
-import { redis } from "@/lib/redis";
+import { redis, redisKey } from "@/lib/redis";
 
 /*
  * View and download counters.
@@ -18,14 +18,15 @@ import { redis } from "@/lib/redis";
  * writes a row per view.
  *
  * Visitors are identified by an HMAC of their IP; raw IPs are never stored.
- * All keys share the {pt:counters} hash tag so the scripts touch one slot.
+ * All keys share the {pt:counters} hash tag so the scripts touch one slot
+ * (a prefix before the tag doesn't change the slot).
  */
 
 export type CounterEvent = "view" | "download";
 
-const PENDING = "{pt:counters}:pending";
-const FLUSHING = "{pt:counters}:flushing";
-const FLUSH_LOCK = "{pt:counters}:lock";
+const PENDING = redisKey("{pt:counters}:pending");
+const FLUSHING = redisKey("{pt:counters}:flushing");
+const FLUSH_LOCK = redisKey("{pt:counters}:lock");
 const FLUSH_INTERVAL_SECONDS = 60;
 
 const DEDUPE_SECONDS: Record<CounterEvent, number> = { view: 30 * 60, download: 10 * 60 };
@@ -70,7 +71,11 @@ export async function recordHit(event: CounterEvent, resourceId: string, visitor
   try {
     const counted = await redis.eval(
       HIT_SCRIPT,
-      [`{pt:counters}:rate:${visitor}`, `{pt:counters}:seen:${event}:${visitor}:${resourceId}`, PENDING],
+      [
+        redisKey(`{pt:counters}:rate:${visitor}`),
+        redisKey(`{pt:counters}:seen:${event}:${visitor}:${resourceId}`),
+        PENDING,
+      ],
       [String(RATE_WINDOW_SECONDS), String(RATE_MAX), String(DEDUPE_SECONDS[event]), FIELD_PREFIX[event] + resourceId],
     );
     return counted === 1;

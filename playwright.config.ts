@@ -46,6 +46,9 @@ export default defineConfig({
     // Locally these override .env.local: the e2e database, this port, the
     // test admin, and an UploadThing token that can't reach a real app
     // (uploads are faked in the browser; Next treats an empty value as unset).
+    // Runs from several worktrees share the local Redis, so each prefixes its
+    // keys with its database's name: one run's sign-ins don't count against
+    // another's rate limit.
     env: ci
       ? {}
       : {
@@ -53,6 +56,7 @@ export default defineConfig({
           NEXT_PUBLIC_SITE_URL: baseURL,
           ADMIN_EMAILS: admin.email,
           UPLOADTHING_TOKEN: "e2e-uploads-are-faked",
+          REDIS_KEY_PREFIX: new URL(databaseUrl).pathname.slice(1),
         },
   },
 });
