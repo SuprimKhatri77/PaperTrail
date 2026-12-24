@@ -47,6 +47,9 @@ test("a paper's page links to its subject's tabs, its own kind marked", async ({
   const subjectPath = `/u/pokhara-university/bca/semester-1/${subjectSlug}`;
   await page.goto(`${subjectPath}/2024-fall`);
 
+  // A title that is just its exam leads with the subject.
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Tabs ${suffix} · 2024 Fall regular`);
+
   const tabs = page.getByRole("navigation", { name: /papers and notes/ });
   await expect(tabs.getByRole("link", { name: /Question papers\s*2/ })).toHaveAttribute("aria-current", "true");
   await expect(tabs.getByRole("link", { name: /Notes\s*1/ })).not.toHaveAttribute("aria-current");
