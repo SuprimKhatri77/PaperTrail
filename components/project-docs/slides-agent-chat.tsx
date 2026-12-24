@@ -301,7 +301,7 @@ export function SlidesAgentChat({
             onKeyDown={onKeyDown}
             rows={1}
             placeholder="Tell it your topic, or ask for a change…"
-            className="max-h-40 min-h-7 flex-1 resize-none bg-transparent px-1 py-1 text-sm leading-relaxed text-ink outline-none [field-sizing:content] placeholder:text-ink-faint"
+            className="max-h-40 min-h-7 flex-1 resize-none bg-transparent px-1 py-1 text-sm leading-relaxed text-ink outline-none [field-sizing:content] placeholder:text-ink-muted"
           />
           {running ? (
             <Button

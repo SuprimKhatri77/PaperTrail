@@ -1,5 +1,5 @@
 import { Analytics } from "@vercel/analytics/next";
-import type { Metadata, Viewport } from "next";
+import type { Metadata } from "next";
 import Script from "next/script";
 
 import { ServiceWorker } from "@/components/pwa/service-worker";
@@ -24,13 +24,6 @@ export const metadata: Metadata = {
 
 /** Umami Cloud's site id; unset (locally, in tests and CI) there's no tracking at all. */
 const umamiWebsiteId = process.env.NEXT_PUBLIC_UMAMI_WEBSITE_ID;
-
-export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-    { media: "(prefers-color-scheme: dark)", color: "#0f0f0f" },
-  ],
-};
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

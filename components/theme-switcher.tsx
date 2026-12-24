@@ -3,7 +3,14 @@
 import { Desktop, Moon, Sun } from "@phosphor-icons/react";
 import { useEffect, useSyncExternalStore } from "react";
 
-import { isThemePreference, resolveTheme, THEME_STORAGE_KEY, type ThemePreference } from "@/lib/theme";
+import {
+  applyTheme,
+  isThemePreference,
+  resolveTheme,
+  THEME_STORAGE_KEY,
+  themeColors,
+  type ThemePreference,
+} from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
 const options = [
@@ -30,7 +37,7 @@ function subscribe(listener: () => void) {
 }
 
 function apply(preference: ThemePreference) {
-  document.documentElement.dataset.theme = resolveTheme(preference, media().matches);
+  applyTheme(resolveTheme(preference, media().matches));
 }
 
 function setPreference(preference: ThemePreference) {
@@ -41,6 +48,31 @@ function setPreference(preference: ThemePreference) {
   }
   apply(preference);
   listeners.forEach((listener) => listener());
+}
+
+/** The theme showing, which changes with the preference and, under "system", with the OS. */
+function subscribeTheme(listener: () => void) {
+  const query = media();
+  listeners.add(listener);
+  query.addEventListener("change", listener);
+  return () => {
+    listeners.delete(listener);
+    query.removeEventListener("change", listener);
+  };
+}
+
+/**
+ * The mobile browser bar's colour for the theme showing. React hoists the tag
+ * into <head> and keeps it from page to page; the theme script's own tag
+ * covers the first paint, before this renders.
+ */
+export function ThemeBar() {
+  const theme = useSyncExternalStore(
+    subscribeTheme,
+    () => resolveTheme(readPreference(), media().matches),
+    () => null,
+  );
+  return theme ? <meta name="theme-color" content={themeColors[theme]} /> : null;
 }
 
 /** Whether a key press lands in a field being typed in (a text box, a menu, a contenteditable). */
