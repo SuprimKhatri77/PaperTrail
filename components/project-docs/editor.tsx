@@ -69,11 +69,13 @@ import { parseAbbreviations } from "@/lib/project-docs/report-pages";
 import {
   imageFromFile,
   imagesInDrafts,
+  loadDeck,
   loadDraft,
   loadImages,
   loadLastKind,
   pruneImages,
   putImage,
+  saveDeck,
   saveDraft,
   saveLastKind,
 } from "@/lib/project-docs/storage";
@@ -741,6 +743,9 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
       for (const image of decoded.images) await putImage(image);
       const draft = { ...decoded.doc };
       await persist(draft);
+      // The slides come with the report. A file without them leaves the saved deck alone: the "report changed" notice
+      // (builtFrom against updatedAt) already tells when it is out of date.
+      if (decoded.slides && opened === "report") await saveDeck(decoded.slides);
       await saveLastKind(opened);
       // Pruned only now that the opened draft is saved, so a failure can't leave it pointing at deleted images.
       const keep = await imagesInDrafts();
@@ -765,9 +770,11 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
     }
   }
 
-  function downloadDraft() {
+  async function downloadDraft() {
     if (!doc) return;
-    download(new Blob([encodeDraft(doc, images)], { type: "application/json" }), draftFileName(doc, "json"));
+    // A report's slides go in the file, so they follow it to another device.
+    const deck = doc.kind === "report" ? await loadDeck().catch(() => null) : null;
+    download(new Blob([encodeDraft(doc, images, deck)], { type: "application/json" }), draftFileName(doc, "json"));
   }
 
   async function exportWord() {
@@ -892,7 +899,7 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
           <MoreMenu
             kind={kind}
             onOpen={() => opener.current?.click()}
-            onDownload={downloadDraft}
+            onDownload={() => void downloadDraft()}
             onStartOver={() => setStartingOver(true)}
             onSlides={kind === "report" ? openSlides : undefined}
           />
@@ -924,7 +931,7 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
             <Button
               variant="ghost"
               size="sm"
-              onClick={downloadDraft}
+              onClick={() => void downloadDraft()}
               aria-label="Draft file"
               className={cn(iconBelowXl, "max-md:hidden")}
             >
