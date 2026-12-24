@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { uploadLimits } from "@/lib/catalog/schemas";
+import { uploadLimits } from "@/lib/catalog/upload-limits";
 
 /*
  * What a student sends with a paper or notes. Checked again by the database

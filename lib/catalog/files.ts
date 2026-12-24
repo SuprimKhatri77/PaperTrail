@@ -1,4 +1,4 @@
-import { uploadLimits } from "./schemas";
+import { uploadLimits } from "./upload-limits";
 
 type FileLike = { mimeType: string; sizeBytes: number };
 

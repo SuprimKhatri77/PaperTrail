@@ -1,5 +1,5 @@
 import { defaultResourceTitle } from "@/lib/catalog/resources";
-import { uploadLimits } from "@/lib/catalog/schemas";
+import { uploadLimits } from "@/lib/catalog/upload-limits";
 import { parseYears } from "@/lib/catalog/years";
 import type { ResourceKind } from "@/lib/db/schema";
 

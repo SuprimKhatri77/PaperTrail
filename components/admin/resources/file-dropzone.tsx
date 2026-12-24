@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { checkFileSet } from "@/lib/catalog/files";
 import { formatFileSize } from "@/lib/catalog/resources";
-import { uploadLimits } from "@/lib/catalog/schemas";
+import { uploadLimits } from "@/lib/catalog/upload-limits";
 import { cn } from "@/lib/utils";
 
 const accept = [...uploadLimits.pdfMimeTypes, ...uploadLimits.imageMimeTypes].join(",");
