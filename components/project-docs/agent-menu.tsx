@@ -30,7 +30,7 @@ const replyBox = "pd-agent-reply";
 const maxPrefilledUrl = 14_000;
 
 /** `prefill` is the site's query-string link, which opens with the prompt in the box (Gemini has none). */
-const providers = [
+export const providers = [
   {
     name: "Claude",
     href: "https://claude.ai/new",
@@ -49,7 +49,7 @@ const providers = [
 ] as const;
 
 /** The link with the prompt in it, or null when the site has no such link or the prompt is too long for one. */
-function prefilledHref(prefill: string | null, prompt: string) {
+export function prefilledHref(prefill: string | null, prompt: string) {
   if (!prefill) return null;
   const href = prefill + encodeURIComponent(prompt);
   return href.length <= maxPrefilledUrl ? href : null;

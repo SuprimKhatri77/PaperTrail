@@ -22,6 +22,14 @@ const slideNames = (page: Page) =>
 /** The form under the slide (the slide's own text boxes have the same names). */
 const form = (page: Page) => page.getByRole("region", { name: /^Slide \d+$/ });
 
+/** A first visit: the start screen, then a blank presentation (a title, a points and a closing slide). */
+async function startBlank(page: Page) {
+  await page.goto("/tools/slides");
+  await page.getByText("Blank", { exact: true }).click();
+  await page.getByRole("button", { name: "Start with these slides" }).click();
+  await expect(page.getByRole("status").getByText("Saved in this browser")).toBeVisible();
+}
+
 async function addSlide(page: Page, layout: string) {
   await page.getByRole("button", { name: "Add a slide" }).click();
   await page.getByRole("menuitem", { name: layout }).click();
@@ -30,8 +38,7 @@ async function addSlide(page: Page, layout: string) {
 test("a presentation of your own: who presents, the new layouts, kept across a reload, as PowerPoint", async ({
   page,
 }) => {
-  await page.goto("/tools/slides");
-  await expect(page.getByRole("status").getByText("Saved in this browser")).toBeVisible();
+  await startBlank(page);
   expect(await slideNames(page)).toEqual(["Slide 1: Untitled", "Slide 2: Untitled", "Slide 3: Thank you"]);
   const preview = page.locator("main .sd-slide");
 
@@ -103,8 +110,7 @@ test("a presentation of your own: who presents, the new layouts, kept across a r
 });
 
 test("the Slides tool keeps its own deck: the defense slides don't see it, and New can be undone", async ({ page }) => {
-  await page.goto("/tools/slides");
-  await expect(page.getByRole("status").getByText("Saved in this browser")).toBeVisible();
+  await startBlank(page);
   await form(page).getByLabel("Slide title").fill("Solar power in Nepal");
   await expect(page.getByRole("status").getByText("Saved in this browser")).toBeVisible();
 
@@ -115,14 +121,19 @@ test("the Slides tool keeps its own deck: the defense slides don't see it, and N
   await page.goto("/tools/slides");
   await expect.poll(() => slideNames(page)).toContain("Slide 1: Solar power in Nepal");
   await page.getByRole("button", { name: "New" }).click();
+  // Back to the slides changes nothing; starting again replaces them, and Undo brings them back.
+  await page.getByRole("button", { name: "Back to your slides" }).click();
+  await expect.poll(() => slideNames(page)).toContain("Slide 1: Solar power in Nepal");
+  await page.getByRole("button", { name: "New" }).click();
+  await page.getByText("Blank", { exact: true }).click();
+  await page.getByRole("button", { name: "Start with these slides" }).click();
   await expect.poll(() => slideNames(page)).toEqual(["Slide 1: Untitled", "Slide 2: Untitled", "Slide 3: Thank you"]);
   await page.getByRole("button", { name: "Undo" }).click();
   await expect.poll(() => slideNames(page)).toContain("Slide 1: Solar power in Nepal");
 });
 
 test("a style changes the whole deck's look, shows on the deck's own first slide, and is kept", async ({ page }) => {
-  await page.goto("/tools/slides");
-  await expect(page.getByRole("status").getByText("Saved in this browser")).toBeVisible();
+  await startBlank(page);
   await form(page).getByLabel("Slide title").fill("Solar power in Nepal");
   const preview = page.locator("main .sd-slide");
   await expect(preview).toHaveAttribute("data-style", "paper");
@@ -148,4 +159,93 @@ test("a style changes the whole deck's look, shows on the deck's own first slide
     page.getByRole("button", { name: "PowerPoint" }).click(),
   ]);
   expect(download.suggestedFilename()).toBe("solar-power-in-nepal-slides.pptx");
+});
+
+const reply = `Here you go:
+\`\`\`
+@@ title
+# Solar Power in Rural Nepal
+- How micro-grids reach villages
+@@ points
+# Why it matters
+- Many villages are far from the grid
+> Talk about Jumla.
+@@ stat
+# Homes without power
+= [check: a real figure]
+- in the districts we looked at
+@@ end
+# Thank you
+- Questions?
+\`\`\``;
+
+test("a structure starts with its titles in place", async ({ page }) => {
+  await page.goto("/tools/slides");
+  await page.getByText("Case study", { exact: true }).click();
+  await page.getByRole("button", { name: "Start with these slides" }).click();
+  await expect
+    .poll(() => slideNames(page))
+    .toEqual([
+      "Slide 1: Untitled",
+      "Slide 2: Background",
+      "Slide 3: The problem",
+      "Slide 4: What they did",
+      "Slide 5: The result",
+      "Slide 6: What worked and what didn't",
+      "Slide 7: Lessons",
+      "Slide 8: Conclusion",
+      "Slide 9: Thank you",
+    ]);
+  await expect(form(page).getByLabel("Layout")).toHaveValue("title");
+});
+
+test("your own AI writes the words: the prompt, its reply pasted back, and your names kept", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/tools/slides");
+  await page.getByText("Seminar or topic", { exact: true }).click();
+  await page.getByLabel("Topic", { exact: true }).fill("Solar power in rural Nepal");
+  await page.getByLabel("How many slides").fill("8");
+  await page.getByText("Minimal", { exact: true }).click();
+
+  // The links open the AI with the prompt in its box; the prompt is copied too.
+  const claude = page.getByRole("link", { name: "Claude" });
+  const href = decodeURIComponent((await claude.getAttribute("href")) ?? "");
+  expect(href).toContain("https://claude.ai/new?q=");
+  expect(href).toContain("Topic: Solar power in rural Nepal");
+  expect(href).toContain("Slides: exactly 8");
+  expect(href).toContain("At most 3 points a slide");
+  await page.getByRole("button", { name: "Copy prompt" }).click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("Topic: Solar power in rural Nepal");
+
+  const box = page.getByLabel("Paste its reply here");
+  await box.fill("Sorry, I can't.");
+  await expect(page.getByText(/No slides in that yet/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Use these slides" })).toBeDisabled();
+  await box.fill(reply);
+  await expect(page.getByText("4 slides found.")).toBeVisible();
+  await page.getByRole("button", { name: "Use these slides" }).click();
+  await expect
+    .poll(() => slideNames(page))
+    .toEqual([
+      "Slide 1: Solar Power in Rural Nepal",
+      "Slide 2: Why it matters",
+      "Slide 3: Homes without power",
+      "Slide 4: Thank you",
+    ]);
+  await expect(page.getByRole("status").getByText("Saved in this browser")).toBeVisible();
+
+  // Names on the title slide stay when a new reply replaces the slides.
+  await form(page).getByLabel("Presented by").fill("Sita Sharma (Roll no. 12)");
+  await page.getByRole("button", { name: "New" }).click();
+  await page.getByLabel("Paste its reply here").fill(reply.replace("Why it matters", "What we found"));
+  await page.getByRole("button", { name: "Use these slides" }).click();
+  await expect.poll(() => slideNames(page)).toContain("Slide 2: What we found");
+  await page.getByRole("navigation", { name: "Slides" }).getByRole("button").first().click();
+  await expect(form(page).getByLabel("Presented by")).toHaveValue("Sita Sharma (Roll no. 12)");
+  const navigation = page.getByRole("navigation", { name: "Slides" });
+  await navigation.getByRole("button", { name: "Slide 3: Homes without power" }).click();
+  await expect(form(page).getByLabel("The number")).toHaveValue("[check: a real figure]");
 });

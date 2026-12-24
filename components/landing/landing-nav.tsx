@@ -10,6 +10,7 @@ import {
   List,
   MagnifyingGlass,
   PencilLine,
+  PresentationChart,
   X,
 } from "@phosphor-icons/react";
 import type { Route } from "next";
@@ -47,6 +48,7 @@ const browse = [
     text: "Write it in your university's format",
     Icon: PencilLine,
   },
+  { href: "/tools/slides", label: "Slides", text: "Presentation slides for any class", Icon: PresentationChart },
 ] as const;
 
 const triggerClasses =
@@ -251,6 +253,7 @@ export function LandingNav({
 
               {[
                 ["/tools/project-docs", "Proposal & report"],
+                ["/tools/slides", "Slides"],
                 ["/#how", "How it works"],
                 ["/#why", "Why Hernehoraa"],
                 ["/#faq", "FAQ"],
