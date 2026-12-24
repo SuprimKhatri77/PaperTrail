@@ -7,61 +7,63 @@ import { ThemeSwitcher } from "@/components/theme-switcher";
 import { legalPages } from "@/components/site/legal";
 import { HoverGlide } from "@/components/ui/hover-glide";
 import { papersHref } from "@/lib/catalog/explore";
-import { classHref, universityHref } from "@/lib/catalog/paths";
-import { getNavCatalog } from "@/lib/catalog/queries";
 import { site } from "@/lib/site";
 import { cn } from "@/lib/utils";
+
+type FooterLink = { href: string; label: string };
+
+/*
+ * Three short groups. The universities and classes themselves are in the
+ * navigation's menus and on /universities and /classes, so the footer only
+ * links those lists. The legal pages sit in the bottom bar.
+ */
+const columns: { title: string; links: FooterLink[] }[] = [
+  {
+    title: "Papers",
+    links: [
+      { href: papersHref, label: "Papers and notes" },
+      { href: "/universities", label: "Universities" },
+      { href: "/classes", label: "School classes" },
+      { href: "/search", label: "Search" },
+      { href: "/overview", label: "Overview" },
+    ],
+  },
+  {
+    title: "Tools",
+    links: [
+      { href: "/tools/project-docs", label: "Project report writer" },
+      { href: "/tools/slides", label: "Presentation slides" },
+    ],
+  },
+  {
+    title: "Hernehoraa",
+    links: [
+      { href: "/#how", label: "How it works" },
+      { href: "/#faq", label: "FAQ" },
+      { href: `mailto:${site.email}`, label: "Contact" },
+    ],
+  },
+];
+
+function FooterLinkItem({ href, label, className }: FooterLink & { className?: string }) {
+  const classes = cn("text-ink-soft transition-colors hover:text-ink", className);
+  // mailto: isn't a route; a plain anchor keeps Link from prefetching it.
+  return href.startsWith("mailto:") ? (
+    <a href={href} className={classes}>
+      {label}
+    </a>
+  ) : (
+    <Link href={href as Route} className={classes}>
+      {label}
+    </Link>
+  );
+}
 
 /**
  * The framed footer, after langfuse.com. It sits in the middle column, between
  * the side rails, on the landing and on every public page.
  */
-export async function SiteFooter({ className }: { className?: string }) {
-  // The same first few as the navigation, with a link to each full list.
-  const { universities, classes } = await getNavCatalog();
-  const columns: { title: string; links: { href: Route; label: string }[]; empty?: string }[] = [
-    {
-      title: "Browse",
-      links: [
-        { href: "/overview" as Route, label: "Overview" },
-        { href: papersHref, label: "Papers and notes" },
-        { href: "/universities" as Route, label: "Universities" },
-        { href: "/classes" as Route, label: "School classes" },
-        { href: "/search" as Route, label: "Search" },
-        { href: "/tools/project-docs" as Route, label: "Project proposal & report writer" },
-        { href: "/tools/slides" as Route, label: "Presentation slides" },
-      ],
-    },
-    {
-      title: "Universities",
-      links: universities.length
-        ? [
-            ...universities.map((university) => ({ href: universityHref(university.slug), label: university.name })),
-            { href: "/universities" as Route, label: "All universities →" },
-          ]
-        : [],
-      empty: "None yet",
-    },
-    {
-      title: "School",
-      links: classes.length
-        ? [
-            ...classes.map((schoolClass) => ({ href: classHref(schoolClass.slug), label: schoolClass.name })),
-            { href: "/classes" as Route, label: "All classes →" },
-          ]
-        : [],
-      empty: "None yet",
-    },
-    {
-      title: "Hernehoraa",
-      links: [
-        { href: "/#how" as Route, label: "How it works" },
-        { href: "/#why" as Route, label: "Why Hernehoraa" },
-        { href: "/#faq" as Route, label: "FAQ" },
-        ...legalPages,
-      ],
-    },
-  ];
+export function SiteFooter({ className }: { className?: string }) {
   return (
     <div className={cn("lp-hatch border-t border-lp-line px-4 pt-8 pb-10 sm:px-8", className)}>
       <Frame as="footer" className="mx-auto max-w-[860px]">
@@ -72,28 +74,31 @@ export async function SiteFooter({ className }: { className?: string }) {
           <span className="text-[13px] text-ink-muted">Made for the night before the exam.</span>
         </div>
         <nav aria-label="Footer">
-          <HoverGlide items="a[href]" pad={6} className="grid grid-cols-2 gap-8 px-5 py-6 sm:grid-cols-4">
-            {columns.map((column) => (
-              <div key={column.title} className="min-w-0">
+          <HoverGlide items="a[href]" pad={6} className="grid grid-cols-2 gap-x-8 gap-y-7 px-5 py-6 sm:grid-cols-3">
+            {columns.map((column, index) => (
+              // On phones, the long first group takes the left column and the two short ones stack on the right.
+              <div key={column.title} className={cn("min-w-0", index === 0 && "max-sm:row-span-2")}>
                 <Mono className="text-[12px]">{column.title}</Mono>
                 <ul className="mt-3 grid gap-2.5">
                   {column.links.map((link) => (
                     <li key={link.href}>
-                      <Link href={link.href} className="text-[14px] text-ink-soft transition-colors hover:text-ink">
-                        {link.label}
-                      </Link>
+                      <FooterLinkItem {...link} className="text-[14px]" />
                     </li>
                   ))}
-                  {column.links.length === 0 && column.empty ? (
-                    <li className="text-[14px] text-ink-muted">{column.empty}</li>
-                  ) : null}
                 </ul>
               </div>
             ))}
           </HoverGlide>
         </nav>
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-lp-line px-5 py-3">
-          <Mono className="text-[12px]">{site.name} · free past papers and notes</Mono>
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t border-lp-line px-5 py-3">
+          <nav aria-label="Legal">
+            <HoverGlide items="a[href]" pad={4} className="flex flex-wrap items-center gap-x-5 gap-y-2">
+              <Mono className="text-[12px]">© {site.name}</Mono>
+              {legalPages.map((page) => (
+                <FooterLinkItem key={page.href} {...page} className="text-[13px]" />
+              ))}
+            </HoverGlide>
+          </nav>
           <ThemeSwitcher />
         </div>
       </Frame>

@@ -91,15 +91,17 @@ test("the sitemap lists a subject exactly when its page may be indexed", async (
   for (const path of subjects.slice(0, 5)) expect(await indexable(path), path).toBe(true);
 });
 
-test("the footer opens the privacy, terms and takedown pages, each with the contact address", async ({ page }) => {
+test("the footer's legal links open the privacy, terms and takedown pages, each with the contact address", async ({
+  page,
+}) => {
   await page.goto("/overview");
-  const footer = page.getByRole("navigation", { name: "Footer" });
+  const legal = page.getByRole("navigation", { name: "Legal" });
   for (const [link, heading] of [
     ["Privacy", "Privacy"],
     ["Terms", "Terms"],
     ["Takedown requests", "Takedown requests"],
   ] as const) {
-    await footer.getByRole("link", { name: link, exact: true }).click();
+    await legal.getByRole("link", { name: link, exact: true }).click();
     await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
     await expect(page.getByRole("link", { name: "hello@hernehoraa.com" }).first()).toHaveAttribute(
       "href",
