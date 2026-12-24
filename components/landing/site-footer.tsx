@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Frame, Mono } from "@/components/landing/frame";
 import { LogoMark } from "@/components/logo";
 import { ThemeSwitcher } from "@/components/theme-switcher";
+import { legalPages } from "@/components/site/legal";
 import { HoverGlide } from "@/components/ui/hover-glide";
 import { papersHref } from "@/lib/catalog/explore";
 import { classHref, universityHref } from "@/lib/catalog/paths";
@@ -57,6 +58,7 @@ export async function SiteFooter({ className }: { className?: string }) {
         { href: "/#how" as Route, label: "How it works" },
         { href: "/#why" as Route, label: "Why Hernehoraa" },
         { href: "/#faq" as Route, label: "FAQ" },
+        ...legalPages,
       ],
     },
   ];
