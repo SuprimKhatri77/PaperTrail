@@ -87,6 +87,7 @@ import { DetailsForm } from "./details-form";
 import { drawSkeleton } from "./draw-diagram";
 import { FormatButton, FormatMenu } from "./format-picker";
 import { StartScreen } from "./start-screen";
+import { ToolFrame, useFramed } from "./tool-frame";
 import { type NavGroup, type NavItem, Navigator } from "./navigator";
 import { usePartsList } from "./use-parts-list";
 import { scrollToTarget } from "./scroll";
@@ -1261,6 +1262,7 @@ function TopBar({ children, parts }: { children?: React.ReactNode; parts?: { ope
     </Tip>
   );
   const name = "Proposal & report writer";
+  const framed = useFramed();
   return (
     <header className="flex h-12 shrink-0 items-stretch border-b border-line bg-paper">
       {parts ? (
@@ -1296,6 +1298,11 @@ function TopBar({ children, parts }: { children?: React.ReactNode; parts?: { ope
               <SidebarSimple size={16} aria-hidden />
             </Button>
           </Tip>
+        </div>
+      ) : framed ? (
+        // Under the site's top bar (a start step): its logo is the way home.
+        <div className="flex shrink-0 items-center pl-3 sm:pl-4">
+          <h1 className="text-sm font-medium whitespace-nowrap text-ink max-sm:sr-only">{name}</h1>
         </div>
       ) : (
         <div className="flex shrink-0 items-center gap-1.5 pl-3 sm:gap-2.5 sm:pl-4">
@@ -1566,13 +1573,15 @@ function StartPanel({
   switcher: React.ReactNode;
 }) {
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      {fileInput}
-      <TopBar>{switcher}</TopBar>
-      <div className="lp-hatch min-h-0 flex-1 overflow-y-auto">
-        <StartScreen {...screen} />
+    <ToolFrame>
+      <div className="flex min-h-0 flex-1 flex-col">
+        {fileInput}
+        <TopBar>{switcher}</TopBar>
+        <div className="lp-hatch min-h-0 flex-1 overflow-y-auto">
+          <StartScreen {...screen} />
+        </div>
       </div>
-    </div>
+    </ToolFrame>
   );
 }
 

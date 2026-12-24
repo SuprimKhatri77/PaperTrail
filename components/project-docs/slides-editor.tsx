@@ -28,6 +28,7 @@ import { writerHref } from "@/lib/project-docs/universities";
 import { drawUseCases } from "@/lib/project-docs/use-case";
 import { DeckLoading, DeckTopBar, DeckWorkspace, download, useDeckSaving } from "./deck-workspace";
 import type { SlideFigure } from "./slide-view";
+import { ToolFrame } from "./tool-frame";
 
 /*
  * The defense slides: a deck built from the report draft saved in this
@@ -396,26 +397,28 @@ function RebuildDialog({
 /** No report draft in this browser: the slides come from it, so the way there. */
 function NoReport() {
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <DeckTopBar heading={heading} />
-      <div className="flex flex-1 items-center justify-center overflow-y-auto px-5 py-10">
-        <div className="relative grid max-w-lg gap-4 border border-line bg-surface p-6 sm:p-8">
-          <Corners />
-          <p className="font-mono text-[11px] text-ink-muted">Defense slides</p>
-          <h2 className="text-xl font-medium tracking-[-0.01em] text-ink">
-            Slides come from the report <span className="text-ink-muted">(no report, no slides)</span>
-          </h2>
-          <p className="text-sm leading-relaxed text-ink-soft">
-            Write your final report first. The slides are made from it: the problem, the objectives, the methodology,
-            your diagrams and Gantt chart, the results and the conclusion. A proposal doesn&apos;t get a defense deck.
-          </p>
-          <div>
-            <ButtonLink href={writerHref(undefined, "report") as Route} size="sm">
-              Write the report
-            </ButtonLink>
+    <ToolFrame>
+      <div className="flex min-h-0 flex-1 flex-col">
+        <DeckTopBar heading={heading} />
+        <div className="flex flex-1 items-center justify-center overflow-y-auto px-5 py-10">
+          <div className="relative grid max-w-lg gap-4 border border-line bg-surface p-6 sm:p-8">
+            <Corners />
+            <p className="font-mono text-[11px] text-ink-muted">Defense slides</p>
+            <h2 className="text-xl font-medium tracking-[-0.01em] text-ink">
+              Slides come from the report <span className="text-ink-muted">(no report, no slides)</span>
+            </h2>
+            <p className="text-sm leading-relaxed text-ink-soft">
+              Write your final report first. The slides are made from it: the problem, the objectives, the methodology,
+              your diagrams and Gantt chart, the results and the conclusion. A proposal doesn&apos;t get a defense deck.
+            </p>
+            <div>
+              <ButtonLink href={writerHref(undefined, "report") as Route} size="sm">
+                Write the report
+              </ButtonLink>
+            </div>
           </div>
         </div>
       </div>
-    </div>
+    </ToolFrame>
   );
 }

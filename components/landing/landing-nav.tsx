@@ -278,7 +278,7 @@ export function LandingNav({
 
         <div className="ml-auto flex items-center gap-2 lg:ml-0">
           <SearchKeyButton className="hidden h-8 sm:inline-flex">Search</SearchKeyButton>
-          <KeyLink href="/overview" shortcut="l" tone="dark" className="h-8 max-sm:hidden">
+          <KeyLink href="/papers" shortcut="l" tone="dark" className="h-8 max-sm:hidden">
             Open library
           </KeyLink>
           <MobileMenu universities={universities} classes={classes} totals={totals} />

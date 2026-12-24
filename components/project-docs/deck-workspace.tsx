@@ -60,6 +60,7 @@ import { PictureSearch } from "./picture-search";
 import { useSaveOnLeave } from "./save-on-leave";
 import { SlidePresenter } from "./slide-presenter";
 import { ThemeButton } from "./slide-theme";
+import { useFramed } from "./tool-frame";
 import { type SlideFigure, SlideView, slideCss, slidePrintCss } from "./slide-view";
 import { useLatest } from "./undo";
 
@@ -1361,6 +1362,16 @@ function SaveStatus({ state }: { state: SaveState }) {
 
 /** A deck page's top bar: home and the page's name, as the writer's (editor.tsx), then the page's own buttons. */
 export function DeckTopBar({ heading, children }: { heading: string; children?: ReactNode }) {
+  const framed = useFramed();
+  if (framed) {
+    // Under the site's top bar (a start step): its logo is the way home, so the bar is the tool's name.
+    return (
+      <header className="flex h-12 shrink-0 items-center gap-3 border-b border-line bg-paper px-3 sm:px-4">
+        <h1 className="text-sm font-medium whitespace-nowrap text-ink">{heading}</h1>
+        {children}
+      </header>
+    );
+  }
   return (
     <header className="flex h-12 shrink-0 items-stretch border-b border-line bg-paper">
       <div className="flex shrink-0 items-center gap-1.5 pl-3 sm:gap-2.5 sm:pl-4">
