@@ -23,6 +23,8 @@ import {
   creditShown,
   pictureBoxes,
   pointsSize,
+  type PointStyle,
+  pointStyleOf,
   quoteSize,
   lookOf,
   type Slide,
@@ -53,7 +55,8 @@ import { diagramImageKey } from "./use-case";
 
 const { left, textWidth } = slideDesign;
 /** One slide's colours (slideColors) and its deck's style. */
-type Colors = ReturnType<typeof slideColors> & { look: StyleLook };
+/** A slide's colours and its style, plus how its points are marked. */
+type Colors = ReturnType<typeof slideColors> & { look: StyleLook; points: PointStyle };
 
 /** The heading type of the style, for a title-like box. */
 const heading = (colors: Colors) => ({ fontFace: colors.look.heading.pptx, bold: colors.look.heading.bold });
@@ -70,7 +73,14 @@ const labelType = (colors: Colors) => ({
  * Measured in Quick Look, Apple's renderer, with Arial.
  */
 const markBand = { top: 0.09, h: 0.88 };
-const bulletCodes = { square: "25A0", dash: "2013", circle: "25CF" } as const;
+/** A point style as a PowerPoint bullet: a character, or counted (an autonumber scheme). */
+const pointBullets: Record<PointStyle, { characterCode: string } | { type: "number"; style: string }> = {
+  dots: { characterCode: "25CF" },
+  squares: { characterCode: "25A0" },
+  dashes: { characterCode: "2013" },
+  numbers: { type: "number", style: "arabicPeriod" },
+  letters: { type: "number", style: "alphaLcPeriod" },
+};
 
 function base64(data: Uint8Array) {
   let binary = "";
@@ -222,7 +232,11 @@ function points(
     items.map((text) => ({
       text,
       options: {
-        bullet: { characterCode: bulletCodes[colors.look.bullet], indent: size * 1.1 },
+        // Counted points leave room for "10." before the text, as on screen.
+        bullet: {
+          ...pointBullets[colors.points],
+          indent: size * ("type" in pointBullets[colors.points] ? 1.7 : 1.1),
+        },
         breakLine: true,
         paraSpaceAfter: size * 0.55,
       },
@@ -907,7 +921,11 @@ export async function deckPptxBlob(
   const bullets: string[] = [];
   deck.slides.forEach((deckSlide, index) => {
     const slide = pptx.addSlide();
-    const colors: Colors = { ...slideColors(deck.theme, deckSlide.layout), look };
+    const colors: Colors = {
+      ...slideColors(deck.theme, deckSlide.layout),
+      look,
+      points: pointStyleOf(deckSlide, deck.theme),
+    };
     bullets.push(colors.bullet);
     slide.background = { color: colors.paper };
     // A full picture has no frame: the picture covers it.
@@ -950,10 +968,11 @@ export function withBulletColors(file: Uint8Array<ArrayBuffer>, bullets: string[
       const slide = /^ppt\/slides\/slide(\d+)\.xml$/.exec(name);
       const color = slide ? bullets[Number(slide[1]) - 1] : undefined;
       if (!color) return undefined;
+      // Both kinds pptxgenjs writes: a character (<a:buChar>) and counted points (<a:buFont/><a:buAutoNum>).
       return (xml) =>
-        xml.replaceAll(
-          '<a:buSzPct val="100000"/><a:buChar',
-          `<a:buClr><a:srgbClr val="${color}"/></a:buClr><a:buSzPct val="100000"/><a:buChar`,
+        xml.replace(
+          /<a:buSzPct val="100000"\/>(?=<a:buChar|<a:buFont typeface="\+mj-lt"\/><a:buAutoNum)/g,
+          `<a:buClr><a:srgbClr val="${color}"/></a:buClr><a:buSzPct val="100000"/>`,
         );
     });
   } catch (error) {
