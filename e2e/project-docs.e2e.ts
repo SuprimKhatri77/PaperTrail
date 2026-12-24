@@ -54,6 +54,17 @@ async function pagesShow(page: Page, text: string) {
   await expect(page.getByText("Up to date")).toBeVisible({ timeout: 30_000 });
 }
 
+test("an edit made just before a reload is kept", async ({ page }) => {
+  await page.goto("/tools/project-docs");
+  await page.getByText("Approved minor project").click();
+  await page.getByRole("button", { name: "Start writing" }).click();
+  await expect(page.getByText("Saved in this browser")).toBeVisible();
+  await page.getByLabel("Project title").fill("Kept through a quick reload");
+  // No waiting for "Saved": the reload comes inside the moment the save waits for.
+  await page.reload();
+  await expect(page.getByLabel("Project title")).toHaveValue("Kept through a quick reload");
+});
+
 test("write a proposal, preview its pages, keep and reopen the draft", async ({ page }) => {
   await page.goto("/tools/project-docs");
   await page.getByText("Approved minor project").click();

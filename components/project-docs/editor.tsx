@@ -91,6 +91,7 @@ import { type NavGroup, type NavItem, Navigator } from "./navigator";
 import { usePartsList } from "./use-parts-list";
 import { scrollToTarget } from "./scroll";
 import { fieldOf, nextStop, type Stop, stopsIn } from "./next-gap";
+import { useSaveOnLeave } from "./save-on-leave";
 import { changedSince, useLatest } from "./undo";
 import { useAutoFold } from "./use-auto-fold";
 import { useCollapsed } from "./use-collapsed";
@@ -345,6 +346,7 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
     if (channel.current) channel.current.channel.postMessage({ tab: channel.current.tab, kind: draft.kind });
   }
 
+  const leaving = useRef<ProjectDoc | null>(null);
   // Save a moment after the last change.
   useEffect(() => {
     if (!doc || stale) return;
@@ -354,6 +356,7 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
     }
     setSaveState("saving");
     const timer = window.setTimeout(() => {
+      if (doc === leaving.current) return;
       persist(doc)
         .then(() => setSaveState("saved"))
         .catch((error) => {
@@ -363,6 +366,23 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
     }, 500);
     return () => window.clearTimeout(timer);
   }, [doc, stale]);
+
+  // A reload, a closed tab or a hidden one inside that moment saves at once: they don't unmount the page, so the wait
+  // would lose the last edit. `leaving` is the draft such a save wrote, so the second event of a reload, and the
+  // moment's own save, don't write it again.
+  const staleNow = useLatest(stale);
+  useSaveOnLeave(() => {
+    const draft = latestDoc.current;
+    if (!draft || staleNow.current || draft === savedDoc.current || draft === leaving.current) return;
+    leaving.current = draft;
+    setSaveState("saving");
+    persist(draft)
+      .then(() => setSaveState("saved"))
+      .catch((error) => {
+        console.error(error);
+        setSaveState("error");
+      });
+  });
 
   const previewImages = useMemo(
     () =>

@@ -192,6 +192,14 @@ const reply = `Here you go:
 - Questions?
 \`\`\``;
 
+test("an edit made just before a reload is kept", async ({ page }) => {
+  await startBlank(page);
+  await form(page).getByLabel("Slide title").fill("Kept through a quick reload");
+  // No waiting for "Saved": the reload comes inside the moment the save waits for.
+  await page.reload();
+  await expect(form(page).getByLabel("Slide title")).toHaveValue("Kept through a quick reload");
+});
+
 test("a structure starts with its titles in place", async ({ page }) => {
   await page.goto("/tools/slides");
   await pick(page, "Case study");
