@@ -2,7 +2,7 @@
  * Seeds the catalog structure for local development. Idempotent: existing
  * rows (matched by slug) are left as they are. Refuses to run in production.
  */
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 
@@ -21,7 +21,7 @@ if (!url) {
 
 const client = postgres(url, { max: 1, onnotice: () => {} });
 const db = drizzle(client, { schema, casing: "snake_case" });
-const { universities, programs, schoolClasses, subjects } = schema;
+const { universities, programs, schoolClasses, classStreams, subjects } = schema;
 
 async function upsertUniversity() {
   await db
@@ -77,7 +77,29 @@ async function main() {
     ])
     .onConflictDoNothing();
 
-  console.log("[seed] Pokhara University → BCA → Semester 1 → Microprocessor; Classes 8, 10, 11, 12");
+  // The NEB streams of classes 11 and 12, in the order schools usually list them.
+  const streams = ["Science", "Management", "Humanities", "Education", "Law", "Hotel Management"];
+  const upper = await db
+    .select({ id: schoolClasses.id })
+    .from(schoolClasses)
+    .where(inArray(schoolClasses.grade, [11, 12]));
+  for (const { id } of upper) {
+    await db
+      .insert(classStreams)
+      .values(
+        streams.map((name, position) => ({
+          classId: id,
+          name,
+          slug: name.toLowerCase().replaceAll(" ", "-"),
+          position,
+        })),
+      )
+      .onConflictDoNothing();
+  }
+
+  console.log(
+    `[seed] Pokhara University → BCA → Semester 1 → Microprocessor; Classes 8, 10, 11, 12; streams: ${streams.join(", ")}`,
+  );
 }
 
 try {

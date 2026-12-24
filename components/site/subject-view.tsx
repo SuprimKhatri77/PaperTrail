@@ -37,6 +37,9 @@ export function SubjectView({ subject, path }: { subject: SubjectData; path: Sub
             {contextBadges(subject).map((label) => (
               <Badge key={label}>{label}</Badge>
             ))}
+            {streamBadges(subject).map((label) => (
+              <Badge key={`stream:${label}`}>{label}</Badge>
+            ))}
             <Badge>{plural(papers.length, "paper")}</Badge>
             <Badge>{plural(notes.length, "note")}</Badge>
             {syllabi.length ? <Badge>Syllabus</Badge> : null}
@@ -52,6 +55,12 @@ export function SubjectView({ subject, path }: { subject: SubjectData; path: Sub
 /** The subject as the "send it in" panel names it. */
 export function sendPaperSubject(subject: SubjectContext & { id: string }) {
   return { id: subject.id, name: subject.name, place: contextBadges(subject).join(" · ") };
+}
+
+/** A class 11 or 12 subject's streams: "Science", "Management", or "Common to all streams". */
+function streamBadges({ streams }: SubjectData) {
+  if (!streams) return [];
+  return streams.common ? ["Common to all streams"] : streams.names;
 }
 
 /** "PU", "BCA", "Semester 1" or "Class 10". */

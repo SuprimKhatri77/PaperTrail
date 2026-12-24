@@ -1,13 +1,13 @@
 "use server";
 
-import { eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 
 import { ActionError, adminAction } from "@/lib/admin/action";
 import { subjectInput } from "@/lib/catalog/schemas";
 import { termLabel } from "@/lib/catalog/terms";
 import { db } from "@/lib/db";
-import { programs, subjects } from "@/lib/db/schema";
+import { classStreams, programs, subjects, subjectStreams } from "@/lib/db/schema";
 
 async function assertTermInProgram(programId: string, term: number) {
   const [program] = await db
@@ -21,6 +21,29 @@ async function assertTermInProgram(programId: string, term: number) {
   }
 }
 
+/** Replaces a class subject's streams. Each must be a stream of that class (the foreign keys check it too). */
+async function setSubjectStreams(
+  tx: Pick<typeof db, "select" | "insert" | "delete">,
+  subjectId: string,
+  classId: string,
+  streamIds: string[],
+) {
+  if (streamIds.length > 0) {
+    const found = await tx
+      .select({ id: classStreams.id })
+      .from(classStreams)
+      .where(and(eq(classStreams.classId, classId), inArray(classStreams.id, streamIds)));
+    if (found.length !== streamIds.length) {
+      const message = "A stream you picked was deleted. Reload the page and pick again.";
+      throw new ActionError(message, { streamIds: message });
+    }
+  }
+  await tx.delete(subjectStreams).where(eq(subjectStreams.subjectId, subjectId));
+  if (streamIds.length > 0) {
+    await tx.insert(subjectStreams).values(streamIds.map((streamId) => ({ subjectId, streamId, classId })));
+  }
+}
+
 export const createSubject = adminAction(subjectInput, async (input) => {
   const { name, slug, code, description } = input;
   if (input.parent === "program") {
@@ -31,11 +54,16 @@ export const createSubject = adminAction(subjectInput, async (input) => {
       .returning({ id: subjects.id });
     return { id: row.id };
   }
-  const [row] = await db
-    .insert(subjects)
-    .values({ name, slug, code, description, classId: input.classId })
-    .returning({ id: subjects.id });
-  return { id: row.id };
+  const { classId, streamIds } = input;
+  const id = await db.transaction(async (tx) => {
+    const [row] = await tx
+      .insert(subjects)
+      .values({ name, slug, code, description, classId })
+      .returning({ id: subjects.id });
+    await setSubjectStreams(tx, row.id, classId, streamIds ?? []);
+    return row.id;
+  });
+  return { id };
 });
 
 const [programSubject, classSubject] = subjectInput.options;
@@ -47,7 +75,10 @@ const updateSubjectInput = z.discriminatedUnion("parent", [
 // The parent can't change: the stored program or class wins over the input.
 export const updateSubject = adminAction(updateSubjectInput, async (input) => {
   const { id, name, slug, code, description } = input;
-  const [existing] = await db.select({ programId: subjects.programId }).from(subjects).where(eq(subjects.id, id));
+  const [existing] = await db
+    .select({ programId: subjects.programId, classId: subjects.classId })
+    .from(subjects)
+    .where(eq(subjects.id, id));
   if (!existing) throw new ActionError("This subject no longer exists.");
 
   let term: number | null = null;
@@ -55,15 +86,22 @@ export const updateSubject = adminAction(updateSubjectInput, async (input) => {
     if (input.parent !== "program") throw new ActionError("This subject belongs to a program.");
     term = input.term;
     await assertTermInProgram(existing.programId, term);
+  } else if (input.parent !== "class") {
+    throw new ActionError("This subject belongs to a class.");
   }
 
-  const [row] = await db
-    .update(subjects)
-    .set({ name, slug, code, description, term })
-    .where(eq(subjects.id, id))
-    .returning({ id: subjects.id });
-  if (!row) throw new ActionError("This subject no longer exists.");
-  return { id: row.id };
+  await db.transaction(async (tx) => {
+    const [row] = await tx
+      .update(subjects)
+      .set({ name, slug, code, description, term })
+      .where(eq(subjects.id, id))
+      .returning({ id: subjects.id });
+    if (!row) throw new ActionError("This subject no longer exists.");
+    if (existing.classId && input.parent === "class" && input.streamIds) {
+      await setSubjectStreams(tx, id, existing.classId, input.streamIds);
+    }
+  });
+  return { id };
 });
 
 export const deleteSubject = adminAction(z.object({ id: z.uuid() }), async ({ id }) => {

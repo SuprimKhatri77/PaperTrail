@@ -5,7 +5,16 @@ import { cacheLife, cacheTag } from "next/cache";
 import { alias, union } from "drizzle-orm/pg-core";
 
 import { db } from "@/lib/db";
-import { programs, resourceFiles, resources, schoolClasses, subjects, universities } from "@/lib/db/schema";
+import {
+  classStreams,
+  programs,
+  resourceFiles,
+  resources,
+  schoolClasses,
+  subjects,
+  subjectStreams,
+  universities,
+} from "@/lib/db/schema";
 import { matchesSearch } from "@/lib/db/text-search";
 import { FILTER_PAGE_SIZE, type FilterOptionsPage, PAGE_SIZE, pageOffset } from "@/lib/list-params";
 import { CATALOG_TAG } from "./cache";
@@ -242,7 +251,7 @@ export async function getSchoolClass(slug: string) {
   cacheLife("catalog");
   cacheTag(CATALOG_TAG);
 
-  const [classRows, subjectRows] = await Promise.all([
+  const [classRows, subjectRows, streams, links] = await Promise.all([
     db
       .select({
         id: schoolClasses.id,
@@ -260,11 +269,49 @@ export async function getSchoolClass(slug: string) {
       .innerJoin(schoolClasses, eq(subjects.classId, schoolClasses.id))
       .where(eq(schoolClasses.slug, slug))
       .orderBy(asc(subjects.name)),
+    db
+      .select({ id: classStreams.id, slug: classStreams.slug, name: classStreams.name })
+      .from(classStreams)
+      .innerJoin(schoolClasses, eq(classStreams.classId, schoolClasses.id))
+      .where(eq(schoolClasses.slug, slug))
+      .orderBy(asc(classStreams.position), asc(classStreams.name)),
+    db
+      .select({ subjectId: subjectStreams.subjectId, streamId: subjectStreams.streamId })
+      .from(subjectStreams)
+      .innerJoin(schoolClasses, eq(subjectStreams.classId, schoolClasses.id))
+      .where(eq(schoolClasses.slug, slug)),
   ]);
 
   const schoolClass = classRows[0];
   if (!schoolClass) return null;
-  return { ...schoolClass, subjects: subjectRows };
+  // Each subject's streams; none means common to all of the class's streams.
+  const linksOf = Map.groupBy(links, (link) => link.subjectId);
+  return {
+    ...schoolClass,
+    streams,
+    subjects: subjectRows.map((subject) => ({
+      ...subject,
+      streamIds: (linksOf.get(subject.id) ?? []).map((link) => link.streamId),
+    })),
+  };
+}
+
+/**
+ * A class subject's stream names, in the class's order; `common` when the
+ * class has streams and the subject is in none of them.
+ */
+async function subjectStreamsOf(subjectId: string, classId: string) {
+  const rows = await db
+    .select({ name: classStreams.name, linked: sql<boolean>`${subjectStreams.subjectId} is not null` })
+    .from(classStreams)
+    .leftJoin(
+      subjectStreams,
+      and(eq(subjectStreams.streamId, classStreams.id), eq(subjectStreams.subjectId, subjectId)),
+    )
+    .where(eq(classStreams.classId, classId))
+    .orderBy(asc(classStreams.position), asc(classStreams.name));
+  const names = rows.filter((row) => row.linked).map((row) => row.name);
+  return { names, common: rows.length > 0 && names.length === 0 };
 }
 
 export type SubjectPath =
@@ -400,19 +447,24 @@ export async function getSubject(path: SubjectPath) {
   const subject = await findSubject(path);
   if (!subject) return null;
 
-  const items = await db.query.resources.findMany({
-    columns: resourceListColumns,
-    where: and(eq(resources.subjectId, subject.id), published),
-    // The admin's order for each kind, then notes by unit, papers and syllabi newest year first.
-    orderBy: resourceOrder,
-    with: {
-      files: { columns: fileColumns, orderBy: asc(resourceFiles.position) },
-    },
-  });
+  const [items, streams] = await Promise.all([
+    db.query.resources.findMany({
+      columns: resourceListColumns,
+      where: and(eq(resources.subjectId, subject.id), published),
+      // The admin's order for each kind, then notes by unit, papers and syllabi newest year first.
+      orderBy: resourceOrder,
+      with: {
+        files: { columns: fileColumns, orderBy: asc(resourceFiles.position) },
+      },
+    }),
+    subject.parent === "class" ? subjectStreamsOf(subject.id, subject.schoolClass.id) : null,
+  ]);
 
   const papers = items.filter((item) => item.kind === "question_paper");
   return {
     ...subject,
+    /** Class subjects in a class with streams: which ones (or common to all); otherwise null. */
+    streams: streams && (streams.names.length > 0 || streams.common) ? streams : null,
     papers,
     notes: items.filter((item) => item.kind === "note"),
     syllabi: items.filter((item) => item.kind === "syllabus"),

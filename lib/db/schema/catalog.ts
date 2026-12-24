@@ -3,13 +3,16 @@ import { user } from "./auth";
 import {
   check,
   customType,
+  foreignKey,
   index,
   integer,
   pgEnum,
   pgTable,
+  primaryKey,
   smallint,
   text,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
@@ -19,6 +22,8 @@ import {
  *
  *   University → Program → term (semester or year number) → Subject
  *   School class → Subject
+ *   School class → Stream (Science, Management, …) ⇢ Subject, many to many;
+ *     a class subject in no stream is common to all of the class's streams
  *
  *   Subject → Resource (question paper or note) → files (one PDF, or images as pages)
  *
@@ -113,6 +118,31 @@ export const schoolClasses = pgTable(
   (t) => [check("school_classes_grade_range", sql`${t.grade} between 1 and 12`)],
 );
 
+/**
+ * A class's streams (classes 11 and 12: Science, Management, …). The slug is
+ * the class page's ?stream= filter; subject URLs don't include it.
+ */
+export const classStreams = pgTable(
+  "class_streams",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    // Deleting a class needs its subjects gone first; its streams go with it.
+    classId: uuid()
+      .notNull()
+      .references(() => schoolClasses.id, { onDelete: "cascade" }),
+    slug: text().notNull(),
+    name: text().notNull(),
+    /** Order on the class page, lowest first; set by the admin's arrows. */
+    position: integer().notNull().default(0),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("class_streams_class_slug_key").on(t.classId, t.slug),
+    // Target of subject_streams' (stream, class) foreign key.
+    unique("class_streams_id_class_key").on(t.id, t.classId),
+  ],
+);
+
 export const subjects = pgTable(
   "subjects",
   {
@@ -144,9 +174,38 @@ export const subjects = pgTable(
     uniqueIndex("subjects_class_slug_key")
       .on(t.classId, t.slug)
       .where(sql`${t.classId} is not null`),
+    // Target of subject_streams' (subject, class) foreign key.
+    unique("subjects_id_class_key").on(t.id, t.classId),
     // The /papers explorer's `%word%` search (pg_trgm).
     index("subjects_name_trgm_idx").using("gin", t.name.op("gin_trgm_ops")),
     index("subjects_code_trgm_idx").using("gin", t.code.op("gin_trgm_ops")),
+  ],
+);
+
+/**
+ * Which streams a class subject belongs to. Both foreign keys carry the class,
+ * so a subject can only join streams of its own class.
+ */
+export const subjectStreams = pgTable(
+  "subject_streams",
+  {
+    subjectId: uuid().notNull(),
+    streamId: uuid().notNull(),
+    classId: uuid().notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.subjectId, t.streamId] }),
+    foreignKey({
+      name: "subject_streams_subject_fk",
+      columns: [t.subjectId, t.classId],
+      foreignColumns: [subjects.id, subjects.classId],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "subject_streams_stream_fk",
+      columns: [t.streamId, t.classId],
+      foreignColumns: [classStreams.id, classStreams.classId],
+    }).onDelete("cascade"),
+    index("subject_streams_stream_idx").on(t.streamId),
   ],
 );
 
@@ -267,6 +326,26 @@ export const programsRelations = relations(programs, ({ one, many }) => ({
 
 export const schoolClassesRelations = relations(schoolClasses, ({ many }) => ({
   subjects: many(subjects),
+  streams: many(classStreams),
+}));
+
+export const classStreamsRelations = relations(classStreams, ({ one, many }) => ({
+  schoolClass: one(schoolClasses, {
+    fields: [classStreams.classId],
+    references: [schoolClasses.id],
+  }),
+  subjects: many(subjectStreams),
+}));
+
+export const subjectStreamsRelations = relations(subjectStreams, ({ one }) => ({
+  subject: one(subjects, {
+    fields: [subjectStreams.subjectId],
+    references: [subjects.id],
+  }),
+  stream: one(classStreams, {
+    fields: [subjectStreams.streamId],
+    references: [classStreams.id],
+  }),
 }));
 
 export const subjectsRelations = relations(subjects, ({ one, many }) => ({
@@ -279,6 +358,7 @@ export const subjectsRelations = relations(subjects, ({ one, many }) => ({
     references: [schoolClasses.id],
   }),
   resources: many(resources),
+  streams: many(subjectStreams),
 }));
 
 export const resourcesRelations = relations(resources, ({ one, many }) => ({
@@ -299,6 +379,7 @@ export const resourceFilesRelations = relations(resourceFiles, ({ one }) => ({
 export type University = typeof universities.$inferSelect;
 export type Program = typeof programs.$inferSelect;
 export type SchoolClass = typeof schoolClasses.$inferSelect;
+export type ClassStream = typeof classStreams.$inferSelect;
 export type Subject = typeof subjects.$inferSelect;
 export type Resource = typeof resources.$inferSelect;
 export type ResourceFile = typeof resourceFiles.$inferSelect;

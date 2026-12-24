@@ -106,12 +106,15 @@ export type SubjectGroup = {
   /** Plain name of the group ("Semester 2"), for the group filter. */
   name: string;
   subjects: SubjectListItem[];
+  /** Stays in view whichever group is picked, and isn't in the dropdown ("Common to all streams"). */
+  pinned?: boolean;
 };
 
 /**
- * Subjects under group bands (one per semester), with a search box and a
- * group dropdown. Filtered on the server from the URL (?q, ?group); while
- * filtering, empty groups drop out.
+ * Subjects under group bands (one per semester, or per stream), with a search
+ * box and a group dropdown. Filtered on the server from the URL (?q, ?group);
+ * while filtering, empty groups drop out. A subject may sit in several groups
+ * (a class's streams); the total counts it once.
  */
 export function GroupedSubjectTable({
   groups,
@@ -129,20 +132,20 @@ export function GroupedSubjectTable({
   const picked = groupFilter ? param(params, "group") : "";
   const filtering = Boolean(q || picked);
   const shown = groups
-    .filter((group) => !picked || String(group.key) === picked)
+    .filter((group) => !picked || group.pinned || String(group.key) === picked)
     .map((group) => ({
       ...group,
       subjects: group.subjects.filter((subject) => matchesWords(q, subject.name, subject.code)),
     }))
     .filter((group) => !filtering || group.subjects.length > 0);
-  const total = shown.reduce((sum, group) => sum + group.subjects.length, 0);
+  const total = new Set(shown.flatMap((group) => group.subjects.map((subject) => subject.id))).size;
   const filters = groupFilter
     ? [
         {
           key: "group",
           ...groupFilter,
           options: groups
-            .filter((group) => group.subjects.length > 0)
+            .filter((group) => !group.pinned && group.subjects.length > 0)
             .map((group) => ({ value: String(group.key), label: group.name })),
         },
       ]
