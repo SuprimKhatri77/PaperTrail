@@ -343,6 +343,73 @@ test("a picture slide: a picture found by search fills the slide with its credit
   expect(slideXml.some((xml) => xml.includes("HomeSpot HQ, CC BY 2.0"))).toBe(true);
 });
 
+test("a table slide and a timeline slide: written as lines in the form, drawn on the slide, and in PowerPoint", async ({
+  page,
+}) => {
+  await startBlank(page);
+  const preview = page.locator("main .sd-slide").first();
+
+  await addSlide(page, "Table");
+  await expect(preview).toHaveAttribute("data-layout", "table");
+  await expect(preview.locator(".sd-note")).toHaveText("Add rows below: one a line, cells split with |.");
+  await form(page).getByLabel("Slide title").fill("Solar or diesel");
+  await expect(form(page).getByText("One row a line, cells split with |. The first row is the header.")).toBeVisible();
+  await form(page)
+    .getByLabel("Rows")
+    .fill("Option | Cost a month | Built in\nSolar | Rs 3,000 | 3 months\nDiesel | Rs 900 | 1 month");
+  const table = preview.getByRole("table");
+  await expect(table.getByRole("columnheader")).toHaveText(["Option", "Cost a month", "Built in"]);
+  await expect(table.locator("tbody td")).toHaveText(["Solar", "Rs 3,000", "3 months", "Diesel", "Rs 900", "1 month"]);
+  // The column of money is aligned to the right; the words are not.
+  await expect(table.locator("tbody tr").first().locator("td").nth(1)).toHaveCSS("text-align", "right");
+  await expect(table.locator("tbody tr").first().locator("td").nth(0)).toHaveCSS("text-align", "left");
+  await expect(form(page).getByText("show on the slide")).toHaveCount(0);
+  await form(page)
+    .getByLabel("Rows")
+    .fill(Array.from({ length: 11 }, (_, row) => `Row ${row} | a | b | c | d | e | f`).join("\n"));
+  await expect(form(page).getByText("Only the first 10 rows and 6 columns show on the slide.")).toBeVisible();
+  await expect(table.locator("tbody tr")).toHaveCount(9);
+  await expect(table.getByRole("columnheader")).toHaveCount(6);
+  await form(page).getByLabel("Rows").fill("Option | Cost\nSolar | Rs 3,000");
+
+  await addSlide(page, "Timeline");
+  await expect(preview).toHaveAttribute("data-layout", "timeline");
+  await form(page).getByLabel("Slide title").fill("Our plan");
+  await expect(form(page).getByText("One step a line: when | what, e.g. Week 1 | Survey the villages.")).toBeVisible();
+  await form(page)
+    .getByLabel("Steps")
+    .fill("Week 1 | Survey the villages\nWeek 2 | Build the prototype\nWeek 3 | Test it");
+  const steps = preview.getByRole("list").locator("li");
+  await expect(steps).toHaveCount(3);
+  await expect(steps.nth(1)).toHaveText("Week 2Build the prototype");
+  await form(page)
+    .getByLabel("Steps")
+    .fill(Array.from({ length: 8 }, (_, step) => `Week ${step + 1} | Do it`).join("\n"));
+  await expect(form(page).getByText("Only the first 7 steps show on the slide.")).toBeVisible();
+  await expect(steps).toHaveCount(7);
+  await form(page)
+    .getByLabel("Steps")
+    .fill("Week 1 | Survey the villages\nWeek 2 | Build the prototype\nWeek 3 | Test it");
+
+  await page.reload();
+  await page
+    .getByRole("navigation", { name: "Slides" })
+    .getByRole("button", { name: /^Slide \d+: Our plan$/ })
+    .click();
+  await expect(page.locator("main .sd-slide").first().locator("li")).toHaveCount(3);
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "PowerPoint" }).click(),
+  ]);
+  const xml = zipEntries(await readFile((await download.path())!), /^ppt\/slides\/slide\d+\.xml$/);
+  const tableXml = xml.find((each) => each.includes("<a:tbl>"));
+  expect(tableXml).toBeDefined();
+  for (const text of ["Option", "Rs 3,000", "Solar"]) expect(tableXml).toContain(`<a:t>${text}</a:t>`);
+  const timelineXml = xml.find((each) => each.includes("Build the prototype"));
+  expect(timelineXml).toContain("<a:t>Week 3</a:t>");
+  expect(timelineXml).toContain('prst="ellipse"');
+});
+
 test("a picture search that hits Openverse's daily limit says so", async ({ page }) => {
   const searches: string[] = [];
   await mockOpenverse(page, searches, 429);

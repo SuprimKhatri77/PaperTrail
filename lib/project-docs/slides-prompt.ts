@@ -206,6 +206,8 @@ The layouts:
 - @@ end: "# Thank you" or a closing question, and at most one "- " line.
 - @@ picture: a title, two to four short "- " points, and "! " what the picture beside them should show. The student adds the picture in the app.
 - @@ photo: a title, and "! " what the full-slide picture should show.
+- @@ table: a title, then one "- " line a row with its cells split by " | ": the first row is the header, at most 6 columns and 8 rows, e.g. "- Option | Cost | Months to build". Only for facts that compare in columns.
+- @@ timeline: a title, then one "- " line a step, as "- when | what", at most 6 steps, e.g. "- Week 1 | Survey the villages".
 
 Where a picture would help (a place, a device, a person, a step in a process), make one or two of the slides @@ picture or @@ photo (they count in the exact number). Don't use more than two, and never ask for a chart or a logo.
 
@@ -279,6 +281,10 @@ const layoutAliases: Record<string, TextLayout> = {
   "full picture": "photo",
   "full image": "photo",
   "full photo": "photo",
+  table: "table",
+  timeline: "timeline",
+  schedule: "timeline",
+  steps: "timeline",
 };
 
 /** A line of the reply without its markdown dressing (bold, italics, trailing full stop on a point). */

@@ -46,7 +46,9 @@ import {
   type SlidePatch,
   type SlideTheme,
   type TextLayout,
+  tableCut,
   textLayouts,
+  timelineCut,
 } from "@/lib/project-docs/slides";
 import { cn } from "@/lib/utils";
 import { PictureSearch } from "./picture-search";
@@ -864,6 +866,25 @@ function SlideForm({
             onLines={(points) => onChange({ points })}
             rows={3}
           />
+        </>
+      ) : slide.layout === "table" || slide.layout === "timeline" ? (
+        <>
+          <LinesField
+            label={slide.layout === "table" ? "Rows" : "Steps"}
+            hint={
+              slide.layout === "table"
+                ? "One row a line, cells split with |. The first row is the header."
+                : "One step a line: when | what, e.g. Week 1 | Survey the villages."
+            }
+            lines={slide.points}
+            onLines={(points) => onChange({ points })}
+            rows={5}
+          />
+          {slide.layout === "table" && tableCut(slide.points) ? (
+            <p className="-mt-3 text-xs text-ink-muted">Only the first 10 rows and 6 columns show on the slide.</p>
+          ) : slide.layout === "timeline" && timelineCut(slide.points) ? (
+            <p className="-mt-3 text-xs text-ink-muted">Only the first 7 steps show on the slide.</p>
+          ) : null}
         </>
       ) : slide.layout === "photo" ? null : (
         <LinesField

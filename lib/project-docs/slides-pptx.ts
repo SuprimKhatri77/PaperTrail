@@ -18,6 +18,7 @@ import {
   hasTitleBox,
   imageOf,
   kickerOf,
+  numericColumn,
   peopleSize,
   creditShown,
   pictureBoxes,
@@ -32,6 +33,10 @@ import {
   splitCover,
   type StyleLook,
   statSize,
+  tableOf,
+  tableSizes,
+  timelineOf,
+  timelineSizes,
 } from "./slides";
 import { diagramImageKey } from "./use-case";
 
@@ -703,6 +708,87 @@ function columnsSlide(slide: PptxGenJS.Slide, colors: Colors, deckSlide: Slide) 
   });
 }
 
+/** The table: the header on a rule of the accent colour, hairlines between the rows, a column of numbers on the right. */
+function tableSlide(slide: PptxGenJS.Slide, colors: Colors, deckSlide: Slide) {
+  const { body, table: design } = slideDesign;
+  const { head, rows, columns } = tableOf(deckSlide.points);
+  if (columns === 0) return;
+  const { rowH, size } = tableSizes(rows.length + 1);
+  const none = { type: "none" as const };
+  const cell = (isHead: boolean, at: number): PptxGenJS.TableCell["options"] => ({
+    fontFace: isHead ? colors.look.heading.pptx : colors.look.body.pptx,
+    bold: isHead ? colors.look.heading.bold : false,
+    fontSize: size,
+    color: isHead ? colors.ink : colors.soft,
+    align: numericColumn({ rows }, at) ? "right" : "left",
+    valign: "middle",
+    margin: [0, design.pad, 0, 0],
+    border: [
+      none,
+      none,
+      isHead ? { type: "solid", pt: 1.5, color: colors.bullet } : { type: "solid", pt: 0.5, color: colors.line },
+      none,
+    ],
+  });
+  slide.addTable(
+    [head, ...rows].map((row, index) => row.map((text, at) => ({ text, options: cell(index === 0, at) }))),
+    { x: left, y: body.y, w: textWidth, colW: Array.from({ length: columns }, () => textWidth / columns), rowH },
+  );
+}
+
+/** The timeline: a line across the text, a dot on it for each step, the "when" above the dot and the "what" below. */
+function timelineSlide(pptx: PptxGenJS, slide: PptxGenJS.Slide, colors: Colors, deckSlide: Slide) {
+  const { timeline } = slideDesign;
+  const steps = timelineOf(deckSlide.points);
+  if (steps.length === 0) return;
+  const { what, when } = timelineSizes(steps.length);
+  const share = textWidth / steps.length;
+  slide.addShape(pptx.ShapeType.line, {
+    x: left,
+    y: timeline.line.y,
+    w: textWidth,
+    h: 0,
+    line: { color: colors.bullet, width: 1.5 },
+  });
+  steps.forEach((step, index) => {
+    const x = left + index * share;
+    const centre = x + share / 2;
+    slide.addShape(pptx.ShapeType.ellipse, {
+      x: centre - timeline.dot / 2,
+      y: timeline.line.y - timeline.dot / 2,
+      w: timeline.dot,
+      h: timeline.dot,
+      fill: { color: colors.bullet },
+      line: { color: colors.paper, width: timeline.ring * 72 },
+    });
+    const box = { x: x + timeline.gap, w: share - timeline.gap * 2, margin: 0 };
+    if (step.when)
+      slide.addText(labelText(colors, step.when), {
+        ...box,
+        ...labelType(colors),
+        y: timeline.when.y,
+        h: timeline.when.h,
+        fontSize: when,
+        color: colors.muted,
+        align: "center",
+        valign: "bottom",
+        fit: "shrink",
+      });
+    if (step.what)
+      slide.addText(step.what, {
+        ...box,
+        y: timeline.what.y,
+        h: timeline.what.h,
+        fontFace: colors.look.body.pptx,
+        fontSize: what,
+        color: colors.soft,
+        align: "center",
+        valign: "top",
+        lineSpacingMultiple: 1.1,
+      });
+  });
+}
+
 /**
  * How wide a line of text is, in inches, at `size` points in a font: measured
  * by the browser (which has the same fonts as the computer that opens the
@@ -838,6 +924,8 @@ export async function deckPptxBlob(
     else if (deckSlide.layout === "picture") pictureSlide(slide, colors, deckSlide, options);
     else if (deckSlide.layout === "columns") columnsSlide(slide, colors, deckSlide);
     else if (deckSlide.layout === "stat") statSlide(pptx, slide, colors, deckSlide);
+    else if (deckSlide.layout === "table") tableSlide(slide, colors, deckSlide);
+    else if (deckSlide.layout === "timeline") timelineSlide(pptx, slide, colors, deckSlide);
     else if (!figure(slide, colors, deckSlide, options.report)) failed++;
   });
   const blob = (await pptx.write({ outputType: "blob" })) as Blob;
