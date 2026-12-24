@@ -21,8 +21,8 @@ export async function generateMetadata({ params }: PageProps<"/class/[class]">):
   const schoolClass = await getSchoolClass(slug);
   if (!schoolClass) notFound();
   return {
-    title: `${schoolClass.name} question papers and notes`,
-    description: `Past question papers and notes for every ${schoolClass.name} subject, sorted by exam year.`,
+    title: `${schoolClass.name} old questions and notes`,
+    description: `Old questions (past papers) and notes for every ${schoolClass.name} subject, sorted by exam year.`,
     ...pageUrls(classHref(schoolClass.slug)),
   };
 }

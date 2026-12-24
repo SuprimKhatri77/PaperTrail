@@ -439,7 +439,8 @@ td.lp-tree-cell-last {
   color: transparent;
 }
 .field :is(input, textarea):focus::placeholder {
-  color: var(--ink-faint);
+  /* --ink-faint is about 2.5:1 on the paper; text needs 4.5:1 (WCAG 1.4.3). */
+  color: var(--ink-muted);
 }
 @media (prefers-reduced-motion: no-preference) {
   .field-label {
@@ -670,6 +671,6 @@ input[list]::-webkit-calendar-picker-indicator {
   content: attr(data-placeholder);
   position: absolute;
   inset: 0.625rem 0.75rem auto;
-  color: var(--color-ink-faint);
+  color: var(--color-ink-muted);
   pointer-events: none;
 }

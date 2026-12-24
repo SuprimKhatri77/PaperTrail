@@ -295,7 +295,7 @@ export function AgentChat({
             onKeyDown={onKeyDown}
             rows={1}
             placeholder="Tell it about your project, or ask for a part…"
-            className="max-h-40 min-h-7 flex-1 resize-none bg-transparent px-1 py-1 text-sm leading-relaxed text-ink outline-none [field-sizing:content] placeholder:text-ink-faint"
+            className="max-h-40 min-h-7 flex-1 resize-none bg-transparent px-1 py-1 text-sm leading-relaxed text-ink outline-none [field-sizing:content] placeholder:text-ink-muted"
           />
           {running ? (
             <Button
