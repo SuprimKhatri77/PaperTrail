@@ -1,13 +1,13 @@
 "use client";
 
-import { MagnifyingGlass, X } from "@phosphor-icons/react";
-import { Dialog } from "radix-ui";
+import { Check, MagnifyingGlass, X } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { OpenverseError, type OpenversePicture, searchOpenverse } from "@/lib/project-docs/openverse";
+import { cn } from "@/lib/utils";
 
 type Found =
   | { state: "idle" }
@@ -17,47 +17,55 @@ type Found =
   | { state: "failed" };
 
 /**
- * Search pictures: a dialog that asks Openverse for pictures free to use with credit. It searches only on Enter or
- * the button, never as the student types, because a network gets 10 searches a day. Picking one hands it back
- * (`onPick`); the dialog closes once that's done, and stays open, saying so, when it fails.
+ * Search pictures: a panel beside the slide (the editor's right column) that asks Openverse for pictures free to use
+ * with credit. It searches only on Enter or the button, never as the student types, because a network gets 10
+ * searches a day. Picking one hands it to the slide (`onPick`) and the panel stays, to try another; when that fails,
+ * it says so. Remount it (a key) for a new slide, so it starts from that slide's words with no old results.
  */
 export function PictureSearch({
-  open,
-  onOpenChange,
   initialQuery,
+  slideLabel,
   onPick,
+  onClose,
 }: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
   initialQuery: string;
+  /** Which slide the pictures go on, e.g. "slide 4". */
+  slideLabel: string;
   onPick: (picture: OpenversePicture) => Promise<void>;
+  onClose: () => void;
 }) {
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-ink/25 backdrop-blur-[2px] animate-fade" />
-        <Dialog.Content className="fixed top-1/2 left-1/2 z-50 grid max-h-[90dvh] w-[min(94vw,720px)] -translate-x-1/2 -translate-y-1/2 grid-rows-[auto_auto_auto_minmax(0,1fr)] gap-3 overflow-hidden border border-line-strong bg-surface p-5 shadow-float animate-fade sm:p-6">
-          {/* Mounted only while open, so each opening starts from the slide's text with no old results. */}
-          <SearchBody initialQuery={initialQuery} onPick={onPick} onDone={() => onOpenChange(false)} />
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+    <section
+      aria-labelledby="sd-picture-search-title"
+      className="grid min-h-0 flex-1 grid-rows-[auto_auto_auto_minmax(0,1fr)] gap-3 p-4 sm:p-5"
+      onKeyDown={(event) => {
+        if (event.key !== "Escape") return;
+        event.stopPropagation();
+        onClose();
+      }}
+    >
+      <SearchBody initialQuery={initialQuery} slideLabel={slideLabel} onPick={onPick} onClose={onClose} />
+    </section>
   );
 }
 
 function SearchBody({
   initialQuery,
+  slideLabel,
   onPick,
-  onDone,
+  onClose,
 }: {
   initialQuery: string;
+  slideLabel: string;
   onPick: (picture: OpenversePicture) => Promise<void>;
-  onDone: () => void;
+  onClose: () => void;
 }) {
   const [query, setQuery] = useState(initialQuery);
   const [found, setFound] = useState<Found>({ state: "idle" });
   const [picking, setPicking] = useState<string>();
   const [pickFailed, setPickFailed] = useState(false);
+  /** The picture last put on the slide, marked in the results. */
+  const [picked, setPicked] = useState<string>();
   const request = useRef<AbortController>(null);
   useEffect(() => () => request.current?.abort(), []);
 
@@ -84,7 +92,7 @@ function SearchBody({
     setPickFailed(false);
     try {
       await onPick(picture);
-      onDone();
+      setPicked(picture.id);
     } catch (error) {
       console.error(error);
       setPickFailed(true);
@@ -96,16 +104,16 @@ function SearchBody({
   return (
     <>
       <div className="flex items-start justify-between gap-4">
-        <Dialog.Title className="text-lg font-medium tracking-[-0.01em]">Search pictures</Dialog.Title>
-        <Dialog.Close asChild>
-          <Button variant="ghost" size="sm" aria-label="Close">
-            <X size={14} aria-hidden />
-          </Button>
-        </Dialog.Close>
+        <h2 id="sd-picture-search-title" className="text-base font-medium tracking-[-0.01em]">
+          Search pictures
+        </h2>
+        <Button variant="ghost" size="sm" aria-label="Close pictures" onClick={onClose} className="-mt-1 -mr-2">
+          <X size={14} aria-hidden />
+        </Button>
       </div>
-      <Dialog.Description className="text-xs leading-relaxed text-ink-muted">
-        Pictures from Openverse, free to use with credit. A network gets 10 searches a day.
-      </Dialog.Description>
+      <p className="text-xs leading-relaxed text-ink-muted">
+        For {slideLabel}. Pictures from Openverse, free to use with credit. A network gets 10 searches a day.
+      </p>
       <form
         className="flex gap-2"
         role="search"
@@ -144,8 +152,10 @@ function SearchBody({
           <>
             {pickFailed ? (
               <p className="pb-2 text-sm text-danger">Couldn&rsquo;t get that picture. Try another.</p>
+            ) : picked ? (
+              <p className="pb-2 text-xs text-ink-soft">On the slide. Pick another to swap it.</p>
             ) : null}
-            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4" aria-label="Pictures found">
+            <ul className="grid grid-cols-2 gap-3 max-lg:sm:grid-cols-3" aria-label="Pictures found">
               {found.results.map((picture) => (
                 <li key={picture.id}>
                   <button
@@ -153,9 +163,15 @@ function SearchBody({
                     disabled={Boolean(picking)}
                     onClick={() => void pick(picture)}
                     aria-label={`${picture.title || "Untitled"}${picture.creator ? ` by ${picture.creator}` : ""}`}
+                    aria-pressed={picked === picture.id}
                     className="group grid w-full cursor-pointer gap-1.5 text-left disabled:cursor-wait disabled:opacity-60"
                   >
-                    <span className="relative block aspect-[4/3] overflow-hidden border border-line bg-sunken group-hover:border-ink group-focus-visible:outline-2 group-focus-visible:outline-ink">
+                    <span
+                      className={cn(
+                        "relative block aspect-[4/3] overflow-hidden border bg-sunken group-hover:border-ink group-focus-visible:outline-2 group-focus-visible:outline-ink",
+                        picked === picture.id ? "border-ink outline-2 outline-ink" : "border-line",
+                      )}
+                    >
                       {/* eslint-disable-next-line @next/next/no-img-element -- a thumbnail from Openverse */}
                       <img
                         src={picture.thumbnail}
@@ -166,6 +182,10 @@ function SearchBody({
                       {picking === picture.id ? (
                         <span className="absolute inset-0 flex items-center justify-center bg-surface/60">
                           <Spinner />
+                        </span>
+                      ) : picked === picture.id ? (
+                        <span className="absolute top-1.5 right-1.5 inline-flex size-5 items-center justify-center bg-ink text-surface">
+                          <Check size={12} weight="bold" aria-hidden />
                         </span>
                       ) : null}
                     </span>
