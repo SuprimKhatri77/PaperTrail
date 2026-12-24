@@ -14,7 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { resourceContextLabel } from "@/lib/admin/format";
 import { getResourceForAdmin } from "@/lib/admin/resource-queries";
 import { requireAdmin } from "@/lib/auth/session";
-import { resourceHref, subjectPathOf } from "@/lib/catalog/paths";
+import { resourceHref, subjectHref, subjectPathOf } from "@/lib/catalog/paths";
 import { formatFileSize, resourceKindLabel } from "@/lib/catalog/resources";
 import { isUuid } from "@/lib/list-params";
 import { DeleteResource, PublishToggle } from "./resource-actions";
@@ -150,6 +150,7 @@ async function ResourceDetail({ params }: { params: Promise<{ id: string }> }) {
           resource={{
             id: resource.id,
             subjectId: resource.subjectId,
+            slug: resource.slug,
             status: resource.status,
             kind: resource.kind,
             title: resource.title,
@@ -161,6 +162,7 @@ async function ResourceDetail({ params }: { params: Promise<{ id: string }> }) {
             description: resource.description,
           }}
           place={resourceContextLabel(resource.context)}
+          subjectPath={path ? subjectHref(path) : ""}
         />
       </AdminSection>
 

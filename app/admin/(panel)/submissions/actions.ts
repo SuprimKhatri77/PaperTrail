@@ -5,7 +5,7 @@ import { after } from "next/server";
 import { z } from "zod";
 
 import { ActionError, adminAction } from "@/lib/admin/action";
-import { assertSubjectExists, resourceColumns } from "@/lib/admin/resource-columns";
+import { assertSubjectExists, claimAddress, resourceColumns } from "@/lib/admin/resource-columns";
 import { checkFileSet } from "@/lib/catalog/files";
 import { joiningPosition } from "@/lib/catalog/resource-order";
 import { resourceInput } from "@/lib/catalog/schemas";
@@ -54,6 +54,7 @@ export const approveSubmission = adminAction(
           publishedAt: new Date(),
         })
         .returning({ id: resources.id });
+      await claimAddress(tx, { subjectId: input.subjectId, slug: columns.slug });
       await tx.insert(resourceFiles).values(
         files.map((file, position) => ({
           resourceId: row.id,

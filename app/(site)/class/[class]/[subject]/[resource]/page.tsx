@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { resourceMetadata } from "@/components/site/page-meta";
 import { ResourceView } from "@/components/site/resource-view";
 import { ResourceViewSkeleton } from "@/components/site/skeletons";
-import { getResource, getSubject, type SubjectPath } from "@/lib/catalog/queries";
+import { findMovedResource, getResource, getSubject, type SubjectPath } from "@/lib/catalog/queries";
 
 type Props = PageProps<"/class/[class]/[subject]/[resource]">;
 
@@ -18,8 +18,15 @@ async function pathOf(params: Props["params"]) {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { path, slug } = await pathOf(params);
   const resource = await getResource(path, slug);
-  if (!resource) notFound();
+  if (!resource) return gone(path, slug);
   return resourceMetadata(resource);
+}
+
+/** An old address of a paper redirects (308) to where it lives now; anything else is a 404. */
+async function gone(path: SubjectPath, slug: string): Promise<never> {
+  const moved = await findMovedResource(path, slug);
+  if (moved) permanentRedirect(moved);
+  notFound();
 }
 
 export default function ResourcePage({ params }: Props) {
@@ -34,6 +41,6 @@ async function ResourceContent({ params }: { params: Props["params"] }) {
   const { path, slug } = await pathOf(params);
   // Side by side: the subject's listing (for the rail) needs only the path.
   const [resource, siblings] = await Promise.all([getResource(path, slug), getSubject(path)]);
-  if (!resource) notFound();
+  if (!resource) return gone(path, slug);
   return <ResourceView resource={resource} siblings={siblings} path={path} />;
 }
