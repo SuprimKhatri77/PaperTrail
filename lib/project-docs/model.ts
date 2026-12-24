@@ -331,6 +331,20 @@ export const detailsSchema = z.object({
   hodDesignation: z.string().default(""),
   /** Key of the college letterhead (top of the letter of approval) in storage. */
   letterheadId: idSchema.nullable().default(null),
+  /*
+   * The internship report's own fields (the others leave them empty). Defaults let drafts saved before it existed
+   * still open. The student's symbol number is their roll number (studentSchema's rollNo).
+   */
+  /** The intern's role or position, on the cover: AN INTERNSHIP REPORT AS "[role]" AT [organization]. */
+  role: z.string().default(""),
+  /** The organization the internship was at. */
+  organization: z.string().default(""),
+  /** The organization's mentor, who signs the Mentor's Recommendation. */
+  mentor: z.string().default(""),
+  /** The mentor's designation there, e.g. "Managing Director". */
+  mentorDesignation: z.string().default(""),
+  /** The place on the cover, above the date, e.g. "Butwal". */
+  place: z.string().default(""),
 });
 
 export const docKinds = ["proposal", "report"] as const;

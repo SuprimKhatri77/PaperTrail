@@ -566,6 +566,11 @@ export function defaultDetails(kind: DocKind = "proposal", university: Universit
     hod: "",
     hodDesignation: "",
     letterheadId: null,
+    role: "",
+    organization: "",
+    mentor: "",
+    mentorDesignation: "",
+    place: "",
   };
 }
 

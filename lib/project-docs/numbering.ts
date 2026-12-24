@@ -9,6 +9,9 @@ import { type UniversityKey, universities } from "./universities";
  * approved proposal and report number them. Unnumbered sections (the
  * report's REFERENCES and APPENDIX) skip the count; their figures and tables
  * are numbered A.1, A.2, … so they don't pass for the last chapter's.
+ * A format that numbers across the document (Pokhara's internship report:
+ * "Figure 1", "Table 3") counts each kind once, from the first chapter to the
+ * appendix.
  */
 
 export type NumberedSection = Omit<Section, "children"> & {
@@ -26,9 +29,13 @@ export type Numbering = {
 
 type Counters = { figure: number; table: number };
 
-export function numberSections(sections: Section[]): Numbering {
+/** How captions count: per chapter ("Figure 4.1") or across the document ("Figure 4"). */
+export type CaptionNumbering = "chapter" | "document";
+
+export function numberSections(sections: Section[], captionNumbering: CaptionNumbering = "chapter"): Numbering {
   const captions = new Map<string, string>();
   const appendix: Counters = { figure: 0, table: 0 };
+  const whole: Counters = { figure: 0, table: 0 };
 
   function walk(
     list: Section[],
@@ -45,6 +52,11 @@ export function numberSections(sections: Section[]): Numbering {
       const count = depth > 1 ? counters : unnumbered ? appendix : { figure: 0, table: 0 };
       const label = depth > 1 ? top : unnumbered ? "A" : number;
       for (const block of section.blocks) {
+        if (captionNumbering === "document") {
+          if (block.type === "figure") captions.set(block.id, `Figure ${++whole.figure}`);
+          if (block.type === "table") captions.set(block.id, `Table ${++whole.table}`);
+          continue;
+        }
         if (block.type === "figure") captions.set(block.id, `Figure ${label}.${++count.figure}`);
         if (block.type === "table") captions.set(block.id, `Table ${label}.${++count.table}`);
       }
