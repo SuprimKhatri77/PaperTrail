@@ -9,11 +9,13 @@ import {
   deckColors,
   deckSchema,
   hasPeople,
+  imageOf,
   kickerOf,
   lookOf,
   slideColors,
   newPresentation,
   newSlide,
+  presentationImageIds,
   presentationName,
   presentationSchema,
   slideLimits,
@@ -471,5 +473,40 @@ describe("the deck's style", () => {
     expect(slideColors({ ...base, style: "editorial" }, "title").highlight).toBe(false);
     expect(slideColors({ ...base, style: "grid" }, "stat").highlight).toBe(false);
     expect(slideColors({ ...base, style: "paper" }, "title").highlight).toBe(true);
+  });
+});
+
+describe("picture slides", () => {
+  test("a new picture slide has an empty picture; a slide switched to the layout gets one on reading", () => {
+    expect(newSlide("picture").image).toEqual({ alt: "" });
+    expect(newSlide("photo").image).toEqual({ alt: "" });
+    expect(imageOf(newSlide("points"))).toEqual({ alt: "" });
+  });
+
+  test("a presentation with pictures reads back, and a too-long description doesn't", () => {
+    const slides = [{ ...newSlide("picture"), image: { id: "img-1", alt: "a photo of the water filter" } }];
+    expect(presentationSchema.safeParse({ version: 1, slides, updatedAt: "x" }).success).toBe(true);
+    const long = [{ ...newSlide("photo"), image: { alt: "x".repeat(slideLimits.alt + 1) } }];
+    expect(presentationSchema.safeParse({ version: 1, slides: long, updatedAt: "x" }).success).toBe(false);
+    const unsafe = [{ ...newSlide("photo"), image: { id: "../x", alt: "" } }];
+    expect(presentationSchema.safeParse({ version: 1, slides: unsafe, updatedAt: "x" }).success).toBe(false);
+  });
+
+  test("a patch clamps the description", () => {
+    const [slide] = slideEdits.patch([newSlide("picture")], "none", {});
+    const patched = slideEdits.patch([slide], slide.id, { image: { alt: "y".repeat(500) } });
+    expect(patched[0].image?.alt.length).toBe(slideLimits.alt);
+  });
+
+  test("the images a presentation uses are listed once each, and none for slides without one", () => {
+    const slides = [
+      { ...newSlide("picture"), image: { id: "a", alt: "" } },
+      { ...newSlide("photo"), image: { id: "b", alt: "x" } },
+      { ...newSlide("picture"), image: { id: "a", alt: "again" } },
+      newSlide("photo"),
+      newSlide("points"),
+    ];
+    expect(presentationImageIds({ slides })).toEqual(["a", "b"]);
+    expect(presentationImageIds({ slides: [] })).toEqual([]);
   });
 });
