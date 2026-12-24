@@ -285,6 +285,31 @@ export const resources = pgTable(
   ],
 );
 
+/**
+ * Old page addresses of papers and notes: when the admin changes a paper's
+ * address or moves it to another subject, its old URL redirects (308) to the
+ * new one, so shared links and search results keep working. A paper that
+ * later takes the old address itself wins, and its row here is removed.
+ */
+export const resourceSlugRedirects = pgTable(
+  "resource_slug_redirects",
+  {
+    /** The subject the old address was under. */
+    subjectId: uuid()
+      .notNull()
+      .references(() => subjects.id, { onDelete: "cascade" }),
+    slug: text().notNull(),
+    resourceId: uuid()
+      .notNull()
+      .references(() => resources.id, { onDelete: "cascade" }),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.subjectId, t.slug] }),
+    index("resource_slug_redirects_resource_idx").on(t.resourceId),
+  ],
+);
+
 export const resourceFiles = pgTable(
   "resource_files",
   {
