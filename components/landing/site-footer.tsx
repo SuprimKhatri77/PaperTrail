@@ -53,7 +53,9 @@ function FooterLinkItem({ href, label, className }: FooterLink & { className?: s
       {label}
     </a>
   ) : (
-    <Link href={href as Route} className={classes}>
+    // The footer repeats the nav and sidebar, and its legal pages are rarely the next click: no prefetch, so a
+    // visit on metered data doesn't fetch every page it links to.
+    <Link href={href as Route} prefetch={false} className={classes}>
       {label}
     </Link>
   );
@@ -68,7 +70,12 @@ export function SiteFooter({ className }: { className?: string }) {
     <div className={cn("lp-hatch border-t border-lp-line px-4 pt-8 pb-10 sm:px-8", className)}>
       <Frame as="footer" className="mx-auto max-w-[860px]">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-lp-line px-5 py-4">
-          <Link href="/" aria-label={`${site.name}, home`} className="inline-flex items-center text-ink">
+          <Link
+            href="/"
+            prefetch={false}
+            aria-label={`${site.name}, home`}
+            className="inline-flex items-center text-ink"
+          >
             <LogoMark className="h-6" />
           </Link>
           <span className="text-[13px] text-ink-muted">Made for the night before the exam.</span>
