@@ -70,3 +70,23 @@ test("admin pages need a signed-in admin", async ({ page }) => {
   await expect(page.getByRole("alert")).toBeVisible();
   await expect(page).toHaveURL(/\/admin\/sign-in/);
 });
+
+test("the sitemap lists a subject exactly when its page may be indexed", async ({ page, request }) => {
+  const sitemap = await (await request.get("/sitemap.xml")).text();
+  const listed = new Set([...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => new URL(match[1]).pathname));
+  const indexable = async (path: string) => {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    const robots = await page
+      .locator('meta[name="robots"]')
+      .evaluateAll((tags) => tags.map((tag) => tag.getAttribute("content") ?? ""));
+    return !robots.some((content) => content.includes("noindex"));
+  };
+
+  // The seeded subject: empty in a fresh database, with papers once the upload tests publish some.
+  const microprocessor = "/u/pokhara-university/bca/semester-1/microprocessor";
+  expect(listed.has(microprocessor)).toBe(await indexable(microprocessor));
+  // Every subject the sitemap lists has something on it.
+  const subjects = [...listed].filter((path) => /^\/u\/[^/]+\/[^/]+\/[^/]+\/[^/]+$|^\/class\/[^/]+\/[^/]+$/.test(path));
+  for (const path of subjects.slice(0, 5)) expect(await indexable(path), path).toBe(true);
+});
