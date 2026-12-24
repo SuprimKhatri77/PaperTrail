@@ -287,26 +287,57 @@ function CoverPreview({
     `${layoutOf(university, kind).leftMargin}″ binding margin`,
     reportLike(kind) ? "front pages i, ii, …" : "numbered headings and captions",
   ];
-  const sheet = (
+  // The internship's cover starts with what the intern was and where, the college's logo under it (internshipCover).
+  const internshipSheet = (
     <div
       key={`${university}-${kind}`}
       className="flex aspect-[210/297] w-full flex-col items-center gap-2 border border-line bg-paper px-4 py-6 text-center text-ink shadow-float animate-fade"
       style={{ fontFamily: '"Times New Roman", Times, serif' }}
     >
-      {/* eslint-disable-next-line @next/next/no-img-element -- a small static emblem */}
-      <img src={logo.url} alt="" className="h-14 w-auto" />
-      <p className="text-[10.5px] font-bold tracking-wide uppercase">{format.name}</p>
-      <p className="text-[8.5px] text-ink-soft">{format.faculty}</p>
+      <p className="text-[9.5px] leading-snug font-bold">AN INTERNSHIP REPORT AS &quot;ROLE&quot; AT ORGANIZATION</p>
+      <span
+        aria-hidden
+        className="mt-2 flex size-12 items-center justify-center border border-dashed border-line-strong text-[7px] text-ink-muted"
+      >
+        College logo
+      </span>
+      <p className="mt-auto text-[8.5px] leading-snug text-ink-soft">
+        Submitted to: {format.name}
+        <br />
+        {format.faculty}
+      </p>
+      <span aria-hidden className="block h-1.5 w-2/5 bg-line-strong" />
       <p className="mt-auto text-[9px] font-semibold">{what}</p>
-      <span aria-hidden className="block h-2 w-4/5 bg-ink/70" />
-      <span aria-hidden className="block h-2 w-3/5 bg-ink/70" />
-      <p className="mt-auto text-[8px] leading-snug text-ink-soft">
+      <p className="text-[8px] leading-snug text-ink-soft">
         {wording.fulfillment} {wording.degree}
       </p>
-      <span aria-hidden className="mt-auto block h-1.5 w-1/2 bg-line-strong" />
-      <span aria-hidden className="block h-1.5 w-2/5 bg-line-strong" />
+      <span aria-hidden className="mt-auto block h-1.5 w-1/3 bg-line-strong" />
+      <span aria-hidden className="block h-1.5 w-1/4 bg-line-strong" />
     </div>
   );
+  const sheet =
+    kind === "internship" ? (
+      internshipSheet
+    ) : (
+      <div
+        key={`${university}-${kind}`}
+        className="flex aspect-[210/297] w-full flex-col items-center gap-2 border border-line bg-paper px-4 py-6 text-center text-ink shadow-float animate-fade"
+        style={{ fontFamily: '"Times New Roman", Times, serif' }}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element -- a small static emblem */}
+        <img src={logo.url} alt="" className="h-14 w-auto" />
+        <p className="text-[10.5px] font-bold tracking-wide uppercase">{format.name}</p>
+        <p className="text-[8.5px] text-ink-soft">{format.faculty}</p>
+        <p className="mt-auto text-[9px] font-semibold">{what}</p>
+        <span aria-hidden className="block h-2 w-4/5 bg-ink/70" />
+        <span aria-hidden className="block h-2 w-3/5 bg-ink/70" />
+        <p className="mt-auto text-[8px] leading-snug text-ink-soft">
+          {wording.fulfillment} {wording.degree}
+        </p>
+        <span aria-hidden className="mt-auto block h-1.5 w-1/2 bg-line-strong" />
+        <span aria-hidden className="block h-1.5 w-2/5 bg-line-strong" />
+      </div>
+    );
   if (compact) {
     return (
       <div className={cn("flex items-center gap-4 border border-line bg-paper/60 p-3", className)}>
