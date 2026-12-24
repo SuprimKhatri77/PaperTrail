@@ -56,12 +56,25 @@ export const metadata: Metadata = {
   alternates: { canonical: "/" },
 };
 
+// Who runs the site, with the logo Google may show beside it in results. Social profiles (sameAs) come once the
+// site has them.
+const organizationJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  "@id": absoluteUrl("/#organization"),
+  name: site.name,
+  url: absoluteUrl("/"),
+  logo: absoluteUrl("/icon-512.png"),
+  email: site.email,
+};
+
 // Lets search engines offer a search box for the site in results.
 const websiteJsonLd = {
   "@context": "https://schema.org",
   "@type": "WebSite",
   name: site.name,
   url: absoluteUrl("/"),
+  publisher: { "@id": absoluteUrl("/#organization") },
   potentialAction: {
     "@type": "SearchAction",
     target: `${absoluteUrl("/search")}?q={search_term_string}`,
@@ -305,6 +318,7 @@ export default async function LandingPage() {
 
   return (
     <>
+      <JsonLd data={organizationJsonLd} />
       <JsonLd data={websiteJsonLd} />
       <aside aria-label="What's new">
         <Link
