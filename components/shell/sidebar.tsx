@@ -6,6 +6,7 @@ import { HoverGlide } from "@/components/ui/hover-glide";
 import { Bone } from "@/components/ui/skeletons";
 import { listClassStreamCounts, listSchoolClasses, listSubjectCounts, listUniversities } from "@/lib/catalog/queries";
 import { cn } from "@/lib/utils";
+import { CatalogBoundary } from "./catalog-boundary";
 import { CatalogTree, CatalogTreeView, SidebarLinks, SidebarLinksView } from "./catalog-tree";
 
 /**
@@ -30,9 +31,11 @@ export function SiteSidebar() {
             <SidebarLinks />
           </Suspense>
           <div className="mt-6">
-            <Suspense fallback={<TreeSkeleton />}>
-              <Catalog />
-            </Suspense>
+            <CatalogBoundary>
+              <Suspense fallback={<TreeSkeleton />}>
+                <Catalog />
+              </Suspense>
+            </CatalogBoundary>
           </div>
         </HoverGlide>
       </nav>
