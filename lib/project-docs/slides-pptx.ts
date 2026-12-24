@@ -15,6 +15,7 @@ import {
   fitTitleLines,
   ganttSizes,
   hasPeople,
+  hasTitleBox,
   imageOf,
   kickerOf,
   peopleSize,
@@ -27,6 +28,8 @@ import {
   slideColors,
   slideDesign,
   type SlideTheme,
+  splitBlockHeight,
+  splitCover,
   type StyleLook,
   statSize,
 } from "./slides";
@@ -76,6 +79,31 @@ function frame(pptx: PptxGenJS, slide: PptxGenJS.Slide, colors: Colors, layout: 
   const { frame: inset, tick, width, height } = slideDesign;
   const { look } = colors;
   const fill = (color: string) => ({ fill: { color }, line: { color, width: 0 } });
+  if (look.frame === "none") return;
+  const accent = (box: { x: number; y: number; w: number; h: number }) =>
+    slide.addShape(pptx.ShapeType.rect, { ...box, ...fill(colors.mark) });
+  if (look.frame === "header") {
+    slide.addShape(pptx.ShapeType.rect, { x: 0, y: 0, w: width, h: slideDesign.header, ...fill(colors.strip) });
+    const { titleRule } = slideDesign;
+    if (hasTitleBox(layout)) accent({ x: left, y: titleRule.y, ...titleRule.short });
+    return;
+  }
+  if (look.frame === "underline") {
+    const { titleRule } = slideDesign;
+    if (splitCover(look, layout)) accent({ x: 0, y: 0, w: width, h: splitBlockHeight(layout) });
+    if (hasTitleBox(layout)) accent({ x: left, y: titleRule.y, w: textWidth, h: titleRule.full.h });
+    return;
+  }
+  if (look.frame === "dashed") {
+    slide.addShape(pptx.ShapeType.rect, {
+      x: inset,
+      y: inset,
+      w: width - inset * 2,
+      h: height - inset * 2,
+      line: { color: colors.line, width: 0.75, dashType: "dash" },
+    });
+    return;
+  }
   if (look.frame === "rules") {
     const rule = { line: { color: colors.line, width: 0.75 } };
     if (layout !== "title" && layout !== "end") {
@@ -121,13 +149,25 @@ function frame(pptx: PptxGenJS, slide: PptxGenJS.Slide, colors: Colors, layout: 
   }
 }
 
+/** The labels' colour: muted, but the strip's own on Campus's strip. */
+const labelColor = (colors: Colors) => (colors.look.frame === "header" ? colors.stripInk : colors.muted);
+
+/** The colours of text on Split's block of accent colour: everything in the accent's ink. */
+const onBlock = (colors: Colors): Colors => ({
+  ...colors,
+  ink: colors.markInk,
+  soft: colors.markInk,
+  muted: colors.markInk,
+  bullet: colors.markInk,
+});
+
 /** The mono labels on top: the project's name on the left, the slide's number on the right. */
-function labels(slide: PptxGenJS.Slide, colors: Colors, project: string, number: string) {
+function labels(slide: PptxGenJS.Slide, colors: Colors, project: string, number: string, color = labelColor(colors)) {
   const { label } = slideDesign;
   const style = {
     ...labelType(colors),
     fontSize: label.size,
-    color: colors.muted,
+    color,
     valign: "middle" as const,
     margin: 0,
   };
@@ -506,6 +546,7 @@ function markedTitle(
 function coverSlide(pptx: PptxGenJS, slide: PptxGenJS.Slide, colors: Colors, deckSlide: Slide, defaultKicker: string) {
   const { cover } = slideDesign;
   const kicker = kickerOf(deckSlide, defaultKicker);
+  const top = splitCover(colors.look, "title") ? onBlock(colors) : colors;
   if (kicker) {
     slide.addText(labelText(colors, kicker), {
       x: left,
@@ -514,12 +555,12 @@ function coverSlide(pptx: PptxGenJS, slide: PptxGenJS.Slide, colors: Colors, dec
       h: cover.kicker.h,
       ...labelType(colors),
       fontSize: cover.kicker.size,
-      color: colors.muted,
+      color: top.muted,
       margin: 0,
       fit: "shrink",
     });
   }
-  markedTitle(pptx, slide, colors, deckSlide.title, {
+  markedTitle(pptx, slide, top, deckSlide.title, {
     y: cover.hero.y,
     h: cover.hero.h,
     size: cover.hero.size,
@@ -572,9 +613,10 @@ function coverSlide(pptx: PptxGenJS, slide: PptxGenJS.Slide, colors: Colors, dec
 }
 
 function endSlide(pptx: PptxGenJS, slide: PptxGenJS.Slide, colors: Colors, deckSlide: Slide) {
-  markedTitle(pptx, slide, colors, deckSlide.title, {
-    y: 2.4,
-    h: 1.4,
+  const { title: box } = slideDesign.end;
+  markedTitle(pptx, slide, splitCover(colors.look, "end") ? onBlock(colors) : colors, deckSlide.title, {
+    y: box.y,
+    h: box.h,
     size: 54,
     min: 28,
     lineHeight: 1.05,
@@ -594,13 +636,14 @@ function endSlide(pptx: PptxGenJS, slide: PptxGenJS.Slide, colors: Colors, deckS
 
 function sectionSlide(slide: PptxGenJS.Slide, colors: Colors, deckSlide: Slide) {
   const { section } = slideDesign;
+  const top = splitCover(colors.look, "section") ? onBlock(colors) : colors;
   slide.addShape("rect", {
     x: left,
     y: section.bar.y,
     w: section.bar.w,
     h: section.bar.h,
-    fill: { color: colors.bullet },
-    line: { color: colors.bullet, width: 0 },
+    fill: { color: top.bullet },
+    line: { color: top.bullet, width: 0 },
   });
   slide.addText(deckSlide.title, {
     x: left,
@@ -609,7 +652,7 @@ function sectionSlide(slide: PptxGenJS.Slide, colors: Colors, deckSlide: Slide) 
     h: section.title.h,
     ...heading(colors),
     fontSize: section.title.size,
-    color: colors.ink,
+    color: top.ink,
     valign: "top",
     margin: 0,
     fit: "shrink",
@@ -786,7 +829,8 @@ export async function deckPptxBlob(
     if (deckSlide.layout === "title") return coverSlide(pptx, slide, colors, deckSlide, options.defaultKicker);
     if (deckSlide.layout === "end") return endSlide(pptx, slide, colors, deckSlide);
     if (deckSlide.layout === "photo") return photoSlide(slide, colors, deckSlide, options);
-    labels(slide, colors, options.label, number);
+    const onSplitBlock = deckSlide.layout === "section" && splitCover(look, "section");
+    labels(slide, colors, options.label, number, onSplitBlock ? colors.markInk : labelColor(colors));
     if (deckSlide.layout === "section") return sectionSlide(slide, colors, deckSlide);
     if (deckSlide.layout === "quote") return quoteSlide(slide, colors, deckSlide);
     title(slide, colors, deckSlide.title);

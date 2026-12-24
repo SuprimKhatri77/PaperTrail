@@ -8,6 +8,7 @@ import {
   filledSlide,
   ganttSizes,
   hasPeople,
+  hasTitleBox,
   imageOf,
   kickerOf,
   lookOf,
@@ -21,6 +22,8 @@ import {
   type SlidePatch,
   type SlideTheme,
   slideDesign,
+  splitBlockHeight,
+  splitCover,
   statSize,
 } from "@/lib/project-docs/slides";
 import { cn } from "@/lib/utils";
@@ -65,13 +68,15 @@ function themeVars(theme: SlideTheme | undefined, layout: SlideLayout) {
     "--sd-mark": hex(colors.mark),
     "--sd-mark-ink": hex(colors.markInk),
     "--sd-bullet": hex(colors.bullet),
+    "--sd-strip": hex(colors.strip),
+    "--sd-strip-ink": hex(colors.stripInk),
     "--sd-head": look.heading.web,
     "--sd-body": look.body.web,
     "--sd-label": look.label.web,
   } as React.CSSProperties;
 }
 
-/** The style's frame: crop marks, rules, a band across the top or a bar down the side. */
+/** The style's frame: crop marks, rules, a band across the top or a bar down the side, a strip, a dashed line, a title's rule, or none. */
 function Frame({ theme, layout }: { theme?: SlideTheme; layout: SlideLayout }) {
   const look = lookOf(theme);
   // The picture covers the whole slide, so there's no frame to show.
@@ -91,6 +96,26 @@ function Frame({ theme, layout }: { theme?: SlideTheme; layout: SlideLayout }) {
       <>
         {layout === "title" || layout === "end" ? null : <span aria-hidden className="sd-rule sd-rule-top" />}
         <span aria-hidden className="sd-rule sd-rule-foot" />
+      </>
+    );
+  }
+  if (look.frame === "none") return null;
+  if (look.frame === "dashed") return <span aria-hidden className="sd-dashed" />;
+  if (look.frame === "header") {
+    return (
+      <>
+        <span aria-hidden className="sd-header" />
+        {hasTitleBox(layout) ? <span aria-hidden className="sd-title-rule" /> : null}
+      </>
+    );
+  }
+  if (look.frame === "underline") {
+    return (
+      <>
+        {splitCover(look, layout) ? (
+          <span aria-hidden className="sd-block" style={{ height: inch(splitBlockHeight(layout)) }} />
+        ) : null}
+        {hasTitleBox(layout) ? <span aria-hidden className="sd-title-rule" /> : null}
       </>
     );
   }
@@ -637,7 +662,7 @@ export const slideCss = `
 .sd-mark { background: linear-gradient(transparent 18%, var(--sd-mark) 18%, var(--sd-mark) 92%, transparent 92%); -webkit-box-decoration-break: clone; box-decoration-break: clone; padding: 0 0.08em; color: var(--sd-mark-ink); }
 .sd-lines { position: absolute; left: ${inch(left)}; top: ${inch(cover.lines.y)}; width: ${inch(textWidth)}; max-height: ${inch(cover.lines.h)}; overflow: hidden; font-size: ${pt(cover.lines.size)}; line-height: 1.35; color: var(--sd-soft); }
 .sd-end-title {
-  position: absolute; left: ${inch(left)}; top: ${inch(2.4)}; width: ${inch(textWidth)}; height: ${inch(1.4)};
+  position: absolute; left: ${inch(left)}; top: ${inch(slideDesign.end.title.y)}; width: ${inch(textWidth)}; height: ${inch(slideDesign.end.title.h)};
   display: flex; align-items: flex-end; justify-content: center; text-align: center;
   font-size: ${pt(54)}; font-weight: 700; line-height: 1.05; letter-spacing: -0.02em;
 }
@@ -676,9 +701,18 @@ export const slideCss = `
 .sd-rule-foot { top: ${inch(slideDesign.rules.foot)}; }
 .sd-band { position: absolute; left: 0; top: 0; width: 100%; height: ${inch(slideDesign.band)}; background: var(--sd-mark); }
 .sd-bar { position: absolute; left: ${inch(slideDesign.bar.x)}; top: ${inch(frame)}; width: ${inch(slideDesign.bar.w)}; bottom: ${inch(frame)}; background: var(--sd-mark); }
-.sd-slide[data-style="editorial"] .sd-points li::before { width: 0.55em; height: max(1px, 0.07em); top: 0.6em; }
-.sd-slide[data-style="editorial"] .sd-points li { padding-left: 1.3em; }
-.sd-slide[data-style="bold"] .sd-points li::before { border-radius: 50%; width: 0.4em; height: 0.4em; top: 0.4em; }
+.sd-dashed { position: absolute; inset: ${inch(frame)}; border: max(1px, ${u(1)}) dashed var(--sd-line); }
+.sd-header { position: absolute; left: 0; top: 0; width: 100%; height: ${inch(slideDesign.header)}; background: var(--sd-strip); }
+.sd-title-rule { position: absolute; left: ${inch(left)}; top: ${inch(slideDesign.titleRule.y)}; width: ${inch(slideDesign.titleRule.short.w)}; height: ${inch(slideDesign.titleRule.short.h)}; background: var(--sd-mark); }
+.sd-slide[data-style="split"] .sd-title-rule { width: ${inch(textWidth)}; height: ${inch(slideDesign.titleRule.full.h)}; }
+.sd-block { position: absolute; left: 0; top: 0; width: 100%; background: var(--sd-mark); }
+.sd-slide[data-style="campus"] .sd-labels { color: var(--sd-strip-ink); }
+.sd-slide[data-style="split"] :is(.sd-kicker, .sd-hero, .sd-end-title, .sd-section-title) { color: var(--sd-mark-ink); }
+.sd-slide[data-style="split"][data-layout="section"] .sd-labels { color: var(--sd-mark-ink); }
+.sd-slide[data-style="split"] .sd-section-bar { background: var(--sd-mark-ink); }
+.sd-slide[data-style="editorial"] .sd-points li::before, .sd-slide[data-style="minimal"] .sd-points li::before { width: 0.55em; height: max(1px, 0.07em); top: 0.6em; }
+.sd-slide[data-style="editorial"] .sd-points li, .sd-slide[data-style="minimal"] .sd-points li { padding-left: 1.3em; }
+.sd-slide[data-style="bold"] .sd-points li::before, .sd-slide[data-style="chalk"] .sd-points li::before { border-radius: 50%; width: 0.4em; height: 0.4em; top: 0.4em; }
 .sd-slide[data-style="editorial"] :is(.sd-hero, .sd-end-title) { font-style: italic; }
 .sd-edit { outline: none; cursor: text; }
 .sd-edit:hover { box-shadow: 0 0 0 max(1px, ${u(1)}) var(--sd-line); }

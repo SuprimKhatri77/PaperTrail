@@ -474,6 +474,29 @@ test("a style changes the whole deck's look, shows on the deck's own first slide
   expect(download.suggestedFilename()).toBe("solar-power-in-nepal-slides.pptx");
 });
 
+for (const [style, name] of [
+  ["campus", "Campus"],
+  ["minimal", "Minimal"],
+  ["chalk", "Chalk"],
+  ["split", "Split"],
+] as const) {
+  test(`the ${name} style can be picked, shows on the slide, and its PowerPoint downloads`, async ({ page }) => {
+    await startBlank(page);
+    await form(page).getByLabel("Slide title").fill("Solar power in Nepal");
+    await page.getByRole("button", { name: "Theme" }).click();
+    await page.getByRole("button", { name: name, exact: true }).click();
+    await page.keyboard.press("Escape");
+    await expect(page.locator("main .sd-slide")).toHaveAttribute("data-style", style);
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("button", { name: "PowerPoint" }).click(),
+    ]);
+    const bytes = await readFile((await download.path()) as string);
+    // A .pptx is a zip, which starts with "PK".
+    expect(bytes.subarray(0, 2).toString()).toBe("PK");
+  });
+}
+
 const reply = `Here you go:
 \`\`\`
 @@ title
