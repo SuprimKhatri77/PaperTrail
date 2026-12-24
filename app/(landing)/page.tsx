@@ -48,7 +48,7 @@ import { absoluteUrl, site } from "@/lib/site";
 import { yearsLabel } from "@/lib/catalog/years";
 
 const description =
-  "Free past question papers and notes for university courses and school classes in Nepal, sorted by university, program, semester, subject and exam year.";
+  "Free old questions (past question papers), model questions and notes for university courses and school classes in Nepal, sorted by university, program, semester, subject and exam year.";
 
 export const metadata: Metadata = {
   title: { absolute: `${site.name} · Past papers and notes, sorted` },
