@@ -3,7 +3,17 @@ import "server-only";
 import { and, asc, count, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 
 import { db } from "@/lib/db";
-import { programs, resources, schoolClasses, subjects, universities, type ProgramLevel } from "@/lib/db/schema";
+import {
+  classStreams,
+  programs,
+  resources,
+  schoolClasses,
+  subjects,
+  subjectStreams,
+  universities,
+  type ProgramLevel,
+} from "@/lib/db/schema";
+import { subjectStreamsVector } from "@/lib/catalog/stream-search";
 import { matchesSearch } from "@/lib/db/text-search";
 import { FILTER_PAGE_SIZE, type FilterOption, type FilterOptionsPage, PAGE_SIZE, pageOffset } from "@/lib/list-params";
 
@@ -178,8 +188,24 @@ export async function listSchoolClassesForAdmin({ q = "", page = 1 }: { q?: stri
   );
 }
 
+/** A class's streams in order, each with how many subjects it has. */
+export function listClassStreams(classId: string) {
+  return db
+    .select({
+      id: classStreams.id,
+      slug: classStreams.slug,
+      name: classStreams.name,
+      subjectCount: db.$count(subjectStreams, eq(subjectStreams.streamId, classStreams.id)),
+    })
+    .from(classStreams)
+    .where(eq(classStreams.classId, classId))
+    .orderBy(asc(classStreams.position), asc(classStreams.name));
+}
+
+export type AdminClassStream = Awaited<ReturnType<typeof listClassStreams>>[number];
+
 export async function getSchoolClassForAdmin(id: string) {
-  const [schoolClass, subjectRows] = await Promise.all([
+  const [schoolClass, subjectRows, streams, links] = await Promise.all([
     db.query.schoolClasses.findFirst({ columns: { search: false }, where: eq(schoolClasses.id, id) }),
     db
       .select({
@@ -192,8 +218,20 @@ export async function getSchoolClassForAdmin(id: string) {
       .from(subjects)
       .where(eq(subjects.classId, id))
       .orderBy(asc(subjects.name)),
+    listClassStreams(id),
+    db
+      .select({ subjectId: subjectStreams.subjectId, streamId: subjectStreams.streamId })
+      .from(subjectStreams)
+      .where(eq(subjectStreams.classId, id)),
   ]);
-  return schoolClass ? { ...schoolClass, subjects: subjectRows } : null;
+  if (!schoolClass) return null;
+  // Stream names per subject, in the streams' order.
+  const streamIdsOf = Map.groupBy(links, (link) => link.subjectId);
+  const subjectsWithStreams = subjectRows.map((subject) => {
+    const ids = new Set((streamIdsOf.get(subject.id) ?? []).map((link) => link.streamId));
+    return { ...subject, streams: streams.filter((stream) => ids.has(stream.id)).map((stream) => stream.name) };
+  });
+  return { ...schoolClass, subjects: subjectsWithStreams, streams };
 }
 
 export type AdminSchoolClass = NonNullable<Awaited<ReturnType<typeof getSchoolClassForAdmin>>>;
@@ -215,7 +253,8 @@ const subjectPlace = {
 const subjectVectors = sql`${subjects.search}
   || coalesce(${programs.search}, ${none})
   || coalesce(${universities.search}, ${none})
-  || coalesce(${schoolClasses.search}, ${none})`;
+  || coalesce(${schoolClasses.search}, ${none})
+  || ${subjectStreamsVector}`;
 
 export type SubjectListFilters = {
   q?: string;
@@ -353,7 +392,15 @@ export async function getSubjectForAdmin(id: string) {
         : null;
   // The single-parent check constraint makes this unreachable.
   if (!parent) return null;
-  return { ...withoutSearch(row.subject), parent };
+  // A class subject's choice of streams, and the class's streams to choose from.
+  const [streams, picked] =
+    parent.kind === "class"
+      ? await Promise.all([
+          listClassStreams(parent.schoolClass.id),
+          db.select({ id: subjectStreams.streamId }).from(subjectStreams).where(eq(subjectStreams.subjectId, id)),
+        ])
+      : [[], []];
+  return { ...withoutSearch(row.subject), parent, streams, streamIds: picked.map((link) => link.id) };
 }
 
 export type AdminSubject = NonNullable<Awaited<ReturnType<typeof getSubjectForAdmin>>>;

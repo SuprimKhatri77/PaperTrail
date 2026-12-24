@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { programs, resources, schoolClasses, subjects, universities } from "@/lib/db/schema";
 import { CATALOG_TAG } from "./cache";
 import { subjectPathOf } from "./paths";
+import { subjectStreamsVector } from "./stream-search";
 import { normalizeSearch, toPrefixQuery } from "./search-query";
 
 /*
@@ -28,7 +29,8 @@ const empty = sql`''::tsvector`;
 const parentVectors = sql`${subjects.search}
   || coalesce(${programs.search}, ${empty})
   || coalesce(${universities.search}, ${empty})
-  || coalesce(${schoolClasses.search}, ${empty})`;
+  || coalesce(${schoolClasses.search}, ${empty})
+  || ${subjectStreamsVector}`;
 
 const parentColumns = {
   subject: { slug: subjects.slug, name: subjects.name, code: subjects.code, term: subjects.term },

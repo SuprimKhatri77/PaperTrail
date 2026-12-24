@@ -151,8 +151,19 @@ async function SubjectDetail({
       classId: schoolClass.id,
       urlPrefix: `/class/${schoolClass.slug}/`,
       place: [schoolClass.name],
+      streams: subject.streams,
     };
-    place = <PlaceLink href={backHref}>{schoolClass.name}</PlaceLink>;
+    place = (
+      <>
+        <PlaceLink href={backHref}>{schoolClass.name}</PlaceLink>
+        {subject.streams
+          .filter((stream) => subject.streamIds.includes(stream.id))
+          .map((stream) => (
+            <Badge key={stream.id}>{stream.name}</Badge>
+          ))}
+        {subject.streams.length > 0 && subject.streamIds.length === 0 ? <Badge>Common to all streams</Badge> : null}
+      </>
+    );
     publicHref = subjectHref({ kind: "class", schoolClass: schoolClass.slug, subject: subject.slug });
   }
 

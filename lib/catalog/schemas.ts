@@ -70,9 +70,21 @@ export const subjectInput = z.discriminatedUnion("parent", [
   z.object({
     parent: z.literal("class"),
     classId: z.uuid(),
+    /** The class streams it belongs to; empty means common to all of them. Left out on an edit: unchanged. */
+    streamIds: z
+      .array(z.uuid())
+      .max(30)
+      .transform((ids) => [...new Set(ids)])
+      .optional(),
     ...subjectFields,
   }),
 ]);
+
+export const classStreamInput = z.object({
+  classId: z.uuid(),
+  name: trimmed(60),
+  slug: slugInput,
+});
 
 const currentYear = new Date().getFullYear();
 
@@ -141,4 +153,5 @@ export type UniversityInput = z.infer<typeof universityInput>;
 export type ProgramInput = z.infer<typeof programInput>;
 export type SchoolClassInput = z.infer<typeof schoolClassInput>;
 export type SubjectInput = z.infer<typeof subjectInput>;
+export type ClassStreamInput = z.infer<typeof classStreamInput>;
 export type ResourceInput = z.infer<typeof resourceInput>;

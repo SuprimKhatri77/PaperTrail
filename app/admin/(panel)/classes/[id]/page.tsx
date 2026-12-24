@@ -16,6 +16,7 @@ import { requireAdmin } from "@/lib/auth/session";
 import { classHref } from "@/lib/catalog/paths";
 import { isUuid } from "@/lib/list-params";
 import { ClassForm } from "../class-form";
+import { ClassStreams } from "./class-streams";
 import { DeleteClass } from "./delete-class";
 
 export const metadata: Metadata = { title: "School class" };
@@ -49,6 +50,15 @@ export default function ClassPage({ params }: PageProps<"/admin/classes/[id]">) 
               ]}
             />
           </AdminSection>
+          <AdminSection id="streams" title="Streams">
+            <TableSkeleton
+              rows={2}
+              columns={[
+                { label: "Stream", bar: "w-32" },
+                { label: "Subjects", num: true },
+              ]}
+            />
+          </AdminSection>
           <AdminSection {...detailsSection}>
             <FormSkeleton groups={classForm} aside={["Preview", "Good to know"]} />
           </AdminSection>
@@ -68,6 +78,7 @@ async function ClassDetail({ params }: { params: Promise<{ id: string }> }) {
   if (!schoolClass) notFound();
 
   const uploads = schoolClass.subjects.reduce((sum, subject) => sum + subject.resourceCount, 0);
+  const hasStreams = schoolClass.streams.length > 0;
   const addSubject = (
     <ButtonLink href={`/admin/classes/${schoolClass.id}/subjects/new` as Route} size="sm">
       <Plus size={14} aria-hidden />
@@ -112,6 +123,7 @@ async function ClassDetail({ params }: { params: Promise<{ id: string }> }) {
               <tr>
                 <Th>Subject</Th>
                 <Th>Code</Th>
+                {hasStreams ? <Th>Streams</Th> : null}
                 <NumTh>Papers and notes</NumTh>
               </tr>
             </thead>
@@ -124,12 +136,21 @@ async function ClassDetail({ params }: { params: Promise<{ id: string }> }) {
                     </Link>
                   </Td>
                   <Td className="font-mono text-[11px] text-ink-muted">{subject.code ?? "—"}</Td>
+                  {hasStreams ? (
+                    <Td className={subject.streams.length ? "text-ink-soft" : "text-ink-muted"}>
+                      {subject.streams.length ? subject.streams.join(", ") : "Common"}
+                    </Td>
+                  ) : null}
                   <NumTd>{subject.resourceCount}</NumTd>
                 </Tr>
               ))}
             </tbody>
           </DataTable>
         )}
+      </AdminSection>
+
+      <AdminSection id="streams" title="Streams" count={schoolClass.streams.length}>
+        <ClassStreams classId={schoolClass.id} streams={schoolClass.streams} />
       </AdminSection>
 
       <AdminSection {...detailsSection}>

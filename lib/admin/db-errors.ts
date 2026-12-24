@@ -25,6 +25,7 @@ const uniqueMessages: Record<string, DbErrorMessage> = {
   school_classes_grade_unique: { field: "grade", error: "This grade already has a class." },
   subjects_program_term_slug_key: { field: "slug", error: "This term already has a subject with this URL name." },
   subjects_class_slug_key: { field: "slug", error: "This class already has a subject with this URL name." },
+  class_streams_class_slug_key: { field: "slug", error: "This class already has a stream with this URL name." },
   resources_subject_slug_key: { field: "title", error: "This subject already has a paper or note with this name." },
 };
 

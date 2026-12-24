@@ -57,6 +57,7 @@ async function NewClassSubject({ params }: { params: Promise<{ id: string }> }) 
           classId: schoolClass.id,
           urlPrefix: `/class/${schoolClass.slug}/`,
           place: [schoolClass.name],
+          streams: schoolClass.streams,
         }}
       />
     </AdminPage>

@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { AdminForm, AsideSection, FormGroup, NextSteps, PreviewCard, UrlPreview } from "@/components/admin/form";
 import { NameAndSlugFields } from "@/components/admin/slug-field";
+import { CheckboxGroup } from "@/components/ui/checkbox-group";
 import { Field, useFieldIds } from "@/components/ui/field";
 import { Input, Textarea } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -21,6 +22,7 @@ type Subject = {
   code: string | null;
   description: string | null;
   term: number | null;
+  streamIds?: string[];
 };
 
 export type SubjectParent =
@@ -36,7 +38,7 @@ export type SubjectParent =
       /** Names of the places above it, for the preview: [university, program]. */
       place: string[];
     }
-  | { kind: "class"; classId: string; urlPrefix: string; place: string[] };
+  | { kind: "class"; classId: string; urlPrefix: string; place: string[]; streams: { id: string; name: string }[] };
 
 export function SubjectForm({ parent, subject }: { parent: SubjectParent; subject?: Subject }) {
   const ids = useFieldIds();
@@ -72,13 +74,26 @@ export function SubjectForm({ parent, subject }: { parent: SubjectParent; subjec
         code: subject?.code ?? "",
         description: subject?.description ?? "",
         ...(parent.kind === "program" ? { term: initialTerm } : {}),
+        ...Object.fromEntries((subject?.streamIds ?? []).map((id) => [`stream:${id}`, "on"])),
       }}
       onSubmit={(values) => {
         const fields = { name: values.name, slug: values.slug, code: values.code, description: values.description };
         const input =
           parent.kind === "program"
             ? { parent: "program" as const, programId: parent.programId, term: values.term, ...fields }
-            : { parent: "class" as const, classId: parent.classId, ...fields };
+            : {
+                parent: "class" as const,
+                classId: parent.classId,
+                ...fields,
+                // Only when the class has streams; none ticked means common to all.
+                ...(parent.streams.length
+                  ? {
+                      streamIds: Object.keys(values)
+                        .filter((key) => key.startsWith("stream:") && values[key] === "on")
+                        .map((key) => key.slice("stream:".length)),
+                    }
+                  : {}),
+              };
         return subject ? update.mutateAsync({ id: subject.id, ...input }) : create.mutateAsync(input);
       }}
       pending={mutation.isPending}
@@ -106,6 +121,14 @@ export function SubjectForm({ parent, subject }: { parent: SubjectParent; subjec
                   ))}
                 </p>
                 <p className="mt-2 text-[15px] leading-snug font-medium text-ink">{values.name || "Subject name"}</p>
+                {parent.kind === "class" && parent.streams.length ? (
+                  <p className="mt-1 text-[12px] text-ink-muted">
+                    {parent.streams
+                      .filter((stream) => values[`stream:${stream.id}`] === "on")
+                      .map((s) => s.name)
+                      .join(", ") || "Common to all streams"}
+                  </p>
+                ) : null}
                 {values.code ? <p className="mt-1 font-mono text-[12px] text-ink-soft">{values.code}</p> : null}
                 {values.description ? (
                   <p className="mt-2.5 line-clamp-3 text-[13px] leading-relaxed text-ink-muted">{values.description}</p>
@@ -179,6 +202,27 @@ export function SubjectForm({ parent, subject }: { parent: SubjectParent; subjec
           }
         />
       </FormGroup>
+      {parent.kind === "class" && parent.streams.length ? (
+        <FormGroup title="Streams" description="Which streams study this subject.">
+          <div className="grid gap-2 sm:col-span-6">
+            <CheckboxGroup
+              legend="Studied in"
+              options={parent.streams.map((stream) => ({
+                name: `stream:${stream.id}`,
+                label: stream.name,
+                defaultChecked: subject?.streamIds?.includes(stream.id),
+              }))}
+            />
+            {fieldError(error, "streamIds") ? (
+              <p className="text-xs text-danger" role="alert">
+                {fieldError(error, "streamIds")}
+              </p>
+            ) : (
+              <p className="text-xs text-ink-muted">None ticked: common to all streams (e.g. Compulsory English).</p>
+            )}
+          </div>
+        </FormGroup>
+      ) : null}
       <FormGroup title="About" description="Optional. Shown on the subject's page.">
         <Field
           label="Description"

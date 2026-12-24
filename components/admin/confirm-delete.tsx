@@ -20,12 +20,15 @@ export function ConfirmDelete({
   title,
   description,
   label = "Delete",
+  compact = false,
   onDeleted,
 }: {
   action: () => Promise<ActionResult<unknown>>;
   title: string;
   description: string;
   label?: string;
+  /** A small trigger for table rows (the icon alone on phones). */
+  compact?: boolean;
   onDeleted?: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -46,9 +49,14 @@ export function ConfirmDelete({
       }}
     >
       <AlertDialog.Trigger asChild>
-        <Button variant="secondary" className="border-danger/40 text-danger hover:border-danger hover:bg-danger-soft">
-          <Trash size={16} aria-hidden />
-          {label}
+        <Button
+          variant="secondary"
+          size={compact ? "sm" : undefined}
+          className="border-danger/40 text-danger hover:border-danger hover:bg-danger-soft"
+        >
+          <Trash size={compact ? 14 : 16} aria-hidden />
+          {/* A compact trigger is the icon alone on phones. */}
+          {compact ? <span className="sr-only sm:not-sr-only">{label}</span> : label}
         </Button>
       </AlertDialog.Trigger>
       <AlertDialog.Portal>
