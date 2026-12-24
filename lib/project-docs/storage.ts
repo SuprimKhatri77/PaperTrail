@@ -23,16 +23,39 @@ const deckKey = "slides";
 /** The Slides tool's presentation (one for now), apart from the defense slides: neither tool overwrites the other. */
 const presentationKey = "presentation";
 
+/**
+ * The database, opened once and kept open. A save made as the page goes away
+ * (a reload, a closed tab: save-on-leave.ts) must start its transaction at
+ * once: waiting for an open to finish, the page is gone first and the save
+ * never happens.
+ */
+let opening: Promise<IDBDatabase> | null = null;
+
 function open(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
+  opening ??= new Promise<IDBDatabase>((resolve, reject) => {
     const request = indexedDB.open(dbName, 1);
     request.onupgradeneeded = () => {
       request.result.createObjectStore("drafts");
       request.result.createObjectStore("images", { keyPath: "id" });
     };
-    request.onsuccess = () => resolve(request.result);
+    request.onsuccess = () => {
+      const db = request.result;
+      // A newer version opening in another tab, or the browser closing the database: open again next time.
+      db.onversionchange = () => {
+        db.close();
+        opening = null;
+      };
+      db.onclose = () => {
+        opening = null;
+      };
+      resolve(db);
+    };
     request.onerror = () => reject(request.error);
+  }).catch((error: unknown) => {
+    opening = null;
+    throw error;
   });
+  return opening;
 }
 
 /**
@@ -46,19 +69,18 @@ async function run<T>(
   work: (store: IDBObjectStore) => IDBRequest<T>,
 ) {
   const db = await open();
-  try {
-    return await new Promise<T>((resolve, reject) => {
-      const transaction = db.transaction(store, mode);
-      const request = work(transaction.objectStore(store));
-      const fail = () => reject(transaction.error ?? request.error ?? new Error("IndexedDB transaction failed"));
-      transaction.onabort = fail;
-      transaction.onerror = fail;
-      if (mode === "readonly") request.onsuccess = () => resolve(request.result);
-      else transaction.oncomplete = () => resolve(request.result);
-    });
-  } finally {
-    db.close();
-  }
+  return await new Promise<T>((resolve, reject) => {
+    const transaction = db.transaction(store, mode);
+    const request = work(transaction.objectStore(store));
+    const fail = () => reject(transaction.error ?? request.error ?? new Error("IndexedDB transaction failed"));
+    transaction.onabort = fail;
+    transaction.onerror = fail;
+    // Its one request is made: commit now rather than when the page is next idle, which, as the page goes away, is
+    // never (older browsers without commit() commit on their own).
+    transaction.commit?.();
+    if (mode === "readonly") request.onsuccess = () => resolve(request.result);
+    else transaction.oncomplete = () => resolve(request.result);
+  });
 }
 
 /** The saved draft of `kind`, or null when there is none (or it no longer reads as one). */

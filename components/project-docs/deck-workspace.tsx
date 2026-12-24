@@ -43,6 +43,7 @@ import {
   textLayouts,
 } from "@/lib/project-docs/slides";
 import { cn } from "@/lib/utils";
+import { useSaveOnLeave } from "./save-on-leave";
 import { SlidePresenter } from "./slide-presenter";
 import { ThemeButton } from "./slide-theme";
 import { type SlideFigure, SlideView, slideCss, slidePrintCss } from "./slide-view";
@@ -63,9 +64,10 @@ type SavedDeck = { slides: Slide[]; theme?: SlideTheme; updatedAt: string };
 
 /**
  * A deck kept in this browser: saved a moment after each edit, and at once on
- * leaving; another tab saving the same deck makes this one stale, and it stops
- * saving (as the writer does). `channelName` is the deck's own, so saving one
- * deck never makes another stale.
+ * leaving the page, reloading it, or closing or hiding the tab; another tab
+ * saving the same deck makes this one stale, and it stops saving (as the writer
+ * does). `channelName` is the deck's own, so saving one deck never makes
+ * another stale.
  */
 export function useDeckSaving<D extends SavedDeck>(channelName: string, save: (deck: D) => Promise<void>) {
   const [deck, setDeck] = useState<D | null>(null);
@@ -114,22 +116,25 @@ export function useDeckSaving<D extends SavedDeck>(channelName: string, save: (d
     if (!deck || !dirty.current || stale) return;
     setSaveState("saving");
     const timer = window.setTimeout(() => {
+      // Already saved, when the tab was hidden inside the moment.
+      if (!dirty.current) return;
       dirty.current = false;
       report.current(persist.current(deck));
     }, 500);
     return () => window.clearTimeout(timer);
   }, [deck, stale, persist, report]);
 
+  /** Saves an edit still waiting for that moment, at once. */
+  const saveNow = useLatest(() => {
+    if (dirty.current && latestDeck.current && !staleNow.current) {
+      dirty.current = false;
+      report.current(persist.current(latestDeck.current));
+    }
+  });
   // Leaving (or Next hiding the page) inside that moment saves at once; the page shows how that went when it's back.
-  useEffect(
-    () => () => {
-      if (dirty.current && latestDeck.current && !staleNow.current) {
-        dirty.current = false;
-        report.current(persist.current(latestDeck.current));
-      }
-    },
-    [latestDeck, staleNow, persist, report],
-  );
+  useEffect(() => () => saveNow.current(), [saveNow]);
+  // So does a reload, a closed tab or a hidden one, which don't unmount the page.
+  useSaveOnLeave(() => saveNow.current());
 
   /** Shows a deck just made and saves it at once, so it's what the next visit finds. */
   const showAndSave = useCallback(
