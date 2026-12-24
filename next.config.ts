@@ -30,6 +30,14 @@ const nextConfig: NextConfig = {
       expire: 24 * 60 * 60,
     },
   },
+  // Crawlers that get each page's metadata before its HTML streams, so a missing
+  // paper or subject (notFound() in generateMetadata) answers 404 and a moved
+  // paper's old address a real 308, not a 200 with a client-side fallback.
+  // Next's own list (next/dist/shared/lib/router/utils/html-bots.js, copied
+  // here as Next 16.5 has it) leaves out Googlebot because it runs JavaScript,
+  // so Search Console reported these pages as soft 404s; it is added back.
+  htmlLimitedBots:
+    /Googlebot|[\w-]-Google|Google-[\w-]|Chrome-Lighthouse|Slurp|DuckDuckBot|baiduspider|yandex|sogou|bitlybot|tumblr|vkShare|quora link preview|redditbot|ia_archiver|Bingbot|BingPreview|applebot|facebookexternalhit|facebookcatalog|Twitterbot|LinkedInBot|Slackbot|Discordbot|WhatsApp|SkypeUriPreview|Yeti|googleweblight/i,
   partialPrefetching: true,
   poweredByHeader: false,
   // The service worker (public/sw.js): always fetched fresh, so a fix reaches
