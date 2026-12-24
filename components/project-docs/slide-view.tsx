@@ -4,14 +4,17 @@ import type { Gantt } from "@/lib/project-docs/model";
 import {
   columnPointsSize,
   columnsOf,
-  deckColors,
+  filledSlide,
   ganttSizes,
   hasPeople,
   kickerOf,
+  lookOf,
   peopleSize,
   pointsSize,
   quoteSize,
   type Slide,
+  slideColors,
+  type SlideLayout,
   type SlidePatch,
   type SlideTheme,
   slideDesign,
@@ -45,9 +48,10 @@ const { left, textWidth, label, title, body, frame, tick, cover, section, column
 /** Typing on the slide: given only to the editor's big preview. */
 export type SlideEdit = (patch: SlidePatch) => void;
 
-/** The deck's colours as the CSS variables the slide's rules read. */
-function themeVars(theme?: SlideTheme) {
-  const colors = deckColors(theme);
+/** The slide's colours and type as the CSS variables the slide's rules read. */
+function themeVars(theme: SlideTheme | undefined, layout: SlideLayout) {
+  const colors = slideColors(theme, layout);
+  const look = lookOf(theme);
   return {
     "--sd-paper": hex(colors.paper),
     "--sd-ink": hex(colors.ink),
@@ -57,7 +61,36 @@ function themeVars(theme?: SlideTheme) {
     "--sd-mark": hex(colors.mark),
     "--sd-mark-ink": hex(colors.markInk),
     "--sd-bullet": hex(colors.bullet),
+    "--sd-head": look.heading.web,
+    "--sd-body": look.body.web,
+    "--sd-label": look.label.web,
   } as React.CSSProperties;
+}
+
+/** The style's frame: crop marks, rules, a band across the top or a bar down the side. */
+function Frame({ theme, layout }: { theme?: SlideTheme; layout: SlideLayout }) {
+  const look = lookOf(theme);
+  if (look.frame === "crop") {
+    return (
+      <span aria-hidden className="sd-border">
+        <span className="sd-tick sd-tick-tl" />
+        <span className="sd-tick sd-tick-tr" />
+        <span className="sd-tick sd-tick-bl" />
+        <span className="sd-tick sd-tick-br" />
+      </span>
+    );
+  }
+  if (look.frame === "rules") {
+    return (
+      <>
+        {layout === "title" || layout === "end" ? null : <span aria-hidden className="sd-rule sd-rule-top" />}
+        <span aria-hidden className="sd-rule sd-rule-foot" />
+      </>
+    );
+  }
+  // A filled slide is all accent already.
+  if (filledSlide(look, layout)) return null;
+  return <span aria-hidden className={look.frame === "band" ? "sd-band" : "sd-bar"} />;
 }
 
 /** Lines of text: editable on the editor's big preview, else plain. */
@@ -196,13 +229,16 @@ export function SlideView({
   );
   return (
     <div className={cn("sd-frame", className)}>
-      <div className="sd-slide" data-layout={slide.layout} style={themeVars(theme)}>
-        <span aria-hidden className="sd-border">
-          <span className="sd-tick sd-tick-tl" />
-          <span className="sd-tick sd-tick-tr" />
-          <span className="sd-tick sd-tick-bl" />
-          <span className="sd-tick sd-tick-br" />
-        </span>
+      <div
+        className="sd-slide"
+        data-layout={slide.layout}
+        data-style={theme?.style ?? "paper"}
+        data-highlight={slideColors(theme, slide.layout).highlight ? undefined : "off"}
+        data-head={lookOf(theme).heading.bold ? undefined : "regular"}
+        data-labels={lookOf(theme).label.upper ? "upper" : undefined}
+        style={themeVars(theme, slide.layout)}
+      >
+        <Frame theme={theme} layout={slide.layout} />
         {slide.layout === "title" ? (
           <TitleSlide slide={slide} defaultKicker={defaultKicker} edit={edit} placeholders={placeholders} />
         ) : slide.layout === "end" ? (
@@ -478,7 +514,7 @@ export const slideCss = `
   --sd-u: calc(100cqw / 1280);
   position: relative; width: 100%; height: 100%; overflow: hidden; line-height: 1.2; text-align: left;
   background: var(--sd-paper); color: var(--sd-ink);
-  font-family: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--sd-body);
   -webkit-print-color-adjust: exact; print-color-adjust: exact;
 }
 .sd-slide p, .sd-slide h2, .sd-slide ul { margin: 0; }
@@ -491,7 +527,7 @@ export const slideCss = `
 .sd-labels {
   position: absolute; left: ${inch(left)}; top: ${inch(label.y)}; width: ${inch(textWidth)}; height: ${inch(label.h)};
   display: flex; align-items: center; justify-content: space-between; gap: ${inch(0.3)};
-  font-family: var(--font-plex-mono), ui-monospace, monospace; font-size: ${pt(label.size)}; color: var(--sd-muted);
+  font-family: var(--sd-label); font-size: ${pt(label.size)}; color: var(--sd-muted);
 }
 .sd-project { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sd-title {
@@ -512,7 +548,7 @@ export const slideCss = `
 .sd-gantt .sd-gantt-period { text-align: center; }
 .sd-gantt .sd-gantt-name { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sd-gantt .sd-gantt-step { font-weight: 400; padding-left: 1.6em; }
-.sd-kicker { position: absolute; left: ${inch(left)}; top: ${inch(cover.kicker.y)}; width: ${inch(textWidth)}; height: ${inch(cover.kicker.h)}; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-family: var(--font-plex-mono), ui-monospace, monospace; font-size: ${pt(cover.kicker.size)}; color: var(--sd-muted); }
+.sd-kicker { position: absolute; left: ${inch(left)}; top: ${inch(cover.kicker.y)}; width: ${inch(textWidth)}; height: ${inch(cover.kicker.h)}; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-family: var(--sd-label); font-size: ${pt(cover.kicker.size)}; color: var(--sd-muted); }
 .sd-hero {
   position: absolute; left: ${inch(left)}; top: ${inch(cover.hero.y)}; width: ${inch(textWidth)}; max-height: ${inch(cover.hero.h)}; overflow: hidden;
   font-size: ${pt(cover.hero.size)}; font-weight: 700; line-height: 1.15; letter-spacing: -0.015em;
@@ -527,7 +563,7 @@ export const slideCss = `
 .sd-end-lines { position: absolute; left: ${inch(left)}; top: ${inch(4.0)}; width: ${inch(textWidth)}; text-align: center; font-size: ${pt(20)}; color: var(--sd-muted); }
 .sd-lines.sd-lines-short { max-height: ${inch(cover.lines.short)}; overflow: hidden; }
 .sd-people { position: absolute; left: ${inch(left)}; top: ${inch(cover.people.y)}; width: ${inch(textWidth)}; display: grid; grid-template-columns: 1fr 1fr; gap: ${inch(0.6)}; }
-.sd-people-label { font-family: var(--font-plex-mono), ui-monospace, monospace; font-size: ${pt(cover.people.labelSize)}; color: var(--sd-muted); height: ${inch(cover.people.labelH)}; display: flex; align-items: center; }
+.sd-people-label { font-family: var(--sd-label); font-size: ${pt(cover.people.labelSize)}; color: var(--sd-muted); height: ${inch(cover.people.labelH)}; display: flex; align-items: center; }
 .sd-people-names { margin-top: ${inch(cover.people.gap)}; max-height: ${inch(cover.people.h)}; overflow: hidden; line-height: 1.3; color: var(--sd-ink); }
 .sd-section-bar { position: absolute; left: ${inch(left)}; top: ${inch(section.bar.y)}; width: ${inch(section.bar.w)}; height: ${inch(section.bar.h)}; background: var(--sd-bullet); }
 .sd-section-title {
@@ -550,6 +586,19 @@ export const slideCss = `
 .sd-quote-by { position: absolute; left: ${inch(left)}; top: ${inch(quote.by.y)}; width: ${inch(textWidth)}; max-height: ${inch(quote.by.h)}; overflow: hidden; font-size: ${pt(quote.by.size)}; color: var(--sd-muted); }
 .sd-quote-by > :first-child::before { content: "— "; }
 .sd-empty { color: var(--sd-muted); font-weight: 400; }
+.sd-title, .sd-hero, .sd-end-title, .sd-section-title, .sd-column-head, .sd-stat, .sd-quote { font-family: var(--sd-head); }
+.sd-slide[data-head="regular"] :is(.sd-title, .sd-hero, .sd-end-title, .sd-section-title, .sd-column-head, .sd-stat) { font-weight: 400; }
+.sd-slide[data-labels="upper"] :is(.sd-labels, .sd-kicker, .sd-people-label) { text-transform: uppercase; letter-spacing: 0.08em; }
+.sd-slide[data-highlight="off"] .sd-mark { background: none; padding: 0; color: inherit; }
+.sd-rule { position: absolute; left: ${inch(left)}; width: ${inch(textWidth)}; height: max(1px, ${u(1)}); background: var(--sd-line); }
+.sd-rule-top { top: ${inch(slideDesign.rules.top)}; }
+.sd-rule-foot { top: ${inch(slideDesign.rules.foot)}; }
+.sd-band { position: absolute; left: 0; top: 0; width: 100%; height: ${inch(slideDesign.band)}; background: var(--sd-mark); }
+.sd-bar { position: absolute; left: ${inch(slideDesign.bar.x)}; top: ${inch(frame)}; width: ${inch(slideDesign.bar.w)}; bottom: ${inch(frame)}; background: var(--sd-mark); }
+.sd-slide[data-style="editorial"] .sd-points li::before { width: 0.55em; height: max(1px, 0.07em); top: 0.6em; }
+.sd-slide[data-style="editorial"] .sd-points li { padding-left: 1.3em; }
+.sd-slide[data-style="bold"] .sd-points li::before { border-radius: 50%; width: 0.4em; height: 0.4em; top: 0.4em; }
+.sd-slide[data-style="editorial"] :is(.sd-hero, .sd-end-title) { font-style: italic; }
 .sd-edit { outline: none; cursor: text; }
 .sd-edit:hover { box-shadow: 0 0 0 max(1px, ${u(1)}) var(--sd-line); }
 .sd-edit:focus { box-shadow: 0 0 0 max(1px, ${u(1.5)}) var(--sd-muted); }

@@ -10,6 +10,8 @@ import {
   deckSchema,
   hasPeople,
   kickerOf,
+  lookOf,
+  slideColors,
   newPresentation,
   newSlide,
   presentationName,
@@ -416,5 +418,38 @@ describe("presentations of the student's own (the Slides tool)", () => {
 
   test("a short big number is drawn bigger than a long one", () => {
     expect(statSize("68%")).toBeGreaterThan(statSize("Rs 1.2 lakh"));
+  });
+});
+
+describe("the deck's style", () => {
+  test("a deck saved before styles gets Paper, and a style that isn't one doesn't load", () => {
+    expect(lookOf(undefined).name).toBe("Paper");
+    expect(lookOf({ mark: "F1F47E", paper: "light" }).name).toBe("Paper");
+    const deck = { version: 1, slides: [], updatedAt: "y" };
+    expect(
+      presentationSchema.safeParse({ ...deck, theme: { mark: "F1F47E", paper: "dark", style: "bold" } }).success,
+    ).toBe(true);
+    expect(
+      presentationSchema.safeParse({ ...deck, theme: { mark: "F1F47E", paper: "dark", style: "fancy" } }).success,
+    ).toBe(false);
+  });
+
+  test("Bold fills its title, section and closing slides with the accent, in the accent's ink, with no highlight", () => {
+    const theme = { mark: "1E3A8A", paper: "light" as const, style: "bold" as const };
+    const cover = slideColors(theme, "title");
+    expect(cover.paper).toBe("1E3A8A");
+    expect(cover.ink).toBe("FFFFFF");
+    expect(cover.highlight).toBe(false);
+    for (const layout of ["section", "end"] as const) expect(slideColors(theme, layout).paper).toBe("1E3A8A");
+    const content = slideColors(theme, "points");
+    expect(content.paper).toBe(deckColors(theme).paper);
+    expect(content.highlight).toBe(true);
+  });
+
+  test("Editorial and Grid show the title plain; Paper keeps its highlight", () => {
+    const base = { mark: "F1F47E", paper: "light" as const };
+    expect(slideColors({ ...base, style: "editorial" }, "title").highlight).toBe(false);
+    expect(slideColors({ ...base, style: "grid" }, "stat").highlight).toBe(false);
+    expect(slideColors({ ...base, style: "paper" }, "title").highlight).toBe(true);
   });
 });

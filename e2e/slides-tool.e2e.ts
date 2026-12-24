@@ -119,3 +119,33 @@ test("the Slides tool keeps its own deck: the defense slides don't see it, and N
   await page.getByRole("button", { name: "Undo" }).click();
   await expect.poll(() => slideNames(page)).toContain("Slide 1: Solar power in Nepal");
 });
+
+test("a style changes the whole deck's look, shows on the deck's own first slide, and is kept", async ({ page }) => {
+  await page.goto("/tools/slides");
+  await expect(page.getByRole("status").getByText("Saved in this browser")).toBeVisible();
+  await form(page).getByLabel("Slide title").fill("Solar power in Nepal");
+  const preview = page.locator("main .sd-slide");
+  await expect(preview).toHaveAttribute("data-style", "paper");
+
+  await page.getByRole("button", { name: "Theme" }).click();
+  const editorial = page.getByRole("button", { name: "Editorial", exact: true });
+  // Each choice is drawn on the deck's own title slide.
+  await expect(editorial.locator(".sd-hero")).toHaveText("Solar power in Nepal");
+  await editorial.click();
+  await expect(editorial).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Escape");
+  await expect(preview).toHaveAttribute("data-style", "editorial");
+  await expect(page.getByRole("navigation", { name: "Slides" }).locator(".sd-slide").last()).toHaveAttribute(
+    "data-style",
+    "editorial",
+  );
+
+  await expect(page.getByRole("status").getByText("Saved in this browser")).toBeVisible();
+  await page.reload();
+  await expect(page.locator("main .sd-slide")).toHaveAttribute("data-style", "editorial");
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "PowerPoint" }).click(),
+  ]);
+  expect(download.suggestedFilename()).toBe("solar-power-in-nepal-slides.pptx");
+});

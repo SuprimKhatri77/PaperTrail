@@ -129,12 +129,107 @@ export const markPresets = [
 /** Six hex digits, uppercase, no "#": how a colour is kept (and what PowerPoint takes). */
 export const markPattern = /^[0-9A-F]{6}$/;
 
+/** The deck's styles: each its own type, frame, bullets and way of showing the accent colour. */
+export const slideStyles = ["paper", "editorial", "bold", "grid"] as const;
+export type SlideStyle = (typeof slideStyles)[number];
+
 const themeSchema = z.object({
   mark: z.string().regex(markPattern),
   paper: z.enum(["light", "dark"]),
+  /** Optional, so decks saved before styles existed still load: they get Paper. */
+  style: z.enum(slideStyles).optional(),
 });
 export type SlideTheme = z.infer<typeof themeSchema>;
-export const defaultTheme: SlideTheme = { mark: markPresets[0].color, paper: "light" };
+export const defaultTheme: SlideTheme = { mark: markPresets[0].color, paper: "light", style: "paper" };
+
+/** A typeface on screen (a CSS font stack) and in PowerPoint (one every computer has). */
+type Typeface = { web: string; pptx: string };
+
+export type StyleLook = {
+  name: string;
+  description: string;
+  heading: Typeface & { bold: boolean };
+  body: Typeface;
+  /** The small labels on top (the presentation's name, the slide's number), and Presented by / to. */
+  label: Typeface & { upper: boolean };
+  /**
+   * crop: a hairline frame with crop marks. rules: a hairline under the labels and one at the foot.
+   * band: a band of the accent colour across the top. bar: a bar of it down the left side.
+   */
+  frame: "crop" | "rules" | "band" | "bar";
+  bullet: "square" | "dash" | "circle";
+  /** The title, the closing title and a big number sit on the highlight (else they're plain ink). */
+  highlight: boolean;
+  /** The title, section and closing slides are filled with the accent colour, their text in its ink. */
+  filledCovers: boolean;
+};
+
+const plexSans = "var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif";
+const plexMono = "var(--font-plex-mono), ui-monospace, monospace";
+const georgia = 'Georgia, "Times New Roman", serif';
+const arial = "Arial, Helvetica, sans-serif";
+const helvetica = '"Helvetica Neue", Helvetica, Arial, sans-serif';
+
+/**
+ * How each style looks. The positions are the same in all of them
+ * (slideDesign), so a slide's text never moves when the style changes; the
+ * type, the frame, the bullets and the accent do. Fonts are ones PowerPoint
+ * finds on any computer, so the download looks like the screen (Paper keeps
+ * the site's IBM Plex on screen, and gets Arial in PowerPoint).
+ */
+export const styleLooks: Record<SlideStyle, StyleLook> = {
+  paper: {
+    name: "Paper",
+    description: "The site's own: a hairline frame, mono labels, the title on a highlighter.",
+    heading: { web: plexSans, pptx: "Arial", bold: true },
+    body: { web: plexSans, pptx: "Arial" },
+    label: { web: plexMono, pptx: "Courier New", upper: false },
+    frame: "crop",
+    bullet: "square",
+    highlight: true,
+    filledCovers: false,
+  },
+  editorial: {
+    name: "Editorial",
+    description: "Like a printed journal: serif type, thin rules, dashes for bullets.",
+    heading: { web: georgia, pptx: "Georgia", bold: false },
+    body: { web: georgia, pptx: "Georgia" },
+    label: { web: arial, pptx: "Arial", upper: true },
+    frame: "rules",
+    bullet: "dash",
+    highlight: false,
+    filledCovers: false,
+  },
+  bold: {
+    name: "Bold",
+    description: "Loud: the title and section slides in your colour, heavy type, a band on top.",
+    heading: { web: '"Arial Black", "Arial Bold", Arial, sans-serif', pptx: "Arial Black", bold: false },
+    body: { web: arial, pptx: "Arial" },
+    label: { web: arial, pptx: "Arial", upper: true },
+    frame: "band",
+    bullet: "circle",
+    highlight: true,
+    filledCovers: true,
+  },
+  grid: {
+    name: "Grid",
+    description: "Swiss and quiet: Helvetica, lots of room, a bar of your colour down the side.",
+    heading: { web: helvetica, pptx: "Arial", bold: true },
+    body: { web: helvetica, pptx: "Arial" },
+    label: { web: helvetica, pptx: "Arial", upper: true },
+    frame: "bar",
+    bullet: "square",
+    highlight: false,
+    filledCovers: false,
+  },
+};
+
+/** The look of a deck's style (Paper for a deck saved before styles). */
+export const lookOf = (theme?: SlideTheme) => styleLooks[theme?.style ?? "paper"];
+
+/** Whether a slide of this layout is filled with the accent colour under the style (Bold's title, section and closing slides). */
+export const filledSlide = (look: StyleLook, layout: SlideLayout) =>
+  look.filledCovers && (layout === "title" || layout === "section" || layout === "end");
 
 export const deckSchema = z.object({
   version: z.literal(1),
@@ -522,6 +617,11 @@ export const slideDesign = {
   /** The hairline frame's inset from the edge, and its crop marks' length. */
   frame: 0.4,
   tick: 0.14,
+  /** Bold's band across the top, and Grid's bar down the left side (inches). */
+  band: 0.22,
+  bar: { x: 0.4, w: 0.1 },
+  /** Editorial's rules: under the labels, and at the foot. */
+  rules: { top: 1.05, foot: 6.9 },
   /** The left edge of the text, and its width. */
   left: 0.9,
   textWidth: 11.533,
@@ -618,6 +718,29 @@ export function deckColors(theme: SlideTheme = defaultTheme) {
   const markInk = contrastRatio(mark, "27272A") >= contrastRatio(mark, "FFFFFF") ? "27272A" : "FFFFFF";
   const bullet = contrastRatio(mark, base.paper) >= 3 ? mark : base.ink;
   return { ...base, mark, markInk, bullet };
+}
+
+/**
+ * The colours one slide is drawn in, and whether its title sits on the
+ * highlight: the deck's, except on a slide its style fills with the accent
+ * colour (Bold's title, section and closing slides), where everything is in
+ * the accent's ink, and no highlight.
+ */
+export function slideColors(theme: SlideTheme | undefined, layout: SlideLayout) {
+  const colors = deckColors(theme);
+  const look = lookOf(theme);
+  if (!filledSlide(look, layout)) return { ...colors, highlight: look.highlight };
+  const ink = colors.markInk;
+  return {
+    ...colors,
+    paper: colors.mark,
+    ink,
+    soft: ink,
+    muted: ink,
+    line: ink,
+    bullet: ink,
+    highlight: false,
+  };
 }
 
 /** Points' text size in points: smaller as there are more words, so a full slide still fits. */
