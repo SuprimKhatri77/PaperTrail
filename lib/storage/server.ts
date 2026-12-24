@@ -20,3 +20,12 @@ export async function deleteStoredFiles(keys: string[]): Promise<boolean> {
     return false;
   }
 }
+
+/** Stores a file the server has in hand (e.g. a PDF the admin's agent fetched), like an upload from the browser. */
+export async function storeFile(file: File): Promise<{ key: string; url: string; name: string; size: number }> {
+  api ??= new UTApi();
+  const result = await api.uploadFiles(file);
+  if (result.error) throw new Error(`Storage refused the file: ${result.error.message}`);
+  const { key, ufsUrl, name, size } = result.data;
+  return { key, url: ufsUrl, name, size };
+}
