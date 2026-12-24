@@ -5,7 +5,7 @@ import { UploadThingError } from "uploadthing/server";
 import { z } from "zod";
 
 import { getAdminSession } from "@/lib/auth/session";
-import { uploadLimits } from "@/lib/catalog/schemas";
+import { uploadLimits } from "@/lib/catalog/upload-limits";
 import { db } from "@/lib/db";
 import { pendingUploads, submissionUploads } from "@/lib/db/schema";
 import { consumeSubmissionUpload, tooManyMessage } from "@/lib/submissions/rate-limit";
