@@ -37,7 +37,9 @@ export const createResource = adminAction(
       .from(pendingUploads)
       .where(and(inArray(pendingUploads.storageKey, keys), eq(pendingUploads.uploadedBy, userId)));
     if (pending.length !== keys.length) {
-      throw new ActionError("Some files did not finish uploading. Remove them and upload again.");
+      // On fileKeys, so the form forgets these uploads and uploads the files again on the next save.
+      const message = "Some files didn't finish uploading, or expired. Save again to upload them again.";
+      throw new ActionError(message, { fileKeys: message });
     }
     const ordered = keys.map((key) => pending.find((file) => file.storageKey === key)!);
     const fileCheck = checkFileSet(ordered);

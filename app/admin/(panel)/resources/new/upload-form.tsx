@@ -98,12 +98,21 @@ function Upload({
       toast.success(publish ? "Published" : "Saved as draft");
       router.push(`/admin/resources/${id}`);
     },
-    onError: () => {
+    onError: (failure) => {
       submitting.current = false;
+      // The server no longer has these uploads: upload the files again next time.
+      if (failure.fieldErrors.fileKeys) setUploaded(new Map());
     },
   });
 
   const busy = isUploading || create.isPending;
+
+  /** A removed file's upload is forgotten, so adding it back uploads it again. */
+  function changeFiles(next: File[]) {
+    setFiles(next);
+    const kept = new Set(next.map(fileId));
+    setUploaded((current) => new Map([...current].filter(([id]) => kept.has(id))));
+  }
 
   async function uploadMissing(): Promise<string[] | null> {
     const missing = files.filter((file) => !uploaded.has(fileId(file)));
@@ -261,7 +270,7 @@ function Upload({
 
         <FormGroup step={4} title="Files" description="One PDF, or page images in reading order.">
           <div className="sm:col-span-6">
-            <FileDropzone files={files} onChange={setFiles} disabled={busy} progress={progress} />
+            <FileDropzone files={files} onChange={changeFiles} disabled={busy} progress={progress} />
           </div>
         </FormGroup>
       </FormLayout>

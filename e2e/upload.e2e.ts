@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { writeFile } from "node:fs/promises";
 import { crc32, deflateSync } from "node:zlib";
 
 import { expect, type Page, test } from "@playwright/test";
@@ -153,6 +154,65 @@ test("the upload form starts fresh after a save", async ({ page }) => {
     .first()
     .click();
   await upload(`E2E second ${randomUUID().slice(0, 8)}`);
+});
+
+test("a save whose upload expired uploads the file again on the next save", async ({ page }) => {
+  const [subject] = await sql<{ id: string }[]>`select id from subjects where slug = 'microprocessor'`;
+  // The first file reaches storage but its pending row is gone by the save, as after the cleanup cron.
+  const uploads = await fakeUploadThing(page, { expireFirst: true });
+
+  const title = `E2E expired ${randomUUID().slice(0, 8)}`;
+  await page.goto(`/admin/resources/new?subject=${subject.id}`);
+  await expect(page.getByText("Microprocessor ·")).toBeVisible();
+  await page.getByLabel("Exam year").fill("2021");
+  await page.getByLabel("Title", { exact: true }).fill(title);
+  await page
+    .locator('input[type="file"]')
+    .setInputFiles({ name: "paper.pdf", mimeType: "application/pdf", buffer: pdf });
+  const save = page.getByRole("button", { name: "Upload and publish" });
+  await save.click();
+  await expect(page.getByText("Some files didn't finish uploading, or expired.")).toBeVisible();
+  expect(uploads.started).toBe(1);
+
+  // Saving again uploads the file again instead of reusing the expired key.
+  await save.click();
+  await expect(page.getByRole("heading", { name: title })).toBeVisible();
+  expect(uploads.started).toBe(2);
+});
+
+test("a removed file is uploaded again when it's added back", async ({ page }, testInfo) => {
+  const [subject] = await sql<{ id: string }[]>`select id from subjects where slug = 'microprocessor'`;
+  const uploads = await fakeUploadThing(page);
+
+  const title = `E2E re-added ${randomUUID().slice(0, 8)}`;
+  await page.goto(`/admin/resources/new?subject=${subject.id}`);
+  await expect(page.getByText("Microprocessor ·")).toBeVisible();
+  // A file on disk, so adding it back is the same file (same name, size and modified time), as for a person.
+  const file = testInfo.outputPath("paper.pdf");
+  await writeFile(file, pdf);
+  // The first save's request to the server is dropped: the file is uploaded, the save fails.
+  let dropped = false;
+  await page.route("**/admin/resources/new*", async (route) => {
+    if (route.request().method() === "POST" && !dropped) {
+      dropped = true;
+      return route.abort();
+    }
+    return route.continue();
+  });
+  await page.getByLabel("Exam year").fill("2020");
+  await page.getByLabel("Title", { exact: true }).fill(title);
+  await page.locator('input[type="file"]').setInputFiles(file);
+  const save = page.getByRole("button", { name: "Upload and publish" });
+  await save.click();
+  await expect.poll(() => dropped).toBe(true);
+  await expect(save).toBeEnabled();
+  expect(uploads.started).toBe(1);
+
+  await page.getByRole("button", { name: "Remove paper.pdf" }).click();
+  await page.locator('input[type="file"]').setInputFiles(file);
+  await save.click();
+  await expect(page.getByRole("heading", { name: title })).toBeVisible();
+  expect(uploads.started).toBe(2);
 });
 
 test("scanned pages keep their size, so the page doesn't jump while they load", async ({ page }) => {
@@ -313,7 +373,9 @@ test("on a phone the bulk upload fits the screen, with a long subject name", asy
 });
 
 /** Answers UploadThing's presign and upload requests, and serves the "stored" files. */
-async function fakeUploadThing(page: Page) {
+async function fakeUploadThing(page: Page, { expireFirst = false } = {}) {
+  /** Upload requests so far; one per batch of files. */
+  const counts = { started: 0 };
   const cors = {
     "access-control-allow-origin": "*",
     "access-control-allow-headers": "*",
@@ -327,6 +389,7 @@ async function fakeUploadThing(page: Page) {
       return route.continue();
     }
     const { files } = route.request().postDataJSON() as { files: { name: string; size: number; type: string }[] };
+    counts.started++;
     const presigned = files.map((file) => {
       const key = `e2e-${randomUUID()}`;
       uploads.set(key, file);
@@ -345,7 +408,13 @@ async function fakeUploadThing(page: Page) {
       const file = uploads.get(key);
       if (!file) return route.fulfill({ status: 404, headers: cors });
       const ufsUrl = `${fakeStorageOrigin}/f/${key}`;
-      // What the app's onUploadComplete callback writes when UploadThing calls it.
+      // What the app's onUploadComplete callback writes when UploadThing calls it (unless it's to look expired).
+      if (expireFirst && counts.started === 1) {
+        return route.fulfill({
+          headers: cors,
+          json: { url: ufsUrl, appUrl: ufsUrl, ufsUrl, fileHash: "e2e", serverData: { key } },
+        });
+      }
       await sql`
         insert into pending_uploads (storage_key, url, name, mime_type, size_bytes, uploaded_by)
         select ${key}, ${ufsUrl}, ${file.name}, ${file.type}, ${file.size}, id from "user" where email = ${admin.email}`;
@@ -364,4 +433,5 @@ async function fakeUploadThing(page: Page) {
     }
     return route.fulfill({ status: 404, headers: cors });
   });
+  return counts;
 }
