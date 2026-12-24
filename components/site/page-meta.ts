@@ -11,8 +11,10 @@ import { site } from "@/lib/site";
 
 /*
  * Titles, descriptions and canonical URLs for the catalog pages, worded the way students search: the subject and
- * "question paper" first, then the university's short name, the program and the term ("Basic Mathematics question
- * paper 2023 Fall regular · PU BCA Semester 1"). The layout adds " · Hernehoraa".
+ * "old questions" (what students in Nepal type, more than "question papers") or "question paper" plus its exam
+ * first, then the university's short name, the program and the term ("Basic Mathematics old questions and notes ·
+ * PU BCA Semester 1", "Basic Mathematics question paper 2023 Fall regular · PU BCA Semester 1"). Descriptions say
+ * "past papers" once too. The layout adds " · Hernehoraa".
  */
 
 type Subject = SubjectContext & { slug: string };
@@ -78,8 +80,8 @@ export function subjectMetadata(
   const path = canonicalSubjectPath(subject);
   const empty = subject.papers.length + subject.notes.length + subject.syllabi.length === 0;
   return {
-    title: `${subject.name} question papers and notes · ${searchContext(subject)}`,
-    description: `Past question papers and notes for ${subject.name}, ${subjectPlace(subject)}. Read them online or download them, free and without signing up.`,
+    title: `${subject.name} old questions and notes · ${searchContext(subject)}`,
+    description: `Old questions (past papers) and notes for ${subject.name}, ${subjectPlace(subject)}. Read them online or download them, free and without signing up.`,
     ...pageUrls(path && subjectHref(path)),
     // Nothing published yet: a page search engines would count as thin. Its links are still followed, and it's
     // indexed (and back in the sitemap) once something is published.
@@ -100,7 +102,9 @@ export function subjectCard(subject: SubjectContext & { papers: unknown[]; notes
 /** One sentence on what the resource is, for its page and its meta description. */
 export function resourceSummary(resource: { kind: ResourceKind; title: string; subject: SubjectContext }) {
   const words = kindWords[resource.kind];
-  return `${resource.subject.name} ${words.one}, ${resource.title}, for ${subjectPlace(resource.subject)}. Read ${words.it} here or download ${words.it}.`;
+  // "Old question paper" unless the paper is a model question, which isn't old.
+  const one = resource.kind === "question_paper" && !/model/i.test(resource.title) ? `old ${words.one}` : words.one;
+  return `${resource.subject.name} ${one}, ${resource.title}, for ${subjectPlace(resource.subject)}. Read ${words.it} here or download ${words.it}.`;
 }
 
 export function resourceMetadata(resource: {
