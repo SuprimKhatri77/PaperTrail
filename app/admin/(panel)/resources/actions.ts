@@ -5,10 +5,10 @@ import { after } from "next/server";
 import { z } from "zod";
 
 import { ActionError, adminAction } from "@/lib/admin/action";
-import { assertSubjectExists, resourceColumns } from "@/lib/admin/resource-columns";
+import { assertSubjectExists, claimAddress, recordAddressChange, resourceColumns } from "@/lib/admin/resource-columns";
 import { checkFileSet } from "@/lib/catalog/files";
 import { defaultOrderIds, joiningPosition, lockResourceList, writeResourceOrder } from "@/lib/catalog/resource-order";
-import { resourceInput } from "@/lib/catalog/schemas";
+import { resourceInput, slugInput } from "@/lib/catalog/schemas";
 import { uploadLimits } from "@/lib/catalog/upload-limits";
 import { db } from "@/lib/db";
 import { pendingUploads, resourceFiles, resourceKind, resources } from "@/lib/db/schema";
@@ -60,6 +60,7 @@ export const createResource = adminAction(
           publishedAt: published ? new Date() : null,
         })
         .returning({ id: resources.id });
+      await claimAddress(tx, { subjectId: input.subjectId, slug: columns.slug });
 
       await tx.insert(resourceFiles).values(
         ordered.map((file, position) => ({
@@ -90,38 +91,57 @@ export const createResource = adminAction(
   },
 );
 
-export const updateResource = adminAction(z.intersection(resourceInput, z.object({ id: z.uuid() })), async (input) => {
-  const [existing] = await db
-    .select({
-      subjectId: resources.subjectId,
-      kind: resources.kind,
-      status: resources.status,
-      publishedAt: resources.publishedAt,
-    })
-    .from(resources)
-    .where(eq(resources.id, input.id));
-  if (!existing) throw new ActionError("This paper or note no longer exists.");
-  if (existing.subjectId !== input.subjectId) await assertSubjectExists(input.subjectId);
-
-  const columns = await resourceColumns(input, input.id);
-  const publishedNow = input.status === "published";
-  // Moved to another subject or kind: it joins that list like a new upload.
-  const moved = existing.subjectId !== input.subjectId || existing.kind !== columns.kind;
-  await db.transaction(async (tx) => {
-    const position = moved ? await joiningPosition(tx, input.subjectId, columns.kind, columns) : undefined;
-    await tx
-      .update(resources)
-      .set({
-        ...columns,
-        subjectId: input.subjectId,
-        ...(position === undefined ? {} : { position }),
-        status: input.status,
-        publishedAt: publishedNow ? (existing.publishedAt ?? new Date()) : null,
+/**
+ * Saves a paper's details. Its page address stays as it is (fixing the years
+ * must not break shared links), unless the admin types a new one in `slug`;
+ * a changed address, or a move to another subject, redirects from the old one.
+ */
+export const updateResource = adminAction(
+  z.intersection(resourceInput, z.object({ id: z.uuid(), slug: slugInput.optional() })),
+  async (input) => {
+    const [existing] = await db
+      .select({
+        subjectId: resources.subjectId,
+        kind: resources.kind,
+        slug: resources.slug,
+        status: resources.status,
+        publishedAt: resources.publishedAt,
       })
+      .from(resources)
       .where(eq(resources.id, input.id));
-  });
-  return { id: input.id };
-});
+    if (!existing) throw new ActionError("This paper or note no longer exists.");
+    if (existing.subjectId !== input.subjectId) await assertSubjectExists(input.subjectId);
+
+    const columns = await resourceColumns(input, input.id, input.slug ?? existing.slug);
+    if (input.slug && columns.slug !== input.slug) {
+      const message = "Another paper or note in this subject has this address. Pick another.";
+      throw new ActionError(message, { slug: message });
+    }
+    const publishedNow = input.status === "published";
+    // Moved to another subject or kind: it joins that list like a new upload.
+    const moved = existing.subjectId !== input.subjectId || existing.kind !== columns.kind;
+    await db.transaction(async (tx) => {
+      const position = moved ? await joiningPosition(tx, input.subjectId, columns.kind, columns) : undefined;
+      await tx
+        .update(resources)
+        .set({
+          ...columns,
+          subjectId: input.subjectId,
+          ...(position === undefined ? {} : { position }),
+          status: input.status,
+          publishedAt: publishedNow ? (existing.publishedAt ?? new Date()) : null,
+        })
+        .where(eq(resources.id, input.id));
+      await recordAddressChange(
+        tx,
+        input.id,
+        { subjectId: existing.subjectId, slug: existing.slug },
+        { subjectId: input.subjectId, slug: columns.slug },
+      );
+    });
+    return { id: input.id, slug: columns.slug };
+  },
+);
 
 export const setResourceStatus = adminAction(
   z.object({ id: z.uuid(), status: z.enum(["draft", "published"]) }),
