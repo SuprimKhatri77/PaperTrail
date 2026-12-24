@@ -211,6 +211,47 @@ describe("picture slides in the AI's reply", () => {
   });
 });
 
+describe("table and timeline slides in the AI's reply", () => {
+  const slides = parseSlidesReply(`@@ table
+# Solar or diesel
+- Option | Cost a month | Built in
+- Solar | Rs 900 | 3 months
+- Diesel | Rs 3,000 | 1 month
+> Compare the two.
+@@ timeline
+# Our plan
+- Week 1 | Survey the villages
+- Week 2-3 | Build the prototype
+- Test the batteries
+@@ schedule
+# Aliased
+- Day 1 | Start`);
+
+  test("the lines under a table or timeline slide are its rows or steps, bars kept", () => {
+    expect(slides.map((slide) => slide.layout)).toEqual(["table", "timeline", "timeline"]);
+    expect(slides[0].points).toEqual([
+      "Option | Cost a month | Built in",
+      "Solar | Rs 900 | 3 months",
+      "Diesel | Rs 3,000 | 1 month",
+    ]);
+    expect(slides[0].notes).toBe("Compare the two.");
+    expect(slides[1].points).toHaveLength(3);
+  });
+
+  test("the prompt teaches both layouts, and the result saves", () => {
+    const prompt = slidesPrompt({
+      topic: "x",
+      course: "",
+      slides: 8,
+      density: "standard",
+      structure: structureOf("seminar"),
+    });
+    expect(prompt).toContain("@@ table");
+    expect(prompt).toContain("@@ timeline");
+    expect(presentationSchema.safeParse({ version: 1, slides, updatedAt: "x" }).success).toBe(true);
+  });
+});
+
 describe("starting structures", () => {
   test("each starts with a title slide and ends with a closing one, and its slides save", () => {
     for (const structure of [...structures, structureOf("blank")]) {

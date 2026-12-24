@@ -10,6 +10,7 @@ import {
   defaultTheme,
   deckSchema,
   hasPeople,
+  hasTitleBox,
   imageOf,
   kickerOf,
   lookOf,
@@ -40,6 +41,17 @@ import {
   splitSentences,
   toBullets,
   trimPoint,
+  numericColumn,
+  slideDesign,
+  tableCut,
+  tableLimits,
+  tableOf,
+  tableSizes,
+  textLayouts,
+  timelineCut,
+  timelineLimit,
+  timelineOf,
+  timelineSizes,
 } from "./slides";
 
 /** Fills the first section with this title (anywhere in the outline) with one text block. */
@@ -617,5 +629,123 @@ describe("gallerySlides", () => {
     const one = make("points");
     expect(gallerySlides(one)).toEqual(one);
     expect(gallerySlides([])).toEqual([]);
+  });
+});
+
+describe("table slides", () => {
+  test("the first line is the header, cells are trimmed and short rows padded", () => {
+    const table = tableOf(["Item | Solar |  Diesel ", "Cost per month|Rs 900", "Noise"]);
+    expect(table.head).toEqual(["Item", "Solar", "Diesel"]);
+    expect(table.rows).toEqual([
+      ["Cost per month", "Rs 900", ""],
+      ["Noise", "", ""],
+    ]);
+    expect(table.columns).toBe(3);
+  });
+
+  test("blank lines, empty rows, markdown's outer bars and its divider row are not cells or rows", () => {
+    const table = tableOf(["", "| A | B |", "|---|:--:|", "   ", "| 1 | 2 |", "|  |  |"]);
+    expect(table).toEqual({ head: ["A", "B"], rows: [["1", "2"]], columns: 2 });
+  });
+
+  test("a line without a bar is a one-cell row, and no lines is no table", () => {
+    expect(tableOf(["Only one"])).toEqual({ head: ["Only one"], rows: [], columns: 1 });
+    expect(tableOf([])).toEqual({ head: [], rows: [], columns: 0 });
+  });
+
+  test("keeps at most 10 rows and 6 columns, and says when it cut", () => {
+    const wide = Array.from({ length: 12 }, (_, row) =>
+      Array.from({ length: 8 }, (_, cell) => `${row}.${cell}`).join("|"),
+    );
+    const table = tableOf(wide);
+    expect(table.columns).toBe(tableLimits.columns);
+    expect(table.rows).toHaveLength(tableLimits.rows - 1);
+    expect(table.head).toHaveLength(6);
+    expect(tableCut(wide)).toBe(true);
+    expect(tableCut(wide.slice(0, 10).map((line) => line.split("|").slice(0, 6).join("|")))).toBe(false);
+    expect(tableCut(["a|b"])).toBe(false);
+  });
+
+  test("a column of numbers is found, under any header, ignoring empty cells", () => {
+    const rows = [
+      ["Diesel", "Rs 3,000", "45%", "12.5", "3 kWh", "Week 1"],
+      ["Solar", "Rs 900", "", "-4", "10 kWh", "Week 2"],
+    ];
+    const found = [0, 1, 2, 3, 4, 5].map((column) => numericColumn({ rows }, column));
+    expect(found).toEqual([false, true, true, true, true, false]);
+    expect(numericColumn({ rows: [] }, 0)).toBe(false);
+    expect(numericColumn({ rows: [["", ""]] }, 0)).toBe(false);
+    // The header never counts: "Rs" over numbers is still a column of numbers.
+    const table = tableOf(["Cost (Rs)", "5", "6"]);
+    expect(numericColumn(table, 0)).toBe(true);
+  });
+
+  test("rows get smaller as they grow in number and always fit the body", () => {
+    let previous = { rowH: Infinity, size: Infinity };
+    for (let rows = 1; rows <= tableLimits.rows; rows++) {
+      const sizes = tableSizes(rows);
+      expect(sizes.size).toBeLessThanOrEqual(previous.size);
+      expect(sizes.rowH).toBeLessThanOrEqual(previous.rowH);
+      expect(sizes.rowH * rows).toBeLessThanOrEqual(slideDesign.body.h + 1e-9);
+      // A line of text fits its row.
+      expect((sizes.size * 1.15) / 72).toBeLessThan(sizes.rowH);
+      previous = sizes;
+    }
+    expect(tableSizes(4).size).toBe(18);
+    expect(tableSizes(10).size).toBe(12);
+  });
+});
+
+describe("timeline slides", () => {
+  test("each line is when | what; a line without a bar is only a what", () => {
+    expect(timelineOf(["Week 1 | Survey the villages", " | Build ", "Report", "Week 3 | A | B"])).toEqual([
+      { when: "Week 1", what: "Survey the villages" },
+      { when: "", what: "Build" },
+      { when: "", what: "Report" },
+      { when: "Week 3", what: "A | B" },
+    ]);
+    expect(timelineOf(["", "  ", "|"])).toEqual([]);
+  });
+
+  test("keeps at most 7 steps, and says when it cut", () => {
+    const lines = Array.from({ length: 9 }, (_, at) => `Week ${at + 1} | Step`);
+    expect(timelineOf(lines)).toHaveLength(timelineLimit);
+    expect(timelineCut(lines)).toBe(true);
+    expect(timelineCut(lines.slice(0, 7))).toBe(false);
+  });
+
+  test("text gets smaller as steps are added, and the 'when' is smaller than the 'what'", () => {
+    let previous = Infinity;
+    for (let steps = 1; steps <= timelineLimit; steps++) {
+      const { what, when } = timelineSizes(steps);
+      expect(what).toBeLessThanOrEqual(previous);
+      expect(when).toBeLessThan(what);
+      previous = what;
+    }
+    expect(timelineSizes(4).what).toBe(16);
+    expect(timelineSizes(7).what).toBe(12);
+  });
+
+  test("the boxes sit inside the body, the dot on the line", () => {
+    const { timeline, body } = slideDesign;
+    expect(timeline.when.y).toBeGreaterThanOrEqual(body.y);
+    expect(timeline.when.y + timeline.when.h).toBeLessThan(timeline.line.y - timeline.dot / 2);
+    expect(timeline.what.y).toBeGreaterThan(timeline.line.y + timeline.dot / 2);
+    expect(timeline.what.y + timeline.what.h).toBeLessThanOrEqual(body.y + body.h);
+  });
+});
+
+describe("table and timeline layouts", () => {
+  test("they are offered, named, titled, start empty and save", () => {
+    for (const layout of ["table", "timeline"] as const) {
+      expect(textLayouts).toContain(layout);
+      expect(hasTitleBox(layout)).toBe(true);
+      expect(newSlide(layout)).toMatchObject({ layout, title: "", points: [] });
+    }
+    const slides = [
+      { ...newSlide("table"), points: ["A | B", "1 | 2"] },
+      { ...newSlide("timeline"), points: ["Week 1 | Survey"] },
+    ];
+    expect(presentationSchema.safeParse({ version: 1, slides, updatedAt: "x" }).success).toBe(true);
   });
 });

@@ -171,6 +171,9 @@ describe("the slides agent demo", () => {
     expect(emptySlide(newSlide("picture"))).toBe(true);
     expect(emptySlide({ ...newSlide("photo"), image: { id: "a", alt: "" } })).toBe(false);
     expect(emptySlide({ ...newSlide("photo"), title: "Our site" })).toBe(false);
+    expect(emptySlide(newSlide("table"))).toBe(true);
+    expect(emptySlide(newSlide("timeline"))).toBe(true);
+    expect(emptySlide({ ...newSlide("table"), points: ["A | B"] })).toBe(false);
     expect(slidesDemoTurn(deck, "Make a presentation").say).toContain("What's the topic");
     expect(slidesDemoTurn(deck, "Translate it into Nepali").say).toContain("I can't do that one yet");
   });

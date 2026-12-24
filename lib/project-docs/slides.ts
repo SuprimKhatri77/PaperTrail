@@ -30,6 +30,8 @@ export const slideLayouts = [
   "quote",
   "picture",
   "photo",
+  "table",
+  "timeline",
 ] as const;
 export type SlideLayout = (typeof slideLayouts)[number];
 
@@ -48,6 +50,8 @@ export const textLayouts = [
   "end",
   "picture",
   "photo",
+  "table",
+  "timeline",
 ] as const satisfies readonly SlideLayout[];
 export type TextLayout = (typeof textLayouts)[number];
 
@@ -64,6 +68,8 @@ export const layoutNames: Record<SlideLayout, string> = {
   quote: "Quote",
   picture: "Picture and text",
   photo: "Full picture",
+  table: "Table",
+  timeline: "Timeline",
 };
 
 /** Layouts that show a picture the student adds (stored apart: images.ts), not a figure of the report. */
@@ -102,6 +108,7 @@ export type SlideColumn = z.infer<typeof columnSchema>;
  * name), and `points` (a points slide's points; the lines under a title,
  * section, closing or big number; a quote's source). A title slide also has
  * `kicker`, `by` and `to`; a two-column slide `columns`; a big number `value`.
+ * A table's rows and a timeline's steps are `points` lines too (cells split with "|": see tableOf and timelineOf).
  * Fields another layout uses stay when the layout changes, so switching back
  * loses nothing.
  */
@@ -820,6 +827,20 @@ export const slideDesign = {
   credit: { h: 0.3, size: 9, bandWidth: 3.6 },
   /** Full picture: the picture covers the slide, the title sits on a band of paper across the bottom. */
   photo: { band: { h: 1.5 }, size: 30 },
+  /** A table fills the body: its cells keep `pad` of space on the right, and no row is taller than `rowH`. */
+  table: { pad: 0.3, rowH: 0.62 },
+  /**
+   * A timeline: a line across the text at `line.y`, a dot on it for each step (`ring` of paper round it), the "when"
+   * above it and the "what" below it, each in a box a step's share of the text wide, less `gap` on each side.
+   */
+  timeline: {
+    line: { y: 4.1 },
+    dot: 0.18,
+    ring: 0.05,
+    when: { y: 3.3, h: 0.55 },
+    what: { y: 4.5, h: 2.2 },
+    gap: 0.1,
+  },
 } as const;
 
 /** Whether a slide shows a picture's credit: it has the picture and the credit that came with it. */
@@ -1013,4 +1034,88 @@ export function ganttSizes(rows: number) {
   const rowH = Math.min(0.42, (slideDesign.body.h - 0.1) / (rows + 1));
   const size = Math.max(7, Math.min(13, Math.round(rowH * 72 * 0.5)));
   return { rowH, size };
+}
+
+/** Most rows (the header counts as one) and columns a table slide shows: more can't be read from the back of a room. */
+export const tableLimits = { rows: 10, columns: 6 } as const;
+/** Most steps a timeline slide shows. */
+export const timelineLimit = 7;
+
+/** A line split into its cells at "|", trimmed; a "|" at either end (as in a markdown table) adds no empty cell. */
+const cellsOf = (line: string) =>
+  line
+    .trim()
+    .replace(/^\|/, "")
+    .replace(/\|$/, "")
+    .split("|")
+    .map((cell) => cell.trim());
+
+/** Every row of a table's lines, uncapped: blank lines and markdown's "---|---" divider are not rows. */
+function tableRows(points: string[]): string[][] {
+  return points
+    .map(cellsOf)
+    .filter((cells) => cells.some(Boolean) && !cells.every((cell) => /^:?-{2,}:?$/.test(cell) || cell === ""));
+}
+
+/**
+ * A table slide's table from its points: each line is a row with its cells split at "|" (a line without one is a row
+ * of one cell), the first is the header. At most `tableLimits` rows and columns are kept (the rest are left off the
+ * slide, and the form says so), and shorter rows are padded with empty cells so every row is as wide as the widest.
+ */
+export function tableOf(points: string[]): { head: string[]; rows: string[][]; columns: number } {
+  const all = tableRows(points).slice(0, tableLimits.rows);
+  const columns = Math.min(tableLimits.columns, Math.max(0, ...all.map((row) => row.length)));
+  const fit = (row: string[]) => Array.from({ length: columns }, (_, at) => row[at] ?? "");
+  const [head = [], ...rows] = all.map(fit);
+  return { head, rows, columns };
+}
+
+/** Whether a table's lines have more than the slide shows (rows past the tenth, cells past the sixth). */
+export function tableCut(points: string[]) {
+  const all = tableRows(points);
+  return all.length > tableLimits.rows || all.some((row) => row.length > tableLimits.columns);
+}
+
+/** A number in a cell: "12.5", "45%", "Rs 3,000", "-4", "3 kWh". */
+const numberCell = /^(?:rs\.?|npr|inr|usd|[$€£₹])?\s*[-+−]?\d[\d,]*(?:\.\d+)?\s*(?:%|[a-z/²³]{1,7})?$/i;
+
+/** Whether a table's column (from 0) is all numbers under its header, so it's aligned to the right: empty cells don't count. */
+export function numericColumn(table: { rows: string[][] }, column: number): boolean {
+  const cells = table.rows.map((row) => row[column]?.trim() ?? "").filter(Boolean);
+  return cells.length > 0 && cells.every((cell) => numberCell.test(cell));
+}
+
+/**
+ * A table's row height (inches) and text size (points) for `rowCount` rows (the header counts): the rows share the
+ * body's height, up to `slideDesign.table.rowH` each, and the text steps down as the rows grow in number.
+ */
+export function tableSizes(rowCount: number) {
+  const rows = Math.max(1, Math.min(rowCount, tableLimits.rows));
+  const rowH = Math.min(slideDesign.table.rowH, slideDesign.body.h / rows);
+  const size = rows <= 4 ? 18 : rows <= 6 ? 16 : rows <= 8 ? 14 : 12;
+  return { rowH, size };
+}
+
+/** Every step of a timeline's lines, uncapped: each is "when | what", or only a "what" without a "|". */
+function timelineSteps(points: string[]) {
+  return points
+    .map((line) => {
+      const at = line.indexOf("|");
+      return at < 0
+        ? { when: "", what: line.trim() }
+        : { when: line.slice(0, at).trim(), what: line.slice(at + 1).trim() };
+    })
+    .filter((step) => step.when || step.what);
+}
+
+/** A timeline slide's steps from its points, at most `timelineLimit` of them. */
+export const timelineOf = (points: string[]) => timelineSteps(points).slice(0, timelineLimit);
+
+/** Whether a timeline's lines have more steps than the slide shows. */
+export const timelineCut = (points: string[]) => timelineSteps(points).length > timelineLimit;
+
+/** A timeline's text sizes in points for `steps` steps: each step's share of the width gets narrower, so the text steps down. */
+export function timelineSizes(steps: number) {
+  const what = steps <= 4 ? 16 : steps <= 5 ? 14 : steps <= 6 ? 13 : 12;
+  return { what, when: what - 2 };
 }

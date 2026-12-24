@@ -10,6 +10,7 @@ import {
   hasPeople,
   hasTitleBox,
   imageOf,
+  numericColumn,
   kickerOf,
   lookOf,
   peopleSize,
@@ -25,6 +26,10 @@ import {
   splitBlockHeight,
   splitCover,
   statSize,
+  tableOf,
+  tableSizes,
+  timelineOf,
+  timelineSizes,
 } from "@/lib/project-docs/slides";
 import { cn } from "@/lib/utils";
 import { EditableLines, EditableText } from "./slide-text";
@@ -49,8 +54,23 @@ const inch = (inches: number) => u(inches * 96);
 const pt = (points: number) => u((points * 96) / 72);
 const hex = (color: string) => `#${color}`;
 
-const { left, textWidth, label, title, body, frame, tick, cover, section, columns, stat, quote, photo, credit } =
-  slideDesign;
+const {
+  left,
+  textWidth,
+  label,
+  title,
+  body,
+  frame,
+  tick,
+  cover,
+  section,
+  columns,
+  stat,
+  quote,
+  photo,
+  credit,
+  timeline,
+} = slideDesign;
 
 /** Typing on the slide: given only to the editor's big preview. */
 export type SlideEdit = (patch: SlidePatch) => void;
@@ -404,6 +424,10 @@ export function SlideView({
                   </p>
                   <Lines className="sd-stat-lines" lines={slide.points} onLines={onPoints} />
                 </>
+              ) : slide.layout === "table" ? (
+                <TableSlide slide={slide} placeholders={placeholders} />
+              ) : slide.layout === "timeline" ? (
+                <TimelineSlide slide={slide} placeholders={placeholders} />
               ) : figure?.kind === "image" ? (
                 // eslint-disable-next-line @next/next/no-img-element -- a blob or data URL made in the browser
                 <img src={figure.url} alt={slide.title} className="sd-image" />
@@ -562,6 +586,71 @@ function Columns({ slide, edit, placeholders }: { slide: Slide; edit?: SlideEdit
   );
 }
 
+/*
+ * A table's rows and a timeline's steps are lines in the slide's points, so they are written in the form ("Rows",
+ * "Steps"), not on the slide: typing "|"-split cells into a cell-sized box on the slide would be clumsier than the
+ * form's one box. The slide only shows them.
+ */
+
+/** A table slide's table: the header on an accent rule, hairlines between the rows, a column of numbers on the right. */
+function TableSlide({ slide, placeholders }: { slide: Slide; placeholders: boolean }) {
+  const { head, rows, columns } = tableOf(slide.points);
+  if (columns === 0)
+    return placeholders ? <p className="sd-note">Add rows below: one a line, cells split with |.</p> : null;
+  const { rowH, size } = tableSizes(rows.length + 1);
+  const numeric = head.map((_, at) => numericColumn({ rows }, at));
+  return (
+    <table className="sd-table" style={{ fontSize: pt(size) }}>
+      <thead>
+        <tr style={{ height: inch(rowH) }}>
+          {head.map((cell, at) => (
+            <th key={at} scope="col" className={cn(numeric[at] && "sd-num")}>
+              {cell}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row, index) => (
+          <tr key={index} style={{ height: inch(rowH) }}>
+            {row.map((cell, at) => (
+              <td key={at} className={cn(numeric[at] && "sd-num")}>
+                {cell}
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+/** A timeline slide: a line across the slide, a dot on it for each step, the "when" above the dot and the "what" below. */
+function TimelineSlide({ slide, placeholders }: { slide: Slide; placeholders: boolean }) {
+  const steps = timelineOf(slide.points);
+  if (steps.length === 0)
+    return placeholders ? <p className="sd-note">Add steps below: one a line, when | what.</p> : null;
+  const { what, when } = timelineSizes(steps.length);
+  return (
+    <>
+      <span aria-hidden className="sd-timeline-line" />
+      <ol className="sd-timeline" style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}>
+        {steps.map((step, index) => (
+          <li key={index}>
+            <span className="sd-timeline-when" style={{ fontSize: pt(when) }}>
+              {step.when}
+            </span>
+            <span aria-hidden className="sd-timeline-dot" />
+            <span className="sd-timeline-what" style={{ fontSize: pt(what) }}>
+              {step.what}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </>
+  );
+}
+
 function GanttTable({ gantt }: { gantt: Gantt }) {
   const rows = ganttRows(gantt);
   const { rowH, size } = ganttSizes(rows.length);
@@ -654,6 +743,18 @@ export const slideCss = `
 .sd-gantt .sd-gantt-period { text-align: center; }
 .sd-gantt .sd-gantt-name { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sd-gantt .sd-gantt-step { font-weight: 400; padding-left: 1.6em; }
+.sd-table { width: 100%; table-layout: fixed; border-collapse: collapse; line-height: 1.15; color: var(--sd-soft); }
+.sd-table th, .sd-table td { padding: 0 ${inch(slideDesign.table.pad)} 0 0; text-align: left; vertical-align: middle; border-bottom: max(1px, ${u(0.67)}) solid var(--sd-line); overflow-wrap: anywhere; }
+.sd-table th { font-family: var(--sd-head); font-weight: 700; color: var(--sd-ink); border-bottom: max(1px, ${u(2)}) solid var(--sd-bullet); }
+.sd-slide[data-head="regular"] .sd-table th { font-weight: 400; }
+.sd-table .sd-num { text-align: right; }
+.sd-timeline-line { position: absolute; left: 0; top: ${inch(timeline.line.y - body.y)}; width: 100%; height: max(1px, ${u(2)}); margin-top: max(-1px, ${u(-1)}); background: var(--sd-bullet); }
+.sd-timeline { position: absolute; inset: 0; display: grid; margin: 0; padding: 0; list-style: none; }
+.sd-timeline li { position: relative; min-width: 0; }
+.sd-timeline-when, .sd-timeline-what { position: absolute; left: ${inch(timeline.gap)}; right: ${inch(timeline.gap)}; display: block; overflow: hidden; text-align: center; overflow-wrap: anywhere; }
+.sd-timeline-when { top: ${inch(timeline.when.y - body.y)}; height: ${inch(timeline.when.h)}; display: flex; align-items: flex-end; justify-content: center; font-family: var(--sd-label); color: var(--sd-muted); }
+.sd-timeline-what { top: ${inch(timeline.what.y - body.y)}; height: ${inch(timeline.what.h)}; line-height: 1.25; color: var(--sd-soft); }
+.sd-timeline-dot { position: absolute; left: 50%; top: ${inch(timeline.line.y - body.y - timeline.dot / 2)}; width: ${inch(timeline.dot)}; height: ${inch(timeline.dot)}; margin-left: ${inch(-timeline.dot / 2)}; border-radius: 50%; background: var(--sd-bullet); box-shadow: 0 0 0 ${inch(timeline.ring)} var(--sd-paper); }
 .sd-kicker { position: absolute; left: ${inch(left)}; top: ${inch(cover.kicker.y)}; width: ${inch(textWidth)}; height: ${inch(cover.kicker.h)}; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-family: var(--sd-label); font-size: ${pt(cover.kicker.size)}; color: var(--sd-muted); }
 .sd-hero {
   position: absolute; left: ${inch(left)}; top: ${inch(cover.hero.y)}; width: ${inch(textWidth)}; max-height: ${inch(cover.hero.h)}; overflow: hidden;
@@ -694,7 +795,7 @@ export const slideCss = `
 .sd-empty { color: var(--sd-muted); font-weight: 400; }
 .sd-title, .sd-photo-title, .sd-hero, .sd-end-title, .sd-section-title, .sd-column-head, .sd-stat, .sd-quote { font-family: var(--sd-head); }
 .sd-slide[data-head="regular"] :is(.sd-title, .sd-photo-title, .sd-hero, .sd-end-title, .sd-section-title, .sd-column-head, .sd-stat) { font-weight: 400; }
-.sd-slide[data-labels="upper"] :is(.sd-labels, .sd-kicker, .sd-people-label) { text-transform: uppercase; letter-spacing: 0.08em; }
+.sd-slide[data-labels="upper"] :is(.sd-labels, .sd-kicker, .sd-people-label, .sd-timeline-when) { text-transform: uppercase; letter-spacing: 0.08em; }
 .sd-slide[data-highlight="off"] .sd-mark { background: none; padding: 0; color: inherit; }
 .sd-rule { position: absolute; left: ${inch(left)}; width: ${inch(textWidth)}; height: max(1px, ${u(1)}); background: var(--sd-line); }
 .sd-rule-top { top: ${inch(slideDesign.rules.top)}; }
