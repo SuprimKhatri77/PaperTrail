@@ -1153,6 +1153,53 @@ export async function listSubjectsInPlace(place: SubjectPlace) {
     .limit(200);
 }
 
+/**
+ * One semester's (or class's) subjects for "My semester": paper and note
+ * counts, the newest paper, the syllabus, and how many questions its
+ * Questions tab shows (practice ones, and repeated ones asked in 2+ exams).
+ * The subqueries name "subjects" in full: Drizzle leaves the outer column
+ * unqualified in a one-table select.
+ */
+export async function listSemesterSubjects(place: { programId: string; term: number } | { classId: string }) {
+  "use cache: remote";
+  cacheLife("catalog");
+  cacheTag(CATALOG_TAG);
+
+  return db
+    .select({
+      slug: subjects.slug,
+      name: subjects.name,
+      code: subjects.code,
+      paperCount: publishedCount("question_paper"),
+      noteCount: publishedCount("note"),
+      newestPaper: sql<{ slug: string; title: string } | null>`(
+        select json_build_object('slug', r.slug, 'title', r.title) from resources r
+        where r.subject_id = "subjects"."id" and r.kind = 'question_paper' and r.status = 'published'
+        order by r.year desc nulls last, r.published_at desc limit 1
+      )`,
+      syllabus: sql<string | null>`(
+        select r.slug from resources r
+        where r.subject_id = "subjects"."id" and r.kind = 'syllabus' and r.status = 'published'
+        order by r.year desc nulls last, r.published_at desc limit 1
+      )`,
+      questionCount: sql<number>`(
+        select count(*) from subject_questions q
+        where q.subject_id = "subjects"."id" and q.status = 'published'
+          and (q.kind = 'practice' or (select count(*) from subject_question_sources qs where qs.question_id = q.id) >= 2)
+      )::int`,
+    })
+    .from(subjects)
+    .where(
+      "classId" in place
+        ? eq(subjects.classId, place.classId)
+        : and(eq(subjects.programId, place.programId), eq(subjects.term, place.term)),
+    )
+    .orderBy(asc(subjects.name))
+    .limit(200);
+}
+
+export type SemesterSubject = Awaited<ReturnType<typeof listSemesterSubjects>>[number];
+
 // ---------------------------------------------------------------- public lists
 
 /**
