@@ -21,8 +21,9 @@ import { defineTool, ToolError, type Tool } from "./protocol";
 
 /*
  * The admin MCP server's tools (app/api/mcp). Reads are open to the agent;
- * writes only ever touch paper text and *draft* questions: publishing,
- * editing a published question and deleting stay in the admin panel.
+ * writes touch paper text and draft questions, and (edit-tools.ts) fix the
+ * catalog, publish questions when the admin asks and hide a paper, each
+ * logged. Editing a published question and deleting stay in the admin panel.
  */
 
 const readBy = "Claude (MCP)";
@@ -323,7 +324,8 @@ export const saveDraftQuestions = defineTool({
     "wording differs but the question is the same; list every exam it was asked in (askedIn: year, session, the PDF " +
     "it is printed in, its number). One PDF can hold several exams, and the same exam can be scanned into two PDFs: " +
     "name each exam once. The page shows only questions asked in 2 or more exams. practice: questions suggested " +
-    "from the syllabus for topics the papers don't cover well; askedIn empty. The admin reviews and publishes " +
+    "from the syllabus for topics the papers don't cover well; askedIn empty. Leave out questions already " +
+    "published: they stay as they are, and a copy would show twice. The admin reviews and publishes " +
     "drafts in the admin panel.",
   input: z.object({
     subjectId: uuid,
@@ -452,5 +454,5 @@ To make a subject's questions:
 3. Group the questions asked in more than one exam and save_draft_questions with kind "repeated", listing every exam (year + session, once each) in askedIn. A PDF can hold several exams; read each exam's year and session from its own header, not from the PDF's title.
    Count only exams of the current course. An exam may be of an old course (its header says "(Old)", or a PDF prints the same sitting twice, "(New)" and "(Old)"): save its text, but before leaving it out, compare its questions with the syllabus. Leave it out only if they don't fit the current syllabus; if they do, count it. An exam whose header names no course counts unless its questions don't fit the syllabus either. In your reply, list each exam you left out and why.
 4. From the syllabus, suggest practice questions for topics the papers cover little, and save them with kind "practice".
-5. Fix what you find wrong on the site while reading, with update_paper and update_subject: a PDF's years (it holds more exams than it is recorded for), a vague title, the course code the syllabus prints. Give a reason; each edit is live at once and logged for the admin. Don't change things for taste.
-Questions you save are drafts: the admin publishes them. Don't invent years or papers; only cite papers get_subject lists. Report what you can't fix (a paper scanned twice, a missing page) in your reply to the admin.`;
+5. Fix what you find wrong on the site while reading, with update_paper and update_subject: a PDF's years (it holds more exams than it is recorded for), a vague title, the course code the syllabus prints. Give a reason; each edit is live at once and logged for the admin. Don't change things for taste. A paper that only repeats another's exams can be hidden with hide_paper, after citing those exams from the other PDF.
+Questions you save are drafts for the admin to review; saving again replaces the drafts, so leave out questions already published (get_subject lists them). Publish with publish_questions only when the admin asks you to. Don't invent years or papers; only cite papers get_subject lists. Report what you can't fix (a paper scanned twice, a missing page) in your reply to the admin.`;
