@@ -110,3 +110,16 @@ test("the footer's legal links open the privacy, terms and takedown pages, each 
     await page.goBack();
   }
 });
+
+test("the home page tells search engines who runs the site, with its logo", async ({ page, request }) => {
+  await page.goto("/");
+  const blocks = await page
+    .locator('script[type="application/ld+json"]')
+    .evaluateAll((scripts) => scripts.map((script) => JSON.parse(script.textContent ?? "{}")));
+  const organization = blocks.find((block) => block["@type"] === "Organization");
+  const website = blocks.find((block) => block["@type"] === "WebSite");
+  expect(organization).toMatchObject({ name: "Hernehoraa", logo: expect.stringMatching(/\/icon-512\.png$/) });
+  expect(website.publisher["@id"]).toBe(organization["@id"]);
+  const logo = await request.get(new URL(organization.logo).pathname);
+  expect(logo.headers()["content-type"]).toBe("image/png");
+});
