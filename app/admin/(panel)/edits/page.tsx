@@ -40,7 +40,23 @@ const fieldLabels: Record<string, string> = {
   code: "Code",
   status: "Status",
   publishedQuestions: "Published questions",
+  shortName: "Short name",
+  slug: "Address",
+  level: "Level",
+  terms: "Terms",
+  term: "Term",
+  streams: "Streams",
+  pdf: "PDF",
 };
+
+/**
+ * Something the agent added (a program, a subject): its name or title was empty before, which no edit can do
+ * (both are required), so only the new values show.
+ */
+function isAddition(row: AdminCatalogEditRow) {
+  const { name, title } = row.changes;
+  return name?.from === null || title?.from === null;
+}
 
 function show(value: unknown) {
   if (value === null || value === undefined || value === "") return "—";
@@ -62,18 +78,32 @@ export default function EditsPage({ searchParams }: PageProps<"/admin/edits">) {
   );
 }
 
+const targets = {
+  resource: { gone: "Deleted paper", href: (row: AdminCatalogEditRow) => `/admin/resources/${row.targetId}` },
+  subject: { gone: "Deleted subject", href: (row: AdminCatalogEditRow) => `/admin/subjects/${row.targetId}` },
+  program: { gone: "Deleted program", href: (row: AdminCatalogEditRow) => `/admin/programs/${row.targetId}` },
+  university: {
+    gone: "Deleted university",
+    href: (row: AdminCatalogEditRow) => `/admin/universities/${row.targetId}`,
+  },
+  // A stream is edited on its class's page.
+  stream: { gone: "Deleted stream", href: () => null },
+} satisfies Record<AdminCatalogEditRow["target"], { gone: string; href: (row: AdminCatalogEditRow) => string | null }>;
+
 function What({ row }: { row: AdminCatalogEditRow }) {
-  const isResource = row.target === "resource";
-  if (row.targetTitle === null) {
-    return <span className="text-ink-soft">{isResource ? "Deleted paper" : "Deleted subject"}</span>;
-  }
-  const href = `/admin/${isResource ? "resources" : "subjects"}/${row.targetId}` as Route;
+  const target = targets[row.target];
+  if (row.targetTitle === null) return <span className="text-ink-soft">{target.gone}</span>;
+  const href = target.href(row);
   return (
     <>
-      <Link href={href} className="font-medium text-ink underline decoration-dotted underline-offset-4">
-        {row.targetTitle}
-      </Link>
-      {isResource && row.subjectName ? <div className="text-ink-muted text-xs">{row.subjectName}</div> : null}
+      {href ? (
+        <Link href={href as Route} className="font-medium text-ink underline decoration-dotted underline-offset-4">
+          {row.targetTitle}
+        </Link>
+      ) : (
+        <span className="font-medium text-ink">{row.targetTitle}</span>
+      )}
+      {row.contextName ? <div className="text-ink-muted text-xs">{row.contextName}</div> : null}
     </>
   );
 }
@@ -95,7 +125,7 @@ async function Edits({ searchParams }: { searchParams: Promise<SearchParams> }) 
           pathname={pathname}
           noun="edits"
           title="No agent edits yet"
-          description="When your agent fixes a paper's years or a subject's code through the MCP server, it shows here."
+          description="When your agent fixes a paper's years, adds a program or its subjects through the MCP server, it shows here."
         />
       ) : (
         <DataTable minWidth={900}>
@@ -115,8 +145,10 @@ async function Edits({ searchParams }: { searchParams: Promise<SearchParams> }) 
                   <What row={row} />
                 </Td>
                 <Td className="max-w-96">
+                  {isAddition(row) ? <div className="text-ink-muted text-xs">Added</div> : null}
                   {Object.entries(row.changes).map(([field, { from, to }]) => {
-                    const line = `${fieldLabels[field] ?? field}: ${show(from)} → ${show(to)}`;
+                    const label = fieldLabels[field] ?? field;
+                    const line = isAddition(row) ? `${label}: ${show(to)}` : `${label}: ${show(from)} → ${show(to)}`;
                     return (
                       <div key={field} title={line} className="line-clamp-2 text-ink">
                         {line}
