@@ -22,5 +22,6 @@ export const env: ServerEnv = parseServerEnv({
   SMTP_PASSWORD: process.env.SMTP_PASSWORD || undefined,
   UPLOADTHING_TOKEN: process.env.UPLOADTHING_TOKEN || undefined,
   CRON_SECRET: process.env.CRON_SECRET || undefined,
+  ADMIN_MCP_TOKEN: process.env.ADMIN_MCP_TOKEN || undefined,
   REDIS_KEY_PREFIX: process.env.REDIS_KEY_PREFIX || undefined,
 });
