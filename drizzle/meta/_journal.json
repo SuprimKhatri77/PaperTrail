@@ -92,6 +92,13 @@
       "when": 1798134468264,
       "tag": "0012_resource_slug_redirects",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798135390194,
+      "tag": "0013_catalog_edit_targets",
+      "breakpoints": true
     }
   ]
 }
