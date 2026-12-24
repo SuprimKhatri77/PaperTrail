@@ -46,7 +46,7 @@ test("a shared subject link previews the subject, not the home page", async ({ p
   const path = "/u/pokhara-university/bca/semester-1/microprocessor";
   await page.goto(path);
   const og = (property: string) => page.locator(`meta[property="og:${property}"]`).getAttribute("content");
-  expect(await og("title")).toMatch(/^Microprocessor question papers and notes · PU BCA Semester 1/);
+  expect(await og("title")).toMatch(/^Microprocessor old questions and notes · PU BCA Semester 1/);
   expect(new URL((await og("url")) ?? "").pathname).toBe(path);
   const image = new URL((await og("image")) ?? "");
   expect(image.pathname).toContain(`${path}/opengraph-image`);
