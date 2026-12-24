@@ -22,6 +22,7 @@ import {
 } from "@/lib/catalog/explore";
 import { DropdownSelect } from "@/components/ui/dropdown-select";
 import { SearchSelect } from "@/components/ui/search-select";
+import { withSubject } from "@/lib/catalog/resources";
 import { cn } from "@/lib/utils";
 
 /**
@@ -196,7 +197,9 @@ export function PapersTable({ rows, head, footer }: { rows: PapersRow[]; head: R
                     open(item.key);
                   }}
                 >
-                  <span className="block truncate">{item.title}</span>
+                  {/* The Subject column is off screen on a phone: lead with it here. */}
+                  <span className="block truncate md:hidden">{withSubject(item.subjectName, item.title)}</span>
+                  <span className="hidden truncate md:block">{item.title}</span>
                 </Link>
               </Td>
               <Td>

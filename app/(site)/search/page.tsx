@@ -9,7 +9,7 @@ import { Bone, TableSkeleton, ToolbarSkeleton } from "@/components/ui/skeletons"
 import { DataTable, EmptyState, NumTd, NumTh, rowLinkClasses, Td, Th, Tr } from "@/components/ui/table";
 import { SearchBox } from "@/components/site/search-box";
 import { pageUrls } from "@/components/site/page-meta";
-import { resourceKindLabel } from "@/lib/catalog/resources";
+import { resourceKindLabel, withSubject } from "@/lib/catalog/resources";
 import { searchCatalog } from "@/lib/catalog/search";
 import { consumeSearch } from "@/lib/catalog/search-limit";
 import { toSearchHits } from "@/lib/catalog/search-results";
@@ -158,7 +158,9 @@ async function SearchContent({ searchParams }: { searchParams: PageProps<"/searc
                       <Tr key={resource.id}>
                         <Td className="max-w-72">
                           <Link href={resource.href as Route} className={rowLinkClasses}>
-                            <span className="block truncate">{resource.title}</span>
+                            <span className="block truncate">
+                              {resource.subject ? withSubject(resource.subject, resource.title) : resource.title}
+                            </span>
                           </Link>
                         </Td>
                         <Td className="hidden max-w-80 text-ink-muted md:table-cell">
