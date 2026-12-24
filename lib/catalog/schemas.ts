@@ -140,15 +140,6 @@ export const resourceInput = z.discriminatedUnion("kind", [
   }),
 ]);
 
-/** Upload limits shared by the uploader UI and the server. */
-export const uploadLimits = {
-  pdfMaxBytes: 32 * 1024 * 1024,
-  imageMaxBytes: 8 * 1024 * 1024,
-  maxImagesPerResource: 30,
-  pdfMimeTypes: ["application/pdf"],
-  imageMimeTypes: ["image/jpeg", "image/png", "image/webp"],
-} as const;
-
 export type UniversityInput = z.infer<typeof universityInput>;
 export type ProgramInput = z.infer<typeof programInput>;
 export type SchoolClassInput = z.infer<typeof schoolClassInput>;
