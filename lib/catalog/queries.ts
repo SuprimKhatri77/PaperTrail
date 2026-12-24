@@ -860,12 +860,20 @@ export async function getCatalogStats() {
   return row ?? { papers: 0, notes: 0, subjects: 0, universities: 0 };
 }
 
-/** Every public catalog URL's parts, for the sitemap. Five queries, no per-row lookups. */
+/** Every public catalog URL's parts, for the sitemap. Cached; see querySitemapEntries for the live read. */
 export async function listSitemapEntries() {
   "use cache: remote";
   cacheLife("catalog");
   cacheTag(CATALOG_TAG);
 
+  return querySitemapEntries();
+}
+
+/**
+ * The same read without the cache, for IndexNow, which runs right after an
+ * admin write and must see it. Five queries, no per-row lookups.
+ */
+export async function querySitemapEntries() {
   const parents = {
     program: { slug: programs.slug, termSystem: programs.termSystem, termCount: programs.termCount },
     university: { slug: universities.slug },
