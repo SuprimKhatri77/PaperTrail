@@ -2,12 +2,13 @@
 
 import type { ImageType, StoredImage } from "./images";
 import { type DocKind, docKinds, imageIdsOf, type ProjectDoc, projectDocSchema } from "./model";
-import { type Deck, deckSchema } from "./slides";
+import { type Deck, deckSchema, type Presentation, presentationSchema } from "./slides";
 
 /*
  * Where drafts live between visits: IndexedDB in the student's browser (no
  * account needed). One draft per kind (the proposal and the report), which
- * kind was open last, the report's defense slides (slides.ts), and the images
+ * kind was open last, the report's defense slides (slides.ts), the Slides
+ * tool's own presentation, and the images
  * the drafts use, which are too big for localStorage. Nothing here reaches the
  * server.
  */
@@ -19,6 +20,8 @@ const draftKeys: Record<DocKind, string> = { proposal: "current", report: "repor
 const lastKindKey = "last-kind";
 /** The slides keep no images of their own: a figure's slide shows the report's, by the figure's id. */
 const deckKey = "slides";
+/** The Slides tool's presentation (one for now), apart from the defense slides: neither tool overwrites the other. */
+const presentationKey = "presentation";
 
 function open(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -79,6 +82,17 @@ export async function loadDeck(): Promise<Deck | null> {
 
 export async function saveDeck(deck: Deck) {
   await run("drafts", "readwrite", (store) => store.put(deck, deckKey));
+}
+
+/** The Slides tool's presentation, or null when there is none (or it no longer reads as one). */
+export async function loadPresentation(): Promise<Presentation | null> {
+  const value = await run("drafts", "readonly", (store) => store.get(presentationKey));
+  const parsed = presentationSchema.safeParse(value);
+  return parsed.success ? parsed.data : null;
+}
+
+export async function savePresentation(presentation: Presentation) {
+  await run("drafts", "readwrite", (store) => store.put(presentation, presentationKey));
 }
 
 /** The kind the student had open last (the proposal for a first visit). */

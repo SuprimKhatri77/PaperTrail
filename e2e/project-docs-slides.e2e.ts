@@ -107,6 +107,7 @@ test("slides made from the report: edit, reorder, add, keep across a reload and 
 
   // A new slide after it, then removing one (and Undo).
   await page.getByRole("button", { name: "Add a slide" }).click();
+  await page.getByRole("menuitem", { name: "Points" }).click();
   await expect(titleInput(page)).toBeFocused();
   await titleInput(page).fill("Demo");
   await expect(list.getByRole("button", { name: "Slide 3: Demo" })).toBeVisible();
