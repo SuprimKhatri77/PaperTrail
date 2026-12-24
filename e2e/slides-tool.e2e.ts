@@ -32,11 +32,12 @@ async function fillBlank(page: Page) {
   await pick(page, "Fill it in myself");
 }
 
-/** A first visit: the start screen, then a blank presentation. */
+/** A first visit: the start screen, then a blank presentation, saved and opened at its own link. */
 async function startBlank(page: Page) {
   await page.goto("/tools/slides");
   await fillBlank(page);
-  await expect(page.getByRole("status").getByText("Saved in this browser")).toBeVisible();
+  await expect(page).toHaveURL(/\/tools\/slides\?deck=[\w-]+$/);
+  await expect(form(page).getByLabel("Slide title")).toBeVisible();
 }
 
 /** Goes on from one of the AI questions with its button. */
@@ -123,26 +124,93 @@ test("a presentation of your own: who presents, the new layouts, kept across a r
   expect(pptx.includes("ppt/slides/slide8.xml")).toBe(false);
 });
 
-test("the Slides tool keeps its own deck: the defense slides don't see it, and New can be undone", async ({ page }) => {
+test("several presentations: New starts another, the list shows both, and a deleted one comes back with Undo", async ({
+  page,
+}) => {
   await startBlank(page);
   await form(page).getByLabel("Slide title").fill("Solar power in Nepal");
   await expect(page.getByRole("status").getByText("Saved in this browser")).toBeVisible();
+  const first = page.url();
 
   // No report in this browser: the defense slides still have nothing to show.
   await page.goto("/tools/project-docs/slides");
   await expect(page.getByRole("heading", { name: /Slides come from the report/ })).toBeVisible();
 
-  await page.goto("/tools/slides");
+  // Back to the slides changes nothing; starting again makes another presentation, and this one stays.
+  await page.goto(first);
   await expect.poll(() => slideNames(page)).toContain("Slide 1: Solar power in Nepal");
   await page.getByRole("button", { name: "New" }).click();
-  // Back to the slides changes nothing; starting again replaces them, and Undo brings them back.
   await page.getByRole("button", { name: "Back to your slides" }).click();
   await expect.poll(() => slideNames(page)).toContain("Slide 1: Solar power in Nepal");
   await page.getByRole("button", { name: "New" }).click();
   await fillBlank(page);
+  await expect(page).not.toHaveURL(first);
   await expect.poll(() => slideNames(page)).toEqual(["Slide 1: Untitled", "Slide 2: Untitled", "Slide 3: Thank you"]);
+  await form(page).getByLabel("Slide title").fill("Agile in Nepal");
+  await expect(page.getByRole("status").getByText("Saved in this browser")).toBeVisible();
+
+  // The list: the last edited first, each with its first slide.
+  await page.getByRole("link", { name: "Your presentations" }).click();
+  const list = page.getByRole("list", { name: "Your presentations" });
+  await expect(list.getByRole("link")).toHaveText([/^Agile in Nepal/, /^Solar power in Nepal/]);
+  await expect(list.getByRole("link", { name: /^Solar power in Nepal, 3 slides/ }).locator(".sd-hero")).toHaveText(
+    "Solar power in Nepal",
+  );
+
+  // Deleting asks nothing, and Undo puts it back; both are kept across a reload.
+  await page.getByRole("button", { name: "More for Solar power in Nepal" }).click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
+  await expect(list.getByRole("link")).toHaveCount(1);
   await page.getByRole("button", { name: "Undo" }).click();
-  await expect.poll(() => slideNames(page)).toContain("Slide 1: Solar power in Nepal");
+  await expect(list.getByRole("link")).toHaveCount(2);
+  await page.reload();
+  await expect(list.getByRole("link")).toHaveCount(2);
+  await list.getByRole("link", { name: /^Solar power in Nepal/ }).click();
+  await expect(page).toHaveURL(first);
+  await expect(form(page).getByLabel("Slide title")).toHaveValue("Solar power in Nepal");
+
+  // A link to a presentation that isn't in this browser says so.
+  await page.goto("/tools/slides?deck=not-here");
+  await expect(page.getByText("This presentation isn’t in this browser.")).toBeVisible();
+});
+
+test("a presentation saved before there could be several is still there, in the list", async ({ page }) => {
+  await page.goto("/tools/slides");
+  await page.evaluate(async () => {
+    const slide = (layout: string, title: string) => ({ id: crypto.randomUUID(), layout, title, points: [] });
+    const old = {
+      version: 1,
+      updatedAt: new Date().toISOString(),
+      slides: [slide("title", "Old seminar"), slide("end", "Thank you")],
+    };
+    await new Promise<void>((resolve, reject) => {
+      const opened = indexedDB.open("papertrail-project-docs", 1);
+      opened.onupgradeneeded = () => {
+        opened.result.createObjectStore("drafts");
+        opened.result.createObjectStore("images", { keyPath: "id" });
+      };
+      opened.onsuccess = () => {
+        const transaction = opened.result.transaction("drafts", "readwrite");
+        transaction.objectStore("drafts").put(old, "presentation");
+        transaction.oncomplete = () => {
+          opened.result.close();
+          resolve();
+        };
+        transaction.onerror = () => reject(transaction.error);
+      };
+      opened.onerror = () => reject(opened.error);
+    });
+  });
+  await page.reload();
+  const list = page.getByRole("list", { name: "Your presentations" });
+  await expect(list.getByRole("link")).toHaveText([/^Old seminar/]);
+  await list.getByRole("link").click();
+  await expect(form(page).getByLabel("Slide title")).toHaveValue("Old seminar");
+  // Moved once: a reload lists it once still.
+  await page.getByRole("link", { name: "Your presentations" }).click();
+  await expect(list.getByRole("link")).toHaveCount(1);
+  await page.reload();
+  await expect(list.getByRole("link")).toHaveCount(1);
 });
 
 test("a style changes the whole deck's look, shows on the deck's own first slide, and is kept", async ({ page }) => {
@@ -282,9 +350,9 @@ test("your own AI writes the words: the prompt, its reply pasted back, and your 
       "Slide 3: Homes without power",
       "Slide 4: Thank you",
     ]);
-  await expect(page.getByRole("status").getByText("Saved in this browser")).toBeVisible();
+  await expect(page).toHaveURL(/\?deck=/);
 
-  // Names on the title slide stay when a new reply replaces the slides.
+  // Names on the title slide go on to a new presentation made from another reply.
   await form(page).getByLabel("Presented by").fill("Sita Sharma (Roll no. 12)");
   await page.getByRole("button", { name: "New" }).click();
   await pick(page, "Seminar or topic");

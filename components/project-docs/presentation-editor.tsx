@@ -1,13 +1,15 @@
 "use client";
 
-import { FilePlus, Sparkle } from "@phosphor-icons/react";
-import { useSearchParams } from "next/navigation";
+import { FilePlus, SquaresFour, Sparkle } from "@phosphor-icons/react";
+import type { Route } from "next";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { Tip } from "@/components/ui/tooltip";
 import {
+  newPresentation,
   type Presentation,
   presentationName,
   type Slide,
@@ -15,17 +17,25 @@ import {
   type SlideTheme,
 } from "@/lib/project-docs/slides";
 import { blankStructure, structureSlides } from "@/lib/project-docs/slides-prompt";
-import { loadPresentation, savePresentation } from "@/lib/project-docs/storage";
+import {
+  deletePresentation,
+  listPresentations,
+  loadPresentation,
+  type SavedPresentation,
+  savePresentation,
+} from "@/lib/project-docs/storage";
 import { DeckLoading, DeckTopBar, DeckWorkspace, download, useDeckSaving } from "./deck-workspace";
+import { PresentationHome } from "./presentation-home";
 import { PresentationStart } from "./presentation-start";
 import { SlidesAgentChat } from "./slides-agent-chat";
 
 /*
- * The Slides tool: a presentation of the student's own, for any class, not
- * built from a report. It starts from a structure or the student's own AI's
- * reply (presentation-start.tsx), is edited in the shared slides editor
- * (deck-workspace.tsx), and saves in this browser apart from the defense
- * slides.
+ * The Slides tool: presentations of the student's own, for any class, not
+ * built from a report. /tools/slides lists them (presentation-home.tsx), or
+ * starts the first one; ?deck=<id> opens one. Each starts from a structure or
+ * the student's own AI's reply (presentation-start.tsx), is edited in the
+ * shared slides editor (deck-workspace.tsx), and saves in this browser apart
+ * from the defense slides.
  */
 
 const heading = "Slides";
@@ -40,26 +50,192 @@ export function PresentationEditor() {
   );
 }
 
+/** What a new presentation's toast says, by where its slides came from. */
+const readyText = (from: "structure" | "reply", count: number) =>
+  from === "reply"
+    ? `${count} slides from your AI's reply. Pick a style under Theme.`
+    : "Type on each slide, or in the boxes under it.";
+
 function Editor() {
   // The agent's chat is a demo (no AI is called): on in development, and with ?agent=demo, as in the writer.
   const query = useSearchParams();
+  const router = useRouter();
   const [demoAgent] = useState(() => process.env.NODE_ENV !== "production" || query.get("agent") === "demo");
-  const [chatOpen, setChatOpen] = useState(false);
+  const deckId = query.get("deck");
+  const keepDemo = query.get("agent") === "demo";
+
+  /** The link to the list (no id) or to a presentation, keeping ?agent=demo so the demo stays on. */
+  const hrefFor = useCallback(
+    (id?: string, chat = false) => {
+      const params = new URLSearchParams();
+      if (id) params.set("deck", id);
+      if (chat) params.set("chat", "1");
+      if (keepDemo) params.set("agent", "demo");
+      const search = params.toString();
+      return `/tools/slides${search ? `?${search}` : ""}` as Route;
+    },
+    [keepDemo],
+  );
+
+  /** Saves a new presentation of these slides and opens it (with the agent's chat open, for `chat`). */
+  async function create(slides: Slide[], said: string | null, chat = false) {
+    const made = newPresentation(slides);
+    try {
+      await savePresentation(made);
+    } catch (error) {
+      console.error(error);
+      toast.error("This browser blocked saving your slides (private window?).");
+      return;
+    }
+    router.push(hrefFor(made.id, chat));
+    if (said) toast.success("Your slides are ready", { description: said });
+  }
+
+  const onStart = (slides: Slide[], from: "structure" | "reply") => create(slides, readyText(from, slides.length));
+  // The agent writes into a blank presentation of its own.
+  const onChat = demoAgent ? () => create(structureSlides(blankStructure), null, true) : undefined;
+
+  if (deckId) {
+    return (
+      <DeckEditor
+        key={deckId}
+        id={deckId}
+        demoAgent={demoAgent}
+        chat={query.get("chat") === "1"}
+        hrefFor={hrefFor}
+        onStart={onStart}
+        onChat={onChat}
+      />
+    );
+  }
+  return <Home hrefFor={hrefFor} onStart={onStart} onChat={onChat} />;
+}
+
+/** /tools/slides: the student's presentations, or the start screen when there are none yet (or for a new one). */
+function Home({
+  hrefFor,
+  onStart,
+  onChat,
+}: {
+  hrefFor: (id?: string) => Route;
+  onStart: (slides: Slide[], from: "structure" | "reply") => void;
+  onChat?: () => void;
+}) {
+  const [presentations, setPresentations] = useState<SavedPresentation[] | null>(null);
+  const [starting, setStarting] = useState(false);
+
+  // Each time the page shows (Next keeps it mounted, hidden, after leaving): a presentation may have changed since.
+  useEffect(() => {
+    let live = true;
+    listPresentations()
+      .then((saved) => live && setPresentations(saved))
+      .catch((error) => {
+        console.error(error);
+        toast.error("This browser blocked saving your slides (private window?).");
+        if (live) setPresentations([]);
+      });
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  /** Deletes a presentation from this browser; the toast's Undo saves it back. */
+  async function remove(presentation: SavedPresentation) {
+    try {
+      await deletePresentation(presentation.id);
+    } catch (error) {
+      console.error(error);
+      toast.error("Couldn't delete it from this browser.");
+      return;
+    }
+    setPresentations((current) => current?.filter((item) => item.id !== presentation.id) ?? current);
+    toast(`Deleted “${presentationName(presentation.slides) || "Untitled presentation"}”`, {
+      action: {
+        label: "Undo",
+        onClick: () => {
+          savePresentation(presentation)
+            .then(() =>
+              setPresentations((current) =>
+                current && !current.some((item) => item.id === presentation.id)
+                  ? [...current, presentation].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+                  : current,
+              ),
+            )
+            .catch((error) => {
+              console.error(error);
+              toast.error("Couldn't bring it back.");
+            });
+        },
+      },
+    });
+  }
+
+  if (!presentations) return <DeckLoading heading={heading} />;
+  if (presentations.length === 0 || starting) {
+    return (
+      <div className="flex min-h-0 flex-1 flex-col">
+        <DeckTopBar heading={heading} />
+        <PresentationStart
+          current={[]}
+          onStart={onStart}
+          onCancel={presentations.length > 0 ? () => setStarting(false) : undefined}
+          onChat={onChat}
+        />
+      </div>
+    );
+  }
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <DeckTopBar heading={heading} />
+      <PresentationHome
+        presentations={presentations}
+        hrefFor={hrefFor}
+        onNew={() => setStarting(true)}
+        onDelete={remove}
+      />
+    </div>
+  );
+}
+
+/** One presentation, open in the editor. */
+function DeckEditor({
+  id,
+  demoAgent,
+  chat,
+  hrefFor,
+  onStart,
+  onChat,
+}: {
+  id: string;
+  demoAgent: boolean;
+  /** Opened with the agent's chat open (?chat=1: the agent was picked on the start screen). */
+  chat: boolean;
+  hrefFor: (id?: string) => Route;
+  onStart: (slides: Slide[], from: "structure" | "reply") => void;
+  onChat?: () => void;
+}) {
+  const router = useRouter();
+  const [chatOpen, setChatOpen] = useState(chat);
   // Once opened, the chat stays on the page (hidden when closed), so its conversation and Undo stay too.
-  const [chatShown, setChatShown] = useState(false);
+  const [chatShown, setChatShown] = useState(chat);
   const [loaded, setLoaded] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
-  const saving = useDeckSaving<Presentation>("hernehoraa-slides-presentation", savePresentation);
-  const { deck, edit, show, showAndSave } = saving;
+  const saving = useDeckSaving<Presentation>(`hernehoraa-slides-presentation:${id}`, savePresentation);
+  const { deck, edit, show } = saving;
 
-  // The start screen, over the slides (New), or instead of them (a first visit: nothing saved yet).
+  // New: the start screen over the slides. Starting there makes another presentation; this one stays.
   const [starting, setStarting] = useState(false);
+
+  // The chat was opened by the link: drop ?chat=1, so a reload doesn't open it again.
+  useEffect(() => {
+    if (chat) router.replace(hrefFor(id));
+  }, [chat, hrefFor, id, router]);
 
   // Each time the page shows (Next keeps it mounted, hidden, after leaving): another tab may have changed it.
   useEffect(() => {
     let live = true;
-    loadPresentation()
+    loadPresentation(id)
       .then((saved) => {
         if (!live) return;
         show(saved);
@@ -75,47 +251,7 @@ function Editor() {
     return () => {
       live = false;
     };
-  }, [show]);
-
-  /** The deck becomes these slides, keeping its style; a deck replaced can come back from the toast. */
-  function start(slides: Slide[], from: "structure" | "reply") {
-    setStarting(false);
-    setSelectedId(slides[0]?.id ?? null);
-    const said =
-      from === "reply"
-        ? `${slides.length} slides from your AI's reply. Pick a style under Theme.`
-        : "Type on each slide, or in the boxes under it.";
-    if (!deck) {
-      showAndSave({ version: 1, slides, updatedAt: new Date().toISOString() });
-      toast.success("Your slides are ready", { description: said });
-      return;
-    }
-    const previous = deck;
-    const previousSelected = selectedId;
-    edit((current) => ({ ...current, slides }));
-    toast("Started a new presentation", {
-      description: `${said} The old one is gone from this browser unless you undo.`,
-      action: {
-        label: "Undo",
-        onClick: () => {
-          edit(() => previous);
-          setSelectedId(previousSelected);
-        },
-      },
-    });
-  }
-
-  /** Opens the agent beside the slides; on a first visit, onto a blank presentation for it to write into. */
-  function openChat() {
-    if (!deck) {
-      const slides = structureSlides(blankStructure);
-      showAndSave({ version: 1, slides, updatedAt: new Date().toISOString() });
-      setSelectedId(slides[0]?.id ?? null);
-    }
-    setStarting(false);
-    setChatOpen(true);
-    setChatShown(true);
-  }
+  }, [id, show]);
 
   const onSlides = useCallback(
     (change: (slides: Slide[]) => Slide[]) => edit((current) => ({ ...current, slides: change(current.slides) })),
@@ -148,15 +284,28 @@ function Editor() {
   }
 
   if (!loaded) return <DeckLoading heading={heading} />;
-  if (!deck || starting) {
+  if (!deck) {
+    return (
+      <div className="flex min-h-0 flex-1 flex-col">
+        <DeckTopBar heading={heading} />
+        <div className="flex flex-1 flex-col items-center justify-center gap-4 px-4 text-center">
+          <p className="text-sm text-ink-soft">This presentation isn&rsquo;t in this browser.</p>
+          <ButtonLink href={hrefFor()} variant="secondary" size="sm">
+            Your presentations
+          </ButtonLink>
+        </div>
+      </div>
+    );
+  }
+  if (starting) {
     return (
       <div className="flex min-h-0 flex-1 flex-col">
         <DeckTopBar heading={heading} />
         <PresentationStart
-          current={deck?.slides ?? []}
-          onStart={start}
-          onCancel={deck ? () => setStarting(false) : undefined}
-          onChat={demoAgent ? openChat : undefined}
+          current={deck.slides}
+          onStart={onStart}
+          onCancel={() => setStarting(false)}
+          onChat={onChat}
         />
       </div>
     );
@@ -197,6 +346,17 @@ function Editor() {
       }
       actions={
         <>
+          <Tip label="All your presentations" side="bottom">
+            <ButtonLink
+              href={hrefFor()}
+              variant="ghost"
+              size="sm"
+              aria-label="Your presentations"
+              className="max-md:w-7 max-md:px-0"
+            >
+              <SquaresFour size={14} aria-hidden /> <span className="hidden md:inline">All</span>
+            </ButtonLink>
+          </Tip>
           {demoAgent ? (
             <Tip label="Chat with the agent (a demo)" side="bottom">
               <Button

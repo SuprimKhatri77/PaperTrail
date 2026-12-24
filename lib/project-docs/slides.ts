@@ -247,6 +247,8 @@ export const deckSchema = z.object({
  */
 export const presentationSchema = z.object({
   version: z.literal(1),
+  /** Which of the student's presentations this is. Unset only on the one saved before there could be several. */
+  id: idSchema.optional(),
   slides: z.array(slideSchema).max(200),
   updatedAt: z.string(),
   theme: themeSchema.optional(),
@@ -490,12 +492,11 @@ function clampPatch(change: SlidePatch): SlidePatch {
 }
 
 /** A new presentation of the student's own: a title slide, an empty points slide and a closing one. */
-export function newPresentation(): Presentation {
-  return {
-    version: 1,
-    slides: [newSlide("title"), newSlide("points"), newSlide("end")],
-    updatedAt: new Date().toISOString(),
-  };
+/** A presentation of the student's own, with its own id: these slides, or a title, a points and a closing slide. */
+export function newPresentation(
+  slides: Slide[] = [newSlide("title"), newSlide("points"), newSlide("end")],
+): Presentation & { id: string } {
+  return { version: 1, id: newId(), slides, updatedAt: new Date().toISOString() };
 }
 
 export type ReportFigure = { id: string; title: string; group: "Diagrams" | "Gantt charts" | "Appendix screenshots" };
