@@ -472,7 +472,7 @@ function Summary({
 }
 
 /** The agent's words: a line is a paragraph, "- " lines a list. */
-function Prose({ text }: { text: string }) {
+export function Prose({ text }: { text: string }) {
   const blocks: { list: boolean; lines: string[] }[] = [];
   for (const line of text.split("\n")) {
     if (!line.trim()) continue;

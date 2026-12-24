@@ -249,3 +249,71 @@ test("your own AI writes the words: the prompt, its reply pasted back, and your 
   await navigation.getByRole("button", { name: "Slide 3: Homes without power" }).click();
   await expect(form(page).getByLabel("The number")).toHaveValue("[check: a real figure]");
 });
+
+test("the agent demo writes a seminar slide by slide, adds notes and a big number, and Undo takes each back", async ({
+  page,
+}) => {
+  // Off in production unless the link asks for it.
+  await page.goto("/tools/slides");
+  await expect(page.getByRole("button", { name: "Start with these slides" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Open the agent" })).toHaveCount(0);
+
+  await page.goto("/tools/slides?agent=demo");
+  await page.getByRole("button", { name: "Open the agent" }).click();
+  const agent = page.getByRole("region", { name: "Agent" });
+  const navigation = page.getByRole("navigation", { name: "Slides" });
+  await expect(agent).toBeVisible();
+  expect(await slideNames(page)).toEqual(["Slide 1: Untitled", "Slide 2: Untitled", "Slide 3: Thank you"]);
+
+  // Who presents stays on the title slide the agent writes.
+  await navigation.getByRole("button", { name: "Slide 1: Untitled" }).click();
+  await form(page).getByLabel("Presented by").fill("Sita Sharma");
+
+  // A command the demo can't do only talks.
+  await agent.getByLabel("Message the agent").fill("Make every slide shorter");
+  await agent.getByLabel("Message the agent").press("Enter");
+  await expect(agent.getByText(/only change the solar micro-grids seminar/)).toBeVisible();
+
+  await agent.getByRole("button", { name: "Make a seminar on solar micro-grids in rural Nepal" }).click();
+  // The slides land one at a time, before the reply is done.
+  await expect.poll(() => slideNames(page), { timeout: 15_000 }).toContain("Slide 1: Solar Micro-grids in Rural Nepal");
+  await expect(agent.getByRole("button", { name: "Undo" })).toHaveCount(0);
+  await expect(agent.getByText("Wrote 11 slides.", { exact: false })).toBeVisible({ timeout: 30_000 });
+  expect(await slideNames(page)).toHaveLength(11);
+  expect((await slideNames(page)).at(-1)).toBe("Slide 11: Thank you");
+  await navigation.getByRole("button", { name: "Slide 1: Solar Micro-grids in Rural Nepal" }).click();
+  await expect(form(page).getByLabel("Presented by")).toHaveValue("Sita Sharma");
+
+  // Closing the agent keeps the conversation: opened again, its Undo is still there.
+  await agent.getByRole("button", { name: "Close the agent" }).click();
+  await expect(agent).toBeHidden();
+  await page.getByRole("button", { name: "Agent", exact: true }).click();
+  await expect(agent.getByRole("button", { name: "Undo" })).toBeVisible();
+
+  await agent.getByRole("button", { name: "Add a slide with one big number" }).click();
+  await expect(agent.getByText("Added 1 slide.", { exact: false })).toBeVisible({ timeout: 15_000 });
+  expect((await slideNames(page)).slice(-2)).toEqual(["Slide 11: Homes still off the grid", "Slide 12: Thank you"]);
+  await agent.getByRole("button", { name: "Undo" }).last().click();
+  await expect(agent.getByText("Undone: that slide is gone.")).toBeVisible();
+  expect(await slideNames(page)).toHaveLength(11);
+
+  await agent.getByRole("button", { name: "Add speaker notes" }).click();
+  await expect(agent.getByText("Wrote notes on 11 slides.", { exact: false })).toBeVisible({ timeout: 30_000 });
+
+  // Undo on the seminar brings back the deck from before it, notes and all gone.
+  await agent.getByRole("button", { name: "Undo" }).first().click();
+  await expect(agent.getByText("Undone: your slides are back as they were.")).toBeVisible();
+  expect(await slideNames(page)).toEqual(["Slide 1: Untitled", "Slide 2: Untitled", "Slide 3: Thank you"]);
+
+  // Stop keeps the slides already finished.
+  await agent.getByRole("button", { name: "Make a seminar on solar micro-grids in rural Nepal" }).click();
+  await expect.poll(() => slideNames(page), { timeout: 15_000 }).toContain("Slide 2: What we'll cover");
+  await agent.getByRole("button", { name: "Stop" }).click();
+  await expect(agent.getByText(/^Stopped\. The \d+ slides? I'd finished stay in\.$/)).toBeVisible();
+  const kept = (await slideNames(page)).length;
+  expect(kept).toBeGreaterThanOrEqual(2);
+  expect(kept).toBeLessThan(11);
+  await expect(page.getByRole("status").getByText("Saved in this browser")).toBeVisible();
+  await page.reload();
+  await expect.poll(async () => (await slideNames(page)).length).toBe(kept);
+});

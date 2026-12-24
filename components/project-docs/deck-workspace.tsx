@@ -191,6 +191,11 @@ export type DeckWorkspaceProps = {
   emptyActions?: ReactNode;
   /** Under a figure slide's title box: where its picture comes from. */
   figureNote?: string;
+  /**
+   * A panel beside the slide (the agent's chat): a third column from lg, in the slide's place below it. Kept on the
+   * page while closed, so it keeps what it holds.
+   */
+  aside?: { open: boolean; panel: ReactNode };
 };
 
 export function DeckWorkspace({
@@ -214,6 +219,7 @@ export function DeckWorkspace({
   emptyText,
   emptyActions,
   figureNote,
+  aside,
 }: DeckWorkspaceProps) {
   // The copy of the slides to print is on the page (until the print dialog closes), and the button waits for it.
   const [printing, setPrinting] = useState(false);
@@ -404,7 +410,14 @@ export function DeckWorkspace({
 
       {banner}
 
-      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] lg:grid-cols-[16rem_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]">
+      <div
+        className={cn(
+          "grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]",
+          aside?.open
+            ? "lg:grid-cols-[13rem_minmax(0,1fr)_21rem] xl:grid-cols-[16rem_minmax(0,1fr)_24rem]"
+            : "lg:grid-cols-[16rem_minmax(0,1fr)]",
+        )}
+      >
         <SlideList
           slides={slides}
           selectedId={selectedId}
@@ -414,7 +427,8 @@ export function DeckWorkspace({
           onSelect={onSelect}
           theme={theme}
         />
-        <main className="min-h-0 overflow-y-auto overscroll-contain">
+        {/* Below lg, a panel beside the slides (the agent) takes the slide's place; the strip above shows the slides. */}
+        <main className={cn("min-h-0 overflow-y-auto overscroll-contain", aside?.open ? "max-lg:hidden" : undefined)}>
           {selected ? (
             <div className="mx-auto grid max-w-4xl gap-6 px-4 py-5 sm:px-8 sm:py-8">
               <SlideView
@@ -455,6 +469,11 @@ export function DeckWorkspace({
             </div>
           )}
         </main>
+        {aside ? (
+          <div className={cn("flex min-h-0 min-w-0 flex-col lg:border-l lg:border-line", !aside.open && "hidden")}>
+            {aside.panel}
+          </div>
+        ) : null}
       </div>
 
       {presentFrom !== null ? (
