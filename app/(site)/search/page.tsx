@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Bone, TableSkeleton, ToolbarSkeleton } from "@/components/ui/skeletons";
 import { DataTable, EmptyState, NumTd, NumTh, rowLinkClasses, Td, Th, Tr } from "@/components/ui/table";
 import { SearchBox } from "@/components/site/search-box";
+import { pageUrls } from "@/components/site/page-meta";
 import { resourceKindLabel } from "@/lib/catalog/resources";
 import { searchCatalog } from "@/lib/catalog/search";
 import { consumeSearch } from "@/lib/catalog/search-limit";
@@ -24,6 +25,8 @@ export async function generateMetadata({ searchParams }: PageProps<"/search">): 
   const q = await readQuery(searchParams);
   return {
     title: q ? `“${q}” · Search` : "Search",
+    // The share link and canonical leave the query out: results change, and search pages aren't indexed.
+    ...pageUrls("/search"),
     robots: { index: false, follow: true },
   };
 }

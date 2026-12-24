@@ -20,6 +20,7 @@ import { Badge } from "@/components/ui/badge";
 import { ArrowLink } from "@/components/ui/arrow-link";
 import { TableSkeleton } from "@/components/ui/skeletons";
 import { DataTable, EmptyState, NumTd, NumTh, rowLinkClasses, Td, Th, Tr } from "@/components/ui/table";
+import { pageUrls } from "@/components/site/page-meta";
 import { papersHref } from "@/lib/catalog/explore";
 import {
   classesHref,
@@ -36,6 +37,7 @@ export const metadata: Metadata = {
   title: "Overview",
   description:
     "What is in the Hernehoraa library: papers and notes per month, per exam year and per university, and the most viewed and downloaded.",
+  ...pageUrls("/overview"),
 };
 
 export default function OverviewPage() {

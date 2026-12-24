@@ -9,6 +9,7 @@ import { type PapersRow, PapersExplorer, PapersTable } from "@/components/site/p
 import { filesSummary } from "@/components/site/resource-meta";
 import { Bone, TableSkeleton, ToolbarSkeleton } from "@/components/ui/skeletons";
 import { EmptyState, NumTh, Th } from "@/components/ui/table";
+import { pageUrls } from "@/components/site/page-meta";
 import {
   EXPLORE_PAGE_SIZE,
   type ExploreFilters,
@@ -32,7 +33,7 @@ export async function generateMetadata({ searchParams }: PageProps<"/papers">): 
   return {
     title: "Papers and notes",
     description,
-    alternates: { canonical: papersHref },
+    ...pageUrls(papersHref),
     // Filtered and paged views are the same content in another order.
     robots: filtered ? { index: false, follow: true } : undefined,
   };

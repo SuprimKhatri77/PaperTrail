@@ -9,6 +9,7 @@ import { ListToolbar } from "@/components/ui/list-toolbar";
 import { type ColumnSkeleton, TableSkeleton, ToolbarSkeleton } from "@/components/ui/skeletons";
 import { Pagination } from "@/components/ui/pagination";
 import { DataTable, EmptyState, NumTd, NumTh, rowLinkClasses, Td, Th, Tr } from "@/components/ui/table";
+import { pageUrls } from "@/components/site/page-meta";
 import { programHref, universitiesHref, universityHref } from "@/lib/catalog/paths";
 import { getCatalogCounts, listProgramLabels, listUniversityPage, sumCounts } from "@/lib/catalog/queries";
 import { pageParam, param, type SearchParams } from "@/lib/list-params";
@@ -16,7 +17,7 @@ import { pageParam, param, type SearchParams } from "@/lib/list-params";
 const description =
   "Pick your university and course to find past question papers and notes for every semester or year.";
 
-export const metadata: Metadata = { title: "Universities", description };
+export const metadata: Metadata = { title: "Universities", description, ...pageUrls(universitiesHref) };
 
 export default function UniversitiesPage({ searchParams }: PageProps<"/universities">) {
   return (
