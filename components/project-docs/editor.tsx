@@ -1743,7 +1743,7 @@ function Gaps({ gaps, onGo }: { gaps: ReturnType<typeof findGaps>; onGo: (gap: G
 // Open, Draft file and New keep their words for xl: at lg the parts list's head takes the room.
 const iconBelowXl = "max-xl:w-7 max-xl:px-0";
 
-const kindLabels: Record<DocKind, string> = { proposal: "Proposal", report: "Report" };
+const kindLabels: Record<DocKind, string> = { proposal: "Proposal", report: "Report", internship: "Internship" };
 
 /** Proposal and report each keep their own draft; this switches between them. */
 /** Back to the list of the student's drafts. */

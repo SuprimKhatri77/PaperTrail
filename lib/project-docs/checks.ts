@@ -1,7 +1,7 @@
 import { figureDrawn } from "./canvas";
 import { hasContent } from "./edit";
-import type { ProjectDoc } from "./model";
-import { headingLabel, type NumberedSection, numberSections } from "./numbering";
+import { type ProjectDoc, reportLike } from "./model";
+import { headingLabel, type NumberedSection, numberDoc } from "./numbering";
 import { universityOf } from "./universities";
 
 /*
@@ -20,6 +20,19 @@ export function findGaps(doc: ProjectDoc): Gap[] {
   if (!details.college.trim()) gaps.push({ id: "college", target: "details", message: "Add the college's name" });
   if (!details.students.some((student) => student.name.trim())) {
     gaps.push({ id: "students", target: "details", message: "Add the students' names" });
+  }
+  if (doc.kind === "internship") {
+    // The cover's line and both recommendations name these.
+    if (!details.role.trim())
+      gaps.push({ id: "role", target: "details", message: "Add your role at the organization" });
+    if (!details.organization.trim())
+      gaps.push({ id: "organization", target: "details", message: "Add the organization's name" });
+    if (!details.mentor.trim()) gaps.push({ id: "mentor", target: "details", message: "Add your mentor's name" });
+    if (!details.supervisor.trim())
+      gaps.push({ id: "supervisor", target: "details", message: "Add the supervisor's name" });
+    if (!doc.acknowledgement.trim()) {
+      gaps.push({ id: "acknowledgement", target: "acknowledgement", message: "Write the acknowledgement" });
+    }
   }
   if (doc.kind === "report") {
     if (!details.supervisor.trim())
@@ -49,11 +62,11 @@ export function findGaps(doc: ProjectDoc): Gap[] {
     }
   }
   if (!doc.abstract.trim()) gaps.push({ id: "abstract", target: "abstract", message: "Write the abstract" });
-  if (doc.kind === "report" && !doc.abbreviations.trim()) {
+  if (reportLike(doc.kind) && !doc.abbreviations.trim()) {
     gaps.push({ id: "abbreviations", target: "abbreviations", message: "List the abbreviations" });
   }
 
-  const { sections, captions } = numberSections(doc.sections);
+  const { sections, captions } = numberDoc(doc);
   const walk = (list: NumberedSection[]) => {
     for (const section of list) {
       // A parent whose sub-sections carry the writing doesn't need its own.

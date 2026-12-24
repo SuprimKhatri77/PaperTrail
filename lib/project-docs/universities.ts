@@ -35,8 +35,8 @@ type KindWording = { documentLabel: string; fulfillment: string; degree: string 
 export type Layout = {
   /** The left (binding) margin, in inches. */
   leftMargin: number;
-  /** The report's figure and table captions. */
-  reportCaptions: "italic" | "bold";
+  /** The report's figure and table captions: italic, bold, or plain (neither). */
+  reportCaptions: "italic" | "bold" | "plain";
   /** The report's front pages, in order (a list with nothing in it is left out when printed). */
   frontPages: readonly FrontPage[];
   /**
@@ -44,11 +44,23 @@ export type Layout = {
    * acceptance and an approval on the college's letterhead) or Tribhuvan's specimens (the university heading the cover;
    * the supervisor's recommendation and an approval signed by four, each letter under the university's name).
    */
-  pages: "pokhara" | "tribhuvan";
+  pages: "pokhara" | "tribhuvan" | "internship";
   /** Whether the proposal always has an Abstract page, or only once one is written (its guidelines don't ask for one). */
   proposalAbstract: "always" | "written";
   /** The report's chapter headings: "Chapter 1 Introduction" (the approved report) or "Chapter 1: Introduction" (Tribhuvan's chapter list). */
   chapterHeading: "space" | "colon";
+  /** How captions count: per chapter ("Figure 4.1", unset) or across the document ("Figure 4"). */
+  captionNumbering?: "chapter" | "document";
+  /** The lists of figures and of tables on one page, the tables' under the figures' (unset: a page each). */
+  listsTogether?: boolean;
+  /** Front pages titled otherwise than frontTitles (report-pages.ts) has them. */
+  frontTitles?: Partial<Record<FrontPage, string>>;
+  /** Headings and page titles in regular weight, not bold (as Pokhara's internship sample prints them). */
+  plainHeadings?: boolean;
+  /** The list of abbreviations as two columns, the short forms on the left (unset: a bulleted list). */
+  abbreviationColumns?: boolean;
+  /** The page numbers at the bottom right (unset: centred). */
+  pageNumberSide?: "right";
 };
 
 export type University = {
@@ -68,6 +80,8 @@ export type University = {
   faculty: string;
   supervisorDepartment: string;
   layout: Layout;
+  /** The internship report, for the programmes that have one: its wording and its own layout. */
+  internship?: { wording: KindWording; layout: Layout };
 };
 
 /** Pokhara University's BCA, as its guidelines and an approved report lay it out. */
@@ -112,6 +126,40 @@ const pokharaBca: University = {
     proposalAbstract: "always",
     chapterHeading: "space",
   },
+  // As Pokhara University's 2082 sample internship report prints it (InternshipFormat-2082, a sample, not a rulebook):
+  // the 1.5" binding margin, chapters as "Chapter 1: Introduction" in regular weight, captions "Table 1: …" counted
+  // across the report, the mentor's and the supervisor's recommendations unnumbered after the cover, and the lists of
+  // figures and tables on one page.
+  internship: {
+    wording: {
+      documentLabel: "AN INTERNSHIP REPORT",
+      fulfillment: "In partial fulfillment of the requirement for the degree of",
+      degree: "Bachelor of Computer Application (BCA)",
+    },
+    layout: {
+      leftMargin: 1.5,
+      reportCaptions: "plain",
+      frontPages: [
+        "mentorRecommendation",
+        "supervisorRecommendation",
+        "acknowledgement",
+        "abstract",
+        "contents",
+        "figures",
+        "tables",
+        "abbreviations",
+      ],
+      pages: "internship",
+      proposalAbstract: "always",
+      chapterHeading: "colon",
+      captionNumbering: "document",
+      listsTogether: true,
+      frontTitles: { figures: "List of Figures" },
+      plainHeadings: true,
+      abbreviationColumns: true,
+      pageNumberSide: "right",
+    },
+  },
 };
 
 export const universities: Record<UniversityKey, University> = {
@@ -121,6 +169,8 @@ export const universities: Record<UniversityKey, University> = {
   // student can change, not checked against a BCSIT report.
   "pu-bcsit": {
     ...pokharaBca,
+    // Its internship report isn't in hand: no internship (not the BCA's).
+    internship: undefined,
     programme: "BCSIT",
     programmeName: "Bachelor of Computer System and Information Technology",
     wording: {
@@ -222,6 +272,28 @@ export const universities: Record<UniversityKey, University> = {
 /** The university a document's details are written for. */
 export function universityOf(details: { university: UniversityKey }): University {
   return universities[details.university];
+}
+
+/** The format whose internship layout stands in when a format has none (only reached by a draft moved into one). */
+const internshipFallback = "pu" as const;
+
+/** The format's layout for a document of `kind`: the internship report's own, else the format's. */
+export function layoutOf(source: { university: UniversityKey } | UniversityKey, kind: DocKind): Layout {
+  const format = universities[typeof source === "string" ? source : source.university];
+  if (kind !== "internship") return format.layout;
+  return (format.internship ?? universities[internshipFallback].internship!).layout;
+}
+
+/** The wording a new document of `kind` starts with in the format. */
+export function wordingOf(key: UniversityKey, kind: DocKind): KindWording {
+  const format = universities[key];
+  if (kind !== "internship") return format.wording[kind];
+  return (format.internship ?? universities[internshipFallback].internship!).wording;
+}
+
+/** Whether the format has documents of `kind` (every format has the proposal and the report). */
+export function offersKind(key: UniversityKey, kind: DocKind) {
+  return kind !== "internship" || Boolean(universities[key].internship);
 }
 
 /** The width of the text between the side margins, in inches. */

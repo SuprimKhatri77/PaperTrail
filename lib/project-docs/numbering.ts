@@ -1,6 +1,6 @@
 import { plainText } from "./markup";
-import type { DocKind, Section } from "./model";
-import { type UniversityKey, universities } from "./universities";
+import { type DocKind, type ProjectDoc, reportLike, type Section } from "./model";
+import { layoutOf, type UniversityKey } from "./universities";
 
 /*
  * Numbers for headings ("4.", "4.1", "4.1.1"; in the report "Chapter 4",
@@ -46,7 +46,9 @@ export function numberSections(sections: Section[], captionNumbering: CaptionNum
   ): NumberedSection[] {
     let index = 0;
     return list.map((section) => {
-      const unnumbered = prefix === null || (depth === 1 && Boolean(section.unnumbered));
+      // A week of the internship's weekly log prints as "Week 1", not "3.2.1 Week 1" (the sample's), and doesn't count.
+      const week = section.blocks.some((block) => block.type === "weekLog");
+      const unnumbered = prefix === null || week || (depth === 1 && Boolean(section.unnumbered));
       const number = unnumbered ? "" : prefix ? `${prefix}.${++index}` : `${++index}`;
       // Each top-level section starts its own figure and table count; unnumbered ones share the appendix's.
       const count = depth > 1 ? counters : unnumbered ? appendix : { figure: 0, table: 0 };
@@ -72,6 +74,11 @@ export function numberSections(sections: Section[], captionNumbering: CaptionNum
   return { sections: walk(sections, "", 1, { figure: 0, table: 0 }, ""), captions };
 }
 
+/** A document's sections numbered, its captions counted the way its format and kind count them. */
+export function numberDoc(doc: Pick<ProjectDoc, "kind" | "details" | "sections">): Numbering {
+  return numberSections(doc.sections, layoutOf(doc.details, doc.kind).captionNumbering ?? "chapter");
+}
+
 /**
  * Whether the section opens a new page: every chapter of the report (and its
  * REFERENCES, APPENDIX), and the proposal's References (the top-level section
@@ -79,10 +86,11 @@ export function numberSections(sections: Section[], captionNumbering: CaptionNum
  * the approved proposal.
  */
 export function startsPage(section: Pick<NumberedSection, "depth" | "blocks">, kind: DocKind) {
-  // The supervisor log is a page of its own, at any depth (the report's is under the APPENDIX).
-  if (section.blocks.some((block) => block.type === "supervisorLog")) return true;
+  // The supervisor log is a page of its own, at any depth (the report's is under the APPENDIX), and so is each week of
+  // the internship report's weekly log.
+  if (section.blocks.some((block) => block.type === "supervisorLog" || block.type === "weekLog")) return true;
   if (section.depth !== 1) return false;
-  return kind === "report" || section.blocks.some((block) => block.type === "references");
+  return reportLike(kind) || section.blocks.some((block) => block.type === "references");
 }
 
 /**
@@ -99,7 +107,7 @@ export function headingLabel(
   if (!section.number) return title;
   if (section.depth === 1) {
     if (kind === "proposal") return `${section.number}. ${title}`;
-    const colon = universities[university].layout.chapterHeading === "colon";
+    const colon = layoutOf(university, kind).chapterHeading === "colon";
     return `Chapter ${section.number}${colon ? ":" : ""} ${title}`;
   }
   return `${section.number} ${title}`;

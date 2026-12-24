@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { universityLogos } from "@/lib/project-docs/logos";
 import type { DocKind } from "@/lib/project-docs/model";
 import { type OutlineKey, outlineChoices } from "@/lib/project-docs/outlines";
-import { formatGroups, type UniversityKey, universities } from "@/lib/project-docs/universities";
+import { formatGroups, layoutOf, type UniversityKey, universities, wordingOf } from "@/lib/project-docs/universities";
 import { cn } from "@/lib/utils";
 
 import { sameProgramme } from "./format-picker";
@@ -44,6 +44,8 @@ const kindTiles: Tile<DocKind>[] = [
 const headings: Record<DocKind, { title: string; aside: string }> = {
   proposal: { title: "Start with the proposal", aside: "(tyo wala chai haina hai)" },
   report: { title: "Now the report", aside: "(project sakiyo? babal!)" },
+  // Not offered on the start screen yet (kindTiles): the UI step adds its tile.
+  internship: { title: "The internship report", aside: "" },
 };
 
 export function StartScreen({
@@ -258,13 +260,13 @@ function CoverPreview({
   className?: string;
 }) {
   const format = universities[university];
-  const wording = format.wording[kind];
+  const wording = wordingOf(university, kind);
   const logo = universityLogos[format.logo];
   const what = wording.documentLabel || (kind === "report" ? "A PROJECT REPORT ON" : "A PROJECT PROPOSAL ON");
   const rules = [
     "A4",
     "Times New Roman",
-    `${format.layout.leftMargin}″ binding margin`,
+    `${layoutOf(university, kind).leftMargin}″ binding margin`,
     kind === "report" ? "front pages i, ii, …" : "numbered headings and captions",
   ];
   const sheet = (

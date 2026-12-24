@@ -249,12 +249,29 @@ const supervisorLogBlockSchema = z.object({
   rows: z.array(z.array(z.string())).min(1),
 });
 
+/**
+ * One week of the internship report's weekly log, a page of its own as Pokhara's sample prints it: the intern's,
+ * the project's and the organization's names (from the details), the week's date, then what they were responsible
+ * for, what they did and what they noticed, each a bordered list with one point per row (no caption or number).
+ * Each list is a point per line.
+ */
+const weekLogBlockSchema = z.object({
+  id: idSchema,
+  type: z.literal("weekLog"),
+  /** The week's first day, as written, e.g. "2025-06-02". */
+  date: z.string(),
+  responsibilities: z.string(),
+  activities: z.string(),
+  observations: z.string(),
+});
+
 export const blockSchema = z.discriminatedUnion("type", [
   textBlockSchema,
   figureBlockSchema,
   tableBlockSchema,
   referencesBlockSchema,
   supervisorLogBlockSchema,
+  weekLogBlockSchema,
 ]);
 
 export type Section = {
@@ -347,8 +364,18 @@ export const detailsSchema = z.object({
   place: z.string().default(""),
 });
 
-export const docKinds = ["proposal", "report"] as const;
+export const docKinds = ["proposal", "report", "internship"] as const;
 export type DocKind = (typeof docKinds)[number];
+
+/**
+ * Whether a kind is laid out as a report: chapters on pages of their own, front pages numbered i, ii, …, the lists of
+ * figures and tables, an acknowledgement and abbreviations. The project report and the internship report are; the
+ * proposal isn't. What only the project report has (its approval pages, the supervisor log, the defense slides)
+ * still asks for "report".
+ */
+export function reportLike(kind: DocKind) {
+  return kind !== "proposal";
+}
 
 export const projectDocSchema = z
   .object({
@@ -384,6 +411,7 @@ export type UseCaseSide = UseCaseActor["side"];
 export type TableBlock = z.infer<typeof tableBlockSchema>;
 export type ReferencesBlock = z.infer<typeof referencesBlockSchema>;
 export type SupervisorLogBlock = z.infer<typeof supervisorLogBlockSchema>;
+export type WeekLogBlock = z.infer<typeof weekLogBlockSchema>;
 export type Block = z.infer<typeof blockSchema>;
 export type Details = z.infer<typeof detailsSchema>;
 export type ProjectDoc = z.infer<typeof projectDocSchema>;
@@ -428,6 +456,18 @@ export function supervisorLogBlock(rows = 6): SupervisorLogBlock {
     type: "supervisorLog",
     rows: [[...supervisorLogColumns], ...Array.from({ length: rows }, () => supervisorLogColumns.map(() => ""))],
   };
+}
+
+export function weekLogBlock(date = ""): WeekLogBlock {
+  return { id: newId(), type: "weekLog", date, responsibilities: "", activities: "", observations: "" };
+}
+
+/** A week log's list as its points: one per non-empty line, without a typed bullet. */
+export function weekLogPoints(text: string) {
+  return text
+    .split(/\r?\n/)
+    .map((line) => line.replace(/^\s*(?:[-*•●▪◦]\s+)?/u, "").trim())
+    .filter(Boolean);
 }
 
 /** The value after "Name of <label>:" on one of the text's lines, without its bold marks. */

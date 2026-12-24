@@ -440,6 +440,7 @@ function blockName(block: Block, captions: Map<string, string>) {
   if (block.type === "text") return "Text";
   if (block.type === "references") return "References";
   if (block.type === "supervisorLog") return "Supervisor log";
+  if (block.type === "weekLog") return "Week log";
   return captions.get(block.id) ?? (block.type === "figure" ? "Figure" : "Table");
 }
 

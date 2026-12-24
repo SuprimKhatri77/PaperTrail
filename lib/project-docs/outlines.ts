@@ -13,6 +13,7 @@ import { ganttFigure } from "./gantt";
 import { figureOfUseCases } from "./use-case";
 import { isUniversityLogo } from "./logos";
 import { build, type Draft, leadIn, table, testCases } from "./outline-draft";
+import { internshipGuidelines } from "./outlines-internship";
 import {
   tuBcaProposal,
   tuBcaReport,
@@ -20,7 +21,7 @@ import {
   tuCsitReportObjectOriented,
   tuCsitReportStructured,
 } from "./outlines-tu";
-import { type UniversityKey, universities } from "./universities";
+import { type UniversityKey, universities, wordingOf } from "./universities";
 
 /*
  * Starting outlines, each format's own (universities.ts). Students can
@@ -70,6 +71,14 @@ const pokharaChoices: Record<DocKind, OutlineChoice[]> = {
       drafts: reportClassic,
     },
   ],
+  internship: [
+    {
+      value: "guidelines",
+      label: "University guidelines",
+      hint: "The four chapters of Pokhara University's sample internship report: the organization, your activities with a weekly log, the project and what you learned.",
+      drafts: internshipGuidelines,
+    },
+  ],
 };
 
 const tribhuvanBcaChoices: Record<DocKind, OutlineChoice[]> = {
@@ -89,6 +98,8 @@ const tribhuvanBcaChoices: Record<DocKind, OutlineChoice[]> = {
       drafts: tuBcaReport,
     },
   ],
+  // No internship report in Tribhuvan University's formats yet (offersKind).
+  internship: [],
 };
 
 const tribhuvanCsitChoices: Record<DocKind, OutlineChoice[]> = {
@@ -114,6 +125,8 @@ const tribhuvanCsitChoices: Record<DocKind, OutlineChoice[]> = {
       drafts: tuCsitReportObjectOriented,
     },
   ],
+  // No internship report in Tribhuvan University's formats yet (offersKind).
+  internship: [],
 };
 
 const choices: Record<UniversityKey, Record<DocKind, OutlineChoice[]>> = {
@@ -125,7 +138,9 @@ const choices: Record<UniversityKey, Record<DocKind, OutlineChoice[]>> = {
 
 /** The outlines a new document of `kind` in `university`'s format can start from, the first its default. */
 export function outlineChoices(university: UniversityKey, kind: DocKind): OutlineChoice[] {
-  return choices[university][kind];
+  const offered = choices[university][kind];
+  // A format without the kind (only reached by a draft moved into it) lays it out as Pokhara's, so starts from its.
+  return offered.length > 0 ? offered : pokharaChoices[kind];
 }
 
 function guidelines(): Draft[] {
@@ -541,6 +556,8 @@ export function coverDate(date = new Date()) {
  * University's formats (as its specimen cover), while Pokhara's approved proposals carry the college's own logo.
  */
 function emblemOnCover(kind: DocKind, university: UniversityKey) {
+  // The internship report's cover carries the college's logo, as the sample's does.
+  if (kind === "internship") return false;
   return kind === "report" || universities[university].layout.pages === "tribhuvan";
 }
 
@@ -554,7 +571,7 @@ export function defaultDetails(kind: DocKind = "proposal", university: Universit
     university,
     department: format.department,
     submittedTo: "",
-    ...format.wording[kind],
+    ...wordingOf(university, kind),
     date: coverDate(),
     logoId: null,
     logoSource: emblemOnCover(kind, university) ? format.logo : "own",
@@ -584,7 +601,7 @@ export function carryDetails(from: Details, kind: DocKind): Details {
   const fresh = defaultDetails(kind, from.university);
   return {
     ...from,
-    ...universities[from.university].wording[kind],
+    ...wordingOf(from.university, kind),
     date: fresh.date,
     // A cover that starts on the emblem keeps the emblem picked before, else starts on its university's; one that
     // doesn't (a Pokhara proposal) goes back to the college's logo.
