@@ -270,8 +270,30 @@ export function newSlide(): Slide {
   return { id: newId(), layout: "points", title: "", points: [] };
 }
 
-/** A deck built from the report: see the comment at the top. */
-export function slidesFromReport(doc: ProjectDoc): Deck {
+export type ReportFigure = { id: string; title: string; group: "Diagrams" | "Gantt charts" | "Appendix screenshots" };
+
+/** The figures slidesFromReport would make slides of, in their slides' order, for the student to choose from. */
+export function reportFigures(doc: ProjectDoc): ReportFigure[] {
+  const { diagrams, gantts, screenshots } = figuresOf(doc.sections);
+  const named = (list: typeof diagrams, group: ReportFigure["group"], fallback: (section: Section) => string) =>
+    list.map(({ block, section }) => ({
+      id: block.id,
+      title: plainText(block.caption).trim() || fallback(section),
+      group,
+    }));
+  return [
+    ...named(diagrams, "Diagrams", (section) => plainText(section.title).trim()),
+    ...named(gantts, "Gantt charts", () => "Gantt chart"),
+    ...named(screenshots, "Appendix screenshots", () => "Screenshot"),
+  ];
+}
+
+/**
+ * A deck built from the report: see the comment at the top. `figures` (ids of the report's figure blocks) limits
+ * which figures get a slide; without it, all of them do.
+ */
+export function slidesFromReport(doc: ProjectDoc, options: { figures?: ReadonlySet<string> } = {}): Deck {
+  const chosen = (id: string) => !options.figures || options.figures.has(id);
   const sections = allSections(doc.sections);
   const slides: Slide[] = [
     {
@@ -293,16 +315,16 @@ export function slidesFromReport(doc: ProjectDoc): Deck {
   };
   parts.forEach(addPart);
   const { diagrams, gantts, screenshots } = figuresOf(doc.sections);
-  for (const { block, section } of diagrams) {
+  for (const { block, section } of diagrams.filter(({ block }) => chosen(block.id))) {
     const title = plainText(block.caption).trim() || plainText(section.title).trim();
     slides.push({ id: newId(), layout: "figure", title, points: [], figureId: block.id });
   }
-  for (const { block } of gantts) {
+  for (const { block } of gantts.filter(({ block }) => chosen(block.id))) {
     const title = plainText(block.caption).trim() || "Gantt chart";
     slides.push({ id: newId(), layout: "gantt", title, points: [], figureId: block.id });
   }
   closingParts.forEach(addPart);
-  for (const { block } of screenshots) {
+  for (const { block } of screenshots.filter(({ block }) => chosen(block.id))) {
     const title = plainText(block.caption).trim() || "Screenshot";
     slides.push({ id: newId(), layout: "figure", title, points: [], figureId: block.id });
   }

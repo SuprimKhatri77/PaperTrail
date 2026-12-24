@@ -193,6 +193,11 @@ test("the report changed since the slides were made: the student can make them a
   await page.getByRole("button", { name: "Slides" }).click();
   await expect(page.getByText("Your report changed since these slides were made.")).toBeVisible();
   await page.getByRole("button", { name: "Make them again" }).click();
+  // The report has figures (a use case diagram, a Gantt chart), so it asks which to keep first.
+  await page
+    .getByRole("dialog", { name: "Make the slides again" })
+    .getByRole("button", { name: "Make them again" })
+    .click();
   await expect(list.getByRole("button", { name: "Slide 1: Second title" })).toBeVisible();
   await expect(page.getByText("Your report changed since these slides were made.")).toHaveCount(0);
   await page.locator("[data-sonner-toast]").getByRole("button", { name: "Undo" }).click();
@@ -324,4 +329,24 @@ test("a second tab of the slides notices a save in the first, stops saving and o
   await second.getByRole("button", { name: "Reload" }).click();
   await expect(secondList.getByRole("button", { name: "Slide 2: From the first tab" })).toBeVisible();
   await expect(secondList.getByRole("button", { name: /Never saved/ })).toHaveCount(0);
+});
+
+test("making the slides again lets the student leave a figure out, and Cancel changes nothing", async ({ page }) => {
+  const { list } = await openSlides(page);
+  await expect(list.getByRole("button", { name: /Use Case Diagram/ })).toBeVisible();
+  await expect(list.getByRole("button", { name: /Gantt Chart/ })).toBeVisible();
+
+  await page.getByRole("button", { name: "Rebuild" }).click();
+  const dialog = page.getByRole("dialog", { name: "Make the slides again" });
+  await expect(dialog.getByRole("checkbox")).toHaveCount(2);
+  await expect(dialog.getByRole("checkbox", { name: "Use Case Diagram" })).toBeChecked();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(list.getByRole("button", { name: /Use Case Diagram/ })).toBeVisible();
+
+  await page.getByRole("button", { name: "Rebuild" }).click();
+  await dialog.getByRole("checkbox", { name: "Use Case Diagram" }).uncheck();
+  await dialog.getByRole("button", { name: "Make them again" }).click();
+  await expect(list.getByRole("button", { name: /Use Case Diagram/ })).toHaveCount(0);
+  await expect(list.getByRole("button", { name: /Gantt Chart/ })).toBeVisible();
 });

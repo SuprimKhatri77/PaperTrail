@@ -10,6 +10,7 @@ import {
   figureOfSlide,
   pointsFromText,
   pointsPerSlide,
+  reportFigures,
   slideEdits,
   slidesFromReport,
   splitSentences,
@@ -219,6 +220,30 @@ describe("slides from the report", () => {
       children: [{ ...appendix.children[0], blocks: [{ ...figureBlock(""), imageId: "bare" }] }],
     };
     expect(slidesFromReport({ ...doc, sections: [...doc.sections, bare] }).slides.at(-2)?.title).toBe("Screenshot");
+  });
+
+  test("only the chosen figures get slides", () => {
+    const doc = report();
+    const diagram = { ...figureBlock("Level 1 DFD"), imageId: "a" };
+    const shot = { ...figureBlock("Home screen"), imageId: "b" };
+    const sections: Section[] = [
+      { id: "x", title: "Design", blocks: [diagram], children: [] },
+      { id: "app", title: "APPENDIX", blocks: [shot], children: [] },
+    ];
+    const full = { ...doc, sections: [...doc.sections, ...sections] };
+    expect(reportFigures(full).map(({ title, group }) => [title, group])).toEqual(
+      expect.arrayContaining([
+        ["Level 1 DFD", "Diagrams"],
+        ["Home screen", "Appendix screenshots"],
+      ]),
+    );
+    const titles = (figures?: Set<string>) =>
+      slidesFromReport(full, { figures })
+        .slides.filter((slide) => slide.figureId)
+        .map((slide) => slide.title);
+    expect(titles()).toContain("Home screen");
+    expect(titles(new Set([diagram.id]))).toEqual(["Level 1 DFD"]);
+    expect(titles(new Set())).toEqual([]);
   });
 
   test("an empty report still gives a deck to fill in, titled for the student to change", () => {

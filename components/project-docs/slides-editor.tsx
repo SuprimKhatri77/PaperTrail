@@ -39,6 +39,8 @@ import {
   figureOfSlide,
   pointsFromText,
   pointsText,
+  type ReportFigure,
+  reportFigures,
   type Slide,
   slideEdits,
   slidesFromReport,
@@ -149,6 +151,8 @@ export function SlidesEditor() {
   // Present mode (the slide it starts on), and the list of keys.
   const [presentFrom, setPresentFrom] = useState<number | null>(null);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  // The dialog that asks which figures the new slides get.
+  const [rebuildOpen, setRebuildOpen] = useState(false);
   const latestDeck = useLatest(deck);
   // Another tab of this page saved the slides: this one is out of date and stops saving (as the writer does).
   const [stale, setStale] = useState(false);
@@ -309,11 +313,18 @@ export function SlidesEditor() {
     setSelectedId(select);
   }
 
-  function rebuild() {
+  /** Asks which figures to include; a report with none has nothing to ask. */
+  function askRebuild() {
+    if (!doc) return;
+    if (reportFigures(doc).length === 0) rebuild();
+    else setRebuildOpen(true);
+  }
+
+  function rebuild(figures?: ReadonlySet<string>) {
     if (!doc || !deck) return;
     const previous = deck;
     const previousSelected = selectedId;
-    const next = { ...slidesFromReport(doc), theme: deck.theme };
+    const next = { ...slidesFromReport(doc, { figures }), theme: deck.theme };
     dirty.current = true;
     setDeck(next);
     setSelectedId(next.slides[0]?.id ?? null);
@@ -460,7 +471,13 @@ export function SlidesEditor() {
         {stale ? null : <SaveStatus state={saveState} />}
         <div className="ml-auto flex shrink-0 items-center gap-1">
           <Tip label="Make the slides again from the report" side="bottom">
-            <Button variant="ghost" size="sm" onClick={rebuild} aria-label="Rebuild" className="max-md:w-7 max-md:px-0">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={askRebuild}
+              aria-label="Rebuild"
+              className="max-md:w-7 max-md:px-0"
+            >
               <ArrowsClockwise size={14} aria-hidden /> <span className="hidden md:inline">Rebuild</span>
             </Button>
           </Tip>
@@ -533,7 +550,7 @@ export function SlidesEditor() {
             Your report changed since these slides were made. Figures follow it already; the words don&apos;t.
           </span>
           <span className="flex items-center gap-3">
-            <button type="button" onClick={rebuild} className="font-medium text-ink underline underline-offset-4">
+            <button type="button" onClick={askRebuild} className="font-medium text-ink underline underline-offset-4">
               Make them again
             </button>
             <button type="button" onClick={keepSlides} className="text-ink-muted underline underline-offset-4">
@@ -595,7 +612,7 @@ export function SlidesEditor() {
                 <Button size="sm" onClick={add}>
                   <Plus size={14} aria-hidden /> Add a slide
                 </Button>
-                <Button size="sm" variant="secondary" onClick={rebuild}>
+                <Button size="sm" variant="secondary" onClick={askRebuild}>
                   <ArrowsClockwise size={14} aria-hidden /> Make them again
                 </Button>
               </div>
@@ -619,6 +636,15 @@ export function SlidesEditor() {
         />
       ) : null}
       <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
+      <RebuildDialog
+        open={rebuildOpen}
+        onOpenChange={setRebuildOpen}
+        figures={reportFigures(doc)}
+        onConfirm={(chosen) => {
+          setRebuildOpen(false);
+          rebuild(chosen);
+        }}
+      />
     </div>
   );
 }
@@ -818,6 +844,82 @@ function SlideForm({
         />
       </Field>
     </section>
+  );
+}
+
+/** Asks which of the report's figures the slides made again should show; all are on to begin with. */
+function RebuildDialog({
+  open,
+  onOpenChange,
+  figures,
+  onConfirm,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  figures: ReportFigure[];
+  onConfirm: (chosen: Set<string>) => void;
+}) {
+  // The ones switched off; reset on each opening (the content isn't mounted while closed).
+  const [off, setOff] = useState<ReadonlySet<string>>(new Set());
+  const groups = [...new Set(figures.map((figure) => figure.group))];
+  return (
+    <Dialog.Root
+      open={open}
+      onOpenChange={(next) => {
+        if (next) setOff(new Set());
+        onOpenChange(next);
+      }}
+    >
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-ink/25 backdrop-blur-[2px] animate-fade" />
+        <Dialog.Content className="fixed top-1/2 left-1/2 z-50 max-h-[90dvh] w-[min(92vw,460px)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto border border-line-strong bg-surface p-6 shadow-float animate-fade">
+          <Corners />
+          <Dialog.Title className="text-lg font-medium tracking-[-0.01em]">Make the slides again</Dialog.Title>
+          <Dialog.Description className="mt-2 text-sm leading-relaxed text-ink-soft">
+            Your edits to the old slides go (you can undo right after). Pick the figures that get a slide.
+          </Dialog.Description>
+          <div className="mt-5 grid gap-5">
+            {groups.map((group) => (
+              <fieldset key={group}>
+                <legend className="mb-2 font-mono text-[11px] text-ink-muted">{group}</legend>
+                <ul className="grid gap-2">
+                  {figures
+                    .filter((figure) => figure.group === group)
+                    .map((figure) => (
+                      <li key={figure.id}>
+                        <label className="flex cursor-pointer items-start gap-2.5 text-sm text-ink-soft">
+                          <input
+                            type="checkbox"
+                            checked={!off.has(figure.id)}
+                            onChange={(event) =>
+                              setOff((current) => {
+                                const next = new Set(current);
+                                if (event.target.checked) next.delete(figure.id);
+                                else next.add(figure.id);
+                                return next;
+                              })
+                            }
+                            className="mt-0.5 size-3.5 shrink-0 cursor-pointer accent-ink"
+                          />
+                          <span className="min-w-0 break-words">{figure.title}</span>
+                        </label>
+                      </li>
+                    ))}
+                </ul>
+              </fieldset>
+            ))}
+          </div>
+          <div className="mt-6 flex justify-end gap-2">
+            <Dialog.Close asChild>
+              <Button variant="secondary">Cancel</Button>
+            </Dialog.Close>
+            <Button onClick={() => onConfirm(new Set(figures.filter((f) => !off.has(f.id)).map((f) => f.id)))}>
+              Make them again
+            </Button>
+          </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }
 
