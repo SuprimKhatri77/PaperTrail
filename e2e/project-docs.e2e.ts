@@ -331,13 +331,15 @@ test("opening a draft file of the other kind asks before replacing that draft", 
 test("the writer fills the window, and the parts list moves the form and the pages", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/tools/project-docs");
-  // No site navigation, sidebar or footer: just the writer's own bar, with a way home.
+  // The start step is an ordinary page: the site's top bar and footer, but no library sidebar.
   await expect(page.getByRole("complementary", { name: "Library" })).toHaveCount(0);
-  await expect(page.getByRole("contentinfo")).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Hernehoraa, home" })).toHaveAttribute("href", "/");
+  await expect(page.getByRole("contentinfo")).toHaveCount(1);
 
   await page.getByRole("button", { name: "Start writing" }).click();
   await pagesShow(page, "Table of Contents");
+  // Writing, it fills the window: just the writer's own bar, with a way home.
+  await expect(page.getByRole("contentinfo")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Hernehoraa, home" })).toHaveAttribute("href", "/");
   // The page itself never scrolls; the form and the pages scroll on their own.
   expect(await page.evaluate(() => document.scrollingElement!.scrollHeight <= window.innerHeight)).toBe(true);
 
