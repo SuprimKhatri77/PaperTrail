@@ -199,6 +199,8 @@ export function SidebarLinksView({ pathname }: { pathname: string | null }) {
         <li key={href} className="flex">
           <Link
             href={href as Route}
+            // The tools are heavy pages and rarely the next click from the library: fetched on click only.
+            prefetch={href.startsWith("/tools/") ? false : undefined}
             aria-current={active ? "page" : undefined}
             className={cn(itemClasses, active ? current : idle)}
           >

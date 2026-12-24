@@ -81,7 +81,8 @@ function Trigger({ children }: { children: ReactNode }) {
 function MenuLink({ href, className, children }: { href: string; className?: string; children: ReactNode }) {
   return (
     <NavigationMenu.Link asChild>
-      <Link href={href as Route} className={className}>
+      {/* The tools are heavy pages and rarely the next click: fetched on click only. */}
+      <Link href={href as Route} prefetch={href.startsWith("/tools/") ? false : undefined} className={className}>
         {children}
       </Link>
     </NavigationMenu.Link>
