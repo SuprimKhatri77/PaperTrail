@@ -49,7 +49,7 @@ async function fetchHits(q: string, signal: AbortSignal): Promise<SearchHits> {
 }
 
 const itemClasses =
-  "flex h-9 cursor-default items-center gap-2.5 rounded-md px-2 text-[13px] text-ink " +
+  "flex min-h-9 cursor-default items-center gap-2.5 rounded-md px-2 py-1.5 text-[13px] text-ink " +
   "data-[selected=true]:bg-sunken";
 
 const groupClasses =
@@ -202,20 +202,22 @@ export function Palette({ open, onOpenChange }: { open: boolean; onOpenChange: (
                       className={itemClasses}
                     >
                       <Books size={15} className="shrink-0 text-ink-muted" aria-hidden />
-                      <span className="flex min-w-0 shrink items-baseline gap-2">
-                        <span className="truncate font-medium">{subject.name}</span>
-                        {subject.code ? (
-                          <span className="shrink-0 font-mono text-xs text-ink-muted">{subject.code}</span>
-                        ) : null}
-                      </span>
-                      <Line>
-                        {[
-                          subject.context,
-                          `${plural(subject.paperCount, "paper", "papers")} · ${plural(subject.noteCount, "note", "notes")}`,
-                        ]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      </Line>
+                      <Result>
+                        <span className="flex min-w-0 shrink items-baseline gap-2">
+                          <span className="truncate font-medium">{subject.name}</span>
+                          {subject.code ? (
+                            <span className="shrink-0 font-mono text-xs text-ink-muted">{subject.code}</span>
+                          ) : null}
+                        </span>
+                        <Line>
+                          {[
+                            subject.context,
+                            `${plural(subject.paperCount, "paper", "papers")} · ${plural(subject.noteCount, "note", "notes")}`,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </Line>
+                      </Result>
                     </Command.Item>
                   ))}
                 </Command.Group>
@@ -234,8 +236,10 @@ export function Palette({ open, onOpenChange }: { open: boolean; onOpenChange: (
                         className={itemClasses}
                       >
                         <Icon size={15} className="shrink-0 text-ink-muted" aria-hidden />
-                        <span className="min-w-0 shrink truncate font-medium">{resource.title}</span>
-                        <Line>{[resource.subject, resource.context].filter(Boolean).join(" · ")}</Line>
+                        <Result>
+                          <span className="min-w-0 shrink truncate font-medium">{resource.title}</span>
+                          <Line>{[resource.subject, resource.context].filter(Boolean).join(" · ")}</Line>
+                        </Result>
                       </Command.Item>
                     );
                   })}
@@ -264,8 +268,13 @@ export function Palette({ open, onOpenChange }: { open: boolean; onOpenChange: (
   );
 }
 
+/** A result's name and its place: side by side, or on phones the place under the name so the name has the width. */
+function Result({ children }: { children: ReactNode }) {
+  return <span className="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:items-center">{children}</span>;
+}
+
 function Line({ children }: { children: ReactNode }) {
-  return <span className="ml-auto min-w-0 truncate pl-3 text-xs text-ink-muted">{children}</span>;
+  return <span className="min-w-0 truncate text-xs text-ink-muted sm:ml-auto sm:pl-3">{children}</span>;
 }
 
 function Hint({ keys, children }: { keys: string[]; children: ReactNode }) {
