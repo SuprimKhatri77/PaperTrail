@@ -145,7 +145,8 @@ export function GroupedSubjectTable({
           key: "group",
           ...groupFilter,
           options: groups
-            .filter((group) => !group.pinned && group.subjects.length > 0)
+            // An empty group stays listed while it's the one picked (the sidebar links to empty streams).
+            .filter((group) => !group.pinned && (group.subjects.length > 0 || String(group.key) === picked))
             .map((group) => ({ value: String(group.key), label: group.name })),
         },
       ]

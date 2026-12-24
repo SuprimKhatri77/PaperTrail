@@ -2,13 +2,14 @@ import type { NextRequest } from "next/server";
 
 import { redisRateLimitStorage } from "@/lib/auth/rate-limit";
 import { visitorKey } from "@/lib/catalog/counters";
-import { listSubjectsInPlace } from "@/lib/catalog/queries";
+import { listSubjectsInPlace, type SubjectPlace } from "@/lib/catalog/queries";
 import { isUuid } from "@/lib/list-params";
 
 /**
  * The subjects of one sidebar branch, fetched when it opens:
  *   GET /api/catalog/subjects?program=<id>&term=3
  *   GET /api/catalog/subjects?class=<id>
+ *   GET /api/catalog/subjects?class=<id>&stream=<id|common>
  * Answers come from the Redis-backed catalog cache; requests are capped per
  * visitor like search.
  */
@@ -17,13 +18,23 @@ export async function GET(request: NextRequest) {
   const programId = params.get("program") ?? "";
   const classId = params.get("class") ?? "";
   const term = Number(params.get("term"));
+  const stream = params.get("stream");
 
-  const place = isUuid(classId)
-    ? { classId }
+  const place: SubjectPlace | null = isUuid(classId)
+    ? stream === null
+      ? { classId }
+      : stream === "common" || isUuid(stream)
+        ? { classId, stream }
+        : null
     : isUuid(programId) && Number.isInteger(term) && term >= 1 && term <= 12
       ? { programId, term }
       : null;
-  if (!place) return Response.json({ error: "Pass ?program=<id>&term=<n> or ?class=<id>" }, { status: 400 });
+  if (!place) {
+    return Response.json(
+      { error: "Pass ?program=<id>&term=<n>, ?class=<id> or ?class=<id>&stream=<id|common>" },
+      { status: 400 },
+    );
+  }
 
   const ip =
     request.headers.get("x-real-ip") ?? request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";

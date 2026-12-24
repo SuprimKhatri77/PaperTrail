@@ -22,10 +22,29 @@ export function programBranches(
   return [...byTerm].map(([term, subjects]) => ({ place: { programId: program.id, term }, subjects }));
 }
 
-/** A class's subjects (by name). */
-export function classBranches(schoolClass: { id: string; subjects: Subject[] }): Branch[] {
+/**
+ * A class's subjects (by name), and when it has streams, each stream's and
+ * those common to all (in no stream), as the tree's stream branches load them.
+ */
+export function classBranches(schoolClass: {
+  id: string;
+  subjects: (Subject & { streamIds?: string[] })[];
+  streams?: { id: string }[];
+}): Branch[] {
   if (schoolClass.subjects.length === 0) return [];
+  const pick = (keep: (streamIds: string[]) => boolean) =>
+    schoolClass.subjects.filter((subject) => keep(subject.streamIds ?? [])).map(({ slug, name }) => ({ slug, name }));
+  const streams = schoolClass.streams ?? [];
   return [
-    { place: { classId: schoolClass.id }, subjects: schoolClass.subjects.map(({ slug, name }) => ({ slug, name })) },
+    { place: { classId: schoolClass.id }, subjects: pick(() => true) },
+    ...(streams.length > 0
+      ? [
+          { place: { classId: schoolClass.id, stream: "common" }, subjects: pick((ids) => ids.length === 0) },
+          ...streams.map((stream) => ({
+            place: { classId: schoolClass.id, stream: stream.id },
+            subjects: pick((ids) => ids.includes(stream.id)),
+          })),
+        ]
+      : []),
   ];
 }
