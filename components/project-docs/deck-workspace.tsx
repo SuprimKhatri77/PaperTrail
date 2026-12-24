@@ -798,8 +798,9 @@ function SlideForm({
     columns[at] = { ...columns[at], ...column };
     onChange({ columns });
   };
+  const pointsLike = slide.layout === "points" || slide.layout === "picture";
   return (
-    <section aria-label={`Slide ${number}`} className="grid gap-5">
+    <section aria-label={`Slide ${number}`} className="@container grid gap-6">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <span className="font-mono text-[11px] text-ink-muted">
           Slide {number} of {total}
@@ -836,53 +837,55 @@ function SlideForm({
         </div>
       </div>
       {figure ? null : (
-        <div className={cn("grid gap-5", pointStyleLayouts.includes(slide.layout) && "sm:grid-cols-2")}>
-          <Field label="Layout" htmlFor={ids("layout")}>
-            <Select
-              id={ids("layout")}
-              value={slide.layout}
-              onChange={(event) => onChange({ layout: event.target.value as TextLayout })}
-            >
-              {layouts.map((layout) => (
-                <option key={layout} value={layout}>
-                  {layoutNames[layout]}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          {pointStyleLayouts.includes(slide.layout) ? (
-            <Field label="Points as" htmlFor={ids("point-style")}>
+        <FormSection title="Layout" hint="How the slide is set out.">
+          <div className={cn("grid gap-5", pointStyleLayouts.includes(slide.layout) && "@lg:grid-cols-2")}>
+            <Field label="Layout" htmlFor={ids("layout")}>
               <Select
-                id={ids("point-style")}
-                value={pointStyleOf(slide, theme)}
-                onChange={(event) => onChange({ pointStyle: event.target.value as PointStyle })}
+                id={ids("layout")}
+                value={slide.layout}
+                onChange={(event) => onChange({ layout: event.target.value as TextLayout })}
               >
-                {pointStyles.map((style) => (
-                  <option key={style} value={style}>
-                    {pointStyleNames[style]}
+                {layouts.map((layout) => (
+                  <option key={layout} value={layout}>
+                    {layoutNames[layout]}
                   </option>
                 ))}
               </Select>
             </Field>
-          ) : null}
-        </div>
+            {pointStyleLayouts.includes(slide.layout) ? (
+              <Field label="Points as" htmlFor={ids("point-style")}>
+                <Select
+                  id={ids("point-style")}
+                  value={pointStyleOf(slide, theme)}
+                  onChange={(event) => onChange({ pointStyle: event.target.value as PointStyle })}
+                >
+                  {pointStyles.map((style) => (
+                    <option key={style} value={style}>
+                      {pointStyleNames[style]}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            ) : null}
+          </div>
+        </FormSection>
       )}
-      {slide.layout === "title" ? (
-        <Field
-          label="Above the title"
-          htmlFor={ids("kicker")}
-          hint={`The course or the event, e.g. Software Engineering, BCA 4th semester.${
-            defaultKicker ? ` Left empty, it says "${defaultKicker}".` : ""
-          }`}
-        >
-          <Input
-            id={ids("kicker")}
-            value={slide.kicker ?? ""}
-            onChange={(event) => onChange({ kicker: event.target.value })}
-          />
-        </Field>
-      ) : null}
-      {slide.layout === "stat" ? null : (
+      <FormSection title="Text" hint="What the slide says.">
+        {slide.layout === "title" ? (
+          <Field
+            label="Above the title"
+            htmlFor={ids("kicker")}
+            hint={`The course or the event, e.g. Software Engineering, BCA 4th semester.${
+              defaultKicker ? ` Left empty, it says "${defaultKicker}".` : ""
+            }`}
+          >
+            <Input
+              id={ids("kicker")}
+              value={slide.kicker ?? ""}
+              onChange={(event) => onChange({ kicker: event.target.value })}
+            />
+          </Field>
+        ) : null}
         <Field label={titleLabel} htmlFor={`sd-title-${slide.id}`}>
           {slide.layout === "quote" ? (
             <Textarea
@@ -899,137 +902,150 @@ function SlideForm({
             />
           )}
         </Field>
-      )}
-      {onFile && hasPicture(slide.layout) ? (
-        <ImageField
-          alt={imageOf(slide).alt}
-          credit={imageOf(slide).id ? imageOf(slide).credit : undefined}
-          source={imageOf(slide).source}
-          pictureUrl={pictureUrl}
-          onFile={onFile}
-          searchOpen={picturesOpen ?? false}
-          onSearch={onSearchPictures}
-          onAlt={(alt) => onChange({ image: { ...imageOf(slide), alt } })}
-          onRemove={() => onChange({ image: { alt: imageOf(slide).alt } })}
-        />
-      ) : null}
-      {figure ? (
-        <p className="border-l-2 border-line-strong pl-3 text-xs leading-relaxed text-ink-muted">{figureNote}</p>
-      ) : slide.layout === "columns" ? (
-        <div className="grid gap-5 sm:grid-cols-2">
-          {([left, right] as const).map((column, at) => (
-            <div key={at} className="grid content-start gap-4">
-              <Field label={at === 0 ? "Left heading" : "Right heading"} htmlFor={ids(`column-${at}`)}>
-                <Input
-                  id={ids(`column-${at}`)}
-                  value={column.title}
-                  onChange={(event) => setColumn(at as 0 | 1, { title: event.target.value })}
+        {figure ? (
+          <p className="border-l-2 border-line-strong pl-3 text-xs leading-relaxed text-ink-muted">{figureNote}</p>
+        ) : slide.layout === "columns" ? (
+          <div className="grid gap-5 @lg:grid-cols-2">
+            {([left, right] as const).map((column, at) => (
+              <div key={at} className="grid content-start gap-5">
+                <Field label={at === 0 ? "Left heading" : "Right heading"} htmlFor={ids(`column-${at}`)}>
+                  <Input
+                    id={ids(`column-${at}`)}
+                    value={column.title}
+                    onChange={(event) => setColumn(at as 0 | 1, { title: event.target.value })}
+                  />
+                </Field>
+                <LinesField
+                  label={at === 0 ? "Left points" : "Right points"}
+                  hint="One point a line."
+                  lines={column.points}
+                  onLines={(points) => setColumn(at as 0 | 1, { points })}
                 />
-              </Field>
-              <LinesField
-                label={at === 0 ? "Left points" : "Right points"}
-                hint="One point a line."
-                lines={column.points}
-                onLines={(points) => setColumn(at as 0 | 1, { points })}
+              </div>
+            ))}
+          </div>
+        ) : slide.layout === "stat" ? (
+          <>
+            <Field label="The number" htmlFor={ids("value")} hint='Short: "68%", "3x", "Rs 1.2 lakh".'>
+              <Input
+                id={ids("value")}
+                value={slide.value ?? ""}
+                onChange={(event) => onChange({ value: event.target.value })}
               />
-            </div>
-          ))}
-        </div>
-      ) : slide.layout === "stat" ? (
-        <>
-          <Field label="Slide title" htmlFor={`sd-title-${slide.id}`}>
-            <Input
-              id={`sd-title-${slide.id}`}
-              value={slide.title}
-              onChange={(event) => onChange({ title: event.target.value })}
+            </Field>
+            <LinesField
+              label="Lines under it"
+              hint="What the number means, one line each."
+              lines={slide.points}
+              onLines={(points) => onChange({ points })}
+              rows={3}
             />
-          </Field>
-          <Field label="The number" htmlFor={ids("value")} hint='Short: "68%", "3x", "Rs 1.2 lakh".'>
-            <Input
-              id={ids("value")}
-              value={slide.value ?? ""}
-              onChange={(event) => onChange({ value: event.target.value })}
+          </>
+        ) : slide.layout === "table" || slide.layout === "timeline" ? (
+          <>
+            <LinesField
+              label={slide.layout === "table" ? "Rows" : "Steps"}
+              hint={
+                slide.layout === "table"
+                  ? "One row a line, cells split with |. The first row is the header."
+                  : "One step a line: when | what, e.g. Week 1 | Survey the villages."
+              }
+              lines={slide.points}
+              onLines={(points) => onChange({ points })}
+              rows={5}
             />
-          </Field>
+            {slide.layout === "table" && tableCut(slide.points) ? (
+              <p className="-mt-3 text-xs text-ink-muted">Only the first 10 rows and 6 columns show on the slide.</p>
+            ) : slide.layout === "timeline" && timelineCut(slide.points) ? (
+              <p className="-mt-3 text-xs text-ink-muted">Only the first 7 steps show on the slide.</p>
+            ) : null}
+          </>
+        ) : slide.layout === "photo" ? null : (
           <LinesField
-            label="Lines under it"
-            hint="What the number means, one line each."
-            lines={slide.points}
-            onLines={(points) => onChange({ points })}
-            rows={3}
-          />
-        </>
-      ) : slide.layout === "table" || slide.layout === "timeline" ? (
-        <>
-          <LinesField
-            label={slide.layout === "table" ? "Rows" : "Steps"}
+            label={pointsLike ? "Points" : slide.layout === "quote" ? "Who said it" : "Lines under the title"}
             hint={
-              slide.layout === "table"
-                ? "One row a line, cells split with |. The first row is the header."
-                : "One step a line: when | what, e.g. Week 1 | Survey the villages."
+              pointsLike
+                ? "One point a line. Keep them short: you say the rest out loud."
+                : slide.layout === "quote"
+                  ? 'e.g. "Steve Jobs, 2005". One line each.'
+                  : "One line each."
             }
             lines={slide.points}
             onLines={(points) => onChange({ points })}
-            rows={5}
+            rows={pointsLike ? 5 : 3}
           />
-          {slide.layout === "table" && tableCut(slide.points) ? (
-            <p className="-mt-3 text-xs text-ink-muted">Only the first 10 rows and 6 columns show on the slide.</p>
-          ) : slide.layout === "timeline" && timelineCut(slide.points) ? (
-            <p className="-mt-3 text-xs text-ink-muted">Only the first 7 steps show on the slide.</p>
-          ) : null}
-        </>
-      ) : slide.layout === "photo" ? null : (
-        <LinesField
-          label={
-            slide.layout === "points" || slide.layout === "picture"
-              ? "Points"
-              : slide.layout === "quote"
-                ? "Who said it"
-                : "Lines under the title"
-          }
-          hint={
-            slide.layout === "points" || slide.layout === "picture"
-              ? "One point a line. Keep them short: you say the rest out loud."
-              : slide.layout === "quote"
-                ? 'e.g. "Steve Jobs, 2005". One line each.'
-                : "One line each."
-          }
-          lines={slide.points}
-          onLines={(points) => onChange({ points })}
-          rows={slide.layout === "points" || slide.layout === "picture" ? 5 : 3}
-        />
-      )}
-      {slide.layout === "title" ? (
-        <div className="grid gap-5 sm:grid-cols-2">
-          <LinesField
-            label="Presented by"
-            hint="One a line, e.g. Sita Sharma (Roll no. 12)."
-            lines={slide.by ?? []}
-            onLines={(by) => onChange({ by })}
-            rows={3}
+        )}
+      </FormSection>
+      {onFile && hasPicture(slide.layout) ? (
+        <FormSection
+          title="Picture"
+          hint={slide.layout === "photo" ? "Fills the slide behind the title." : "Sits beside the points."}
+        >
+          <ImageField
+            alt={imageOf(slide).alt}
+            credit={imageOf(slide).id ? imageOf(slide).credit : undefined}
+            source={imageOf(slide).source}
+            pictureUrl={pictureUrl}
+            onFile={onFile}
+            searchOpen={picturesOpen ?? false}
+            onSearch={onSearchPictures}
+            onAlt={(alt) => onChange({ image: { ...imageOf(slide), alt } })}
+            onRemove={() => onChange({ image: { alt: imageOf(slide).alt } })}
           />
-          <LinesField
-            label="Presented to"
-            hint="One a line, e.g. Ram Thapa, Lecturer."
-            lines={slide.to ?? []}
-            onLines={(to) => onChange({ to })}
-            rows={3}
-          />
-        </div>
+        </FormSection>
       ) : null}
-      <Field
-        label="Speaker notes"
-        htmlFor={ids("notes")}
-        hint="Only for you: shown in Present mode (press N) and in PowerPoint's notes."
-      >
-        <Textarea
-          id={ids("notes")}
-          value={slide.notes ?? ""}
-          rows={3}
-          onChange={(event) => onChange({ notes: event.target.value })}
-        />
-      </Field>
+      {slide.layout === "title" ? (
+        <FormSection title="People" hint="Who presents it, and to whom.">
+          <div className="grid gap-5 @lg:grid-cols-2">
+            <LinesField
+              label="Presented by"
+              hint="One a line, e.g. Sita Sharma (Roll no. 12)."
+              lines={slide.by ?? []}
+              onLines={(by) => onChange({ by })}
+              rows={3}
+            />
+            <LinesField
+              label="Presented to"
+              hint="One a line, e.g. Ram Thapa, Lecturer."
+              lines={slide.to ?? []}
+              onLines={(to) => onChange({ to })}
+              rows={3}
+            />
+          </div>
+        </FormSection>
+      ) : null}
+      <FormSection title="Notes" hint="Only for you, never on the slide.">
+        <Field
+          label="Speaker notes"
+          htmlFor={ids("notes")}
+          hint="Shown in Present mode (press N) and in PowerPoint's notes."
+        >
+          <Textarea
+            id={ids("notes")}
+            value={slide.notes ?? ""}
+            rows={3}
+            onChange={(event) => onChange({ notes: event.target.value })}
+          />
+        </Field>
+      </FormSection>
     </section>
+  );
+}
+
+/**
+ * One titled part of the slide form: the title and what it's for on the left, its fields on the right; stacked when
+ * the form is narrow (a phone, or beside an open panel).
+ */
+function FormSection({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
+  // A heading, not a labelled group: a group named "Layout" would share its name with the Layout box.
+  return (
+    <div className="grid gap-4 border-t border-line pt-5 @2xl:grid-cols-[10rem_minmax(0,1fr)] @2xl:gap-8">
+      <div className="grid content-start gap-1">
+        <h2 className="text-[13px] font-medium text-ink">{title}</h2>
+        <p className="text-xs leading-relaxed text-ink-muted">{hint}</p>
+      </div>
+      <div className="grid min-w-0 content-start gap-5">{children}</div>
+    </div>
   );
 }
 
