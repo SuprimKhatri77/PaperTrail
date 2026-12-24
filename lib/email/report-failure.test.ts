@@ -8,9 +8,9 @@ mock.module("@sentry/nextjs", () => ({
 const { redactEmails, reportEmailFailure } = await import("./report-failure");
 
 describe("reportEmailFailure", () => {
-  test("sends the error with its subject, but no address", () => {
+  test("sends the error with its subject, but no address", async () => {
     const error = new Error("550 5.1.1 <Some.One+x@mail.example.com>: Recipient address rejected");
-    reportEmailFailure(error, "Reset your Hernehoraa password");
+    await reportEmailFailure(error, "Reset your Hernehoraa password");
 
     expect(captured).toHaveLength(1);
     const [{ error: sent, context }] = captured;
@@ -19,9 +19,9 @@ describe("reportEmailFailure", () => {
     expect(context).toEqual({ tags: { area: "email" }, extra: { subject: "Reset your Hernehoraa password" } });
   });
 
-  test("wraps a thrown non-error", () => {
+  test("wraps a thrown non-error", async () => {
     captured.length = 0;
-    reportEmailFailure("Resend failed: bad key", "Confirm your email for Hernehoraa admin");
+    await reportEmailFailure("Resend failed: bad key", "Confirm your email for Hernehoraa admin");
     expect(captured[0]?.error.message).toBe("Resend failed: bad key");
   });
 
