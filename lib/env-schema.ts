@@ -44,6 +44,9 @@ const serverSchema = z
     /** Vercel sends it as a bearer token to the cron routes; without it they refuse every call. */
     CRON_SECRET: z.string().min(16, "Use at least 16 characters (openssl rand -hex 32)").optional(),
 
+    /** Set by Vercel; IndexNow runs only in production. */
+    VERCEL_ENV: z.enum(["production", "preview", "development"]).optional(),
+
     /** Put before every Redis key, so local e2e runs sharing one Redis don't share limits and counters. */
     REDIS_KEY_PREFIX: z
       .string()
