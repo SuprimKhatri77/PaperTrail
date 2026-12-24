@@ -6,7 +6,8 @@ import { type ComponentProps, type ReactNode, useSyncExternalStore } from "react
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { formatGroups, formatLabel, type UniversityKey, universities } from "@/lib/project-docs/universities";
+import type { DocKind } from "@/lib/project-docs/model";
+import { formatGroupsFor, formatLabel, type UniversityKey, universities } from "@/lib/project-docs/universities";
 
 /*
  * Picking the format a document is written in: the university, then its
@@ -14,9 +15,9 @@ import { formatGroups, formatLabel, type UniversityKey, universities } from "@/l
  * (start-screen.tsx); in the writer, a menu switches the open one.
  */
 
-/** The university's format for the same programme (BCA to BCA), else its first. */
-export function sameProgramme(from: UniversityKey, university: string): UniversityKey {
-  const formats = formatGroups.find((group) => group.name === university)?.formats ?? [from];
+/** The university's format for the same programme (BCA to BCA), else its first; among those with `kind`. */
+export function sameProgramme(from: UniversityKey, university: string, kind: DocKind): UniversityKey {
+  const formats = formatGroupsFor(kind).find((group) => group.name === university)?.formats ?? [from];
   return formats.find((key) => universities[key].programme === universities[from].programme) ?? formats[0];
 }
 
@@ -27,16 +28,20 @@ export function sameProgramme(from: UniversityKey, university: string): Universi
  */
 export function FormatMenu({
   current,
+  kind,
   onSwitch,
   trigger,
   align = "start",
 }: {
   current: UniversityKey;
+  /** The open document's kind: only the formats that have it are offered (the internship report's are fewer). */
+  kind: DocKind;
   onSwitch: (to: UniversityKey) => void;
   trigger: ReactNode;
   align?: "start" | "end";
 }) {
   const at = universities[current].name;
+  const formatGroups = formatGroupsFor(kind);
   // A submenu needs room beside the menu; a phone has none, so there the programs list under each university.
   const nested = useWide();
   const pick = (to: string) => onSwitch(to as UniversityKey);

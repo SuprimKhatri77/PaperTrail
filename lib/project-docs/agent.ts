@@ -8,9 +8,17 @@ import {
   isStarterUseCase,
   readDiagram,
 } from "./agent-diagrams";
-import type { Block, CanvasDrawing, Diagram, FigureBlock, ProjectDoc, Section } from "./model";
+import {
+  type Block,
+  type CanvasDrawing,
+  type Diagram,
+  type FigureBlock,
+  type ProjectDoc,
+  reportLike,
+  type Section,
+} from "./model";
 import { sectionIdOfBlock } from "./edit";
-import { type NumberedSection, numberSections } from "./numbering";
+import { type NumberedSection, numberDoc } from "./numbering";
 import { universityOf } from "./universities";
 
 /*
@@ -59,10 +67,20 @@ function outline(doc: ProjectDoc): OutlineLine[] {
   const front = (kind: PartKind, hint: string) => lines.push({ marker: kind, note: hint, part: frontPart(kind, hint) });
   front("title", "The project's title, in title case, on one line.");
   // A proposal whose guidelines don't ask for an abstract gets none: writing one would add its page.
-  if (doc.kind === "report" || universityOf(doc.details).layout.proposalAbstract === "always") {
+  if (reportLike(doc.kind) || universityOf(doc.details).layout.proposalAbstract === "always") {
     front(
       "abstract",
       "One paragraph of 150 to 250 words: the problem, what the system does, how it is built, and the outcome.",
+    );
+  }
+  if (doc.kind === "internship") {
+    front(
+      "acknowledgement",
+      "Four or five short paragraphs: general thanks; the organization's head and your mentor for the opportunity; the college supervisor for guiding the report; colleagues and the team; closing thanks. Use [Mentor's name], [Supervisor's name], [Organization] and [College name] as placeholders.",
+    );
+    front(
+      "abbreviations",
+      "One per line, as 'API: Application Programming Interface'. Only the ones your text uses, A to Z.",
     );
   }
   if (doc.kind === "report") {
@@ -75,7 +93,7 @@ function outline(doc: ProjectDoc): OutlineLine[] {
       "One per line, as 'API: Application Programming Interface'. Only the ones your text uses, A to Z.",
     );
   }
-  const { sections, captions } = numberSections(doc.sections);
+  const { sections, captions } = numberDoc(doc);
   const walk = (list: NumberedSection[]) => {
     for (const section of list) {
       lines.push(...sectionLines(section, captions));
@@ -162,6 +180,7 @@ function skipReason(blocks: Block[], title: string) {
   if (blocks.some((block) => block.type === "references") || /^bibliography$/i.test(title))
     return "The student adds their real sources here.";
   if (blocks.some((block) => block.type === "supervisorLog")) return "The student's log of meetings.";
+  if (blocks.some((block) => block.type === "weekLog")) return "The student's own log of the week.";
   if (blocks.some((block) => block.type === "figure" && agentDiagramOf(block))) return "Only its diagram below.";
   if (blocks.some((block) => block.type === "figure")) return "A figure the student draws or adds.";
   if (blocks.some((block) => block.type === "table")) return "Only its table below.";
@@ -180,7 +199,9 @@ export function agentPrompt(doc: ProjectDoc): string {
   const tense =
     kind === "proposal"
       ? 'It is a proposal: the system isn\'t built yet, so describe it in the future tense ("the system will …").'
-      : "It is the final report: the system is built, so describe the work done in the past tense and the system in the present tense.";
+      : kind === "internship"
+        ? "It is an internship report: the internship is over, so describe the organization in the present tense and the work you did there in the past tense, in the first person (I)."
+        : "It is the final report: the system is built, so describe the work done in the past tense and the system in the present tense.";
   // A heading that gets no writing is there for its number and place only: no "@@", so nothing is written under it.
   const lines = outline(doc);
   const diagrams = [...new Set(lines.flatMap((line) => (line.part?.diagram ? [line.part.diagram] : [])))];

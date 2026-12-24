@@ -45,14 +45,23 @@ import {
   figureBlock,
   maxDepth,
   referencesBlock,
+  reportLike,
   supervisorLogBlock,
+  weekLogBlock,
   type Section,
   tableBlock,
   textBlock,
 } from "@/lib/project-docs/model";
 import type { NumberedSection } from "@/lib/project-docs/numbering";
 import { cn } from "@/lib/utils";
-import { FigureEditor, ReferencesEditor, SupervisorLogEditor, TableEditor, TextEditor } from "./block-editors";
+import {
+  FigureEditor,
+  ReferencesEditor,
+  SupervisorLogEditor,
+  TableEditor,
+  TextEditor,
+  WeekLogEditor,
+} from "./block-editors";
 import type { ListsChoice } from "./rich-text";
 
 /*
@@ -93,6 +102,8 @@ export function OutlineEditor(props: Props) {
   const hasGantt = hasGanttChart(numbered);
   // Likewise one supervisor log, in a report.
   const hasLog = props.kind !== "report" || hasBlock(numbered, "supervisorLog");
+  // The internship report's weeks: any number, each a page.
+  const weeks = props.kind === "internship";
   const actors = actorsInDiagrams(numbered);
   return (
     <div className="grid">
@@ -102,6 +113,7 @@ export function OutlineEditor(props: Props) {
           {...props}
           hasGantt={hasGantt}
           hasLog={hasLog}
+          weeks={weeks}
           actors={actors}
           section={section}
           first={index === 0}
@@ -127,6 +139,7 @@ function SectionEditor({
   last,
   hasGantt,
   hasLog,
+  weeks,
   actors,
   ...props
 }: Props & {
@@ -135,12 +148,13 @@ function SectionEditor({
   last: boolean;
   hasGantt: boolean;
   hasLog: boolean;
+  weeks: boolean;
   actors: DiagramActor[];
 }) {
   const { kind, captions, images, update, onPickImage, onRemoveImage, lists, projectTitle, collapsed, onFold, toFill } =
     props;
-  // The report prints "Chapter 1" before a numbered top-level title; that is wider than "1.".
-  const chapter = kind === "report" && section.depth === 1 && Boolean(section.number);
+  // The report and the internship report print "Chapter 1" before a numbered top-level title; wider than "1.".
+  const chapter = reportLike(kind) && section.depth === 1 && Boolean(section.number);
   // Under the title from sm; on a phone just in from the fold toggle, to leave the writing its width.
   const indent = chapter ? "pl-5 sm:pl-[7rem]" : "pl-5 sm:pl-[4.25rem]";
   const name = section.number || "unnumbered";
@@ -179,6 +193,8 @@ function SectionEditor({
         return <ReferencesEditor block={block} onChange={change} />;
       case "supervisorLog":
         return <SupervisorLogEditor block={block} onChange={change} />;
+      case "weekLog":
+        return <WeekLogEditor block={block} onChange={change} />;
     }
   }
 
@@ -376,6 +392,7 @@ function SectionEditor({
           <AddBlock
             gantt={!hasGantt}
             log={!hasLog}
+            week={weeks}
             onAdd={(block) => update((sections) => insertBlock(sections, section.id, Number.MAX_SAFE_INTEGER, block))}
           />
         </div>
@@ -391,6 +408,7 @@ function SectionEditor({
               {...props}
               hasGantt={hasGantt}
               hasLog={hasLog}
+              weeks={weeks}
               actors={actors}
               section={child}
               first={index === 0}
@@ -440,10 +458,22 @@ function blockName(block: Block, captions: Map<string, string>) {
   if (block.type === "text") return "Text";
   if (block.type === "references") return "References";
   if (block.type === "supervisorLog") return "Supervisor log";
+  if (block.type === "weekLog") return "Week log";
   return captions.get(block.id) ?? (block.type === "figure" ? "Figure" : "Table");
 }
 
-function AddBlock({ onAdd, gantt, log }: { onAdd: (block: Block) => void; gantt: boolean; log: boolean }) {
+function AddBlock({
+  onAdd,
+  gantt,
+  log,
+  week,
+}: {
+  onAdd: (block: Block) => void;
+  gantt: boolean;
+  log: boolean;
+  /** The internship report's week log. */
+  week: boolean;
+}) {
   const options: { label: string; icon: ReactNode; make: () => Block }[] = [
     { label: "Text", icon: <Paragraph size={13} aria-hidden />, make: () => textBlock() },
     { label: "Figure", icon: <ImageSquare size={13} aria-hidden />, make: () => figureBlock() },
@@ -455,6 +485,7 @@ function AddBlock({ onAdd, gantt, log }: { onAdd: (block: Block) => void; gantt:
     ...(log
       ? [{ label: "Supervisor log", icon: <Table size={13} aria-hidden />, make: () => supervisorLogBlock() }]
       : []),
+    ...(week ? [{ label: "Week log", icon: <Table size={13} aria-hidden />, make: () => weekLogBlock() }] : []),
   ];
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-muted">

@@ -1,6 +1,6 @@
 import { plainText, type Run } from "./markup";
 import { type Details, type ProjectDoc, studentsInOrder } from "./model";
-import { universityOf } from "./universities";
+import { type Layout, layoutOf, universityOf } from "./universities";
 
 /*
  * The report's fixed front pages, filled from the cover details: Pokhara
@@ -27,6 +27,8 @@ function value(text: string, label: string, style: (text: string) => FixedRun = 
 
 /** Titles of the report's front pages; the contents lists them too. Each format orders its own (universities.ts). */
 export const frontTitles = {
+  mentorRecommendation: "Mentor's Recommendation",
+  supervisorRecommendation: "Supervisor Recommendation",
   declaration: "Student Declaration",
   acceptance: "Supervisor Acceptance",
   recommendation: "Supervisor's Recommendation",
@@ -40,6 +42,17 @@ export const frontTitles = {
 } as const;
 
 export type FrontPage = keyof typeof frontTitles;
+
+/** A front page's title in a layout: its own, where the format titles it otherwise. */
+export function frontTitleOf(layout: Layout, page: FrontPage): string {
+  return layout.frontTitles?.[page] ?? frontTitles[page];
+}
+
+/**
+ * Front pages printed without a page number, before the numbered ones (the internship report's recommendations: the
+ * sample numbers its pages from the acknowledgement). Nor does the contents list them.
+ */
+export const unnumberedFrontPages: readonly FrontPage[] = ["mentorRecommendation", "supervisorRecommendation"];
 
 /** Students with a name, A to Z (the cover's order). */
 export function namedStudents(details: Details) {
@@ -111,6 +124,83 @@ export function approvalRuns(details: Details): FixedRun[] {
     plain(" is the bonafide work of "),
     ...(students.length ? [plain(`"${students.join(", ")}"`)] : [blank("Students' names and numbers")]),
     plain(" who carried out the project work under my supervision."),
+  ];
+}
+
+/*
+ * Pokhara University's internship report, worded as its 2082 sample: the
+ * organization's mentor and the college's supervisor each recommend the
+ * report for evaluation.
+ */
+
+/** "[the student]" entitled "[title]" at [organization]: what both recommendations name. */
+function internshipNamed(details: Details): FixedRun[] {
+  const organization = details.organization.trim();
+  return [
+    ...namesRuns(namedStudents(details).map((student) => student.name.trim())),
+    plain(" entitled "),
+    titleRun(details, false),
+    plain(" at "),
+    organization ? bold(organization) : blank("Organization"),
+  ];
+}
+
+export function mentorRecommendationRuns(details: Details): FixedRun[] {
+  return [
+    plain("I hereby recommend that this internship report prepared under my mentorship by "),
+    ...internshipNamed(details),
+    plain(" in partial fulfillment of the requirements for the degree of "),
+    value(details.degree, "Degree"),
+    plain(" be processed for the evaluation."),
+  ];
+}
+
+export function supervisorRecommendationRuns(details: Details): FixedRun[] {
+  return [
+    plain("I hereby recommend that this internship report prepared under my supervision by "),
+    ...internshipNamed(details),
+    plain(" in partial fulfillment of the requirements for the degree of "),
+    value(details.degree, "Degree"),
+    plain(" be processed for the evaluation."),
+  ];
+}
+
+/** The mentor's signature: name, designation, organization. */
+export function mentorSignature(details: Details): Signature {
+  return [
+    value(details.mentor, "Mentor's name"),
+    value(details.mentorDesignation, "Mentor's designation"),
+    value(details.organization, "Organization"),
+  ];
+}
+
+/** The supervisor's signature on the internship report: name, "Supervisor", department, college. */
+export function internshipSupervisorSignature(details: Details): Signature {
+  return [
+    value(details.supervisor, "Supervisor's name"),
+    plain("Supervisor"),
+    value(details.supervisorDepartment, "Department"),
+    value(details.college, "College"),
+  ];
+}
+
+/** Under the internship report's acknowledgement: the student's name and symbol (roll) number. */
+export function acknowledgementSignature(details: Details): Signature {
+  const [student] = namedStudents(details);
+  return [
+    student ? plain(`Name: ${student.name.trim()}`) : blank("Student's name"),
+    plain(`Roll No: ${student?.rollNo.trim() ?? ""}`),
+  ];
+}
+
+/** The weekly log's lines above each week's lists: the intern's, the project's and the organization's names. */
+export function weekLogNames(details: Details): FixedRun[][] {
+  const [student] = namedStudents(details);
+  const title = plainText(details.title).trim();
+  return [
+    [bold("Name: "), student ? plain(student.name.trim()) : blank("Student's name")],
+    [bold("Project: "), title ? plain(title) : blank("Project title")],
+    [bold("Company: "), value(details.organization, "Organization")],
   ];
 }
 
@@ -302,7 +392,7 @@ export function proposalHasAbstract(doc: ProjectDoc) {
 
 /** Front pages the report prints, in its format's order: a list with nothing in it is left out. */
 export function reportFrontPages(doc: ProjectDoc, has: { figures: boolean; tables: boolean }): FrontPage[] {
-  return universityOf(doc.details).layout.frontPages.filter((page) => {
+  return layoutOf(doc.details, doc.kind).frontPages.filter((page) => {
     if (page === "abbreviations") return parseAbbreviations(doc.abbreviations).length > 0;
     if (page === "figures") return has.figures;
     if (page === "tables") return has.tables;

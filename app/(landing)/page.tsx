@@ -43,7 +43,7 @@ import {
 import { searchCatalog } from "@/lib/catalog/search";
 import { searchContext } from "@/lib/catalog/search-results";
 import { termLabel, termNumbers } from "@/lib/catalog/terms";
-import { formatGroups, universities as formats, writerHref } from "@/lib/project-docs/universities";
+import { formatGroups, universities as formats, offersKind, writerHref } from "@/lib/project-docs/universities";
 import { absoluteUrl, site } from "@/lib/site";
 import { yearsLabel } from "@/lib/catalog/years";
 
@@ -577,6 +577,9 @@ export default async function LandingPage() {
                         <HoverGlide items="a[href]" pad={6} className="mt-auto flex flex-wrap gap-x-5 gap-y-2 pt-4">
                           <DotLink href={writerHref(key, "proposal") as Route}>Write the proposal</DotLink>
                           <DotLink href={writerHref(key, "report") as Route}>Write the report</DotLink>
+                          {offersKind(key, "internship") ? (
+                            <DotLink href={writerHref(key, "internship") as Route}>Write the internship report</DotLink>
+                          ) : null}
                         </HoverGlide>
                       </li>
                     )),

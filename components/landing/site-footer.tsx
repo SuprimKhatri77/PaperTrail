@@ -31,7 +31,7 @@ const columns: { title: string; links: FooterLink[] }[] = [
   {
     title: "Tools",
     links: [
-      { href: "/tools/project-docs", label: "Project report writer" },
+      { href: "/tools/project-docs", label: "Project & internship report writer" },
       { href: "/tools/slides", label: "Presentation slides" },
     ],
   },

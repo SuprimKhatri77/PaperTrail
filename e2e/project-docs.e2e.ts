@@ -1,6 +1,9 @@
 import { readFile } from "node:fs/promises";
+import { inflateRawSync } from "node:zlib";
 
 import { expect as baseExpect, type Locator, type Page, test } from "@playwright/test";
+
+import { readZip } from "../lib/project-docs/stored-zip";
 
 /*
  * The project proposal writer (/tools/project-docs): start a draft, fill the
@@ -45,6 +48,12 @@ async function paste(box: Locator, text: string, html?: string) {
 async function pickFormat(page: Page, university: string, program: string) {
   await page.getByRole("group", { name: "University" }).getByText(university, { exact: true }).click();
   await page.getByRole("group", { name: "Program" }).getByText(program, { exact: true }).click();
+}
+
+/** A downloaded Word file's main text: word/document.xml, inflated. */
+async function wordXml(path: string) {
+  const entry = readZip(new Uint8Array(await readFile(path))).find((item) => item.name === "word/document.xml")!;
+  return (entry.method === 8 ? inflateRawSync(entry.data) : Buffer.from(entry.data)).toString("utf8");
 }
 
 /** Waits until the pages show `text` and the preview says it's up to date. */
@@ -154,6 +163,11 @@ test("on a phone the top bar fits the screen: Open, Draft file and New are under
   expect(await header.evaluate((bar) => bar.scrollWidth <= bar.clientWidth)).toBe(true);
   await expect(page.getByRole("button", { name: "Save as PDF" })).toBeInViewport({ ratio: 1 });
   await expect(page.getByRole("button", { name: "Open", exact: true })).toBeHidden();
+  // Three kinds of document don't fit as tabs: on a phone they're a menu.
+  await expect(page.getByRole("tab", { name: "Proposal" })).toBeHidden();
+  await page.getByRole("button", { name: "Document: Proposal" }).click();
+  await expect(page.getByRole("menuitemradio")).toHaveText(["Proposal", "Report", "Internship report"]);
+  await page.keyboard.press("Escape");
 
   await page.getByRole("button", { name: "More" }).click();
   const [draft] = await Promise.all([
@@ -492,6 +506,73 @@ test("a BSc CSIT report starts structured or object-oriented, under the Institut
   await pagesShow(page, "Sequence Diagram");
   await expect(preview(page).getByText("Chapter 4: System Design").first()).toBeVisible();
   await expect(preview(page).getByText("Head / Program Coordinator")).toBeVisible();
+});
+
+test("an internship report in Pokhara University's BCA format: its cover, recommendations, weekly log and Word file", async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  await page.goto("/tools/project-docs");
+  await page.getByText("Internship report", { exact: true }).click();
+  // Only Pokhara University's BCA has an internship report so far.
+  await expect(page.getByRole("group", { name: "University" }).getByRole("radio")).toHaveCount(1);
+  await expect(page.getByRole("group", { name: "Program" }).getByRole("radio")).toHaveCount(1);
+  await pickFormat(page, "Pokhara University", "BCA");
+  await page.getByRole("button", { name: "Start writing" }).click();
+
+  await expect(page.getByRole("tab", { name: "Internship" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByLabel("Symbol No.")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Add a student" })).toHaveCount(0);
+  await expect(page.getByLabel("College letterhead")).toHaveCount(0);
+  await expect(page.getByLabel("Head of Department")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Slides" })).toHaveCount(0);
+
+  await page.getByLabel("Role or position").fill("Web Application Backend Developer");
+  await page.getByLabel("Organization", { exact: true }).fill("Reyansh Infosys");
+  await page.getByLabel("Mentor's name").fill("Mr. Sample Mentor");
+  const cover = preview(page).locator(".pagedjs_page").first();
+  await expect(cover).toContainText('AN INTERNSHIP REPORT AS "WEB APPLICATION BACKEND DEVELOPER" AT REYANSH INFOSYS', {
+    timeout: 20_000,
+  });
+  await pagesShow(page, "Mentor's Recommendation");
+  await expect(preview(page).getByText("Supervisor Recommendation").first()).toBeVisible();
+  await expect(preview(page).getByText("Mr. Sample Mentor").first()).toBeVisible();
+  await expect(preview(page).getByText("Chapter 2: Organization Details and Literature Review").first()).toBeVisible();
+  await expect(
+    preview(page)
+      .getByText(/^Table 1:/)
+      .first(),
+  ).toBeVisible();
+  const week = preview(page)
+    .locator(".pagedjs_page")
+    .filter({ hasText: "Week 1" })
+    .filter({ hasText: "Responsibilities:" });
+  await expect(week.first()).toBeVisible();
+
+  // The format menu offers only the formats with an internship report.
+  await page.getByRole("button", { name: /^Format: PU · BCA/ }).click();
+  await expect(page.getByRole("menuitem", { name: /Pokhara University/ })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: /Tribhuvan University/ })).toHaveCount(0);
+  await page.getByRole("menuitem", { name: /Pokhara University/ }).click();
+  await expect(page.getByRole("menuitemradio")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+
+  const [word] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Word" }).click()]);
+  const xml = await wordXml((await word.path())!);
+  expect(xml).toContain("AN INTERNSHIP REPORT AS &quot;WEB APPLICATION BACKEND DEVELOPER&quot; AT REYANSH INFOSYS");
+  expect(xml).toContain("Table 1:");
+
+  await expect(page.getByText("Saved in this browser")).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("tab", { name: "Internship" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByLabel("Role or position")).toHaveValue("Web Application Backend Developer");
+
+  // The report has no draft yet, so its tab opens the start screen; the Internship tab comes back to this one.
+  await page.getByRole("tab", { name: "Report" }).click();
+  await expect(page.getByRole("button", { name: "Start writing" })).toBeVisible();
+  await page.getByRole("tab", { name: "Internship" }).click();
+  await expect(page.getByLabel("Role or position")).toHaveValue("Web Application Backend Developer");
 });
 
 test("a link picks the format; the format menu switches it, keeping what was typed, and Undo goes back", async ({

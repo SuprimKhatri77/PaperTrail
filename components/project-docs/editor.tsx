@@ -7,6 +7,8 @@ import {
   ArrowDown,
   ArrowsInLineVertical,
   ArrowsOutLineVertical,
+  CaretDown,
+  Check,
   CheckCircle,
   DotsThree,
   DownloadSimple,
@@ -42,8 +44,16 @@ import { mimeOf, type StoredImage } from "@/lib/project-docs/images";
 import { findBlock, patchBlock, sectionIdOfBlock } from "@/lib/project-docs/edit";
 import { ganttEdits } from "@/lib/project-docs/gantt";
 import { listStylesOf } from "@/lib/project-docs/list-style";
-import { type Details, type DocKind, type ListStyle, newId, type ProjectDoc } from "@/lib/project-docs/model";
-import { headingLabel, type NumberedSection, numberSections } from "@/lib/project-docs/numbering";
+import {
+  type Details,
+  type DocKind,
+  docKinds,
+  type ListStyle,
+  newId,
+  type ProjectDoc,
+  reportLike,
+} from "@/lib/project-docs/model";
+import { headingLabel, type NumberedSection, numberDoc } from "@/lib/project-docs/numbering";
 import {
   isUniversityLogo,
   logoSourceOf,
@@ -89,7 +99,7 @@ import { AgentChat } from "./agent-chat";
 import { AgentMenu, PastePanel } from "./agent-menu";
 import { TextEditor } from "./block-editors";
 import { DetailsForm } from "./details-form";
-import { DraftsHome } from "./drafts-home";
+import { DraftsHome, draftName } from "./drafts-home";
 import { drawSkeleton } from "./draw-diagram";
 import { FormatButton, FormatMenu } from "./format-picker";
 import { StartScreen } from "./start-screen";
@@ -115,10 +125,6 @@ import { type FigureResize, PagedPreview, type PagedPreviewHandle, pagedPreviewG
  */
 
 type SaveState = "idle" | "saving" | "saved" | "error";
-
-function otherKind(kind: DocKind): DocKind {
-  return kind === "proposal" ? "report" : "proposal";
-}
 
 function download(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob);
@@ -325,7 +331,7 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
             })();
       const { format: linked, kind: askedKind, draft: askedDraft } = now;
       const wantedId = askedDraft ?? (askedKind ? null : openId.current);
-      const linkedKind = askedKind === "proposal" || askedKind === "report" ? askedKind : null;
+      const linkedKind = docKinds.find((item) => item === askedKind) ?? null;
       const [found, stored] = await Promise.all([
         wantedId
           ? loadDraft(wantedId).then((doc) => (doc ? { id: wantedId, doc } : null))
@@ -418,7 +424,9 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
       return true;
     } catch (error) {
       console.error(error);
-      toast.error(`Couldn't save the ${kind} in this browser, so it stays open. Download a draft file first.`);
+      toast.error(
+        `Couldn't save the ${kindNames[kind]} in this browser, so it stays open. Download a draft file first.`,
+      );
       return false;
     }
   }
@@ -487,7 +495,7 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
       show(null, nextKind, await carrySource(nextKind));
     } catch (error) {
       console.error(error);
-      toast.error(`Couldn't start a ${nextKind}.`);
+      toast.error(`Couldn't start ${nextKind === "internship" ? "an" : "a"} ${kindNames[nextKind]}.`);
     }
   }
 
@@ -521,7 +529,7 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
         return left?.length ? left : null;
       });
     }
-    const name = plainText(deleted.details.title).trim() || `Untitled ${deleted.kind}`;
+    const name = draftName({ id, doc: deleted });
     toast(`Deleted “${name}”`, {
       duration: 10000,
       action: {
@@ -620,7 +628,7 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
       ]),
     [images],
   );
-  const numbering = useMemo(() => (doc ? numberSections(doc.sections) : null), [doc]);
+  const numbering = useMemo(() => (doc ? numberDoc(doc) : null), [doc]);
   const html = useMemo(() => (doc ? documentHtml(doc, previewImages) : ""), [doc, previewImages]);
   const gaps = useMemo(() => (doc ? findGaps(doc) : []), [doc]);
   const docLists = useMemo(() => (doc ? listStylesOf(doc) : null), [doc]);
@@ -881,7 +889,7 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
       show(target, next, target ? null : doc ? { details: doc.details, kind } : await carrySource(next));
     } catch (error) {
       console.error(error);
-      toast.error(`Couldn't open the ${next}.`);
+      toast.error(`Couldn't open the ${kindNames[next]}.`);
     } finally {
       setSwitching(false);
     }
@@ -1006,10 +1014,9 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
       const drawn = await withDiagramImages(doc, await withUniversityLogo(doc, images));
       download(await documentDocxBlob(doc, drawn.images), draftFileName(doc, "docx"));
       toast.success("Word file downloaded", {
-        description:
-          doc.kind === "report"
-            ? "When Word asks to update fields, choose Yes: that fills in the page numbers of the contents and of the lists of figures and tables."
-            : "When Word asks to update fields, choose Yes: that fills in the contents page numbers.",
+        description: reportLike(doc.kind)
+          ? "When Word asks to update fields, choose Yes: that fills in the page numbers of the contents and of the lists of figures and tables."
+          : "When Word asks to update fields, choose Yes: that fills in the contents page numbers.",
       });
       if (drawn.failed > 0) {
         toast.warning(
@@ -1117,6 +1124,7 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
         {/* Below sm it sits in the Edit / Preview row, where there's room. */}
         <FormatMenu
           current={doc.details.university}
+          kind={doc.kind}
           onSwitch={(to) => changeFormat(doc.details.university, to)}
           trigger={<FormatButton current={doc.details.university} className="max-sm:hidden" />}
         />
@@ -1243,6 +1251,7 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
         </div>
         <FormatMenu
           current={doc.details.university}
+          kind={doc.kind}
           onSwitch={(to) => changeFormat(doc.details.university, to)}
           align="end"
           trigger={<FormatButton current={doc.details.university} className="ml-auto self-center sm:hidden" />}
@@ -1291,7 +1300,7 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
               onSwitchFormat={(to) => changeFormat(doc.details.university, to)}
             />
           </div>
-          {doc.kind === "report" ? (
+          {reportLike(doc.kind) ? (
             <FormGroup
               title="Acknowledgement"
               description="Thanks to the people who helped, on its own page before the abstract."
@@ -1304,7 +1313,11 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
                   label="Acknowledgement"
                   lists={lists?.document}
                   onChange={(acknowledgement) => update((current) => ({ ...current, acknowledgement }))}
-                  placeholder="Thank your supervisor, the Head of Department, the college and anyone else who helped, in a few short paragraphs."
+                  placeholder={
+                    doc.kind === "internship"
+                      ? "Thank the organization and your mentor there, your college supervisor, the team and anyone else who helped, in a few short paragraphs."
+                      : "Thank your supervisor, the Head of Department, the college and anyone else who helped, in a few short paragraphs."
+                  }
                 />
               </div>
             </FormGroup>
@@ -1312,9 +1325,11 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
           <FormGroup
             title="Abstract"
             description={
-              doc.kind === "report"
-                ? "A short summary of the project and its results, on its own page."
-                : "A short summary on its own page, before the contents."
+              doc.kind === "internship"
+                ? "A short summary of the internship on its own page, ending with a line of keywords: Keywords: Spring Boot, REST API, Internship."
+                : doc.kind === "report"
+                  ? "A short summary of the project and its results, on its own page."
+                  : "A short summary on its own page, before the contents."
             }
             className="scroll-mt-2"
           >
@@ -1326,14 +1341,16 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
                 lists={lists?.document}
                 onChange={(abstract) => update((current) => ({ ...current, abstract }))}
                 placeholder={
-                  doc.kind === "report"
-                    ? "What the project is, how it was built and what it delivers, with the main results. About 250 words."
-                    : "What the project is, the problem it solves, how it will be built and what it will deliver. About 150–250 words."
+                  doc.kind === "internship"
+                    ? "Where you interned and as what, the work you did and the main thing it set out to do; the tools and what you learned; what it means for your career. Then a last line: Keywords: …"
+                    : doc.kind === "report"
+                      ? "What the project is, how it was built and what it delivers, with the main results. About 250 words."
+                      : "What the project is, the problem it solves, how it will be built and what it will deliver. About 150–250 words."
                 }
               />
             </div>
           </FormGroup>
-          {doc.kind === "report" ? (
+          {reportLike(doc.kind) ? (
             <FormGroup
               title="List of Abbreviations"
               description="One per line, e.g. API: Application Programming Interface. A tab or ' - ' between the two works too."
@@ -1538,7 +1555,7 @@ function navigatorGroups(
   toFill: ReadonlyMap<string, number>,
 ): NavGroup[] {
   const targets = new Set(gaps.map((gap) => gap.target));
-  const report = doc.kind === "report";
+  const report = reportLike(doc.kind);
   const front = (id: string, label: string, preview: string): NavItem => ({
     id,
     label,
@@ -1576,7 +1593,7 @@ function navigatorGroups(
 /** The parts the student fills in (the cover details, the front pages they write, every section) and how many are done. */
 function fillProgress(doc: ProjectDoc, sections: NumberedSection[], gaps: Gap[]) {
   const targets = new Set(gaps.map((gap) => gap.target));
-  const report = doc.kind === "report";
+  const report = reportLike(doc.kind);
   const ids = ["details", ...(report ? ["acknowledgement"] : []), "abstract", ...(report ? ["abbreviations"] : [])];
   const walk = (list: NumberedSection[]) => {
     for (const section of list) {
@@ -1743,7 +1760,9 @@ function Gaps({ gaps, onGo }: { gaps: ReturnType<typeof findGaps>; onGo: (gap: G
 // Open, Draft file and New keep their words for xl: at lg the parts list's head takes the room.
 const iconBelowXl = "max-xl:w-7 max-xl:px-0";
 
-const kindLabels: Record<DocKind, string> = { proposal: "Proposal", report: "Report" };
+const kindLabels: Record<DocKind, string> = { proposal: "Proposal", report: "Report", internship: "Internship" };
+/** The kind's name in a sentence. */
+const kindNames: Record<DocKind, string> = { proposal: "proposal", report: "report", internship: "internship report" };
 
 /** Proposal and report each keep their own draft; this switches between them. */
 /** Back to the list of the student's drafts. */
@@ -1765,7 +1784,8 @@ function DraftsButton({ onClick, className }: { onClick: () => void; className?:
 
 /** The cover details a new draft of `kind` starts from: the last edited of that kind, else of the other kind. */
 async function carrySource(kind: DocKind): Promise<{ details: Details; kind: DocKind } | null> {
-  const from = (await newestDraft(kind)) ?? (await newestDraft(otherKind(kind)));
+  // Else the last edited of any other kind (listDrafts gives the last edited first).
+  const from = (await newestDraft(kind)) ?? (await listDrafts()).find((draft) => draft.doc.kind !== kind) ?? null;
   return from ? { details: from.doc.details, kind: from.doc.kind } : null;
 }
 
@@ -1778,26 +1798,65 @@ function KindSwitch({
   disabled: boolean;
   onChange: (kind: DocKind) => void;
 }) {
-  return (
-    <div className="flex self-stretch" role="tablist" aria-label="Document">
-      {(["proposal", "report"] as const).map((item) => (
+  // Three tabs don't fit a phone's top bar beside Word and Save as PDF: there it's a menu of the kinds.
+  const menu = (
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger asChild>
         <button
-          key={item}
           type="button"
-          role="tab"
-          aria-selected={kind === item}
           disabled={disabled}
-          onClick={() => onChange(item)}
-          className={cn(
-            "relative px-2 text-sm text-ink-muted transition-colors hover:text-ink disabled:opacity-60 sm:px-3",
-            kind === item &&
-              "text-ink after:absolute after:inset-x-2 after:-bottom-px after:h-0.5 after:bg-ink sm:after:inset-x-3",
-          )}
+          aria-label={`Document: ${kindLabels[kind]}`}
+          className="inline-flex items-center gap-1 self-center px-1.5 py-1 text-sm text-ink transition-colors disabled:opacity-60 sm:hidden"
         >
-          {kindLabels[item]}
+          {kindLabels[kind]} <CaretDown size={12} aria-hidden className="text-ink-muted" />
         </button>
-      ))}
-    </div>
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content
+          align="start"
+          sideOffset={4}
+          collisionPadding={8}
+          className="z-50 w-48 border border-line bg-surface p-1 shadow-float animate-fade"
+        >
+          <DropdownMenu.RadioGroup value={kind} onValueChange={(value) => onChange(value as DocKind)}>
+            {docKinds.map((item) => (
+              <DropdownMenu.RadioItem key={item} value={item} className={menuItem}>
+                <span className="grid size-4 shrink-0 place-items-center">
+                  <DropdownMenu.ItemIndicator>
+                    <Check size={13} weight="bold" aria-hidden />
+                  </DropdownMenu.ItemIndicator>
+                </span>
+                {kindNames[item][0].toUpperCase() + kindNames[item].slice(1)}
+              </DropdownMenu.RadioItem>
+            ))}
+          </DropdownMenu.RadioGroup>
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
+  );
+  return (
+    <>
+      {menu}
+      <div className="flex self-stretch max-sm:hidden" role="tablist" aria-label="Document">
+        {docKinds.map((item) => (
+          <button
+            key={item}
+            type="button"
+            role="tab"
+            aria-selected={kind === item}
+            disabled={disabled}
+            onClick={() => onChange(item)}
+            className={cn(
+              "relative px-2 text-sm text-ink-muted transition-colors hover:text-ink disabled:opacity-60 sm:px-3",
+              kind === item &&
+                "text-ink after:absolute after:inset-x-2 after:-bottom-px after:h-0.5 after:bg-ink sm:after:inset-x-3",
+            )}
+          >
+            {kindLabels[item]}
+          </button>
+        ))}
+      </div>
+    </>
   );
 }
 
@@ -1844,7 +1903,7 @@ function StartOver({
   const [key, setKey] = useState<OutlineKey>(outlines[0].value);
   return (
     <AlertDialog.Root open={open} onOpenChange={onOpenChange}>
-      <Tip label={`Start a new ${kind}`} side="bottom">
+      <Tip label={`Start a new ${kindNames[kind]}`} side="bottom">
         <AlertDialog.Trigger asChild>
           <Button variant="ghost" size="sm" aria-label="New" className={cn(iconBelowXl, "max-md:hidden")}>
             <FilePlus size={14} aria-hidden /> <span className="hidden xl:inline">New</span>
@@ -1855,10 +1914,12 @@ function StartOver({
         <AlertDialog.Overlay className="fixed inset-0 z-50 bg-ink/25 backdrop-blur-[2px] animate-fade" />
         <AlertDialog.Content className="fixed top-1/2 left-1/2 z-50 w-[min(92vw,460px)] -translate-x-1/2 -translate-y-1/2 border border-line-strong bg-surface p-6 shadow-float animate-fade">
           <Corners />
-          <AlertDialog.Title className="text-lg font-medium tracking-[-0.01em]">Start a new {kind}?</AlertDialog.Title>
+          <AlertDialog.Title className="text-lg font-medium tracking-[-0.01em]">
+            Start a new {kindNames[kind]}?
+          </AlertDialog.Title>
           <AlertDialog.Description className="mt-2 text-sm leading-relaxed text-ink-soft">
             A new draft, from this one&apos;s cover details (the college and the students) with its own title and
-            sections. This {kind} stays as it is, under Drafts.
+            sections. This {kindNames[kind]} stays as it is, under Drafts.
           </AlertDialog.Description>
           <ChoiceGroup<OutlineKey>
             name="restart-outline"
@@ -1956,11 +2017,11 @@ function MoreMenu({
                 onStartOver();
               }}
             >
-              <FilePlus size={16} aria-hidden className="shrink-0 text-ink-soft" /> Start a new {kind}…
+              <FilePlus size={16} aria-hidden className="shrink-0 text-ink-soft" /> Start a new {kindNames[kind]}…
             </DropdownMenu.Item>
           </div>
           <DropdownMenu.Item className={menuItem} onSelect={onDelete}>
-            <Trash size={16} aria-hidden className="shrink-0 text-ink-soft" /> Delete this {kind}
+            <Trash size={16} aria-hidden className="shrink-0 text-ink-soft" /> Delete this {kindNames[kind]}
           </DropdownMenu.Item>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>

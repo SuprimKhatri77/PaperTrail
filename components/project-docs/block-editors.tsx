@@ -37,6 +37,7 @@ import {
   type TableBlock,
   tableTextSize,
   type TextBlock,
+  type WeekLogBlock,
 } from "@/lib/project-docs/model";
 import { maxFigurePercent, minFigurePercent } from "@/lib/project-docs/images";
 import { joinWrappedReferences } from "@/lib/project-docs/rich";
@@ -691,6 +692,60 @@ export function SupervisorLogEditor({
         label="Supervisor log"
         onChange={(patch) => onChange({ rows: patch.rows })}
       />
+    </div>
+  );
+}
+
+/** The internship report's week log's lists, as the sample heads them. */
+const weekLogLists = [
+  ["responsibilities", "Responsibilities", "What you were in charge of that week, one per line"],
+  ["activities", "Activities", "What you did, a task per line"],
+  ["observations", "Observations", "What you noticed or learned, one per line"],
+] as const;
+
+/** One week of the internship's log: its date and three lists, one point per line (each prints as a bordered row). */
+export function WeekLogEditor({
+  block,
+  onChange,
+}: {
+  block: WeekLogBlock;
+  onChange: (patch: Partial<WeekLogBlock>) => void;
+}) {
+  const id = useId();
+  return (
+    <div className="grid gap-4">
+      <p className="text-xs text-ink-muted">
+        A page of its own. Your name, the project and the company above it come from the cover details. Write one point
+        per line in each list.
+      </p>
+      <div className="field max-w-xs">
+        <input
+          id={`${id}-date`}
+          className={inputClasses}
+          placeholder=" "
+          value={block.date}
+          onChange={(event) => onChange({ date: event.target.value })}
+          autoComplete="off"
+        />
+        <label htmlFor={`${id}-date`} className="field-label">
+          Date (the week&apos;s first day, e.g. 2025-06-02)
+        </label>
+      </div>
+      {weekLogLists.map(([key, label, placeholder]) => (
+        <div key={key} className="grid gap-1.5">
+          <label htmlFor={`${id}-${key}`} className="text-xs font-medium text-ink-soft">
+            {label}
+          </label>
+          <Textarea
+            id={`${id}-${key}`}
+            value={block[key]}
+            onChange={(event) => onChange({ [key]: event.target.value })}
+            placeholder={placeholder}
+            rows={3}
+            className="min-h-20 resize-y text-[13.5px] [field-sizing:content]"
+          />
+        </div>
+      ))}
     </div>
   );
 }

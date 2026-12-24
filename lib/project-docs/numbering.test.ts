@@ -27,6 +27,24 @@ describe("numberSections", () => {
     expect(captions.get(fig3.id)).toBe("Figure 3.1");
   });
 
+  test("across the document: one count per kind, from the first chapter to the appendix", () => {
+    const fig1 = figureBlock("Organization Hierarchy");
+    const tab1 = tableBlock("Contact Information");
+    const tab2 = tableBlock("Mentor's Details");
+    const tab3 = tableBlock("Duration of Internship");
+    const fig2 = figureBlock("Login Page");
+    const { captions } = numberSections(
+      [
+        section("Introduction", [textBlock("x")]),
+        section("Organization Details", [tab1], [section("Hierarchy", [fig1, tab2]), section("Department", [tab3])]),
+        { ...section("Appendices", [fig2]), unnumbered: true },
+      ],
+      "document",
+    );
+    expect([fig1, fig2].map((block) => captions.get(block.id))).toEqual(["Figure 1", "Figure 2"]);
+    expect([tab1, tab2, tab3].map((block) => captions.get(block.id))).toEqual(["Table 1", "Table 2", "Table 3"]);
+  });
+
   test("an untitled section still gets a heading", () => {
     const { sections } = numberSections([section("  ")]);
     expect(headingLabel(sections[0])).toBe("1. Untitled section");
@@ -124,6 +142,20 @@ describe("details", () => {
     expect(parsed.data?.details.hod).toBe("");
     expect(parsed.data?.details.letterheadId).toBeNull();
     expect(parsed.data?.abbreviations).toBe("");
+  });
+
+  test("a draft saved before the internship report existed reads, its internship fields empty", () => {
+    const old = JSON.parse(JSON.stringify(newDoc("report", "classic")));
+    for (const key of ["role", "organization", "mentor", "mentorDesignation", "place"]) delete old.details[key];
+    const parsed = projectDocSchema.safeParse(old);
+    expect(parsed.success).toBe(true);
+    expect(parsed.data?.details).toMatchObject({
+      role: "",
+      organization: "",
+      mentor: "",
+      mentorDesignation: "",
+      place: "",
+    });
   });
 
   test("the report carries the proposal's cover details over, in its own wording", () => {

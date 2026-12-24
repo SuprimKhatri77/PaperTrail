@@ -133,7 +133,9 @@ export function hasContent(section: Section): boolean {
         ? block.text.replace(/^\s*-\s*$/gm, "").trim() !== ""
         : block.type === "figure"
           ? block.imageId !== null || block.gantt !== undefined || figureDrawn(block)
-          : block.rows.slice(1).some((row) => row.some((cell) => cell.trim())),
+          : block.type === "weekLog"
+            ? [block.date, block.responsibilities, block.activities, block.observations].some((text) => text.trim())
+            : block.rows.slice(1).some((row) => row.some((cell) => cell.trim())),
     ) || section.children.some(hasContent)
   );
 }

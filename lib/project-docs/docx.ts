@@ -55,22 +55,29 @@ import {
   type ListStyle,
   ganttTextSize,
   type ProjectDoc,
+  reportLike,
   studentNumbers,
   studentsInOrder,
   tableTextSize,
+  weekLogPoints,
 } from "./model";
-import { captionList, captionText, headingLabel, numberSections, type NumberedSection, startsPage } from "./numbering";
+import { captionList, captionText, headingLabel, numberDoc, type NumberedSection, startsPage } from "./numbering";
 import {
   acceptanceRuns,
+  acknowledgementSignature,
   approvalRuns,
   approvingSignatures,
   declarationRuns,
   declarationSignatures,
   evaluatedRuns,
+  frontTitleOf,
   frontTitles,
   fulfillmentLines,
   hodSignature,
+  internshipSupervisorSignature,
   letterHeading,
+  mentorRecommendationRuns,
+  mentorSignature,
   parseAbbreviations,
   proposalHasAbstract,
   recommendationRuns,
@@ -78,14 +85,17 @@ import {
   reportFrontPages,
   supervisorLogNames,
   supervisorLogSignatures,
+  supervisorRecommendationRuns,
   supervisorSignature,
+  unnumberedFrontPages,
+  weekLogNames,
   type FixedRun,
   type FrontPage,
   type Signature,
 } from "./report-pages";
 import { figureSize, type ImageMap } from "./images";
 import { coverLogoId } from "./logos";
-import { textWidthInches, universityOf } from "./universities";
+import { type Layout, layoutOf, textWidthInches, universityOf } from "./universities";
 
 /*
  * Builds the proposal as a Word file the way its format's guidelines ask for
@@ -110,13 +120,13 @@ const FONT = {
 const BODY = { line: 360, lineRule: LineRuleType.AUTO } as const;
 
 /** The page's left (binding) margin and the text's width between the margins, in twips: its format's (universities.ts). */
-function pageOf(details: Details) {
-  const left = Math.round(universityOf(details).layout.leftMargin * 1440);
+function pageOf(details: Details, kind: DocKind) {
+  const left = Math.round(layoutOf(details, kind).leftMargin * 1440);
   return { left, textWidth: 11906 - left - 1440 };
 }
 
 /** A4 with 1" margins, the left one as wide as the format has it. */
-function pagePropertiesOf(details: Details) {
+function pagePropertiesOf(details: Details, kind: DocKind) {
   return {
     page: {
       size: { width: 11906, height: 16838 },
@@ -124,7 +134,7 @@ function pagePropertiesOf(details: Details) {
         top: 1440,
         right: 1440,
         bottom: 1440,
-        left: pageOf(details).left,
+        left: pageOf(details, kind).left,
         header: 720,
         footer: 720,
       },
@@ -141,6 +151,7 @@ function headingStyle(
   /** Undefined for a heading kept out of the contents. */
   outlineLevel: number | undefined,
   centred = false,
+  bold = true,
 ) {
   return {
     id,
@@ -148,7 +159,7 @@ function headingStyle(
     basedOn: "Normal",
     next: "Normal",
     quickFormat: true,
-    run: { font: FONT, size, bold: true, italics: false, color: "000000" },
+    run: { font: FONT, size, bold, italics: false, color: "000000" },
     paragraph: {
       alignment: centred ? AlignmentType.CENTER : AlignmentType.LEFT,
       keepNext: true,
@@ -316,9 +327,10 @@ function bodyParagraphs(text: string, style: ListStyle) {
 }
 
 /** The proposal has one caption style; the report keeps figure and table captions apart so the two lists can pick each up. */
-const captionStyles = {
+const captionStyles: Record<DocKind, { figure: string; table: string }> = {
   proposal: { figure: "Caption", table: "Caption" },
   report: { figure: "FigureCaption", table: "TableCaption" },
+  internship: { figure: "FigureCaption", table: "TableCaption" },
 };
 
 function caption(text: string, style: string, keepNext = false) {
@@ -340,10 +352,9 @@ function tableBlock(
   textWidth: number,
   textSize = tableTextSize,
 ) {
-  const spacing =
-    kind === "report"
-      ? { line: 276, lineRule: LineRuleType.AUTO, before: 0, after: 160 }
-      : { line: 240, lineRule: LineRuleType.AUTO, before: 0, after: 0 };
+  const spacing = reportLike(kind)
+    ? { line: 276, lineRule: LineRuleType.AUTO, before: 0, after: 160 }
+    : { line: 240, lineRule: LineRuleType.AUTO, before: 0, after: 0 };
   const columns = Math.max(...rows.map((row) => row.length), 1);
   const columnWidth = Math.floor(textWidth / columns);
   return [
@@ -503,7 +514,7 @@ function blockChildren(
   details: Details,
 ): (Paragraph | Table)[] {
   const { title } = details;
-  const { textWidth } = pageOf(details);
+  const { textWidth } = pageOf(details, kind);
   if (block.type === "text") return bodyParagraphs(block.text, style);
 
   if (block.type === "figure") {
@@ -571,7 +582,7 @@ function blockChildren(
           new ImageRun({
             type: image.type,
             data: image.data,
-            transformation: figureSize(image, block.width, textWidthInches(universityOf(details).layout)),
+            transformation: figureSize(image, block.width, textWidthInches(layoutOf(details, kind))),
           }),
         ],
       }),
@@ -600,15 +611,72 @@ function blockChildren(
     ];
   }
 
+  if (block.type === "weekLog") return weekLogChildren(block, details, textWidth);
+
   return parseReferences(block.text).map(
     (entry, index) =>
       new Paragraph({
         alignment: AlignmentType.JUSTIFIED,
         // The report's are set in 0.24" with less between them, as the approved report's.
-        ...(kind === "report" ? { indent: { left: 346 }, spacing: { after: 76 } } : { spacing: { after: 120 } }),
+        ...(reportLike(kind) ? { indent: { left: 346 }, spacing: { after: 76 } } : { spacing: { after: 120 } }),
         children: [new TextRun(`[${index + 1}] `), ...runs(entry)],
       }),
   );
+}
+
+/** The weekly log's three lists, as the sample heads them. */
+const weekLogLists = [
+  ["responsibilities", "Responsibilities"],
+  ["activities", "Activities"],
+  ["observations", "Observations"],
+] as const;
+
+/** A week of the internship's log: the names and the date, then each list as a one-column table, a point per row. */
+function weekLogChildren(block: Extract<Block, { type: "weekLog" }>, details: Details, textWidth: number) {
+  const date = block.date.trim();
+  const names: FixedRun[][] = [
+    ...weekLogNames(details),
+    [
+      { text: "Date: ", bold: true, italic: false },
+      date ? { text: date, bold: false, italic: false } : { text: "[Date]", bold: false, italic: false, blank: true },
+    ],
+  ];
+  const cellParagraph = (children: TextRun[]) =>
+    new Paragraph({
+      alignment: AlignmentType.LEFT,
+      spacing: { line: 276, lineRule: LineRuleType.AUTO, before: 0, after: 0 },
+      children,
+    });
+  return [
+    ...names.map((line) => new Paragraph({ spacing: { after: 80 }, children: runs(line) })),
+    ...weekLogLists.flatMap(([key, label]) => {
+      const points = weekLogPoints(block[key]);
+      const rows = points.length
+        ? points.map((point) => cellParagraph([new TextRun("•\t"), ...runs(parseInline(point))]))
+        : [cellParagraph([new TextRun({ text: `[${label}, a point per line]`, color: "8A8A8A" })])];
+      return [
+        new Paragraph({
+          keepNext: true,
+          spacing: { before: 200, after: 80 },
+          children: [new TextRun({ text: `${label}:`, bold: true })],
+        }),
+        new Table({
+          width: { size: textWidth, type: WidthType.DXA },
+          columnWidths: [textWidth],
+          margins: { top: 60, bottom: 60, left: 100, right: 100 },
+          borders: { top: border, bottom: border, left: border, right: border, insideHorizontal: border },
+          rows: rows.map(
+            (paragraph) =>
+              new TableRow({
+                cantSplit: true,
+                children: [new TableCell({ width: { size: textWidth, type: WidthType.DXA }, children: [paragraph] })],
+              }),
+          ),
+        }),
+      ];
+    }),
+    new Paragraph({ spacing: { after: 120 }, children: [] }),
+  ];
 }
 
 const headingLevels = [HeadingLevel.HEADING_1, HeadingLevel.HEADING_2, HeadingLevel.HEADING_3];
@@ -647,12 +715,12 @@ function sectionChildren(
   ]);
 }
 
-function pageNumberFooter() {
+function pageNumberFooter(layout?: Layout) {
   return {
     default: new Footer({
       children: [
         new Paragraph({
-          alignment: AlignmentType.CENTER,
+          alignment: layout?.pageNumberSide === "right" ? AlignmentType.RIGHT : AlignmentType.CENTER,
           children: [
             new TextRun({
               children: [PageNumber.CURRENT],
@@ -697,9 +765,9 @@ const bulletNumbering = {
 };
 
 export function buildProposalDocument(doc: ProjectDoc, images: ImageMap): Document {
-  const { sections, captions } = numberSections(doc.sections);
+  const { sections, captions } = numberDoc(doc);
   const lists = listStylesOf(doc);
-  const pageProperties = pagePropertiesOf(doc.details);
+  const pageProperties = pagePropertiesOf(doc.details, "proposal");
   const noPageNumbers = {
     default: new Footer({ children: [new Paragraph({ children: [] })] }),
   };
@@ -888,14 +956,56 @@ function tribhuvanCoverChildren(details: Details, images: ImageMap) {
   return spreadCover(groups, logo, 101);
 }
 
+/** Pokhara University's internship report cover: the groups of the preview (html.ts), spread down the page. */
+function internshipCoverChildren(details: Details, images: ImageMap) {
+  const logoId = coverLogoId(details);
+  const logo = logoId ? images.get(logoId) : undefined;
+  const [student] = studentsInOrder(details.students).filter(
+    (item) => item.name.trim() || item.regNo.trim() || item.rollNo.trim(),
+  );
+  const filled = (text: string, label: string) => text.trim().toUpperCase() || `[${label.toUpperCase()}]`;
+  const groups: (CoverLine[] | "logo")[] = [
+    coverLines({
+      text: `AN INTERNSHIP REPORT AS "${filled(details.role, "Role")}" AT ${filled(details.organization, "Organization")}`,
+      bold: true,
+      size: 32,
+    }),
+    ...(logo ? ["logo" as const] : []),
+    [
+      { text: "Submitted to:", size: 28 },
+      ...coverLines(
+        { text: universityOf(details).name, size: 28 },
+        { text: details.faculty, size: 28 },
+        { text: details.college, size: 28 },
+      ),
+    ],
+    [
+      { text: "Submitted by:", size: 28 },
+      ...coverLines(
+        { text: student?.name ?? "", size: 28 },
+        { text: student?.regNo.trim() ? `Reg. No. : ${student.regNo.trim()}` : "" },
+        { text: student?.rollNo.trim() ? `Symbol No: ${student.rollNo.trim()}` : "" },
+      ),
+    ],
+    coverLines(
+      { text: details.documentLabel, bold: true },
+      { text: details.fulfillment },
+      { text: details.degree, bold: true },
+    ),
+    coverLines({ text: details.place }, { text: details.date }),
+  ].filter((group) => group === "logo" || group.length > 0);
+  // About 1.4 in tall, as the sample's college logo.
+  return spreadCover(groups, logo, 134);
+}
+
 /**
  * A front page's title: 16pt bold, centred, in a style of its own so the
  * contents can list it. It starts a new page, except on the letter of
  * approval, which is a section of its own (and has the letterhead above its title).
  */
-function frontTitle(text: string, newPage = true) {
+function frontTitle(text: string, newPage = true, style = "FrontTitle") {
   return new Paragraph({
-    style: "FrontTitle",
+    style,
     pageBreakBefore: newPage,
     children: [new TextRun(text)],
   });
@@ -970,7 +1080,7 @@ function approvalChildren(doc: ProjectDoc, images: ImageMap) {
   const letterhead = details.letterheadId ? images.get(details.letterheadId) : undefined;
   // The page keeps the others' margins, so its title and number sit like theirs; the letterhead, text and signatures
   // reach out to 1" on the left (`out`), as the approved report's do. The letterhead spans 1" to 1" (6.27 in).
-  const out = { left: -(pageOf(details).left - 1440) };
+  const out = { left: -(pageOf(details, doc.kind).left - 1440) };
   const width = Math.round(6.27 * 96);
   const cellWidth = Math.floor((A4_WIDTH - 2880) / 2);
   const signatureCell = (lines: Signature) =>
@@ -1067,14 +1177,64 @@ function abbreviationChildren(text: string) {
   );
 }
 
-/** The report's front pages in order, split in two around the letter of approval (a section of its own). */
+/** The style of a front page's title the contents leaves out (FrontTitle's look). */
+const unlistedTitle = "UnlistedTitle";
+
+/** The list of abbreviations as two columns without borders, the short forms on the left (as the internship sample's). */
+function abbreviationColumnChildren(text: string, textWidth: number) {
+  const items = parseAbbreviations(text);
+  if (items.length === 0) return [];
+  const widths = [2880, textWidth - 2880];
+  const cell = (value: string, column: number) =>
+    new TableCell({
+      width: { size: widths[column], type: WidthType.DXA },
+      borders: noBorders,
+      children: [
+        new Paragraph({
+          alignment: AlignmentType.LEFT,
+          spacing: { ...BODY, after: 46 },
+          children: [new TextRun(value)],
+        }),
+      ],
+    });
+  return [
+    new Table({
+      width: { size: textWidth, type: WidthType.DXA },
+      columnWidths: widths,
+      borders: noBorders,
+      rows: items.map((item) => new TableRow({ cantSplit: true, children: [cell(item.short, 0), cell(item.full, 1)] })),
+    }),
+  ];
+}
+
+/**
+ * The report's front pages in order: those printed without a number (the internship's recommendations), then the
+ * numbered ones split in two around the letter of approval (a section of its own), when there is one.
+ */
 function frontChildren(doc: ProjectDoc, images: ImageMap, pages: FrontPage[]) {
   const { details } = doc;
+  const layout = layoutOf(details, doc.kind);
+  const titleOf = (name: FrontPage) => frontTitleOf(layout, name);
   const page = (title: string, ...body: (Paragraph | Table | TableOfContents)[]) => [frontTitle(title), ...body];
+  // The lists of figures and tables on one page, where the format has them so and both are printed.
+  const together = Boolean(layout.listsTogether) && pages.includes("figures") && pages.includes("tables");
+  const recommendation = (name: FrontPage, text: FixedRun[], signature: Signature) => [
+    frontTitle(titleOf(name), true, unlistedTitle),
+    new Paragraph({ alignment: AlignmentType.JUSTIFIED, children: runs(text) }),
+    ...signatureParagraphs(signature, { before: 2800, wide: true }),
+  ];
   const bodyOf: Record<FrontPage, () => (Paragraph | Table | TableOfContents)[]> = {
+    mentorRecommendation: () =>
+      recommendation("mentorRecommendation", mentorRecommendationRuns(details), mentorSignature(details)),
+    supervisorRecommendation: () =>
+      recommendation(
+        "supervisorRecommendation",
+        supervisorRecommendationRuns(details),
+        internshipSupervisorSignature(details),
+      ),
     declaration: () => [
       ...page(
-        frontTitles.declaration,
+        titleOf("declaration"),
         new Paragraph({
           alignment: AlignmentType.JUSTIFIED,
           children: runs(declarationRuns(details)),
@@ -1084,7 +1244,7 @@ function frontChildren(doc: ProjectDoc, images: ImageMap, pages: FrontPage[]) {
     ],
     acceptance: () => [
       ...page(
-        frontTitles.acceptance,
+        titleOf("acceptance"),
         ...acceptanceRuns(details).map(
           (paragraph) =>
             new Paragraph({
@@ -1107,22 +1267,45 @@ function frontChildren(doc: ProjectDoc, images: ImageMap, pages: FrontPage[]) {
         ? [
             // A section of its own (below), so it starts a page without a break.
             ...letterChildren(details, frontTitles.approval, evaluatedRuns(details), false),
-            signatureGrid(approvingSignatures(details), pageOf(details).textWidth, true),
+            signatureGrid(approvingSignatures(details), pageOf(details, doc.kind).textWidth, true),
           ]
         : approvalChildren(doc, images),
     acknowledgement: () =>
-      page(frontTitles.acknowledgement, ...bodyParagraphs(doc.acknowledgement, documentListStyle(doc))),
-    abstract: () => page(frontTitles.abstract, ...bodyParagraphs(doc.abstract, documentListStyle(doc))),
-    abbreviations: () => page(frontTitles.abbreviations, ...abbreviationChildren(doc.abbreviations)),
-    figures: () => page(frontTitles.figures, captionListField("Figure Caption")),
-    tables: () => page(frontTitles.tables, captionListField("Table Caption")),
+      page(
+        titleOf("acknowledgement"),
+        ...bodyParagraphs(doc.acknowledgement, documentListStyle(doc)),
+        // The internship sample signs it: the student's name and symbol number.
+        ...(doc.kind === "internship"
+          ? signatureParagraphs(acknowledgementSignature(details), { before: 1080, wide: true })
+          : []),
+      ),
+    abstract: () => page(titleOf("abstract"), ...bodyParagraphs(doc.abstract, documentListStyle(doc))),
+    abbreviations: () =>
+      page(
+        titleOf("abbreviations"),
+        ...(layout.abbreviationColumns
+          ? abbreviationColumnChildren(doc.abbreviations, pageOf(details, doc.kind).textWidth)
+          : abbreviationChildren(doc.abbreviations)),
+      ),
+    figures: () => [
+      ...page(titleOf("figures"), captionListField("Figure Caption")),
+      // The tables' list under it, on the same page.
+      ...(together
+        ? [
+            new Paragraph({ spacing: { after: 240 }, children: [] }),
+            frontTitle(titleOf("tables"), false),
+            captionListField("Table Caption"),
+          ]
+        : []),
+    ],
+    tables: () => (together ? [] : page(titleOf("tables"), captionListField("Table Caption"))),
     contents: () => [
       // Not the FrontTitle style: the contents doesn't list itself.
       new Paragraph({
         pageBreakBefore: true,
         alignment: AlignmentType.CENTER,
         spacing: { after: 280 },
-        children: [new TextRun({ text: frontTitles.contents, bold: true, size: 32 })],
+        children: [new TextRun({ text: titleOf("contents"), bold: !layout.plainHeadings, size: 32 })],
       }),
       new TableOfContents("Table of Contents", {
         hyperlink: true,
@@ -1131,13 +1314,16 @@ function frontChildren(doc: ProjectDoc, images: ImageMap, pages: FrontPage[]) {
       }),
     ],
   };
-  const approvalAt = pages.indexOf("approval");
-  const before = pages.slice(0, approvalAt);
-  const after = pages.slice(approvalAt + 1);
   const collect = (list: FrontPage[]) => list.flatMap((name) => bodyOf[name]());
+  const numbered = pages.filter((name) => !unnumberedFrontPages.includes(name));
+  // No letter of approval (the internship report has none): all the numbered pages come before where it would be.
+  const approvalAt = numbered.indexOf("approval");
+  const before = approvalAt === -1 ? numbered : numbered.slice(0, approvalAt);
+  const after = approvalAt === -1 ? [] : numbered.slice(approvalAt + 1);
   return {
+    unnumbered: collect(pages.filter((name) => unnumberedFrontPages.includes(name))),
     before: collect(before),
-    approval: bodyOf.approval(),
+    approval: approvalAt === -1 ? [] : bodyOf.approval(),
     after: collect(after),
   };
 }
@@ -1152,16 +1338,18 @@ function captionListField(styleName: string) {
 
 export function buildReportDocument(doc: ProjectDoc, images: ImageMap): Document {
   const { details } = doc;
-  const { sections, captions } = numberSections(doc.sections);
+  const { kind } = doc;
+  const layout = layoutOf(details, kind);
+  const { sections, captions } = numberDoc(doc);
   const lists = listStylesOf(doc);
-  const figures = captionList(sections, captions, "figure", "report");
-  const tables = captionList(sections, captions, "table", "report");
+  const figures = captionList(sections, captions, "figure", kind);
+  const tables = captionList(sections, captions, "table", kind);
   const pages = reportFrontPages(doc, {
     figures: figures.length > 0,
     tables: tables.length > 0,
   });
   const front = frontChildren(doc, images, pages);
-  const pageProperties = pagePropertiesOf(details);
+  const pageProperties = pagePropertiesOf(details, kind);
 
   const roman = { formatType: NumberFormat.LOWER_ROMAN };
   const frontPage = (margin: { top: number; right: number; bottom: number; left: number }, start?: number) => ({
@@ -1172,7 +1360,10 @@ export function buildReportDocument(doc: ProjectDoc, images: ImageMap): Document
       pageNumbers: start ? { ...roman, start } : roman,
     },
   });
-  const normalMargin = { top: 1440, right: 1440, bottom: 1440, left: pageOf(details).left };
+  const normalMargin = { top: 1440, right: 1440, bottom: 1440, left: pageOf(details, kind).left };
+  const numbered = pageNumberFooter(layout);
+  const unnumbered = { default: new Footer({ children: [new Paragraph({ children: [] })] }) };
+  const headingWeight = !layout.plainHeadings;
 
   return new Document({
     creator: "Hernehoraa",
@@ -1190,26 +1381,27 @@ export function buildReportDocument(doc: ProjectDoc, images: ImageMap): Document
         },
       },
       paragraphStyles: [
-        headingStyle("Heading1", "heading 1", 32, 240, 120, 0, true),
+        headingStyle("Heading1", "heading 1", 32, 240, 120, 0, true, headingWeight),
         // A little more under them than the proposal's, as measured on the approved report.
-        headingStyle("Heading2", "heading 2", 28, 200, 140, 1),
-        headingStyle("Heading3", "heading 3", 24, 160, 120, 2),
+        headingStyle("Heading2", "heading 2", 28, 200, 140, 1, false, headingWeight),
+        headingStyle("Heading3", "heading 3", 24, 160, 120, 2, false, headingWeight),
         // The appendix's pages look like sections but stay out of the contents, which ends at APPENDIX.
-        headingStyle(appendixHeadings[0], "Appendix Heading 2", 28, 200, 140, undefined),
-        headingStyle(appendixHeadings[1], "Appendix Heading 3", 24, 160, 120, undefined),
-        {
-          id: "FrontTitle",
-          name: "Front Title",
+        headingStyle(appendixHeadings[0], "Appendix Heading 2", 28, 200, 140, undefined, false, headingWeight),
+        headingStyle(appendixHeadings[1], "Appendix Heading 3", 24, 160, 120, undefined, false, headingWeight),
+        // A front page's title, and the same look for one the contents leaves out (the unnumbered pages').
+        ...(["FrontTitle", unlistedTitle] as const).map((id) => ({
+          id,
+          name: id === "FrontTitle" ? "Front Title" : "Unlisted Title",
           basedOn: "Normal",
           next: "Normal",
           quickFormat: true,
-          run: { font: FONT, size: 32, bold: true, color: "000000" },
+          run: { font: FONT, size: 32, bold: headingWeight, color: "000000" },
           paragraph: {
             alignment: AlignmentType.CENTER,
             keepNext: true,
             spacing: { before: 0, after: 280 },
           },
-        },
+        })),
         ...(["FigureCaption", "TableCaption"] as const).map((id) => ({
           id,
           name: id === "FigureCaption" ? "Figure Caption" : "Table Caption",
@@ -1219,8 +1411,8 @@ export function buildReportDocument(doc: ProjectDoc, images: ImageMap): Document
           run: {
             font: FONT,
             size: 24,
-            bold: universityOf(details).layout.reportCaptions === "bold",
-            italics: universityOf(details).layout.reportCaptions === "italic",
+            bold: layout.reportCaptions === "bold",
+            italics: layout.reportCaptions === "italic",
             color: "000000",
           },
           paragraph: {
@@ -1242,30 +1434,48 @@ export function buildReportDocument(doc: ProjectDoc, images: ImageMap): Document
           default: new Footer({ children: [new Paragraph({ children: [] })] }),
         },
         children:
-          universityOf(details).layout.pages === "tribhuvan"
-            ? tribhuvanCoverChildren(details, images)
-            : reportCoverChildren(details, images),
+          layout.pages === "internship"
+            ? internshipCoverChildren(details, images)
+            : layout.pages === "tribhuvan"
+              ? tribhuvanCoverChildren(details, images)
+              : reportCoverChildren(details, images),
       },
+      // The pages before the numbered ones (the internship's recommendations): no number in the footer.
+      ...(front.unnumbered.length
+        ? [
+            {
+              properties: {
+                page: { size: pageProperties.page.size, margin: { ...normalMargin, header: 720, footer: 720 } },
+              },
+              footers: unnumbered,
+              children: front.unnumbered,
+            },
+          ]
+        : []),
       ...(front.before.length
         ? [
             {
               properties: frontPage(normalMargin, 1),
-              footers: pageNumberFooter(),
+              footers: numbered,
               children: front.before,
             },
           ]
         : []),
       // The letter of approval: the same margins, its letterhead and text reaching out into the left one.
-      {
-        properties: frontPage(normalMargin, front.before.length ? undefined : 1),
-        footers: pageNumberFooter(),
-        children: front.approval,
-      },
+      ...(front.approval.length
+        ? [
+            {
+              properties: frontPage(normalMargin, front.before.length ? undefined : 1),
+              footers: numbered,
+              children: front.approval,
+            },
+          ]
+        : []),
       ...(front.after.length
         ? [
             {
               properties: frontPage(normalMargin),
-              footers: pageNumberFooter(),
+              footers: numbered,
               children: front.after,
             },
           ]
@@ -1278,8 +1488,8 @@ export function buildReportDocument(doc: ProjectDoc, images: ImageMap): Document
             pageNumbers: { start: 1, formatType: NumberFormat.DECIMAL },
           },
         },
-        footers: pageNumberFooter(),
-        children: sectionChildren(sections, captions, images, "report", lists, details),
+        footers: numbered,
+        children: sectionChildren(sections, captions, images, kind, lists, details),
       },
     ],
   });
@@ -1291,5 +1501,5 @@ export async function reportDocxBlob(doc: ProjectDoc, images: ImageMap): Promise
 
 /** The Word file for either kind of document. */
 export async function documentDocxBlob(doc: ProjectDoc, images: ImageMap): Promise<Blob> {
-  return doc.kind === "report" ? reportDocxBlob(doc, images) : proposalDocxBlob(doc, images);
+  return reportLike(doc.kind) ? reportDocxBlob(doc, images) : proposalDocxBlob(doc, images);
 }

@@ -220,7 +220,8 @@ export function AgentChat({
         {messages.length === 0 ? (
           <div className="grid gap-3 text-sm leading-relaxed text-ink-soft">
             <p className="text-ink">
-              I write a first draft into this {doc.kind}&rsquo;s outline, and you watch it land in the pages.
+              I write a first draft into this {doc.kind === "internship" ? "internship report" : doc.kind}&rsquo;s
+              outline, and you watch it land in the pages.
             </p>
             <p>
               Tell me about your project, or pick a command below. Anything you&rsquo;ve written yourself stays as it
