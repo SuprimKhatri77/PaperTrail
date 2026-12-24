@@ -92,7 +92,7 @@ export function ResourceView({
       crumbs={[...subjectCrumbs(subject, path, true), { label: resource.title }]}
       actions={
         <>
-          {first ? <FullscreenButton target={viewerId(resource.id)} pdf={first.kind === "pdf"} shortcut /> : null}
+          {first ? <FullscreenButton target={viewerId(resource.id)} shortcut /> : null}
           {first?.kind === "pdf" ? (
             <DownloadButton
               resourceId={resource.id}
