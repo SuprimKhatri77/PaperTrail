@@ -141,7 +141,7 @@ export type PromptOptions = {
 export const slideCount = { min: 4, max: 30 } as const;
 
 /** Words agents lean on that make slides read as AI-written. */
-const bannedWords = [
+export const bannedWords = [
   "delve",
   "unlock",
   "unleash",

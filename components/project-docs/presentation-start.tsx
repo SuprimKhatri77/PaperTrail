@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, ArrowSquareOut, Copy } from "@phosphor-icons/react";
+import { ArrowLeft, ArrowRight, ArrowSquareOut, Copy, Sparkle } from "@phosphor-icons/react";
 import { useId, useMemo, useState } from "react";
 import { toast } from "sonner";
 
@@ -59,6 +59,7 @@ export function PresentationStart({
   current,
   onStart,
   onCancel,
+  onChat,
 }: {
   /** The slides open now (their title slide's names carry over to an AI's slides), or none on a first visit. */
   current: Slide[];
@@ -66,6 +67,8 @@ export function PresentationStart({
   onStart: (slides: Slide[], from: "structure" | "reply") => void;
   /** Back to the slides open now; only when there are some. */
   onCancel?: () => void;
+  /** Opens the agent's chat beside the slides (a demo): only where it's on. */
+  onChat?: () => void;
 }) {
   const ids = useId();
   const [key, setKey] = useState<StructureKey>("seminar");
@@ -140,6 +143,21 @@ export function PresentationStart({
                   Start with these slides <ArrowRight size={14} aria-hidden />
                 </Button>
               </div>
+              {onChat ? (
+                <div className="mt-4 grid gap-2 border-t border-line pt-5">
+                  <h3 className="flex items-center gap-2 text-[15px] font-medium text-ink">
+                    Chat with the agent <Badge mono>demo</Badge>
+                  </h3>
+                  <p className="text-sm leading-relaxed text-ink-soft">
+                    Ask it for a seminar and watch the slides land one by one, in your style.
+                  </p>
+                  <div>
+                    <Button variant="secondary" onClick={onChat}>
+                      <Sparkle size={14} aria-hidden /> Open the agent
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
             </section>
 
             <section
