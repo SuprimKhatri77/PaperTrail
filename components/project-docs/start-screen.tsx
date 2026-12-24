@@ -21,7 +21,7 @@ import { sameProgramme } from "./format-picker";
  * screen readers ("University", "Program", …) while its heading is the playful one.
  */
 
-export type Tile<Value extends string> = {
+type Tile<Value extends string> = {
   value: Value;
   label: string;
   hint?: ReactNode;
@@ -171,7 +171,7 @@ export function StartScreen({
 }
 
 /** One question: a fieldset of radio tiles, its heading the question, its accessible name the plain `label`. */
-export function Tiles<Value extends string>({
+function Tiles<Value extends string>({
   name,
   label,
   question,

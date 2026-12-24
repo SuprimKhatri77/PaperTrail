@@ -22,12 +22,26 @@ const slideNames = (page: Page) =>
 /** The form under the slide (the slide's own text boxes have the same names). */
 const form = (page: Page) => page.getByRole("region", { name: /^Slide \d+$/ });
 
-/** A first visit: the start screen, then a blank presentation (a title, a points and a closing slide). */
+/** Picks a choice on the start screen (its name begins with its label; its hint follows). */
+const pick = (page: Page, label: string) =>
+  page.getByRole("button", { name: new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`) }).click();
+
+/** Starts a blank presentation (a title, a points and a closing slide) from the start screen. */
+async function fillBlank(page: Page) {
+  await pick(page, "Blank");
+  await pick(page, "Fill it in myself");
+}
+
+/** A first visit: the start screen, then a blank presentation. */
 async function startBlank(page: Page) {
   await page.goto("/tools/slides");
-  await page.getByText("Blank", { exact: true }).click();
-  await page.getByRole("button", { name: "Start with these slides" }).click();
+  await fillBlank(page);
   await expect(page.getByRole("status").getByText("Saved in this browser")).toBeVisible();
+}
+
+/** Goes on from one of the AI questions with its button. */
+async function answersStep(page: Page, button: "Skip" | "Next") {
+  await page.getByRole("button", { name: button }).click();
 }
 
 async function addSlide(page: Page, layout: string) {
@@ -125,8 +139,7 @@ test("the Slides tool keeps its own deck: the defense slides don't see it, and N
   await page.getByRole("button", { name: "Back to your slides" }).click();
   await expect.poll(() => slideNames(page)).toContain("Slide 1: Solar power in Nepal");
   await page.getByRole("button", { name: "New" }).click();
-  await page.getByText("Blank", { exact: true }).click();
-  await page.getByRole("button", { name: "Start with these slides" }).click();
+  await fillBlank(page);
   await expect.poll(() => slideNames(page)).toEqual(["Slide 1: Untitled", "Slide 2: Untitled", "Slide 3: Thank you"]);
   await page.getByRole("button", { name: "Undo" }).click();
   await expect.poll(() => slideNames(page)).toContain("Slide 1: Solar power in Nepal");
@@ -181,8 +194,8 @@ const reply = `Here you go:
 
 test("a structure starts with its titles in place", async ({ page }) => {
   await page.goto("/tools/slides");
-  await page.getByText("Case study", { exact: true }).click();
-  await page.getByRole("button", { name: "Start with these slides" }).click();
+  await pick(page, "Case study");
+  await pick(page, "Fill it in myself");
   await expect
     .poll(() => slideNames(page))
     .toEqual([
@@ -205,22 +218,48 @@ test("your own AI writes the words: the prompt, its reply pasted back, and your 
 }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/tools/slides");
-  await page.getByText("Seminar or topic", { exact: true }).click();
-  await page.getByLabel("Topic", { exact: true }).fill("Solar power in rural Nepal");
+  // One question at a time, each with the focus, Enter to go on.
+  await expect(page.getByRole("heading", { name: "What are you presenting?" })).toBeVisible();
+  await pick(page, "Seminar or topic");
+  await expect(page.getByRole("heading", { name: "How do you want to write it?" })).toBeVisible();
+  await pick(page, "Write it with my AI");
+  await expect(page.getByLabel("Topic", { exact: true })).toBeFocused();
+  await page.keyboard.type("Solar power in rural Nepal");
+  await page.keyboard.press("Enter");
+  await expect(page.getByLabel("Course or occasion")).toBeFocused();
+  await expect(page.getByRole("button", { name: "Skip" })).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(page.getByLabel("How many slides")).toBeFocused();
+  await expect(page.getByLabel("How many slides")).toHaveValue("11");
   await page.getByLabel("How many slides").fill("8");
   await page.getByText("Minimal", { exact: true }).click();
+  await page.getByRole("button", { name: "Next" }).click();
 
-  // The links open the AI with the prompt in its box; the prompt is copied too.
-  const claude = page.getByRole("link", { name: "Claude" });
+  // The answers so far: each goes back to its step, and Esc goes back one.
+  const answers = page.getByRole("list", { name: "Your answers" });
+  await expect(answers.getByRole("button")).toHaveText([
+    /Presenting\s*Seminar or topic/,
+    /Writing\s*With my AI/,
+    /Topic\s*Solar power in rural Nepal/,
+    /Length\s*8 slides, minimal/,
+  ]);
+  await page.keyboard.press("Escape");
+  await expect(page.getByLabel("How many slides")).toHaveValue("8");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: "Copy the prompt and open your AI" })).toBeVisible();
+
+  // The links open the AI with the prompt in its box; the prompt is copied too, and this tab waits for the reply.
+  const claude = page.getByRole("link", { name: /^Claude/ });
   const href = decodeURIComponent((await claude.getAttribute("href")) ?? "");
   expect(href).toContain("https://claude.ai/new?q=");
   expect(href).toContain("Topic: Solar power in rural Nepal");
   expect(href).toContain("Slides: exactly 8");
   expect(href).toContain("At most 3 points a slide");
-  await page.getByRole("button", { name: "Copy prompt" }).click();
+  await page.getByRole("button", { name: "Copy prompt only" }).click();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("Topic: Solar power in rural Nepal");
 
   const box = page.getByLabel("Paste its reply here");
+  await expect(box).toBeFocused();
   await box.fill("Sorry, I can't.");
   await expect(page.getByText(/No slides in that yet/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Use these slides" })).toBeDisabled();
@@ -240,6 +279,12 @@ test("your own AI writes the words: the prompt, its reply pasted back, and your 
   // Names on the title slide stay when a new reply replaces the slides.
   await form(page).getByLabel("Presented by").fill("Sita Sharma (Roll no. 12)");
   await page.getByRole("button", { name: "New" }).click();
+  await pick(page, "Seminar or topic");
+  await pick(page, "Write it with my AI");
+  await answersStep(page, "Skip");
+  await answersStep(page, "Skip");
+  await answersStep(page, "Next");
+  await page.getByRole("button", { name: "I have its reply" }).click();
   await page.getByLabel("Paste its reply here").fill(reply.replace("Why it matters", "What we found"));
   await page.getByRole("button", { name: "Use these slides" }).click();
   await expect.poll(() => slideNames(page)).toContain("Slide 2: What we found");
@@ -255,11 +300,13 @@ test("the agent demo writes a seminar slide by slide, adds notes and a big numbe
 }) => {
   // Off in production unless the link asks for it.
   await page.goto("/tools/slides");
-  await expect(page.getByRole("button", { name: "Start with these slides" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Open the agent" })).toHaveCount(0);
+  await pick(page, "Blank");
+  await expect(page.getByRole("button", { name: /^Write it with my AI/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Chat with the agent/ })).toHaveCount(0);
 
   await page.goto("/tools/slides?agent=demo");
-  await page.getByRole("button", { name: "Open the agent" }).click();
+  await pick(page, "Blank");
+  await pick(page, "Chat with the agent");
   const agent = page.getByRole("region", { name: "Agent" });
   const navigation = page.getByRole("navigation", { name: "Slides" });
   await expect(agent).toBeVisible();
