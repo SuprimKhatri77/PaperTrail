@@ -1,12 +1,9 @@
-import { ArrowSquareOut, FilePdf } from "@phosphor-icons/react/ssr";
-
 import { DownloadButton } from "@/components/site/download-button";
 import { downloadName } from "@/components/site/download-name";
 import { FullscreenTarget } from "@/components/site/fullscreen";
 import { PdfFrame } from "@/components/site/pdf-frame";
+import { PhonePdf } from "@/components/site/phone-pdf";
 import { viewerId } from "@/components/site/viewer-id";
-import { buttonClasses } from "@/components/ui/button";
-import { formatFileSize } from "@/lib/catalog/resources";
 import { fileHref } from "@/lib/storage/file-href";
 import { cn } from "@/lib/utils";
 
@@ -77,27 +74,8 @@ function PdfViewer({ file, title, fill }: { file: ViewerFile; title: string; fil
         "group-data-[fullscreen]/fs:flex group-data-[fullscreen]/fs:h-full group-data-[fullscreen]/fs:flex-col",
       )}
     >
-      {/* Small screens: most mobile browsers cannot render a PDF inline. */}
-      <div className="rounded-md border border-line bg-surface-raised p-4 max-sm:m-4 sm:hidden">
-        <div className="flex items-start gap-3">
-          <FilePdf size={24} aria-hidden className="shrink-0 text-ink-muted" />
-          <div className="min-w-0">
-            <p className="truncate text-[13px] font-medium">{file.name}</p>
-            {file.sizeBytes ? (
-              <p className="tabular mt-0.5 font-mono text-xs text-ink-muted">{formatFileSize(file.sizeBytes)}</p>
-            ) : null}
-          </div>
-        </div>
-        <a
-          href={href}
-          target="_blank"
-          rel="noopener"
-          className={buttonClasses({ variant: "secondary", size: "sm", className: "mt-3 w-full" })}
-        >
-          <ArrowSquareOut size={16} aria-hidden />
-          Open PDF
-        </a>
-      </div>
+      {/* Small screens: most mobile browsers can't show a PDF inline, so its pages are drawn with pdf.js. */}
+      <PhonePdf href={href} name={file.name} sizeBytes={file.sizeBytes} title={title} />
 
       <PdfFrame
         src={href}

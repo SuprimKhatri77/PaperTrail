@@ -104,18 +104,15 @@ export function FullscreenTarget({ id, title, children }: { id: string; title: s
 
 /**
  * Opens the viewer with this id full screen. With `shortcut`, F does too
- * (for pages with a single viewer). `pdf` hides it on phones, where PDFs
- * open in a new tab instead of showing inline.
+ * (for pages with a single viewer).
  */
 export function FullscreenButton({
   target,
-  pdf = false,
   shortcut = false,
   variant = "secondary",
   className,
 }: {
   target: string;
-  pdf?: boolean;
   shortcut?: boolean;
   variant?: "secondary" | "ghost";
   className?: string;
@@ -141,7 +138,7 @@ export function FullscreenButton({
       title={shortcut ? "Full screen (F)" : "Full screen"}
       aria-keyshortcuts={shortcut ? "F" : undefined}
       onClick={() => document.getElementById(target)?.dispatchEvent(new Event(REQUEST))}
-      className={cn(pdf && "max-sm:hidden", className)}
+      className={className}
     >
       <ArrowsOut size={16} aria-hidden />
       Full screen

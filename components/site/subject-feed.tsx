@@ -256,9 +256,7 @@ function FeedItem({
               {published ? ` · ${published}` : ""}
             </span>
             <span className="ml-auto flex items-center gap-1">
-              {first ? (
-                <FullscreenButton target={viewerId(item.id)} pdf={first.kind === "pdf"} variant="ghost" />
-              ) : null}
+              {first ? <FullscreenButton target={viewerId(item.id)} variant="ghost" /> : null}
               {first?.kind === "pdf" ? (
                 <DownloadButton
                   resourceId={item.id}
@@ -275,7 +273,14 @@ function FeedItem({
               </ArrowLink>
             </span>
           </header>
-          <div className={first?.kind === "pdf" ? "sm:h-[78vh] sm:max-h-[1100px]" : "max-h-[85vh] overflow-y-auto"}>
+          {/* Phones draw a PDF's pages one under the other: scrolled in a box, like a scan's pages. */}
+          <div
+            className={
+              first?.kind === "pdf"
+                ? "max-sm:max-h-[85vh] max-sm:overflow-y-auto sm:h-[78vh] sm:max-h-[1100px]"
+                : "max-h-[85vh] overflow-y-auto"
+            }
+          >
             <ResourceViewer
               files={item.files.map((file) => ({
                 id: file.id,
