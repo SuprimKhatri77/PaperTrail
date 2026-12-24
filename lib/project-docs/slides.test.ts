@@ -7,6 +7,7 @@ import {
   columnsOf,
   contrastRatio,
   deckColors,
+  defaultTheme,
   deckSchema,
   hasPeople,
   imageOf,
@@ -18,8 +19,13 @@ import {
   presentationImageIds,
   presentationName,
   presentationSchema,
+  slideLayouts,
   slideLimits,
+  slideStyles,
   slidesFileName,
+  splitBlockHeight,
+  splitCover,
+  styleLooks,
   statSize,
   figureOfSlide,
   fitTitleLines,
@@ -443,6 +449,17 @@ describe("presentations of the student's own (the Slides tool)", () => {
   });
 });
 
+describe("Campus's strip", () => {
+  test("is dark on either paper, its labels readable on it", () => {
+    for (const paper of ["light", "dark"] as const) {
+      const colors = deckColors({ ...defaultTheme, style: "campus", paper });
+      // Dark enough that white would read on it: never the near-white ink of dark paper.
+      expect(contrastRatio(colors.strip, "FFFFFF")).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(colors.strip, colors.stripInk)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});
+
 describe("a searched picture's credit", () => {
   test("whatever the search sent, the slide still reads back as a slide", () => {
     const slide = newSlide("picture");
@@ -491,6 +508,51 @@ describe("the deck's style", () => {
     expect(slideColors({ ...base, style: "editorial" }, "title").highlight).toBe(false);
     expect(slideColors({ ...base, style: "grid" }, "stat").highlight).toBe(false);
     expect(slideColors({ ...base, style: "paper" }, "title").highlight).toBe(true);
+  });
+});
+
+describe("the newer styles", () => {
+  test("every style has a look", () => {
+    for (const style of slideStyles) expect(styleLooks[style].name.length).toBeGreaterThan(0);
+    expect(slideStyles.slice(4)).toEqual(["campus", "minimal", "chalk", "split"]);
+  });
+
+  test("Chalk's own paper colours replace the base ones on dark and light paper, the others keep them", () => {
+    const base = { mark: "F1F47E" };
+    expect(deckColors({ ...base, paper: "dark", style: "chalk" })).toMatchObject({ paper: "1E2B26", ink: "F1F0E8" });
+    expect(deckColors({ ...base, paper: "light", style: "chalk" })).toMatchObject({ paper: "FBFBF8", ink: "1F2933" });
+    expect(deckColors({ ...base, paper: "dark", style: "grid" }).paper).toBe("18181B");
+    expect(slideColors({ ...base, paper: "dark", style: "chalk" }, "points").paper).toBe("1E2B26");
+  });
+
+  test("the bullet and the ink on the highlight are chosen against Chalk's paper", () => {
+    const slate = { paper: "dark" as const, style: "chalk" as const };
+    const dark = deckColors({ ...slate, mark: "F1F47E" });
+    expect(dark.bullet).toBe("F1F47E");
+    expect(contrastRatio(dark.markInk, dark.mark)).toBeGreaterThan(4.5);
+    // A mark too close to the slate falls back to the ink.
+    expect(deckColors({ ...slate, mark: "24342E" }).bullet).toBe("F1F0E8");
+    expect(deckColors({ mark: "FBFBF8", paper: "light", style: "chalk" }).bullet).toBe("1F2933");
+  });
+
+  test("only Split's title, section and closing slides have its block, reaching below their title", () => {
+    for (const style of slideStyles) {
+      for (const layout of slideLayouts) {
+        const expected = style === "split" && (layout === "title" || layout === "section" || layout === "end");
+        expect(splitCover(styleLooks[style], layout)).toBe(expected);
+      }
+    }
+    expect(splitBlockHeight("title")).toBeCloseTo(4.15);
+    expect(splitBlockHeight("section")).toBeCloseTo(4.3);
+    expect(splitBlockHeight("end")).toBeCloseTo(3.9);
+  });
+
+  test("none of the new styles shows a highlight, and Split's slides keep the normal colours", () => {
+    for (const style of ["campus", "minimal", "chalk", "split"] as const) {
+      expect(slideColors({ mark: "F1F47E", paper: "light", style }, "title").highlight).toBe(false);
+    }
+    const split = { mark: "1E3A8A", paper: "light" as const, style: "split" as const };
+    expect(slideColors(split, "title").paper).toBe(deckColors(split).paper);
   });
 });
 

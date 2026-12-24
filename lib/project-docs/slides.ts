@@ -162,7 +162,7 @@ export const markPresets = [
 export const markPattern = /^[0-9A-F]{6}$/;
 
 /** The deck's styles: each its own type, frame, bullets and way of showing the accent colour. */
-export const slideStyles = ["paper", "editorial", "bold", "grid"] as const;
+export const slideStyles = ["paper", "editorial", "bold", "grid", "campus", "minimal", "chalk", "split"] as const;
 export type SlideStyle = (typeof slideStyles)[number];
 
 const themeSchema = z.object({
@@ -187,20 +187,30 @@ export type StyleLook = {
   /**
    * crop: a hairline frame with crop marks. rules: a hairline under the labels and one at the foot.
    * band: a band of the accent colour across the top. bar: a bar of it down the left side.
+   * header: a strip of ink across the top, the labels on it, and a short accent rule under each title.
+   * none: nothing. dashed: a dashed hairline frame, no crop marks. underline: an accent rule the text's width under each title.
    */
-  frame: "crop" | "rules" | "band" | "bar";
+  frame: "crop" | "rules" | "band" | "bar" | "header" | "none" | "dashed" | "underline";
   bullet: "square" | "dash" | "circle";
   /** The title, the closing title and a big number sit on the highlight (else they're plain ink). */
   highlight: boolean;
   /** The title, section and closing slides are filled with the accent colour, their text in its ink. */
   filledCovers: boolean;
+  /** The title, section and closing slides open on a block of the accent colour, their title in its ink (Split). */
+  splitCovers: boolean;
+  /** The style's own paper colours, over the base ones (Chalk's slate and whiteboard). */
+  palette?: { light?: Partial<Palette>; dark?: Partial<Palette> };
 };
+
+/** The colours a paper gives a deck: the background, the text in three strengths, and the hairlines. */
+type Palette = { paper: string; ink: string; soft: string; muted: string; line: string };
 
 const plexSans = "var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif";
 const plexMono = "var(--font-plex-mono), ui-monospace, monospace";
 const georgia = 'Georgia, "Times New Roman", serif';
 const arial = "Arial, Helvetica, sans-serif";
 const helvetica = '"Helvetica Neue", Helvetica, Arial, sans-serif';
+const trebuchet = '"Trebuchet MS", "Segoe UI", sans-serif';
 
 /**
  * How each style looks. The positions are the same in all of them
@@ -220,6 +230,7 @@ export const styleLooks: Record<SlideStyle, StyleLook> = {
     bullet: "square",
     highlight: true,
     filledCovers: false,
+    splitCovers: false,
   },
   editorial: {
     name: "Editorial",
@@ -231,6 +242,7 @@ export const styleLooks: Record<SlideStyle, StyleLook> = {
     bullet: "dash",
     highlight: false,
     filledCovers: false,
+    splitCovers: false,
   },
   bold: {
     name: "Bold",
@@ -242,6 +254,7 @@ export const styleLooks: Record<SlideStyle, StyleLook> = {
     bullet: "circle",
     highlight: true,
     filledCovers: true,
+    splitCovers: false,
   },
   grid: {
     name: "Grid",
@@ -253,6 +266,62 @@ export const styleLooks: Record<SlideStyle, StyleLook> = {
     bullet: "square",
     highlight: false,
     filledCovers: false,
+    splitCovers: false,
+  },
+  campus: {
+    name: "Campus",
+    description:
+      "Like a college report: a dark strip across the top with the labels, serif titles with a short rule of your colour under them.",
+    heading: { web: georgia, pptx: "Georgia", bold: true },
+    body: { web: arial, pptx: "Arial" },
+    label: { web: arial, pptx: "Arial", upper: true },
+    frame: "header",
+    bullet: "square",
+    highlight: false,
+    filledCovers: false,
+    splitCovers: false,
+  },
+  minimal: {
+    name: "Minimal",
+    description: "Nothing but the words: no frame, light-weight titles, your colour only on the bullets.",
+    heading: { web: helvetica, pptx: "Arial", bold: false },
+    body: { web: helvetica, pptx: "Arial" },
+    label: { web: helvetica, pptx: "Arial", upper: false },
+    frame: "none",
+    bullet: "dash",
+    highlight: false,
+    filledCovers: false,
+    splitCovers: false,
+  },
+  chalk: {
+    name: "Chalk",
+    description:
+      "A board: chalk-white type on slate (on dark paper), or ink on a whiteboard (on light), a dashed chalk line round the slide.",
+    heading: { web: trebuchet, pptx: "Trebuchet MS", bold: true },
+    body: { web: trebuchet, pptx: "Trebuchet MS" },
+    label: { web: trebuchet, pptx: "Trebuchet MS", upper: false },
+    frame: "dashed",
+    bullet: "circle",
+    highlight: false,
+    filledCovers: false,
+    splitCovers: false,
+    palette: {
+      dark: { paper: "1E2B26", ink: "F1F0E8", soft: "DAD8CC", muted: "A3ADA5", line: "5B6B63" },
+      light: { paper: "FBFBF8", ink: "1F2933", soft: "3E4C59", muted: "616E7C", line: "C9CFD6" },
+    },
+  },
+  split: {
+    name: "Split",
+    description:
+      "Half and half: the title, section and closing slides open on a block of your colour; a rule of it under every title.",
+    heading: { web: arial, pptx: "Arial", bold: true },
+    body: { web: arial, pptx: "Arial" },
+    label: { web: arial, pptx: "Arial", upper: true },
+    frame: "underline",
+    bullet: "square",
+    highlight: false,
+    filledCovers: false,
+    splitCovers: true,
   },
 };
 
@@ -262,6 +331,22 @@ export const lookOf = (theme?: SlideTheme) => styleLooks[theme?.style ?? "paper"
 /** Whether a slide of this layout is filled with the accent colour under the style (Bold's title, section and closing slides). */
 export const filledSlide = (look: StyleLook, layout: SlideLayout) =>
   look.filledCovers && (layout === "title" || layout === "section" || layout === "end");
+
+/** Whether a slide of this layout opens on a block of the accent colour under the style (Split's title, section and closing slides). */
+export const splitCover = (look: StyleLook, layout: SlideLayout) =>
+  look.splitCovers && (layout === "title" || layout === "section" || layout === "end");
+
+/** How far down a split slide's block of accent colour reaches (inches): to just below the slide's main title box. */
+export const splitBlockHeight = (layout: SlideLayout) =>
+  layout === "title"
+    ? slideDesign.cover.hero.y + slideDesign.cover.hero.h + 0.1
+    : layout === "section"
+      ? slideDesign.section.title.y + slideDesign.section.title.h + 0.05
+      : slideDesign.end.title.y + slideDesign.end.title.h + 0.1;
+
+/** Whether a slide of this layout has the usual title box (so the styles with a rule under the title draw it). */
+export const hasTitleBox = (layout: SlideLayout) =>
+  layout !== "title" && layout !== "end" && layout !== "section" && layout !== "quote" && layout !== "photo";
 
 export const deckSchema = z.object({
   version: z.literal(1),
@@ -689,6 +774,11 @@ export const slideDesign = {
     lines: { y: 4.3, h: 2.3, short: 0.85, size: 16 },
     people: { y: 5.25, labelH: 0.3, labelSize: 10, gap: 0.05, h: 1.25 },
   },
+  /** The closing slide's title box (the screen and PowerPoint both place it by hand). */
+  end: { title: { y: 2.4, h: 1.4 } },
+  /** Campus's strip across the top, and the rules under a title: Campus's short one and Split's full-width one. */
+  header: 1.0,
+  titleRule: { y: 2.07, short: { w: 1.2, h: 0.06 }, full: { h: 0.04 } },
   /** A section break: an accent bar, the section's name, the lines under it. */
   section: {
     bar: { y: 2.55, w: 1.2, h: 0.09 },
@@ -809,22 +899,27 @@ export function contrastRatio(a: string, b: string): number {
   return (light + 0.05) / (dark + 0.05);
 }
 
-const papers = {
+const papers: Record<SlideTheme["paper"], Palette> = {
   light: { paper: "F5F5F0", ink: "27272A", soft: "3F3F46", muted: "67676F", line: "D6D6CF" },
   dark: { paper: "18181B", ink: "F4F4F5", soft: "D4D4D8", muted: "A1A1AA", line: "3F3F46" },
-} as const;
+};
 
 /**
  * The colours of a deck under its theme. `markInk` is the text drawn on the
  * highlight (dark or white, whichever reads better on it), and `bullet` is the
- * highlight when it shows against the paper, else the ink.
+ * highlight when it shows against the paper (the style's own, if it has one),
+ * else the ink.
  */
 export function deckColors(theme: SlideTheme = defaultTheme) {
-  const base = papers[theme.paper];
+  const base = { ...papers[theme.paper], ...lookOf(theme).palette?.[theme.paper] };
   const { mark } = theme;
   const markInk = contrastRatio(mark, "27272A") >= contrastRatio(mark, "FFFFFF") ? "27272A" : "FFFFFF";
   const bullet = contrastRatio(mark, base.paper) >= 3 ? mark : base.ink;
-  return { ...base, mark, markInk, bullet };
+  // Campus's strip across the top stays darker than the page: the ink on light paper, a raised grey on dark (the ink
+  // there is near white, and a white bar on a dark deck reads as a browser's toolbar).
+  const strip =
+    theme.paper === "dark" ? { strip: base.line, stripInk: base.soft } : { strip: base.ink, stripInk: base.paper };
+  return { ...base, mark, markInk, bullet, ...strip };
 }
 
 /**
