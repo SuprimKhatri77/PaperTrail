@@ -2,12 +2,20 @@ import { ganttRows, ganttUnitNames } from "@/lib/project-docs/gantt";
 import { plainText } from "@/lib/project-docs/markup";
 import type { Gantt } from "@/lib/project-docs/model";
 import {
+  columnPointsSize,
+  columnsOf,
   deckColors,
   ganttSizes,
+  hasPeople,
+  kickerOf,
+  peopleSize,
   pointsSize,
+  quoteSize,
   type Slide,
+  type SlidePatch,
   type SlideTheme,
   slideDesign,
+  statSize,
 } from "@/lib/project-docs/slides";
 import { cn } from "@/lib/utils";
 import { EditableLines, EditableText } from "./slide-text";
@@ -32,10 +40,10 @@ const inch = (inches: number) => u(inches * 96);
 const pt = (points: number) => u((points * 96) / 72);
 const hex = (color: string) => `#${color}`;
 
-const { left, textWidth, label, title, body, frame, tick } = slideDesign;
+const { left, textWidth, label, title, body, frame, tick, cover, section, columns, stat, quote } = slideDesign;
 
 /** Typing on the slide: given only to the editor's big preview. */
-export type SlideEdit = { onTitle: (title: string) => void; onPoints: (points: string[]) => void };
+export type SlideEdit = (patch: SlidePatch) => void;
 
 /** The deck's colours as the CSS variables the slide's rules read. */
 function themeVars(theme?: SlideTheme) {
@@ -52,11 +60,100 @@ function themeVars(theme?: SlideTheme) {
   } as React.CSSProperties;
 }
 
+/** Lines of text: editable on the editor's big preview, else plain. */
+function Lines({
+  lines,
+  onLines,
+  className,
+  style,
+  itemLabel = "Line",
+  addLabel = "Click to add a line",
+  placeholder = "A line",
+  list = false,
+}: {
+  lines: string[];
+  onLines?: (lines: string[]) => void;
+  className: string;
+  style?: React.CSSProperties;
+  itemLabel?: string;
+  addLabel?: string;
+  placeholder?: string;
+  /** Bulleted points (a list) rather than lines. */
+  list?: boolean;
+}) {
+  if (onLines) {
+    return (
+      <EditableLines
+        as={list ? "ul" : "div"}
+        itemAs={list ? "li" : "p"}
+        className={className}
+        style={style}
+        points={lines}
+        onPoints={onLines}
+        itemLabel={itemLabel}
+        addLabel={addLabel}
+        placeholder={placeholder}
+      />
+    );
+  }
+  if (list) {
+    return (
+      <ul className={className} style={style}>
+        {lines.map((line, index) => (
+          <li key={index}>{line}</li>
+        ))}
+      </ul>
+    );
+  }
+  return (
+    <div className={className} style={style}>
+      {lines.map((line, index) => (
+        <p key={index}>{line}</p>
+      ))}
+    </div>
+  );
+}
+
+/** A line of text: editable on the editor's big preview, else plain (or the placeholder, in the editor). */
+function Text({
+  as,
+  value,
+  onChange,
+  className,
+  label: name,
+  placeholder,
+  placeholders,
+}: {
+  as: "span" | "h2" | "p";
+  value: string;
+  onChange?: (value: string) => void;
+  className: string;
+  label: string;
+  placeholder: string;
+  placeholders: boolean;
+}) {
+  if (onChange) {
+    return (
+      <EditableText
+        as={as}
+        className={className}
+        value={value}
+        onChange={onChange}
+        label={name}
+        placeholder={placeholder}
+      />
+    );
+  }
+  const Tag = as;
+  return <Tag className={cn(className, !value && "sd-empty")}>{value || (placeholders ? placeholder : "")}</Tag>;
+}
+
 export function SlideView({
   slide,
   number,
   total,
   project,
+  defaultKicker = "Project defense",
   figure,
   theme,
   edit,
@@ -67,35 +164,36 @@ export function SlideView({
   number: number;
   total: number;
   project: string;
+  /** What a title slide says above its title when it has no line of its own. */
+  defaultKicker?: string;
   figure?: SlideFigure;
   theme?: SlideTheme;
-  /** Makes the title and points editable on the slide (the editor's big preview only). */
+  /** Makes the slide's text editable on the slide (the editor's big preview only). */
   edit?: SlideEdit;
-  /** In the editor: say where an empty title or empty points go (never printed). */
+  /** In the editor: say where empty text goes (never printed). */
   placeholders?: boolean;
   className?: string;
 }) {
   const counter = `${String(number).padStart(2, "0")} / ${String(total).padStart(2, "0")}`;
-  // The lines under the title and end slides' titles: editable, or plain.
-  const lines = (as: "div", className: string, addLabel: string) =>
-    edit ? (
-      <EditableLines
-        as={as}
-        itemAs="p"
-        className={className}
-        points={slide.points}
-        onPoints={edit.onPoints}
-        itemLabel="Line"
-        addLabel={addLabel}
-        placeholder="A line"
-      />
-    ) : (
-      <div className={className}>
-        {slide.points.map((line, index) => (
-          <p key={index}>{line}</p>
-        ))}
+  const onTitle = edit ? (value: string) => edit({ title: value }) : undefined;
+  const onPoints = edit ? (points: string[]) => edit({ points }) : undefined;
+  const head = (
+    <>
+      <div className="sd-labels">
+        <span className="sd-project">{project}</span>
+        <span>{counter}</span>
       </div>
-    );
+      <Text
+        as="h2"
+        className="sd-title"
+        value={slide.title}
+        onChange={onTitle}
+        label="Slide title"
+        placeholder="A title for this slide"
+        placeholders={placeholders}
+      />
+    </>
+  );
   return (
     <div className={cn("sd-frame", className)}>
       <div className="sd-slide" data-layout={slide.layout} style={themeVars(theme)}>
@@ -106,84 +204,104 @@ export function SlideView({
           <span className="sd-tick sd-tick-br" />
         </span>
         {slide.layout === "title" ? (
-          <>
-            <p className="sd-kicker">Project defense</p>
-            <h2 className="sd-hero">
-              {edit ? (
-                <EditableText
-                  as="span"
-                  className="sd-mark"
-                  value={slide.title}
-                  onChange={edit.onTitle}
-                  label="Slide title"
-                  placeholder="Your project's title"
-                />
-              ) : (
-                <span className="sd-mark">{slide.title || (placeholders ? "Your project's title" : "")}</span>
-              )}
-            </h2>
-            {lines("div", "sd-lines", "Click to add a line")}
-          </>
+          <TitleSlide slide={slide} defaultKicker={defaultKicker} edit={edit} placeholders={placeholders} />
         ) : slide.layout === "end" ? (
           <>
             <h2 className="sd-end-title">
-              {edit ? (
-                <EditableText
-                  as="span"
-                  className="sd-mark"
-                  value={slide.title}
-                  onChange={edit.onTitle}
-                  label="Slide title"
-                  placeholder="Thank you"
-                />
-              ) : slide.title ? (
-                <span className="sd-mark">{slide.title}</span>
-              ) : null}
+              <Text
+                as="span"
+                className="sd-mark"
+                value={slide.title}
+                onChange={onTitle}
+                label="Slide title"
+                placeholder="Thank you"
+                placeholders={false}
+              />
             </h2>
-            {lines("div", "sd-end-lines", "Click to add a line")}
+            <Lines className="sd-end-lines" lines={slide.points} onLines={onPoints} />
           </>
-        ) : (
+        ) : slide.layout === "section" ? (
           <>
             <div className="sd-labels">
               <span className="sd-project">{project}</span>
               <span>{counter}</span>
             </div>
-            {edit ? (
-              <EditableText
-                as="h2"
-                className="sd-title"
+            <span aria-hidden className="sd-section-bar" />
+            <Text
+              as="h2"
+              className="sd-section-title"
+              value={slide.title}
+              onChange={onTitle}
+              label="Section name"
+              placeholder="The section's name"
+              placeholders={placeholders}
+            />
+            <Lines className="sd-section-lines" lines={slide.points} onLines={onPoints} />
+          </>
+        ) : slide.layout === "quote" ? (
+          <>
+            <div className="sd-labels">
+              <span className="sd-project">{project}</span>
+              <span>{counter}</span>
+            </div>
+            <span aria-hidden className="sd-quote-mark">
+              &ldquo;
+            </span>
+            <div className="sd-quote" style={{ fontSize: pt(quoteSize(slide.title)) }}>
+              <Text
+                as="p"
+                className="sd-quote-text"
                 value={slide.title}
-                onChange={edit.onTitle}
-                label="Slide title"
-                placeholder="A title for this slide"
+                onChange={onTitle}
+                label="Quote"
+                placeholder="The words you quote"
+                placeholders={placeholders}
               />
-            ) : (
-              <h2 className={cn("sd-title", !slide.title && "sd-empty")}>
-                {slide.title || (placeholders ? "A title for this slide" : "")}
-              </h2>
-            )}
+            </div>
+            <Lines
+              className="sd-quote-by"
+              lines={slide.points}
+              onLines={onPoints}
+              itemLabel="Who said it"
+              addLabel="Click to say who said it"
+              placeholder="Who said it"
+            />
+          </>
+        ) : (
+          <>
+            {head}
             <div className="sd-body">
               {slide.layout === "points" ? (
-                edit ? (
-                  <EditableLines
-                    as="ul"
-                    itemAs="li"
+                slide.points.length > 0 || edit ? (
+                  <Lines
+                    list
                     className="sd-points"
                     style={{ fontSize: pt(pointsSize(slide.points)) }}
-                    points={slide.points}
-                    onPoints={edit.onPoints}
+                    lines={slide.points}
+                    onLines={onPoints}
                     itemLabel="Point"
                     addLabel="Click to add a point"
                   />
-                ) : slide.points.length > 0 ? (
-                  <ul className="sd-points" style={{ fontSize: pt(pointsSize(slide.points)) }}>
-                    {slide.points.map((point, index) => (
-                      <li key={index}>{point}</li>
-                    ))}
-                  </ul>
                 ) : placeholders ? (
                   <p className="sd-note">Add points below: one a line.</p>
                 ) : null
+              ) : slide.layout === "columns" ? (
+                <Columns slide={slide} edit={edit} placeholders={placeholders} />
+              ) : slide.layout === "stat" ? (
+                <>
+                  <p className="sd-stat" style={{ fontSize: pt(statSize(slide.value ?? "")) }}>
+                    <Text
+                      as="span"
+                      className="sd-mark"
+                      value={slide.value ?? ""}
+                      onChange={edit ? (value) => edit({ value }) : undefined}
+                      label="The number"
+                      placeholder="68%"
+                      placeholders={placeholders}
+                    />
+                  </p>
+                  <Lines className="sd-stat-lines" lines={slide.points} onLines={onPoints} />
+                </>
               ) : figure?.kind === "image" ? (
                 // eslint-disable-next-line @next/next/no-img-element -- a blob or data URL made in the browser
                 <img src={figure.url} alt={slide.title} className="sd-image" />
@@ -196,6 +314,120 @@ export function SlideView({
           </>
         )}
       </div>
+    </div>
+  );
+}
+
+/** The title slide: the line above the title, the title on the highlight, the lines under it, Presented by / to. */
+function TitleSlide({
+  slide,
+  defaultKicker,
+  edit,
+  placeholders,
+}: {
+  slide: Slide;
+  defaultKicker: string;
+  edit?: SlideEdit;
+  placeholders: boolean;
+}) {
+  // While editing, the row shows empty on a title slide that has one (a presentation's), not on a defense deck's,
+  // whose lines under the title already say who presents and would be cut to make room.
+  const people = hasPeople(slide) || (Boolean(edit) && slide.by !== undefined);
+  const by = slide.by ?? [];
+  const to = slide.to ?? [];
+  return (
+    <>
+      <Text
+        as="p"
+        className="sd-kicker"
+        value={edit ? (slide.kicker ?? "") : kickerOf(slide, defaultKicker)}
+        onChange={edit ? (kicker) => edit({ kicker }) : undefined}
+        label="Above the title"
+        placeholder={defaultKicker || "The course or the event"}
+        placeholders={placeholders}
+      />
+      <h2 className="sd-hero">
+        <Text
+          as="span"
+          className="sd-mark"
+          value={slide.title}
+          onChange={edit ? (value) => edit({ title: value }) : undefined}
+          label="Slide title"
+          placeholder="Your presentation's title"
+          placeholders={placeholders}
+        />
+      </h2>
+      <Lines
+        className={cn("sd-lines", people && "sd-lines-short")}
+        lines={slide.points}
+        onLines={edit ? (points) => edit({ points }) : undefined}
+      />
+      {people ? (
+        <div className="sd-people">
+          {(
+            [
+              ["Presented by", by, "by"],
+              ["Presented to", to, "to"],
+            ] as const
+          ).map(([heading, names, field]) =>
+            names.length > 0 || edit ? (
+              <div key={field} className="sd-people-group">
+                <p className="sd-people-label">{heading}</p>
+                <Lines
+                  className="sd-people-names"
+                  style={{ fontSize: pt(peopleSize(names.length)) }}
+                  lines={names}
+                  onLines={edit ? (lines) => edit({ [field]: lines }) : undefined}
+                  itemLabel={heading}
+                  addLabel="Click to add a name"
+                  placeholder="A name"
+                />
+              </div>
+            ) : (
+              <div key={field} />
+            ),
+          )}
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+/** A two-column slide's columns: a heading, a rule and points each. */
+function Columns({ slide, edit, placeholders }: { slide: Slide; edit?: SlideEdit; placeholders: boolean }) {
+  const both = columnsOf(slide);
+  const size = columnPointsSize([...both[0].points, ...both[1].points]);
+  const set = (at: 0 | 1, change: Partial<(typeof both)[0]>) => {
+    if (!edit) return;
+    const next = columnsOf(slide);
+    next[at] = { ...next[at], ...change };
+    edit({ columns: next });
+  };
+  return (
+    <div className="sd-columns">
+      {both.map((column, at) => (
+        <div key={at} className="sd-column">
+          <Text
+            as="p"
+            className="sd-column-head"
+            value={column.title}
+            onChange={edit ? (value) => set(at as 0 | 1, { title: value }) : undefined}
+            label={at === 0 ? "Left heading" : "Right heading"}
+            placeholder={at === 0 ? "Before" : "After"}
+            placeholders={placeholders}
+          />
+          <span aria-hidden className="sd-column-rule" />
+          <Lines
+            list
+            className="sd-points sd-column-points"
+            style={{ fontSize: pt(size) }}
+            lines={column.points}
+            onLines={edit ? (points) => set(at as 0 | 1, { points }) : undefined}
+            itemLabel="Point"
+            addLabel="Click to add a point"
+          />
+        </div>
+      ))}
     </div>
   );
 }
@@ -280,19 +512,44 @@ export const slideCss = `
 .sd-gantt .sd-gantt-period { text-align: center; }
 .sd-gantt .sd-gantt-name { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sd-gantt .sd-gantt-step { font-weight: 400; padding-left: 1.6em; }
-.sd-kicker { position: absolute; left: ${inch(left)}; top: ${inch(1.7)}; font-family: var(--font-plex-mono), ui-monospace, monospace; font-size: ${pt(12)}; color: var(--sd-muted); }
+.sd-kicker { position: absolute; left: ${inch(left)}; top: ${inch(cover.kicker.y)}; width: ${inch(textWidth)}; height: ${inch(cover.kicker.h)}; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-family: var(--font-plex-mono), ui-monospace, monospace; font-size: ${pt(cover.kicker.size)}; color: var(--sd-muted); }
 .sd-hero {
-  position: absolute; left: ${inch(left)}; top: ${inch(2.15)}; width: ${inch(textWidth)}; max-height: ${inch(1.9)}; overflow: hidden;
-  font-size: ${pt(40)}; font-weight: 700; line-height: 1.15; letter-spacing: -0.015em;
+  position: absolute; left: ${inch(left)}; top: ${inch(cover.hero.y)}; width: ${inch(textWidth)}; max-height: ${inch(cover.hero.h)}; overflow: hidden;
+  font-size: ${pt(cover.hero.size)}; font-weight: 700; line-height: 1.15; letter-spacing: -0.015em;
 }
 .sd-mark { background: linear-gradient(transparent 18%, var(--sd-mark) 18%, var(--sd-mark) 92%, transparent 92%); -webkit-box-decoration-break: clone; box-decoration-break: clone; padding: 0 0.08em; color: var(--sd-mark-ink); }
-.sd-lines { position: absolute; left: ${inch(left)}; top: ${inch(4.3)}; width: ${inch(textWidth)}; font-size: ${pt(16)}; line-height: 1.35; color: var(--sd-soft); }
+.sd-lines { position: absolute; left: ${inch(left)}; top: ${inch(cover.lines.y)}; width: ${inch(textWidth)}; max-height: ${inch(cover.lines.h)}; overflow: hidden; font-size: ${pt(cover.lines.size)}; line-height: 1.35; color: var(--sd-soft); }
 .sd-end-title {
   position: absolute; left: ${inch(left)}; top: ${inch(2.4)}; width: ${inch(textWidth)}; height: ${inch(1.4)};
   display: flex; align-items: flex-end; justify-content: center; text-align: center;
   font-size: ${pt(54)}; font-weight: 700; line-height: 1.05; letter-spacing: -0.02em;
 }
 .sd-end-lines { position: absolute; left: ${inch(left)}; top: ${inch(4.0)}; width: ${inch(textWidth)}; text-align: center; font-size: ${pt(20)}; color: var(--sd-muted); }
+.sd-lines.sd-lines-short { max-height: ${inch(cover.lines.short)}; overflow: hidden; }
+.sd-people { position: absolute; left: ${inch(left)}; top: ${inch(cover.people.y)}; width: ${inch(textWidth)}; display: grid; grid-template-columns: 1fr 1fr; gap: ${inch(0.6)}; }
+.sd-people-label { font-family: var(--font-plex-mono), ui-monospace, monospace; font-size: ${pt(cover.people.labelSize)}; color: var(--sd-muted); height: ${inch(cover.people.labelH)}; display: flex; align-items: center; }
+.sd-people-names { margin-top: ${inch(cover.people.gap)}; max-height: ${inch(cover.people.h)}; overflow: hidden; line-height: 1.3; color: var(--sd-ink); }
+.sd-section-bar { position: absolute; left: ${inch(left)}; top: ${inch(section.bar.y)}; width: ${inch(section.bar.w)}; height: ${inch(section.bar.h)}; background: var(--sd-bullet); }
+.sd-section-title {
+  position: absolute; left: ${inch(left)}; top: ${inch(section.title.y)}; width: ${inch(textWidth)}; max-height: ${inch(section.title.h)}; overflow: hidden;
+  font-size: ${pt(section.title.size)}; font-weight: 700; line-height: 1.1; letter-spacing: -0.015em;
+}
+.sd-section-lines { position: absolute; left: ${inch(left)}; top: ${inch(section.lines.y)}; width: ${inch(textWidth)}; max-height: ${inch(section.lines.h)}; overflow: hidden; font-size: ${pt(section.lines.size)}; line-height: 1.3; color: var(--sd-soft); }
+.sd-columns { display: grid; grid-template-columns: 1fr 1fr; gap: ${inch(columns.gap)}; height: 100%; }
+.sd-column { position: relative; min-width: 0; height: 100%; }
+.sd-column-head { height: ${inch(columns.head.h)}; display: flex; align-items: flex-end; overflow: hidden; font-size: ${pt(columns.head.size)}; font-weight: 600; line-height: 1.1; }
+.sd-column-rule { position: absolute; left: 0; right: 0; top: ${inch(columns.rule)}; height: max(1px, ${u(2)}); background: var(--sd-bullet); }
+.sd-column-points { position: absolute; left: 0; right: 0; top: ${inch(columns.points)}; bottom: 0; overflow: hidden; }
+.sd-stat { position: absolute; left: 0; top: ${inch(stat.value.y - body.y)}; width: 100%; height: ${inch(stat.value.h)}; display: flex; align-items: center; font-weight: 700; line-height: 1; letter-spacing: -0.03em; white-space: nowrap; overflow: hidden; }
+.sd-stat-lines { position: absolute; left: 0; top: ${inch(stat.lines.y - body.y)}; width: 100%; max-height: ${inch(stat.lines.h)}; overflow: hidden; font-size: ${pt(stat.lines.size)}; line-height: 1.3; color: var(--sd-soft); }
+.sd-quote-mark { position: absolute; left: ${inch(left - 0.08)}; top: ${inch(quote.mark.y)}; height: ${inch(quote.mark.h)}; font-family: Georgia, "Times New Roman", serif; font-size: ${pt(quote.mark.size)}; line-height: 1; color: var(--sd-bullet); }
+.sd-quote {
+  position: absolute; left: ${inch(left)}; top: ${inch(quote.text.y)}; width: ${inch(textWidth)}; height: ${inch(quote.text.h)};
+  display: flex; align-items: center; overflow: hidden; font-weight: 500; line-height: 1.25; letter-spacing: -0.01em;
+}
+.sd-quote-by { position: absolute; left: ${inch(left)}; top: ${inch(quote.by.y)}; width: ${inch(textWidth)}; max-height: ${inch(quote.by.h)}; overflow: hidden; font-size: ${pt(quote.by.size)}; color: var(--sd-muted); }
+.sd-quote-by > :first-child::before { content: "— "; }
+.sd-empty { color: var(--sd-muted); font-weight: 400; }
 .sd-edit { outline: none; cursor: text; }
 .sd-edit:hover { box-shadow: 0 0 0 max(1px, ${u(1)}) var(--sd-line); }
 .sd-edit:focus { box-shadow: 0 0 0 max(1px, ${u(1.5)}) var(--sd-muted); }

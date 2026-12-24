@@ -18,8 +18,59 @@ import { universities } from "./universities";
 /** Ids end up in IndexedDB and the page, as the draft's do (model.ts). */
 const idSchema = z.string().regex(/^[\w-]{1,64}$/);
 
-export const slideLayouts = ["title", "points", "figure", "gantt", "end"] as const;
+export const slideLayouts = [
+  "title",
+  "points",
+  "figure",
+  "gantt",
+  "end",
+  "section",
+  "columns",
+  "stat",
+  "quote",
+] as const;
 export type SlideLayout = (typeof slideLayouts)[number];
+
+/**
+ * The layouts a student can add or switch a slide to: every one but the
+ * figure and Gantt slides, which show a figure of the report and come only
+ * from it.
+ */
+export const textLayouts = [
+  "points",
+  "columns",
+  "stat",
+  "quote",
+  "section",
+  "title",
+  "end",
+] as const satisfies readonly SlideLayout[];
+export type TextLayout = (typeof textLayouts)[number];
+
+/** What each layout is called in the editor. */
+export const layoutNames: Record<SlideLayout, string> = {
+  title: "Title",
+  points: "Points",
+  figure: "Figure",
+  gantt: "Gantt chart",
+  end: "Closing",
+  section: "Section break",
+  columns: "Two columns",
+  stat: "Big number",
+  quote: "Quote",
+};
+
+/** Longest a slide's fields get, as a saved deck allows (the editor clamps to these, so a long paste can't break loading). */
+export const slideLimits = {
+  title: 300,
+  points: 40,
+  point: 1000,
+  notes: 5000,
+  kicker: 200,
+  people: 12,
+  person: 200,
+  value: 40,
+} as const;
 
 /** Most points a slide shows before the rest move to a slide of their own. */
 export const pointsPerSlide = 6;
@@ -28,19 +79,41 @@ export const slidesPerPart = 2;
 /** Longest a point gets, in words, before it's cut. */
 export const wordsPerPoint = 20;
 
+const pointsSchema = z.array(z.string().max(slideLimits.point)).max(slideLimits.points);
+
+const columnSchema = z.object({ title: z.string().max(slideLimits.title), points: pointsSchema });
+export type SlideColumn = z.infer<typeof columnSchema>;
+
+/*
+ * What each layout shows from a slide: the title (a quote's words, a section's
+ * name), and `points` (a points slide's points; the lines under a title,
+ * section, closing or big number; a quote's source). A title slide also has
+ * `kicker`, `by` and `to`; a two-column slide `columns`; a big number `value`.
+ * Fields another layout uses stay when the layout changes, so switching back
+ * loses nothing.
+ */
 const slideSchema = z.object({
   id: idSchema,
   layout: z.enum(slideLayouts),
-  title: z.string().max(300),
+  title: z.string().max(slideLimits.title),
   /**
    * The points (a points slide), or the lines under the title (the title and
    * the end slides). A figure's slide has none.
    */
-  points: z.array(z.string().max(1000)).max(40),
+  points: pointsSchema,
   /** A figure or Gantt slide: the report's figure block it shows. */
   figureId: idSchema.optional(),
   /** What the student says on this slide: shown in Present mode and in PowerPoint's notes, never on the slide. */
-  notes: z.string().max(5000).optional(),
+  notes: z.string().max(slideLimits.notes).optional(),
+  /** A title slide's line above the title: the course or the event. Unset on a defense deck: "Project defense". */
+  kicker: z.string().max(slideLimits.kicker).optional(),
+  /** A title slide's presenters ("Name, roll no. 12") and who it's presented to, one a line. */
+  by: z.array(z.string().max(slideLimits.person)).max(slideLimits.people).optional(),
+  to: z.array(z.string().max(slideLimits.person)).max(slideLimits.people).optional(),
+  /** A two-column slide's columns, each with its heading and points. */
+  columns: z.array(columnSchema).max(2).optional(),
+  /** A big-number slide's number ("68%", "3x", "Rs 1.2 lakh"); its points are the lines under it. */
+  value: z.string().max(slideLimits.value).optional(),
 });
 
 /** The highlighter colours offered for the project's name (the first is the site's own). */
@@ -73,8 +146,20 @@ export const deckSchema = z.object({
   theme: themeSchema.optional(),
 });
 
+/**
+ * A presentation of the student's own (the Slides tool), not built from a
+ * report: no figures, and no report to compare with.
+ */
+export const presentationSchema = z.object({
+  version: z.literal(1),
+  slides: z.array(slideSchema).max(200),
+  updatedAt: z.string(),
+  theme: themeSchema.optional(),
+});
+
 export type Slide = z.infer<typeof slideSchema>;
 export type Deck = z.infer<typeof deckSchema>;
+export type Presentation = z.infer<typeof presentationSchema>;
 
 /** Short words with a full stop that don't end a sentence. */
 const abbreviations = new Set([
@@ -266,8 +351,56 @@ export function titleLines(doc: ProjectDoc): string[] {
   ].filter(Boolean);
 }
 
-export function newSlide(): Slide {
-  return { id: newId(), layout: "points", title: "", points: [] };
+export function newSlide(layout: SlideLayout = "points"): Slide {
+  const slide: Slide = { id: newId(), layout, title: "", points: [] };
+  if (layout === "columns") slide.columns = [emptyColumn(), emptyColumn()];
+  if (layout === "title") {
+    slide.kicker = "";
+    slide.by = [];
+    slide.to = [];
+  }
+  if (layout === "stat") slide.value = "";
+  if (layout === "end") slide.title = "Thank you";
+  return slide;
+}
+
+const emptyColumn = (): SlideColumn => ({ title: "", points: [] });
+
+/** A slide's two columns, empty ones filled in (a slide switched to two columns has none yet). */
+export function columnsOf(slide: Slide): [SlideColumn, SlideColumn] {
+  return [slide.columns?.[0] ?? emptyColumn(), slide.columns?.[1] ?? emptyColumn()];
+}
+
+export type SlidePatch = Partial<Omit<Slide, "id">>;
+
+const clampLines = (lines: string[], most: number, longest: number) =>
+  lines.slice(0, most).map((line) => line.slice(0, longest));
+
+function clampPatch(change: SlidePatch): SlidePatch {
+  const clamped: SlidePatch = { ...change };
+  if (change.title !== undefined) clamped.title = change.title.slice(0, slideLimits.title);
+  if (change.points) clamped.points = clampLines(change.points, slideLimits.points, slideLimits.point);
+  if (change.notes !== undefined) clamped.notes = change.notes.slice(0, slideLimits.notes);
+  if (change.kicker !== undefined) clamped.kicker = change.kicker.slice(0, slideLimits.kicker);
+  if (change.by) clamped.by = clampLines(change.by, slideLimits.people, slideLimits.person);
+  if (change.to) clamped.to = clampLines(change.to, slideLimits.people, slideLimits.person);
+  if (change.value !== undefined) clamped.value = change.value.slice(0, slideLimits.value);
+  if (change.columns) {
+    clamped.columns = change.columns.slice(0, 2).map((column) => ({
+      title: column.title.slice(0, slideLimits.title),
+      points: clampLines(column.points, slideLimits.points, slideLimits.point),
+    }));
+  }
+  return clamped;
+}
+
+/** A new presentation of the student's own: a title slide, an empty points slide and a closing one. */
+export function newPresentation(): Presentation {
+  return {
+    version: 1,
+    slides: [newSlide("title"), newSlide("points"), newSlide("end")],
+    updatedAt: new Date().toISOString(),
+  };
 }
 
 export type ReportFigure = { id: string; title: string; group: "Diagrams" | "Gantt charts" | "Appendix screenshots" };
@@ -361,8 +494,10 @@ export const slideEdits = {
   remove(slides: Slide[], id: string): Slide[] {
     return slides.filter((slide) => slide.id !== id);
   },
-  patch(slides: Slide[], id: string, change: Partial<Pick<Slide, "title" | "points" | "notes">>): Slide[] {
-    return slides.map((slide) => (slide.id === id ? { ...slide, ...change } : slide));
+  /** Changes a slide's fields, clamped to what a saved deck allows. */
+  patch(slides: Slide[], id: string, change: SlidePatch): Slide[] {
+    const clamped = clampPatch(change);
+    return slides.map((slide) => (slide.id === id ? { ...slide, ...clamped } : slide));
   },
 };
 
@@ -395,7 +530,62 @@ export const slideDesign = {
   title: { y: 1.08, h: 0.95, size: 30 },
   /** Points, figures and the Gantt chart sit in this box. */
   body: { y: 2.25, h: 4.55 },
+  /** The title slide: the line above the title, the title, the lines under it and the Presented by / to row. */
+  cover: {
+    kicker: { y: 1.7, h: 0.35, size: 12 },
+    hero: { y: 2.15, h: 1.9, size: 40 },
+    lines: { y: 4.3, h: 2.3, short: 0.85, size: 16 },
+    people: { y: 5.25, labelH: 0.3, labelSize: 10, gap: 0.05, h: 1.25 },
+  },
+  /** A section break: an accent bar, the section's name, the lines under it. */
+  section: {
+    bar: { y: 2.55, w: 1.2, h: 0.09 },
+    title: { y: 2.8, h: 1.45, size: 44 },
+    lines: { y: 4.4, h: 1.8, size: 20 },
+  },
+  /** Two columns in the body, each a heading, a rule under it and points. */
+  columns: { gap: 0.6, head: { h: 0.55, size: 20 }, rule: 0.62, points: 0.85 },
+  /** A big number under the title, and the lines under it. */
+  stat: { value: { y: 2.25, h: 2.25 }, lines: { y: 4.75, h: 1.9, size: 20 } },
+  /** A quote: the opening mark, the words (centred in their box), who said it. */
+  quote: { mark: { y: 1.15, h: 1.2, size: 110 }, text: { y: 2.25, h: 2.85 }, by: { y: 5.35, h: 0.9, size: 16 } },
 } as const;
+
+/** Each column's width on a two-column slide (inches). */
+export const columnWidth = (slideDesign.textWidth - slideDesign.columns.gap) / 2;
+
+/** Points' size in a column: half the width wraps twice as soon, so it steps down sooner than pointsSize. */
+export function columnPointsSize(points: string[]): number {
+  const characters = points.join(" ").length + points.length * 20;
+  if (characters > 450) return 14;
+  if (characters > 330) return 16;
+  return 18;
+}
+
+/** A big number's size in points: shorter numbers get bigger. */
+export function statSize(value: string): number {
+  const length = value.trim().length;
+  if (length <= 5) return 120;
+  if (length <= 9) return 96;
+  return 72;
+}
+
+/** A quote's size in points: longer quotes get smaller. */
+export function quoteSize(text: string): number {
+  const length = text.trim().length;
+  if (length <= 110) return 32;
+  if (length <= 200) return 26;
+  return 22;
+}
+
+/** Presented by / to names' size: smaller when there are many. */
+export const peopleSize = (count: number) => (count > 4 ? 12 : 14);
+
+/** The title slide's line above the title: its own, or the deck's default ("Project defense"). */
+export const kickerOf = (slide: Slide, fallback: string) => slide.kicker?.trim() || fallback;
+
+/** Whether a title slide has a Presented by / to row. */
+export const hasPeople = (slide: Slide) => (slide.by?.length ?? 0) > 0 || (slide.to?.length ?? 0) > 0;
 
 /** WCAG relative luminance of a colour given as six hex digits. */
 function luminance(color: string) {
@@ -447,14 +637,23 @@ export function fitInto(width: number, height: number, box: { w: number; h: numb
   return { x: (box.w - w) / 2, y: (box.h - h) / 2, w, h };
 }
 
-/** "campus-lost-and-found-slides.pptx" from the project's title. */
-export function deckFileName(doc: ProjectDoc, extension: string) {
-  const slug = plainText(doc.details.title)
+/** "campus-lost-and-found-slides.pptx" from a title ("presentation-slides.pptx" with none). */
+export function slidesFileName(title: string, extension: string, fallback = "project") {
+  const slug = title
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 60);
-  return `${slug || "project"}-slides.${extension}`;
+  return `${slug || fallback}-slides.${extension}`;
+}
+
+/** "campus-lost-and-found-slides.pptx" from the project's title. */
+export const deckFileName = (doc: ProjectDoc, extension: string) =>
+  slidesFileName(plainText(doc.details.title), extension);
+
+/** A presentation's name: its title slide's title, as the label on its slides and its file's name. */
+export function presentationName(slides: Slide[]): string {
+  return slides.find((slide) => slide.layout === "title")?.title.trim() ?? "";
 }
 
 /**

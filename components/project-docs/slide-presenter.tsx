@@ -24,6 +24,7 @@ export function SlidePresenter({
   slides,
   theme,
   project,
+  defaultKicker,
   figures,
   startIndex,
   onClose,
@@ -31,6 +32,7 @@ export function SlidePresenter({
   slides: Slide[];
   theme?: SlideTheme;
   project: string;
+  defaultKicker: string;
   figures: ReadonlyMap<string, SlideFigure>;
   startIndex: number;
   /** The slide the student stopped on. */
@@ -142,6 +144,7 @@ export function SlidePresenter({
           number={index + 1}
           total={total}
           project={project}
+          defaultKicker={defaultKicker}
           figure={figures.get(slide.id)}
           theme={theme}
         />

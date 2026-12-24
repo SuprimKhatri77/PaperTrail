@@ -4,9 +4,19 @@ import { defaultGantt } from "./gantt";
 import { figureBlock, newStudent, type ProjectDoc, type Section, textBlock } from "./model";
 import { newDoc } from "./outlines";
 import {
+  columnsOf,
   contrastRatio,
   deckColors,
   deckSchema,
+  hasPeople,
+  kickerOf,
+  newPresentation,
+  newSlide,
+  presentationName,
+  presentationSchema,
+  slideLimits,
+  slidesFileName,
+  statSize,
   figureOfSlide,
   pointsFromText,
   pointsPerSlide,
@@ -312,5 +322,99 @@ describe("the deck's theme", () => {
   test("notes can be patched onto a slide", () => {
     const slides = [{ id: "a", layout: "points" as const, title: "", points: [] }];
     expect(slideEdits.patch(slides, "a", { notes: "Say hello" })[0].notes).toBe("Say hello");
+  });
+});
+
+describe("presentations of the student's own (the Slides tool)", () => {
+  test("a new one is a title slide with room for who presents, a points slide and a closing one, and saves", () => {
+    const presentation = newPresentation();
+    expect(presentation.slides.map((slide) => slide.layout)).toEqual(["title", "points", "end"]);
+    expect(presentation.slides[0]).toMatchObject({ kicker: "", by: [], to: [] });
+    expect(presentation.slides[2].title).toBe("Thank you");
+    expect(presentationSchema.safeParse(presentation).success).toBe(true);
+  });
+
+  test("each new layout starts with its own fields, and a slide switched to two columns gets empty ones", () => {
+    expect(newSlide("columns").columns).toEqual([
+      { title: "", points: [] },
+      { title: "", points: [] },
+    ]);
+    expect(newSlide("stat").value).toBe("");
+    const switched = { ...newSlide("points"), layout: "columns" as const };
+    expect(columnsOf(switched)).toEqual([
+      { title: "", points: [] },
+      { title: "", points: [] },
+    ]);
+  });
+
+  test("a deck with the new layouts and fields still reads as a defense deck too", () => {
+    const deck = {
+      version: 1,
+      builtFrom: "x",
+      updatedAt: "y",
+      slides: [
+        { ...newSlide("title"), by: ["Sita Sharma (Roll no. 12)"], to: ["Ram Thapa"] },
+        {
+          ...newSlide("columns"),
+          columns: [
+            { title: "Before", points: ["a"] },
+            { title: "After", points: ["b"] },
+          ],
+        },
+        { ...newSlide("stat"), value: "68%" },
+        newSlide("quote"),
+        newSlide("section"),
+      ],
+    };
+    expect(deckSchema.safeParse(deck).success).toBe(true);
+    expect(deckSchema.safeParse({ ...deck, slides: [{ ...newSlide("stat"), value: "x".repeat(41) }] }).success).toBe(
+      false,
+    );
+  });
+
+  test("a patch is clamped to what a saved deck allows, so a long paste can't stop it loading", () => {
+    const slides = [newSlide("title"), newSlide("columns")];
+    const long = "x".repeat(5000);
+    const many = Array.from({ length: 60 }, () => long);
+    const [title, columns] = slideEdits.patch(
+      slideEdits.patch(slides, slides[0].id, { title: long, kicker: long, by: many, to: many, points: many }),
+      slides[1].id,
+      {
+        value: long,
+        columns: [
+          { title: long, points: many },
+          { title: "", points: [] },
+          { title: "", points: [] },
+        ],
+      },
+    );
+    expect(title.title).toHaveLength(slideLimits.title);
+    expect(title.kicker).toHaveLength(slideLimits.kicker);
+    expect(title.by).toHaveLength(slideLimits.people);
+    expect(title.by?.[0]).toHaveLength(slideLimits.person);
+    expect(title.points).toHaveLength(slideLimits.points);
+    expect(columns.columns).toHaveLength(2);
+    expect(columns.columns?.[0].points[0]).toHaveLength(slideLimits.point);
+    expect(columns.value).toHaveLength(slideLimits.value);
+    expect(presentationSchema.safeParse({ version: 1, slides: [title, columns], updatedAt: "y" }).success).toBe(true);
+  });
+
+  test("the title slide's line above falls back to the deck's, and the Presented by / to row shows when filled", () => {
+    const slide = newSlide("title");
+    expect(kickerOf(slide, "Project defense")).toBe("Project defense");
+    expect(kickerOf({ ...slide, kicker: " Physics, Grade 12 " }, "Project defense")).toBe("Physics, Grade 12");
+    expect(hasPeople(slide)).toBe(false);
+    expect(hasPeople({ ...slide, to: ["Ram Thapa"] })).toBe(true);
+  });
+
+  test("the name and the file come from the title slide", () => {
+    const slides = [{ ...newSlide("title"), title: " Solar Power in Nepal " }, newSlide("points")];
+    expect(presentationName(slides)).toBe("Solar Power in Nepal");
+    expect(slidesFileName(presentationName(slides), "pptx", "presentation")).toBe("solar-power-in-nepal-slides.pptx");
+    expect(slidesFileName("", "pptx", "presentation")).toBe("presentation-slides.pptx");
+  });
+
+  test("a short big number is drawn bigger than a long one", () => {
+    expect(statSize("68%")).toBeGreaterThan(statSize("Rs 1.2 lakh"));
   });
 });
