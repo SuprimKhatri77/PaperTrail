@@ -28,9 +28,9 @@ export default function PrivacyPage() {
 
       <LegalSection title="What we collect">
         <p>
-          <strong className="font-medium text-ink">Page visits.</strong> We count visits with Umami, which works without
-          cookies and doesn&apos;t identify you. It sees the page, the site you came from, your browser and device type,
-          and your country.
+          <strong className="font-medium text-ink">Page visits.</strong> We count visits with Umami and Vercel Web
+          Analytics, which work without cookies and don&apos;t identify you. They see the page, the site you came from,
+          your browser and device type, and your country.
         </p>
         <p>
           <strong className="font-medium text-ink">View and download counts.</strong> To count each visitor once, and to
@@ -72,7 +72,7 @@ export default function PrivacyPage() {
       <LegalSection title="Who helps us run the site">
         <p>These services handle data for us, only to run Hernehoraa:</p>
         <LegalList>
-          <li>Vercel: hosting.</li>
+          <li>Vercel: hosting and visit counts.</li>
           <li>A managed Postgres database: the papers, notes and submissions.</li>
           <li>Upstash: the short-term cache for counts and limits.</li>
           <li>UploadThing: storage for paper files.</li>
