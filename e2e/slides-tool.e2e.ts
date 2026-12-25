@@ -22,6 +22,8 @@ const slideNames = (page: Page) =>
 
 /** The form under the slide (the slide's own text boxes have the same names). */
 const form = (page: Page) => page.getByRole("region", { name: /^Slide \d+$/ });
+/** The big preview of the open slide, where its picture's controls are. */
+const onSlide = (page: Page) => page.locator("main .sd-slide");
 
 /** Picks a choice on the start screen (its name begins with its label; its hint follows). */
 const pick = (page: Page, label: string) =>
@@ -174,15 +176,15 @@ test("a picture slide: a picture chosen from a file shows on the slide, is kept 
   await form(page).getByLabel("Describe the picture").fill("a photo of the water filter");
 
   // No picture yet: the box says what goes there.
-  await expect(preview.locator(".sd-picture-empty")).toHaveText("[image: a photo of the water filter]");
+  await expect(preview.locator(".sd-picture-empty")).toContainText("[image: a photo of the water filter]");
   await expect(preview.locator("img")).toHaveCount(0);
 
-  await form(page)
+  await onSlide(page)
     .locator("input[type=file]")
     .setInputFiles({ name: "filter.png", mimeType: "image/png", buffer: tinyPng });
   await expect(preview.locator("img.sd-image")).toHaveAttribute("src", /^blob:/);
   await expect(preview.locator("img.sd-image")).toHaveAttribute("alt", "a photo of the water filter");
-  await expect(form(page).getByRole("button", { name: "Remove picture" })).toBeVisible();
+  await expect(onSlide(page).getByRole("button", { name: "Remove picture" })).toBeVisible();
   await expect(page.getByRole("status").getByText("Saved in this browser")).toBeVisible();
 
   // Kept across a reload.
@@ -214,8 +216,8 @@ test("a picture slide: a picture chosen from a file shows on the slide, is kept 
   await expect(preview.locator(".sd-photo-title")).toHaveText("Our water filter");
 
   // Taking the picture off brings the box back; pasting one (here into a text box, as a screenshot is) fills it again.
-  await form(page).getByRole("button", { name: "Remove picture" }).click();
-  await expect(preview.locator(".sd-picture-empty")).toHaveText("[image: a photo of the water filter]");
+  await onSlide(page).getByRole("button", { name: "Remove picture" }).click();
+  await expect(preview.locator(".sd-picture-empty")).toContainText("[image: a photo of the water filter]");
   await form(page)
     .getByLabel("Describe the picture")
     .evaluate(
@@ -235,6 +237,60 @@ test("a picture slide: a picture chosen from a file shows on the slide, is kept 
   ]);
   const pptx = await readFile((await download.path())!);
   expect(pptx.includes("ppt/media/")).toBe(true);
+});
+
+test("a points slide takes a picture without a new slide, and the line between points and picture resizes it", async ({
+  page,
+}) => {
+  await startBlank(page);
+  const preview = onSlide(page);
+  await addSlide(page, "Points");
+  await form(page).getByLabel("Slide title").fill("Our water filter");
+  await form(page).getByLabel("Points", { exact: true }).fill("Clay and sand\nCosts Rs 800");
+
+  // Add a picture: the same slide becomes picture and text, its points kept, the picture's buttons on the slide.
+  await form(page).getByRole("button", { name: "Add a picture" }).click();
+  await expect(preview).toHaveAttribute("data-layout", "picture");
+  await expect(preview.locator(".sd-points li")).toHaveText(["Clay and sand", "Costs Rs 800"]);
+  await expect(preview.getByRole("button", { name: "Choose a picture" })).toBeVisible();
+  await expect(form(page).getByRole("button", { name: "Add a picture" })).toHaveCount(0);
+
+  // Back to points, then a pasted picture does the same switch and fills it.
+  await form(page).getByLabel("Layout").selectOption("points");
+  await form(page)
+    .getByLabel("Slide title")
+    .evaluate(
+      (element, bytes) => {
+        const data = new DataTransfer();
+        data.items.add(new File([new Uint8Array(bytes)], "screenshot.png", { type: "image/png" }));
+        element.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+      },
+      [...tinyPng],
+    );
+  await expect(preview).toHaveAttribute("data-layout", "picture");
+  await expect(preview.locator("img.sd-image")).toHaveAttribute("src", /^blob:/);
+  await expect(preview.locator(".sd-points li")).toHaveCount(2);
+
+  // The line between them: the arrow keys and End move it in steps; the picture's box follows, and it's kept.
+  const line = preview.getByRole("separator", { name: "Picture size" });
+  await expect(line).toHaveAttribute("aria-valuenow", "55");
+  const before = (await preview.locator(".sd-picture-box").boundingBox())!.width;
+  await line.focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(line).toHaveAttribute("aria-valuenow", "60");
+  await page.keyboard.press("Home");
+  await expect(line).toHaveAttribute("aria-valuenow", "70");
+  expect((await preview.locator(".sd-picture-box").boundingBox())!.width).toBeGreaterThan(before);
+  await page.keyboard.press("End");
+  await expect(line).toHaveAttribute("aria-valuenow", "35");
+  expect((await preview.locator(".sd-picture-box").boundingBox())!.width).toBeLessThan(before);
+  await expect(page.getByRole("status").getByText("Saved in this browser")).toBeVisible();
+  await page.reload();
+  await page
+    .getByRole("navigation", { name: "Slides" })
+    .getByRole("button", { name: "Slide 2: Our water filter" })
+    .click();
+  await expect(preview.getByRole("separator", { name: "Picture size" })).toHaveAttribute("aria-valuenow", "35");
 });
 
 /** Openverse, answered from here: the e2e never reaches the real one (it allows 10 searches a day). */
@@ -287,7 +343,7 @@ test("a picture slide: a picture found by search fills the slide with its credit
   await form(page).getByLabel("Slide title").fill("Our water filter");
   await form(page).getByLabel("Describe the picture").fill("water filter");
 
-  const searchButton = form(page).getByRole("button", { name: "Search pictures" });
+  const searchButton = onSlide(page).getByRole("button", { name: "Search pictures" });
   await searchButton.click();
   // A panel beside the slide, not over it: the slide stays in view, to its left.
   const dialog = page.getByRole("region", { name: "Search pictures" });
@@ -338,18 +394,18 @@ test("a picture slide: a picture found by search fills the slide with its credit
   await expect(preview.locator(".sd-photo-band .sd-credit")).toHaveText(credit);
 
   // A picture of one's own isn't that work: the credit goes.
-  await form(page)
+  await onSlide(page)
     .locator("input[type=file]")
     .setInputFiles({ name: "own.png", mimeType: "image/png", buffer: tinyPng });
   await expect(preview.locator(".sd-credit")).toHaveCount(0);
   await expect(form(page).getByText("Credit:")).toHaveCount(0);
 
   // Found again, then removed: the credit goes with the picture.
-  await form(page).getByRole("button", { name: "Search pictures" }).click();
+  await onSlide(page).getByRole("button", { name: "Search pictures" }).click();
   await dialog.getByRole("textbox", { name: "Search for" }).press("Enter");
   await dialog.getByRole("button", { name: "Clay Pot by Sita Rai" }).click();
   await expect(preview.locator(".sd-credit")).toHaveText("\u201CClay Pot\u201D by Sita Rai, CC BY 2.0");
-  await form(page).getByRole("button", { name: "Remove picture" }).click();
+  await onSlide(page).getByRole("button", { name: "Remove picture" }).click();
   await expect(preview.locator(".sd-credit")).toHaveCount(0);
   await expect(form(page).getByText("Credit:")).toHaveCount(0);
 
@@ -439,7 +495,7 @@ test("on a phone, the pictures take the slide's place, and a pick goes back to t
   await startBlank(page);
   await addSlide(page, "Picture and text");
   await form(page).getByLabel("Describe the picture").fill("water filter");
-  await form(page).getByRole("button", { name: "Search pictures" }).click();
+  await onSlide(page).getByRole("button", { name: "Search pictures" }).click();
   const panel = page.getByRole("region", { name: "Search pictures" });
   await expect(panel).toBeVisible();
   await expect(page.locator("main")).toBeHidden();
@@ -456,7 +512,7 @@ test("a picture search that hits Openverse's daily limit says so", async ({ page
   await mockOpenverse(page, searches, 429);
   await startBlank(page);
   await addSlide(page, "Full picture");
-  await form(page).getByRole("button", { name: "Search pictures" }).click();
+  await onSlide(page).getByRole("button", { name: "Search pictures" }).click();
   const dialog = page.getByRole("region", { name: "Search pictures" });
   await dialog.getByRole("textbox", { name: "Search for" }).fill("filter");
   await dialog.getByRole("button", { name: "Search", exact: true }).click();

@@ -21,7 +21,9 @@ import {
   numericColumn,
   peopleSize,
   creditShown,
-  pictureBoxes,
+  pictureBoxesFor,
+  picturePointsSize,
+  pointsShareOf,
   pointsSize,
   type PointStyle,
   pointStyleOf,
@@ -411,8 +413,9 @@ function picture(
 
 /** Picture and text: the points on the left, the picture on the right. */
 function pictureSlide(slide: PptxGenJS.Slide, colors: Colors, deckSlide: Slide, options: PptxOptions) {
-  points(slide, colors, deckSlide.points, pictureBoxes.points, columnPointsSize(deckSlide.points));
-  const { image } = pictureBoxes;
+  const boxes = pictureBoxesFor(pointsShareOf(deckSlide));
+  points(slide, colors, deckSlide.points, boxes.points, picturePointsSize(deckSlide));
+  const { image } = boxes;
   if (!creditShown(deckSlide)) return picture(slide, colors, deckSlide, options.images, image, "contain");
   // The credit takes a strip under the picture, as on the screen.
   const strip = slideDesign.credit.h;
