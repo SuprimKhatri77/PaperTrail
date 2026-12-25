@@ -1,4 +1,6 @@
-import { ArrowRight, ArrowUpRight, MagnifyingGlass, Plus } from "@phosphor-icons/react/ssr";
+import { ArrowRight, ArrowUpRight, MagnifyingGlass } from "@phosphor-icons/react/ssr";
+
+import { FaqItem } from "@/components/landing/faq-item";
 import type { Metadata, Route } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -850,17 +852,14 @@ export default async function LandingPage() {
                     universities.map((university) => university.name),
                     classes.map((schoolClass) => schoolClass.name),
                   ).map(([question, answer], index) => (
-                    <details key={question} className="lp-faq group border-b border-lp-line" open={index === 0}>
-                      <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 text-[15px] text-ink [&::-webkit-details-marker]:hidden">
-                        {question}
-                        <Plus
-                          size={14}
-                          aria-hidden
-                          className="shrink-0 text-ink-muted transition-transform duration-300 ease-out group-open:rotate-45"
-                        />
-                      </summary>
-                      <div className="pb-5 text-[15px] leading-relaxed text-ink-soft">{answer}</div>
-                    </details>
+                    <FaqItem
+                      key={question}
+                      question={question}
+                      defaultOpen={index === 0}
+                      className="border-b border-lp-line"
+                    >
+                      {answer}
+                    </FaqItem>
                   ))}
                 </div>
               </div>
