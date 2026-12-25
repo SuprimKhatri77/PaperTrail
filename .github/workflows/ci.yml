@@ -49,6 +49,8 @@ jobs:
       UPSTASH_REDIS_REST_TOKEN: ci-token
       BETTER_AUTH_SECRET: ci-secret-that-is-at-least-32-characters-long
       ADMIN_EMAILS: admin@example.com,e2e-admin@example.com
+      # The e2e specs fake R2 in the browser; /stored/ links redirect here.
+      FILES_URL: https://files-e2e.hernehoraa.com
       NEXT_TELEMETRY_DISABLED: 1
 
     steps:

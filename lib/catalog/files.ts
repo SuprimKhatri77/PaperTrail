@@ -16,7 +16,7 @@ export function checkFileSet(files: FileLike[]): FileSetCheck {
       return { ok: false, error: "Upload a single PDF, or images only. Not both, and not two PDFs." };
     }
     if (files[0].sizeBytes > uploadLimits.pdfMaxBytes) {
-      return { ok: false, error: "The PDF is larger than 32 MB." };
+      return { ok: false, error: "The PDF is larger than 20 MB." };
     }
     return { ok: true, kind: "pdf" };
   }
@@ -28,7 +28,7 @@ export function checkFileSet(files: FileLike[]): FileSetCheck {
     return { ok: false, error: `Use at most ${uploadLimits.maxImagesPerResource} images.` };
   }
   if (files.some((file) => file.sizeBytes > uploadLimits.imageMaxBytes)) {
-    return { ok: false, error: "Each image must be 8 MB or smaller." };
+    return { ok: false, error: "Each image must be 5 MB or smaller." };
   }
   return { ok: true, kind: "image" };
 }
