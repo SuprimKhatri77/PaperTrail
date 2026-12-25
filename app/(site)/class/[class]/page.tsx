@@ -24,7 +24,7 @@ export async function generateMetadata({ params }: PageProps<"/class/[class]">):
   return {
     title: `${schoolClass.name} old questions and notes`,
     description: `Old questions (past papers) and notes for every ${schoolClass.name} subject, sorted by exam year.`,
-    ...pageUrls(classHref(schoolClass.slug)),
+    ...pageUrls(classHref(schoolClass.slug), { ownCard: true }),
   };
 }
 

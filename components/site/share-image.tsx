@@ -5,22 +5,23 @@ import { site } from "@/lib/site";
 
 /*
  * The share card a link shows when it's pasted into Messenger, Viber, WhatsApp or X: the site-wide one
- * (app/opengraph-image.tsx) and one per catalog page (the opengraph-image.tsx files under app/(site)/), drawn in the
- * landing's dark palette with the logo. Images are rendered by Satori, which lays out only flex boxes, so every box
+ * (app/opengraph-image.tsx), one per catalog page (the opengraph-image.tsx files under app/(site)/) and the tools',
+ * drawn on white in the landing's light palette with the logo. Images are rendered by Satori, which lays out only flex boxes, so every box
  * with more than one child says `display: flex`.
  */
 
 export const shareImageSize = { width: 1200, height: 630 };
 export const shareImageType = "image/png";
 
-// The landing's dark palette.
+// White, with the landing's light palette (globals.css): a chat's preview shows it as a bright card in light and dark
+// mode alike.
 export const sharePalette = {
-  background: "#0c0c0b",
-  raised: "#121211",
-  ink: "#f4f4f0",
-  inkMuted: "#a1a1aa",
-  line: "#2b2b28",
-  marker: "rgb(232 238 96 / 0.28)",
+  background: "#ffffff",
+  raised: "#fafaf7",
+  ink: "#27272a",
+  inkMuted: "#67676f",
+  line: "#d6d6cf",
+  marker: "rgb(236 239 90 / 0.7)",
 };
 const { background, raised, ink, inkMuted, line, marker } = sharePalette;
 
