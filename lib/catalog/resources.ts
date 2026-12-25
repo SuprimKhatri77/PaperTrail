@@ -72,5 +72,6 @@ export function formatFileSize(bytes: number) {
  * it already names the subject ("Mathematics I model questions").
  */
 export function withSubject(subjectName: string, title: string) {
-  return title.toLowerCase().includes(subjectName.toLowerCase()) ? title : `${subjectName} · ${title}`;
+  // A no-break space before the dot: a line can break after it, never start with it.
+  return title.toLowerCase().includes(subjectName.toLowerCase()) ? title : `${subjectName}\u00a0· ${title}`;
 }
