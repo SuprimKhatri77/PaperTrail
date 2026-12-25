@@ -103,36 +103,42 @@ export function PapersExplorer({
           label="Search papers and notes"
           className="sm:w-72 sm:flex-none"
         />
-        <DropdownSelect
-          name="kind"
-          label="Kind"
-          allLabel="All kinds"
-          value={filters.kind ?? ""}
-          onValueChange={(value) => go({ kind: parseExploreParams({ kind: value }).kind })}
-          options={[
-            { value: "paper", label: "Papers" },
-            { value: "note", label: "Notes" },
-            { value: "syllabus", label: "Syllabus" },
-          ]}
-        />
-        <SearchSelect
-          name="where"
-          label="Where"
-          allLabel="Anywhere"
-          endpoint="/api/catalog/places"
-          value={filters.where ? formatWhere(filters.where) : ""}
-          selectedLabel={placeLabel}
-          onValueChange={(value) => go({ where: parseExploreParams({ where: value }).where })}
-          className="max-w-64"
-        />
-        <DropdownSelect
-          name="year"
-          label="Year"
-          allLabel="Any year"
-          value={filters.year ? String(filters.year) : ""}
-          onValueChange={(value) => go({ year: parseExploreParams({ year: value }).year })}
-          options={years.map((year) => ({ value: String(year), label: String(year) }))}
-        />
+        {/* Side by side the three need ~381 px, more than the 370 px a 402 px phone (iPhone 17) has: on phones they
+            share one row and a long value truncates. From sm up the wrapper drops out of the layout. */}
+        <div className="flex w-full min-w-0 gap-2 sm:contents">
+          <DropdownSelect
+            name="kind"
+            className="max-sm:gap-1 max-sm:pl-2"
+            label="Kind"
+            allLabel="All kinds"
+            value={filters.kind ?? ""}
+            onValueChange={(value) => go({ kind: parseExploreParams({ kind: value }).kind })}
+            options={[
+              { value: "paper", label: "Papers" },
+              { value: "note", label: "Notes" },
+              { value: "syllabus", label: "Syllabus" },
+            ]}
+          />
+          <SearchSelect
+            name="where"
+            label="Where"
+            allLabel="Anywhere"
+            endpoint="/api/catalog/places"
+            value={filters.where ? formatWhere(filters.where) : ""}
+            selectedLabel={placeLabel}
+            onValueChange={(value) => go({ where: parseExploreParams({ where: value }).where })}
+            className="max-w-64 max-sm:gap-1 max-sm:pl-2"
+          />
+          <DropdownSelect
+            name="year"
+            className="max-sm:gap-1 max-sm:pl-2"
+            label="Year"
+            allLabel="Any year"
+            value={filters.year ? String(filters.year) : ""}
+            onValueChange={(value) => go({ year: parseExploreParams({ year: value }).year })}
+            options={years.map((year) => ({ value: String(year), label: String(year) }))}
+          />
+        </div>
         {filters.sort !== "added" ? <input type="hidden" name="sort" value={filters.sort} /> : null}
         {hasActiveFilters(filters) ? (
           <Link

@@ -490,21 +490,6 @@ td.lp-tree-cell-last {
       animation-range: entry 20% entry 70%;
     }
   }
-
-  /* FAQ answers open and close smoothly where the browser can animate height. */
-  .lp-faq {
-    interpolate-size: allow-keywords;
-  }
-  .lp-faq::details-content {
-    height: 0;
-    overflow: clip;
-    transition:
-      height 260ms var(--ease-out),
-      content-visibility 260ms allow-discrete;
-  }
-  .lp-faq[open]::details-content {
-    height: auto;
-  }
 }
 
 @keyframes mark-sweep {

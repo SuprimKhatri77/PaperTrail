@@ -131,3 +131,17 @@ test("the removed Overview and My semester addresses land on the home page", asy
     expect(response.headers().location, path).toBe("/");
   }
 });
+
+test("the FAQ opens and closes, the first answer open from the start", async ({ page }) => {
+  await page.goto("/");
+  const questions = page.locator("#faq details");
+  await expect(questions.first()).toHaveAttribute("open", "");
+  const second = questions.nth(1);
+  await expect(second).not.toHaveAttribute("open");
+  await second.locator("summary").click();
+  await expect(second).toHaveAttribute("open", "");
+  await expect(second.locator("summary + div")).toBeVisible();
+  // Closing animates first; the answer is hidden once it has.
+  await second.locator("summary").click();
+  await expect(second).not.toHaveAttribute("open");
+});
