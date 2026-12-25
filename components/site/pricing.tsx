@@ -3,7 +3,7 @@
 import { Check } from "@phosphor-icons/react";
 import type { Route } from "next";
 import Link from "next/link";
-import { useId, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 
 import { documentNames, payment, prices, tierNames, type Tier } from "@/lib/pricing";
 import type { DocKind } from "@/lib/project-docs/model";
@@ -70,15 +70,53 @@ export function TierCards({ ask = "page", className }: { ask?: "email" | "page";
   // Its own radio group: a page Next keeps hidden after you leave it (the home page's cards, on /pricing) stays in the
   // document, and with a shared name the two switches would uncheck each other.
   const group = useId();
+  const picker = useRef<HTMLFieldSetElement>(null);
+  // Where the picked tab is, for the one dark highlight that slides between the tabs. Until it is measured (and on
+  // the server), the picked tab paints its own background. `slide` is false for the first placement and a resize.
+  const [glide, setGlide] = useState<{ x: number; width: number; slide: boolean } | null>(null);
+  const placed = useRef(false);
+
+  useLayoutEffect(() => {
+    const fieldset = picker.current;
+    if (!fieldset) return;
+    const place = (slide: boolean) => {
+      const tab = fieldset.querySelector<HTMLElement>("input:checked + span");
+      const rect = tab?.getBoundingClientRect();
+      // Hidden (Next keeps a left page in the document, hidden): keep the last place until it shows again.
+      if (!rect?.width) return;
+      const outer = fieldset.getBoundingClientRect();
+      setGlide({ x: rect.left - outer.left - fieldset.clientLeft, width: rect.width, slide });
+      placed.current = true;
+    };
+    place(placed.current);
+    // Fonts arriving, the window resizing or the page showing again move the tabs: follow without sliding.
+    const observer = new ResizeObserver(() => place(false));
+    observer.observe(fieldset);
+    return () => observer.disconnect();
+  }, [kind]);
 
   return (
     <div className={className}>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-lp-line px-5 py-3">
         <span className="font-mono text-[11px] text-ink-muted">One code, one document · one-time</span>
-        <fieldset className="flex border border-lp-line">
+        <fieldset
+          ref={picker}
+          data-glide={glide ? "" : undefined}
+          className="group relative flex border border-lp-line"
+        >
           <legend className="sr-only">Price for</legend>
+          {glide ? (
+            <span
+              aria-hidden
+              className={cn(
+                "pointer-events-none absolute inset-y-0 left-0 bg-ink",
+                glide.slide && "motion-safe:transition-[transform,width] motion-safe:duration-220 motion-safe:ease-out",
+              )}
+              style={{ transform: `translateX(${glide.x}px)`, width: glide.width }}
+            />
+          ) : null}
           {kinds.map((item) => (
-            <label key={item} className="relative">
+            <label key={item} className="relative not-first-of-type:border-l not-first-of-type:border-lp-line">
               <input
                 type="radio"
                 name={group}
@@ -87,7 +125,7 @@ export function TierCards({ ask = "page", className }: { ask?: "email" | "page";
                 onChange={() => setKind(item)}
                 className="peer sr-only"
               />
-              <span className="block cursor-pointer px-3 py-1.5 text-[13px] text-ink-soft transition-colors duration-200 select-none not-first:border-l not-first:border-lp-line peer-not-checked:hover:text-ink peer-checked:bg-ink peer-checked:text-lp-panel peer-focus-visible:ring-3 peer-focus-visible:ring-ink/20">
+              <span className="block cursor-pointer px-3 py-1.5 text-[13px] text-ink-soft transition-colors duration-200 select-none peer-not-checked:hover:text-ink peer-checked:bg-ink peer-checked:text-lp-panel group-data-glide:peer-checked:bg-transparent peer-focus-visible:ring-3 peer-focus-visible:ring-ink/20">
                 {documentNames[item]}
               </span>
             </label>
