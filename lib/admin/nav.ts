@@ -7,6 +7,7 @@ import {
   Files,
   GraduationCap,
   HandWaving,
+  Key,
   SquaresFour,
   Tray,
   UploadSimple,
@@ -42,6 +43,7 @@ export const adminNav: AdminNavGroup[] = [
       { href: "/admin/classes", label: "School classes", icon: Chalkboard },
     ],
   },
+  { label: "sales", items: [{ href: "/admin/codes", label: "Codes", icon: Key }] },
   { label: "settings", items: [{ href: "/admin/account", label: "Account", icon: UserCircle }] },
 ];
 
