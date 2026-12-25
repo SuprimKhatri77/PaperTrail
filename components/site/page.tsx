@@ -26,6 +26,7 @@ export function SitePage({
   crumbs,
   bar,
   actions,
+  topBar,
   rail,
   className,
   children,
@@ -38,6 +39,8 @@ export function SitePage({
   bar?: ReactNode;
   /** Small controls on the right of the top bar. */
   actions?: ReactNode;
+  /** A top bar of the page's own instead (one in a Suspense boundary, around <TopBar>); crumbs, bar and actions are then unused. */
+  topBar?: ReactNode;
   /** The right rail: on this page, related links, most viewed (see components/site/rail.tsx). */
   rail?: ReactNode;
   className?: string;
@@ -46,7 +49,7 @@ export function SitePage({
   return (
     <>
       <main className={mainCell}>
-        <TopBar crumbs={crumbs} bar={bar} actions={actions} />
+        {topBar ?? <TopBar crumbs={crumbs} bar={bar} actions={actions} />}
         <div className={cn("flex w-full flex-1 flex-col", className)}>{children}</div>
       </main>
       {rail ? <PageRail>{rail}</PageRail> : null}
