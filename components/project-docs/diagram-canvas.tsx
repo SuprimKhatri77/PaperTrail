@@ -13,7 +13,7 @@ import {
 } from "@excalidraw/excalidraw";
 import type { ExcalidrawElementSkeleton } from "@excalidraw/excalidraw/data/transform";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
-import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
+import type { ExcalidrawImperativeAPI, LibraryItems } from "@excalidraw/excalidraw/types";
 import { CaretDown, Check } from "@phosphor-icons/react";
 import { DropdownMenu } from "radix-ui";
 import { useEffect, useRef, useState } from "react";
@@ -23,6 +23,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { drawingOf, isKept } from "@/components/project-docs/draw-diagram";
 import { canvasFont, canvasFontSize, followed } from "@/lib/project-docs/canvas";
+import { libraryShapes } from "@/lib/project-docs/canvas-library";
 import { restacked } from "@/lib/project-docs/class-canvas";
 import { type CanvasDrawing, maxCanvasElements, maxCanvasSvgLength } from "@/lib/project-docs/model";
 
@@ -115,6 +116,21 @@ function remeasured(elements: readonly ExcalidrawElement[], editing: string | un
 }
 
 /**
+ * The canvas's own shape library (lib/project-docs/canvas-library.ts) as Excalidraw library items, named by
+ * diagram ("ER: Weak entity"). Made once the canvas's font has loaded, so their text is measured in it.
+ */
+function libraryItems(): LibraryItems {
+  const created = Date.now();
+  return libraryShapes().map((item, index) => ({
+    id: `hernehoraa-${index}`,
+    status: "published",
+    elements: convertToExcalidrawElements(item.shapes),
+    created,
+    name: `${item.diagram}: ${item.name}`,
+  }));
+}
+
+/**
  * Makes the page outside `keep` inert (out of Tab's reach, clicks and the accessibility tree), and returns how to
  * undo it. On each level from the body down to a kept element, its siblings off the kept paths go inert; what was
  * inert already is left as it was.
@@ -202,6 +218,12 @@ export default function DiagramCanvas({
         if (!edited.current) openedAt.current = getSceneVersion(elements);
       }
       setMeasured(true);
+      // The library's shapes, after the student's own (which last only while the canvas is open).
+      try {
+        void api.updateLibrary({ libraryItems: libraryItems(), merge: true });
+      } catch (error) {
+        console.error("Couldn't load the shape library", error);
+      }
     });
     return () => {
       live = false;

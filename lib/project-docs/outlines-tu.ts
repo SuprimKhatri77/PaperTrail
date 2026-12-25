@@ -265,7 +265,7 @@ export function tuBcaReport(): Draft[] {
             {
               title: "Architectural Design",
               words: [300, 450],
-              hint: "The parts of the system and how they talk to each other.",
+              hint: "The parts of the system and how they talk to each other. Its figure starts from a drawing to rename.",
               blocks: [textBlock(), figureBlock("System Architecture")],
             },
             {

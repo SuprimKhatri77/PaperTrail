@@ -676,3 +676,10 @@ input[list]::-webkit-calendar-picker-indicator {
   color: var(--color-ink-muted);
   pointer-events: none;
 }
+
+/* The figure canvas (components/project-docs/diagram-canvas.tsx): its Library panel holds our own shapes; "Browse
+   libraries" would send the student to libraries.excalidraw.com, whose "Add to Excalidraw" the canvas doesn't take
+   in (no #addLibrary handling, nothing kept between visits), so it's hidden until that's built. */
+.excalidraw .library-menu-control-buttons > .library-menu-browse-button {
+  display: none;
+}
