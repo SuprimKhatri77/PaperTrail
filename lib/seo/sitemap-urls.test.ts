@@ -60,3 +60,30 @@ test("a university, program, term or class is listed only once it has a publishe
     expect(urls).not.toContain(url);
   }
 });
+
+test("a subject's questions page is listed once it has repeated questions, dated by its newest change", () => {
+  const updatedAt = new Date("2026-01-01");
+  const questionsUpdatedAt = new Date("2026-02-01");
+  const program = { slug: "bca", termSystem: "semester" as const, termCount: 1 };
+  const subject = (slug: string, repeatedQuestions: number) => ({
+    subject: { slug, term: 1 },
+    program,
+    university: { slug: "pu" },
+    schoolClass: null,
+    updatedAt,
+    repeatedQuestions,
+    questionsUpdatedAt: repeatedQuestions ? questionsUpdatedAt : null,
+  });
+  const sitemap = buildSitemap({
+    universities: [],
+    programs: [],
+    classes: [],
+    subjects: [subject("maths", 3), subject("english", 0)],
+    resources: [],
+  });
+  const byPath = new Map(sitemap.map((entry) => [new URL(entry.url).pathname, entry]));
+  expect(byPath.get("/u/pu/bca/semester-1/maths/questions")?.lastModified).toEqual(questionsUpdatedAt);
+  expect(byPath.has("/u/pu/bca/semester-1/maths")).toBe(true);
+  expect(byPath.has("/u/pu/bca/semester-1/english")).toBe(true);
+  expect(byPath.has("/u/pu/bca/semester-1/english/questions")).toBe(false);
+});

@@ -85,13 +85,23 @@ describe("which pages get a screenshot", () => {
       programs: [{ program, university, updatedAt }],
       classes: [{ slug: "class-10", updatedAt }],
       subjects: [
-        { subject: { slug: "maths", term: 1 }, program, university, schoolClass: null, updatedAt },
+        {
+          subject: { slug: "maths", term: 1 },
+          program,
+          university,
+          schoolClass: null,
+          updatedAt,
+          repeatedQuestions: 0,
+          questionsUpdatedAt: null,
+        },
         {
           subject: { slug: "science", term: null },
           program: null,
           university: null,
           schoolClass: { slug: "class-10" },
           updatedAt,
+          repeatedQuestions: 0,
+          questionsUpdatedAt: null,
         },
       ],
       resources: [

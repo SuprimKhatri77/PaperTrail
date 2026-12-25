@@ -43,6 +43,11 @@ export function subjectHref(path: SubjectPath) {
   return `/u/${path.university}/${path.program}/${path.term}/${path.subject}` as Route;
 }
 
+/** A subject's questions page: its most repeated questions and practice ones, as a page of their own. */
+export function questionsHref(path: SubjectPath) {
+  return `${subjectHref(path)}/questions` as Route;
+}
+
 export function resourceHref(path: SubjectPath, resource: string) {
   return `${subjectHref(path)}/${resource}` as Route;
 }
