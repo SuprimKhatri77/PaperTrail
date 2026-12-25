@@ -354,7 +354,19 @@ export function formatForProgramme(university: string, programme: string): Unive
   return null;
 }
 
-/** The writer's address, opening on a format and a kind (the site's pages link to it so). */
+/**
+ * The writer's address, opening on a format and a kind (the site's pages link to it so).
+ *
+ * Workaround for a race in Next 16.5's client router: a <Link> to the writer with a query (a format, a kind, a draft)
+ * takes prefetch={false}. The writer is a static page, prerendered without a query. When the click lands after Next
+ * has prefetched the link's route but before its segments arrive (a click right after the page loads, or on a slow
+ * connection), Next asks the server for the page, gets the prerendered one, can't match it to the query, refreshes,
+ * and when its segment prefetch lands in between it gives up and reloads /tools/project-docs without the query: the
+ * writer opens on the default kind, not the one linked. Unprefetched, the click takes Next's plain navigation, which
+ * doesn't hit this. Links without a query (`writerHref()`) are unaffected and keep their prefetch. Follow-up: drop the
+ * prefetch={false}s once a Next upgrade passes `e2e/public.e2e.ts` "open the proposal and report writer" with
+ * --repeat-each 48 with them removed.
+ */
 export function writerHref(format?: UniversityKey, kind?: DocKind) {
   const query = new URLSearchParams();
   if (format) query.set("format", format);

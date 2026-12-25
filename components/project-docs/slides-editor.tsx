@@ -278,6 +278,8 @@ export function SlidesEditor() {
                 ? `/tools/project-docs?draft=${encodeURIComponent(reportId)}`
                 : writerHref(undefined, "report")) as Route
             }
+            // A query: not prefetched (see writerHref).
+            prefetch={false}
             variant="ghost"
             size="sm"
             aria-label="Back to the report"
@@ -431,7 +433,7 @@ function NoReport() {
               your diagrams and Gantt chart, the results and the conclusion. A proposal doesn&apos;t get a defense deck.
             </p>
             <div>
-              <ButtonLink href={writerHref(undefined, "report") as Route} size="sm">
+              <ButtonLink href={writerHref(undefined, "report") as Route} prefetch={false} size="sm">
                 Write the report
               </ButtonLink>
             </div>

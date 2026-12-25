@@ -20,12 +20,15 @@ const nudge = {
 export function ArrowLink({
   href,
   direction = "right",
+  prefetch,
   className,
   children,
 }: {
   href: Route;
   /** Which way the arrow points; "left" puts it before the label. */
   direction?: keyof typeof arrows;
+  /** False for a link Next mustn't prefetch (a writer link with a query, see writerHref). */
+  prefetch?: false;
   className?: string;
   children: ReactNode;
 }) {
@@ -40,6 +43,7 @@ export function ArrowLink({
   return (
     <Link
       href={href}
+      prefetch={prefetch}
       className={cn(
         "group inline-flex items-center gap-1.5 text-[13px] font-medium whitespace-nowrap text-ink",
         className,
