@@ -282,6 +282,7 @@ export function LandingNav({
               {[
                 ["/tools/project-docs", "Proposal & report"],
                 ["/tools/slides", "Slides"],
+                ["/pricing", "Pricing"],
                 ["/#how", "How it works"],
                 ["/#why", "Why Hernehoraa"],
                 ["/#faq", "FAQ"],
@@ -467,6 +468,7 @@ function MobileMenu({
             )}
             <Mono className="mt-5 block">about</Mono>
             {[
+              ["/pricing", "Pricing"],
               ["/#how", "How it works"],
               ["/#why", "Why Hernehoraa"],
               ["/#faq", "FAQ"],
