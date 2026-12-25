@@ -35,8 +35,11 @@ What they send waits under **Submissions** in the admin and is never on the site
 - **Reject** deletes it and its files from storage.
 
 The sender's name and email show only in the admin and are not kept after approving or rejecting. Uploads have the
-same type and size limits as the admin's, each visitor (by IP) can send 8 an hour, and a hidden field catches
-bots. Files a student uploaded but never sent are removed by the daily cleanup.
+same type and size limits as the admin's, and each visitor (by IP) can send 8 an hour and upload up to 200 MB an hour.
+Students' files waiting for review stay under 500 MB in all (`lib/submissions/student-storage.ts`); past that,
+students are asked to try later while admins upload as usual. Cloudflare Turnstile (`lib/turnstile.ts`) checks the
+upload when its keys are set, and a hidden field catches bots. Files a student uploaded but never sent are removed by
+the daily cleanup.
 
 ## Papers students ask for
 
@@ -44,3 +47,8 @@ Under a subject's question papers, the years it's missing get a "Request it" but
 paper and last year (looking back at most ten years), or the last three years when it has no papers yet. One click,
 no account; each visitor counts once per subject and year. **Requests** in the admin lists them most wanted first,
 each with a link to upload that year's paper. A request disappears once a published paper covers its year.
+
+## The admin's agent
+
+An AI agent can read the scanned papers, draft each subject's most repeated questions and add to the catalog through an
+MCP server; the admin reviews its drafts and its edits at `/admin`. See [Admin MCP server](admin-mcp.md).

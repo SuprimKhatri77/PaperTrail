@@ -12,8 +12,8 @@ bun run dev                     # http://localhost:3010
 ```
 
 The seed adds the catalog's structure only (a university, a program, a subject and some classes). It refuses to run
-against a production database. Papers and notes are added through the admin (see [Admin](admin.md)); uploads need an
-`UPLOADTHING_TOKEN` for an UploadThing app of your own.
+against a production database. Papers and notes are added through the admin (see [Admin](admin.md)); uploads need a Cloudflare
+R2 dev bucket of your own (the `R2_*` values and `FILES_URL` in `.env.example`).
 
 Local services use offset ports so they can run next to other projects:
 
