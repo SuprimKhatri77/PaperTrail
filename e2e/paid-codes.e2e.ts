@@ -90,3 +90,25 @@ test("a Manual code doesn't open Write with AI, and a cancelled code stops downl
   await page.getByRole("button", { name: "Word" }).click();
   await expect(page.getByRole("dialog")).toContainText("That code was cancelled.");
 });
+
+test("the pricing page shows each tier's price for the document picked, with built-in AI coming soon", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.locator("#pricing").getByRole("link", { name: "See what a code covers" }).click();
+  await expect(page).toHaveURL(/\/pricing$/);
+  const manual = page.getByRole("listitem", { name: "Manual", exact: true });
+  const aiPrompt = page.getByRole("listitem", { name: "AI prompt", exact: true });
+  // A report by default; picking the proposal changes every price.
+  await expect(manual).toContainText("Rs 250per report");
+  await expect(aiPrompt).toContainText("Rs 350");
+  await page.getByRole("group", { name: "Price for" }).getByText("Proposal").click();
+  await expect(manual).toContainText("Rs 150per proposal");
+  await expect(aiPrompt).toContainText("Rs 250");
+  await expect(page.getByRole("listitem", { name: "Built-in AI, coming soon" })).toContainText("Coming soon");
+  // On /pricing the card's button is an email asking for that code.
+  await expect(aiPrompt.getByRole("link", { name: "Get this code" })).toHaveAttribute(
+    "href",
+    /^mailto:hello@hernehoraa\.com\?subject=Code%20for%20my%20proposal%20\(AI%20prompt\)$/,
+  );
+});
