@@ -86,6 +86,15 @@ export function canonicalSubjectPath(subject: Subject): SubjectPath | null {
   };
 }
 
+/**
+ * A university, program, term or class with no published paper or note yet is kept out of search (noindex, follow)
+ * and out of the sitemap (lib/seo/sitemap-urls.ts), as an empty subject is: a page that only says "No papers yet"
+ * reads as thin to search engines. Its links are still followed, and it comes back with its first paper.
+ */
+export function placeRobots(counts: { papers: number; notes: number } | undefined): Metadata["robots"] {
+  return (counts?.papers ?? 0) + (counts?.notes ?? 0) === 0 ? { index: false, follow: true } : undefined;
+}
+
 export function subjectMetadata(
   subject: Subject & { papers: unknown[]; notes: unknown[]; syllabi: unknown[] },
 ): Metadata {

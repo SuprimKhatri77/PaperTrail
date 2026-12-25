@@ -7,7 +7,7 @@ import { TreeSubjectsSeed } from "@/components/shell/catalog-tree";
 import { classBranches } from "@/components/shell/tree-seed";
 import { formatCompact } from "@/components/site/dashboard";
 import { PageTitle, SitePage, StatStrip } from "@/components/site/page";
-import { pageUrls } from "@/components/site/page-meta";
+import { pageUrls, placeRobots } from "@/components/site/page-meta";
 import { activityRail, SitePageSkeleton, SubjectTableSkeleton } from "@/components/site/skeletons";
 import { PlaceActivity } from "@/components/site/rail";
 import { GroupedSubjectTable, type SubjectGroup, SubjectTable } from "@/components/site/subject-list";
@@ -19,12 +19,13 @@ import type { SearchParams } from "@/lib/list-params";
 
 export async function generateMetadata({ params }: PageProps<"/class/[class]">): Promise<Metadata> {
   const { class: slug } = await params;
-  const schoolClass = await getSchoolClass(slug);
+  const [schoolClass, counts] = await Promise.all([getSchoolClass(slug), getCatalogCounts()]);
   if (!schoolClass) notFound();
   return {
     title: `${schoolClass.name} old questions and notes`,
     description: `Old questions (past papers) and notes for every ${schoolClass.name} subject, sorted by exam year.`,
     ...pageUrls(classHref(schoolClass.slug), { ownCard: true }),
+    robots: placeRobots(counts.classes[schoolClass.id]),
   };
 }
 

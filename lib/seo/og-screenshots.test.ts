@@ -76,7 +76,7 @@ describe("which pages get a screenshot", () => {
     }
   });
 
-  test("reads them from the sitemap the site builds, dropping papers and notes", () => {
+  test("reads them from the sitemap the site builds, dropping papers and notes (and empty terms, not in it)", () => {
     const program = { slug: "bca", termSystem: "semester" as const, termCount: 2 };
     const university = { slug: "pu" };
     const updatedAt = new Date("2026-01-01");
@@ -95,9 +95,18 @@ describe("which pages get a screenshot", () => {
         },
       ],
       resources: [
-        { slug: "2023-fall", subject: { slug: "maths", term: 1 }, program, university, schoolClass: null, updatedAt },
+        {
+          slug: "2023-fall",
+          kind: "question_paper" as const,
+          subject: { slug: "maths", term: 1 },
+          program,
+          university,
+          schoolClass: null,
+          updatedAt,
+        },
         {
           slug: "2080",
+          kind: "question_paper" as const,
           subject: { slug: "science", term: null },
           program: null,
           university: null,
@@ -122,7 +131,6 @@ describe("which pages get a screenshot", () => {
         "/u/pu",
         "/u/pu/bca",
         "/u/pu/bca/semester-1",
-        "/u/pu/bca/semester-2",
         "/class/class-10",
         "/u/pu/bca/semester-1/maths",
         "/class/class-10/science",
