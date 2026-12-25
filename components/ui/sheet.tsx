@@ -4,6 +4,8 @@ import { X } from "@phosphor-icons/react";
 import { Dialog } from "radix-ui";
 import type { ReactNode } from "react";
 
+import { cn } from "@/lib/utils";
+
 /**
  * Side panel that slides in from the right over the page ("peek"), for
  * looking at one row of a table without leaving it.
@@ -14,6 +16,7 @@ export function Sheet({
   title,
   description,
   actions,
+  size = "wide",
   children,
 }: {
   open: boolean;
@@ -22,13 +25,20 @@ export function Sheet({
   description?: ReactNode;
   /** Buttons in the panel header, left of the close button. */
   actions?: ReactNode;
+  /** "wide" for looking at a row (the default); "narrow" for a short form. */
+  size?: "wide" | "narrow";
   children: ReactNode;
 }) {
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/20 data-[state=closed]:animate-scrim-out data-[state=open]:animate-scrim-in dark:bg-black/50" />
-        <Dialog.Content className="fixed inset-y-0 right-0 z-50 flex w-full max-w-[min(56rem,100vw)] flex-col border-l border-line bg-paper shadow-float outline-none data-[state=closed]:animate-drawer-out-right data-[state=open]:animate-drawer-in-right sm:w-[85vw]">
+        <Dialog.Content
+          className={cn(
+            "fixed inset-y-0 right-0 z-50 flex w-full flex-col border-l border-line bg-paper shadow-float outline-none data-[state=closed]:animate-drawer-out-right data-[state=open]:animate-drawer-in-right",
+            size === "narrow" ? "sm:w-[32rem]" : "max-w-[min(56rem,100vw)] sm:w-[85vw]",
+          )}
+        >
           <div className="flex h-12 shrink-0 items-center gap-2 border-b border-line pr-2 pl-4">
             <div className="min-w-0 flex-1">
               <Dialog.Title className="truncate text-sm font-semibold">{title}</Dialog.Title>
