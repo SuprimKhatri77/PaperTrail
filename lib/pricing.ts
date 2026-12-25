@@ -8,9 +8,9 @@ import type { DocKind } from "@/lib/project-docs/model";
 export type Tier = "manual" | "ai_prompt";
 
 export const prices: Record<DocKind, Record<Tier, number>> = {
-  proposal: { manual: 150, ai_prompt: 250 },
-  report: { manual: 250, ai_prompt: 350 },
-  internship: { manual: 200, ai_prompt: 300 },
+  proposal: { manual: 199, ai_prompt: 299 },
+  report: { manual: 349, ai_prompt: 499 },
+  internship: { manual: 249, ai_prompt: 399 },
 };
 
 export const tierNames: Record<Tier, string> = { manual: "Manual", ai_prompt: "AI prompt" };
