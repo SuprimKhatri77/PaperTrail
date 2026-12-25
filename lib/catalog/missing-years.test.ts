@@ -27,9 +27,9 @@ describe("missingPaperYears", () => {
     expect(missingPaperYears(papers(2001), 2026)).toEqual([2025, 2024, 2023, 2022, 2021, 2020, 2019, 2018, 2017, 2016]);
   });
 
-  test("no papers yet: the last three years", () => {
-    expect(missingPaperYears([], 2026)).toEqual([2025, 2024, 2023]);
-    expect(missingPaperYears([{ year: null }], 2026)).toEqual([2025, 2024, 2023]);
+  test("no papers yet: no guessed years", () => {
+    expect(missingPaperYears([], 2026)).toEqual([]);
+    expect(missingPaperYears([{ year: null }], 2026)).toEqual([]);
   });
 
   test("duplicates and unordered input don't matter", () => {

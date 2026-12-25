@@ -93,8 +93,8 @@ async function Overview() {
     },
     {
       href: "/admin/requests" as Route,
-      count: requests.years,
-      label: requests.years === 1 ? "paper students asked for" : "papers students asked for",
+      count: requests.requests,
+      label: requests.requests === 1 ? "paper students asked for" : "papers students asked for",
       hint: `Asked ${requests.asks.toLocaleString("en")} ${requests.asks === 1 ? "time" : "times"} in all. Most wanted first.`,
     },
     {
