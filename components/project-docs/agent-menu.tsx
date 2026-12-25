@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowSquareOut, ChatCircleDots, Check, ClipboardText, Copy, Sparkle, X } from "@phosphor-icons/react";
+import { ArrowSquareOut, ChatCircleDots, Check, ClipboardText, Copy, Key, Sparkle, X } from "@phosphor-icons/react";
 import { DropdownMenu } from "radix-ui";
 import { type ReactNode, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
 import { Tip } from "@/components/ui/tooltip";
-import { agentPrompt, type Fill, matchReply } from "@/lib/project-docs/agent";
+import { type Fill, matchReply } from "@/lib/project-docs/agent";
 import { plainText } from "@/lib/project-docs/markup";
 import type { ProjectDoc } from "@/lib/project-docs/model";
 import { cn } from "@/lib/utils";
@@ -18,7 +18,8 @@ import { ChatGptLogo, ClaudeLogo, GeminiLogo } from "./provider-logos";
 
 /*
  * Writing with the student's own AI agent: the Write with AI menu copies a prompt made from this draft's outline
- * (and opens the agent's site), and the paste panel, in the form's place beside the pages, takes the agent's reply,
+ * (and opens the agent's site). The prompt comes from the server once the draft's AI prompt code is in
+ * (lib/codes; `prompt` is null until then, and the menu asks for the code instead), and the paste panel, in the form's place beside the pages, takes the agent's reply,
  * shows what it fills and what it would replace, and fills it in (agent.ts has the format).
  */
 
@@ -80,11 +81,20 @@ async function copyPrompt(prompt: string, where: string, onFallback: () => void,
 
 export function AgentMenu({
   doc,
+  prompt,
+  onOpen,
+  onUnlock,
   onPaste,
   onShowPrompt,
   onChat,
 }: {
   doc: ProjectDoc;
+  /** The prompt for the outline as it was when the menu last opened; null without the AI prompt code. */
+  prompt: string | null;
+  /** The menu opened: fetch the prompt again (the outline may have changed), if a code is saved. */
+  onOpen: () => void;
+  /** Asks for the AI prompt code, then shows the prompt. */
+  onUnlock: () => void;
   /** Opens the paste panel. */
   onPaste: () => void;
   /** Opens the paste panel with the prompt showing, to copy by hand. */
@@ -92,12 +102,10 @@ export function AgentMenu({
   /** Opens the agent's chat (a demo): only where it's on. */
   onChat?: () => void;
 }) {
-  // Made when the menu opens, from the outline as it is then.
-  const [prompt, setPrompt] = useState("");
   // The paste panel takes the focus when it opens, rather than the menu handing it back to its button.
   const toPanel = useRef(false);
   return (
-    <DropdownMenu.Root onOpenChange={(open) => open && setPrompt(agentPrompt(doc))}>
+    <DropdownMenu.Root onOpenChange={(open) => open && onOpen()}>
       <Tip label="Write a first draft with your own AI agent" side="bottom">
         <DropdownMenu.Trigger asChild>
           <Button variant="ghost" size="sm" aria-label="Write with AI" className={iconBelowLg}>
@@ -118,30 +126,47 @@ export function AgentMenu({
             document.getElementById(replyBox)?.focus();
           }}
         >
-          <DropdownMenu.Label className={label}>Copy the prompt and open</DropdownMenu.Label>
-          {providers.map(({ name, href, prefill, site, Logo }) => {
-            const prefilled = prefilledHref(prefill, prompt);
-            return (
-              <DropdownMenu.Item key={name} asChild className={item}>
-                {/* A real link, so the new tab opens on the click itself; the copy starts in the same click. */}
-                <a
-                  href={prefilled ?? href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => void copyPrompt(prompt, name, onShowPrompt, prefilled !== null)}
-                >
-                  <Logo size={16} className="shrink-0" />
-                  <span className="flex-1">{name}</span>
-                  <span className="text-xs text-ink-muted">{site}</span>
-                  <ArrowSquareOut size={12} aria-hidden className="shrink-0 text-ink-muted" />
-                </a>
+          {prompt === null ? (
+            <>
+              <DropdownMenu.Label className={label}>Comes with the AI prompt code</DropdownMenu.Label>
+              <DropdownMenu.Item className={item} onSelect={onUnlock}>
+                <Key size={16} aria-hidden className="shrink-0 text-ink-soft" />
+                <span className="flex-1">Enter your code</span>
               </DropdownMenu.Item>
-            );
-          })}
-          <DropdownMenu.Item className={item} onSelect={() => void copyPrompt(prompt, "your agent", onShowPrompt)}>
-            <Copy size={16} aria-hidden className="shrink-0 text-ink-soft" />
-            <span className="flex-1">Copy prompt only</span>
-            <span className="text-xs text-ink-muted">any agent</span>
+            </>
+          ) : (
+            <>
+              <DropdownMenu.Label className={label}>Copy the prompt and open</DropdownMenu.Label>
+              {providers.map(({ name, href, prefill, site, Logo }) => {
+                const prefilled = prefilledHref(prefill, prompt);
+                return (
+                  <DropdownMenu.Item key={name} asChild className={item}>
+                    {/* A real link, so the new tab opens on the click itself; the copy starts in the same click. */}
+                    <a
+                      href={prefilled ?? href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => void copyPrompt(prompt, name, onShowPrompt, prefilled !== null)}
+                    >
+                      <Logo size={16} className="shrink-0" />
+                      <span className="flex-1">{name}</span>
+                      <span className="text-xs text-ink-muted">{site}</span>
+                      <ArrowSquareOut size={12} aria-hidden className="shrink-0 text-ink-muted" />
+                    </a>
+                  </DropdownMenu.Item>
+                );
+              })}
+              <DropdownMenu.Item className={item} onSelect={() => void copyPrompt(prompt, "your agent", onShowPrompt)}>
+                <Copy size={16} aria-hidden className="shrink-0 text-ink-soft" />
+                <span className="flex-1">Copy prompt only</span>
+                <span className="text-xs text-ink-muted">any agent</span>
+              </DropdownMenu.Item>
+            </>
+          )}
+          <DropdownMenu.Item className={item} disabled>
+            <Sparkle size={16} aria-hidden className="shrink-0 text-ink-muted" />
+            <span className="flex-1 text-ink-muted">AI writes it here</span>
+            <Badge mono>soon</Badge>
           </DropdownMenu.Item>
           <DropdownMenu.Separator className="my-1 h-px bg-line" />
           <DropdownMenu.Item
@@ -175,12 +200,18 @@ export function AgentMenu({
 /** The agent's reply pasted in, in the form's place: what it fills, what it would replace, and Fill in. */
 export function PastePanel({
   doc,
+  prompt,
+  onUnlock,
   showPrompt,
   onFill,
   onClose,
   className,
 }: {
   doc: ProjectDoc;
+  /** The prompt, or null without the AI prompt code (agent-menu.tsx). */
+  prompt: string | null;
+  /** Asks for the AI prompt code. */
+  onUnlock: () => void;
   /** Opened to copy the prompt by hand (the browser wouldn't). */
   showPrompt?: boolean;
   /** Puts them in (drawing its diagrams first). */
@@ -188,7 +219,6 @@ export function PastePanel({
   onClose: () => void;
   className?: string;
 }) {
-  const prompt = useMemo(() => agentPrompt(doc), [doc]);
   const [filling, setFilling] = useState(false);
   const [copied, setCopied] = useState(false);
   const [showing, setShowing] = useState(showPrompt ?? false);
@@ -206,6 +236,7 @@ export function PastePanel({
   const elsewhere = matched !== null && matched.unplaced.length > matched.fills.length;
 
   async function copy() {
+    if (prompt === null) return;
     try {
       await navigator.clipboard.writeText(prompt);
       setCopied(true);
@@ -336,7 +367,12 @@ export function PastePanel({
             &rsquo;s outline and no names or college), give it to your agent with what your project is, who uses it,
             what it does and how it&rsquo;s built.
           </p>
-          <div className="flex flex-wrap items-center gap-3">
+          {prompt === null ? (
+            <Button size="sm" variant="secondary" onClick={onUnlock} className="w-fit">
+              <Key size={14} aria-hidden /> Enter your AI prompt code
+            </Button>
+          ) : null}
+          <div className={cn("flex flex-wrap items-center gap-3", prompt === null && "hidden")}>
             <Button size="sm" variant="secondary" onClick={copy} className="w-fit">
               {copied ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />}
               {copied ? "Copied" : "Copy prompt"}
@@ -350,7 +386,7 @@ export function PastePanel({
               {showing ? "Hide the prompt" : "See the prompt"}
             </button>
           </div>
-          {showing ? (
+          {showing && prompt !== null ? (
             <pre className="max-h-72 overflow-auto border border-line bg-sunken p-3 font-mono text-[11px] leading-relaxed whitespace-pre-wrap text-ink-soft select-all">
               {prompt}
             </pre>

@@ -97,6 +97,8 @@ import {
 import { cn } from "@/lib/utils";
 import { AgentChat } from "./agent-chat";
 import { AgentMenu, PastePanel } from "./agent-menu";
+import { useCodeGate } from "./code-dialog";
+import { deviceId, postWithCode, savedCode } from "@/lib/codes/client";
 import { TextEditor } from "./block-editors";
 import { DetailsForm } from "./details-form";
 import { DraftsHome, draftName } from "./drafts-home";
@@ -125,6 +127,12 @@ import { type FigureResize, PagedPreview, type PagedPreviewHandle, pagedPreviewG
  */
 
 type SaveState = "idle" | "saving" | "saved" | "error";
+
+/** "3 downloads left on this code.", for the toasts after a download. */
+function downloadsLeftText(left: number) {
+  if (left <= 0) return "That was this code's last download.";
+  return `${left} ${left === 1 ? "download" : "downloads"} left on this code.`;
+}
 
 function download(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob);
@@ -262,6 +270,11 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
   const [exporting, setExporting] = useState(false);
   const [printing, setPrinting] = useState(false);
   const preview = useRef<PagedPreviewHandle>(null);
+  // Downloads need the draft's paid code (lib/codes); writing and the preview stay free.
+  const gate = useCodeGate({ kind: doc?.kind ?? "proposal", draftId: () => openId.current });
+  // The Write with AI prompt, from the server once the draft's AI prompt code is in; null until then.
+  const [aiPrompt, setAiPrompt] = useState<string | null>(null);
+  const promptFetched = useRef<{ id: string | null; at: number }>({ id: null, at: 0 });
   const opener = useRef<HTMLInputElement>(null);
   const skipSave = useRef(true);
   // The document as it was last saved or loaded, so switching kinds doesn't re-save (and re-announce) an unchanged one.
@@ -1009,14 +1022,43 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
     if (!doc) return;
     setExporting(true);
     try {
-      const { documentDocxBlob } = await import("@/lib/project-docs/docx");
       const { withDiagramImages } = await import("./diagram-images");
       const drawn = await withDiagramImages(doc, await withUniversityLogo(doc, images));
-      download(await documentDocxBlob(doc, drawn.images), draftFileName(doc, "docx"));
+      // The file is built on the server once the code allows it; the pictures stay here and go into it after.
+      const answer = await gate.withCode<{ file: string; media: Record<string, string>; downloadsLeft: number }>(
+        "download",
+        "/api/project-docs/word",
+        {
+          doc,
+          images: [...drawn.images].map(([id, image]) => ({
+            id,
+            type: image.type,
+            width: image.width,
+            height: image.height,
+          })),
+        },
+        (message) => toast.error(message),
+      );
+      if (!answer) return;
+      const { replaceZipEntries } = await import("@/lib/project-docs/stored-zip");
+      const built = Uint8Array.from(atob(answer.file), (character) => character.charCodeAt(0));
+      const pictures = new Map<string, Uint8Array>();
+      for (const [entry, id] of Object.entries(answer.media)) {
+        const image = drawn.images.get(id);
+        if (image) pictures.set(entry, image.data);
+      }
+      download(
+        new Blob([replaceZipEntries(built, pictures)], {
+          type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        }),
+        draftFileName(doc, "docx"),
+      );
       toast.success("Word file downloaded", {
-        description: reportLike(doc.kind)
-          ? "When Word asks to update fields, choose Yes: that fills in the page numbers of the contents and of the lists of figures and tables."
-          : "When Word asks to update fields, choose Yes: that fills in the contents page numbers.",
+        description: `${
+          reportLike(doc.kind)
+            ? "When Word asks to update fields, choose Yes: that fills in the page numbers of the contents and of the lists of figures and tables."
+            : "When Word asks to update fields, choose Yes: that fills in the contents page numbers."
+        } ${downloadsLeftText(answer.downloadsLeft)}`,
       });
       if (drawn.failed > 0) {
         toast.warning(
@@ -1047,13 +1089,52 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
     router.push(`/tools/project-docs/slides?report=${encodeURIComponent(openId.current ?? "")}` as Route);
   }
 
+  /**
+   * Fetches the prompt for the outline as it is now. `ask`: ask for the code if none is saved (the menu's "Enter
+   * your code"), then show the prompt in the paste panel; otherwise only a saved code is tried, silently.
+   */
+  async function loadPrompt(ask: boolean) {
+    if (!doc) return;
+    const id = openId.current;
+    if (!ask && !(id && savedCode(id))) {
+      setAiPrompt(null);
+      return;
+    }
+    // Opening the menu again within a minute keeps the prompt it has (the outline rarely changes that fast).
+    const fetched = promptFetched.current;
+    if (!ask && aiPrompt !== null && fetched.id === id && Date.now() - fetched.at < 60_000) return;
+    promptFetched.current = { id, at: Date.now() };
+    const answer = ask
+      ? await gate.withCode<{ prompt: string }>("prompt", "/api/project-docs/prompt", { doc }, (message) =>
+          toast.error(message),
+        )
+      : await postWithCode<{ prompt: string }>("/api/project-docs/prompt", {
+          doc,
+          code: savedCode(id!),
+          deviceId: deviceId(),
+        }).then((result) => (result.ok ? result.data : null));
+    setAiPrompt(answer?.prompt ?? null);
+    if (answer && ask) openAside("paste", true);
+  }
+
   async function exportPdf() {
+    if (!doc) return;
     setView("preview");
     setPrinting(true);
     try {
-      const result = (await preview.current?.print()) ?? "busy";
+      // Counted like a Word download; staging always keeps the watermark (the route says so).
+      const answer = await gate.withCode<{ downloadsLeft: number; watermark: boolean }>(
+        "download",
+        "/api/project-docs/unlock",
+        { doc },
+        (message) => toast.error(message),
+      );
+      if (!answer) return;
+      const result = (await preview.current?.print({ unlocked: !answer.watermark })) ?? "busy";
       if (result === "failed") toast.error("Couldn't lay out the latest pages. Change something and try again.");
       if (result === "busy") toast.error("The pages are taking long to lay out. Try again in a moment.");
+      if (result === "printed")
+        toast.success("Ready to save as PDF", { description: downloadsLeftText(answer.downloadsLeft) });
     } finally {
       setPrinting(false);
     }
@@ -1115,6 +1196,7 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <style>{pagedPreviewGlobalCss + pageCounterCss}</style>
+      {gate.dialog}
       {fileInput}
 
       <TopBar parts={{ open: partsOpen, onToggle: () => setPartsOpen(!partsOpen) }}>
@@ -1132,6 +1214,9 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
         <div className="ml-auto flex shrink-0 items-center gap-1">
           <AgentMenu
             doc={doc}
+            prompt={aiPrompt}
+            onOpen={() => void loadPrompt(false)}
+            onUnlock={() => void loadPrompt(true)}
             onPaste={() => openAside("paste")}
             onShowPrompt={() => openAside("paste", true)}
             onChat={demoAgent ? () => openAside("chat") : undefined}
@@ -1400,6 +1485,8 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
         {aside === "paste" ? (
           <PastePanel
             doc={doc}
+            prompt={aiPrompt}
+            onUnlock={() => void loadPrompt(true)}
             showPrompt={promptByHand}
             onFill={async (fills) => {
               await fillFromAgent(fills);
