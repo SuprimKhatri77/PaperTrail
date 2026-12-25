@@ -327,6 +327,7 @@ describe("class and ER diagram starters", () => {
       "state",
       "component",
       "deployment",
+      "architecture",
     ] as const) {
       const doc = newProposal("guidelines");
       const block = { ...figureBlock("Diagram"), diagram: { kind } };

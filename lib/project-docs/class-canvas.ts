@@ -115,6 +115,12 @@ function boxShapes(box: Box, x: number, top: number, width: number): ExcalidrawE
   return shapes;
 }
 
+/** One class box at the origin, as wide as its text: for the canvas's shape library (canvas-library.ts). */
+export const classBox = (title: string, parts: string[][]) => {
+  const box = { id: "class", title, parts };
+  return boxShapes(box, 0, 0, boxWidth(box));
+};
+
 /** The boxes in rows of three, each column as wide as its widest box, each row as tall as its tallest. */
 function laidOut(boxes: Box[]): ExcalidrawElementSkeleton[] {
   const columns = Array.from({ length: Math.min(COLUMNS, boxes.length) }, (_, column) =>
