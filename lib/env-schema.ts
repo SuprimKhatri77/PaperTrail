@@ -65,6 +65,14 @@ const serverSchema = z
       )
       .optional(),
 
+    /**
+     * Cloudflare Turnstile (a captcha most people never see) on the "send a paper" upload. Set both or
+     * neither: without them the form has no captcha. TURNSTILE_SITE_KEY comes from
+     * NEXT_PUBLIC_TURNSTILE_SITE_KEY, which the browser reads too; the secret stays on the server.
+     */
+    TURNSTILE_SITE_KEY: z.string().min(1).optional(),
+    TURNSTILE_SECRET_KEY: z.string().min(1).optional(),
+
     /** Vercel sends it as a bearer token to the cron routes; without it they refuse every call. */
     CRON_SECRET: z.string().min(16, "Use at least 16 characters (openssl rand -hex 32)").optional(),
 
@@ -91,6 +99,13 @@ const serverSchema = z
         code: "custom",
         path: ["R2_BUCKET"],
         message: "Set R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY and R2_BUCKET together, with FILES_URL",
+      });
+    }
+    if (Boolean(env.TURNSTILE_SITE_KEY) !== Boolean(env.TURNSTILE_SECRET_KEY)) {
+      context.addIssue({
+        code: "custom",
+        path: ["TURNSTILE_SECRET_KEY"],
+        message: "Set NEXT_PUBLIC_TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY together",
       });
     }
     if (env.EMAIL_PROVIDER === "resend" && !env.RESEND_API_KEY) {

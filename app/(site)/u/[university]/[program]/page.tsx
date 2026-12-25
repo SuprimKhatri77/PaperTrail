@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
+import { CatalogBar } from "@/components/shell/catalog-bar";
 import { TreeSubjectsSeed } from "@/components/shell/catalog-tree";
 import { programBranches } from "@/components/shell/tree-seed";
 import { formatCompact } from "@/components/site/dashboard";
@@ -88,6 +89,7 @@ async function ProgramDetail({
         { label: university.name, href: universityHref(university.slug) },
         { label: program.shortName ?? program.name },
       ]}
+      bar={<CatalogBar place={{ kind: "university", university: university.slug, program: program.slug }} />}
       rail={
         <>
           <RailSection title={termSystem === "semester" ? "Semesters" : "Years"}>

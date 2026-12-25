@@ -70,8 +70,8 @@ export function SitePageSkeleton({
     <>
       <main className={mainCell} aria-busy>
         <header className={topBarClasses}>
-          <SidebarToggle />
-          <span aria-hidden className="h-4 w-px shrink-0 bg-line lg:hidden" />
+          <SidebarToggle className="nav-bar:hidden" />
+          <span aria-hidden className="h-4 w-px shrink-0 bg-line nav-bar:hidden lg:hidden" />
           <CrumbsSkeleton crumbs={crumbs} />
           {actions ? (
             <div aria-hidden className="flex shrink-0 items-center gap-1.5">

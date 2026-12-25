@@ -12,7 +12,7 @@ import {
 import { ganttFigure } from "./gantt";
 import { figureOfUseCases } from "./use-case";
 import { isUniversityLogo } from "./logos";
-import { build, type Draft, leadIn, table, testCases } from "./outline-draft";
+import { build, type Draft, leadIn, table, testCases, type Words } from "./outline-draft";
 import { internshipGuidelines } from "./outlines-internship";
 import {
   tuBcaProposal,
@@ -21,7 +21,7 @@ import {
   tuCsitReportObjectOriented,
   tuCsitReportStructured,
 } from "./outlines-tu";
-import { type UniversityKey, universities, wordingOf } from "./universities";
+import { type UniversityKey, universities, universityKeys, wordingOf } from "./universities";
 
 /*
  * Starting outlines, each format's own (universities.ts). Students can
@@ -143,37 +143,80 @@ export function outlineChoices(university: UniversityKey, kind: DocKind): Outlin
   return offered.length > 0 ? offered : pokharaChoices[kind];
 }
 
+/** Where a section's word target is kept: its titles from the top, and whether it has sections under it. */
+export const wordsKey = (titles: string[], parent: boolean) =>
+  titles.map((title) => title.replace(/\*+/g, "").replace(/\s+/g, " ").trim().toLowerCase()).join(" › ") +
+  (parent ? " ›" : "");
+
+const targets = new Map<string, Map<string, Words>>();
+
+/**
+ * The word targets of the starting outlines of `kind` (outline-draft.ts), by wordsKey: `university`'s first, then
+ * the other formats' (a draft moved to another format keeps its sections).
+ */
+export function wordTargets(university: UniversityKey, kind: DocKind): Map<string, Words> {
+  const cached = targets.get(`${university} ${kind}`);
+  if (cached) return cached;
+  const found = new Map<string, Words>();
+  const walk = (drafts: Draft[], above: string[]) => {
+    for (const draft of drafts) {
+      const titles = [...above, draft.title];
+      const key = wordsKey(titles, (draft.children ?? []).length > 0);
+      if (draft.words && !found.has(key)) found.set(key, draft.words);
+      walk(draft.children ?? [], titles);
+    }
+  };
+  for (const each of [university, ...universityKeys.filter((key) => key !== university)])
+    for (const choice of outlineChoices(each, kind)) walk(choice.drafts(), []);
+  targets.set(`${university} ${kind}`, found);
+  return found;
+}
+
 function guidelines(): Draft[] {
   return [
     {
       title: "Introduction",
+      words: [250, 400],
       hint: "Introduce the topic, the domain and what made you pick it, so a reader knows what follows.",
     },
     {
       title: "Aim and Scope",
+      words: [200, 300],
       hint: "What the project sets out to do, what it includes and what it leaves out.",
     },
     {
       title: "Objectives",
+      words: [80, 150],
       hint: "Specific, measurable goals, one bullet each.",
       blocks: [textBlock("- ")],
     },
     {
       title: "Study of Previous Systems",
+      words: [400, 600],
       hint: "Existing solutions and similar projects, their strengths and weaknesses, and why yours is needed.",
     },
     {
       title: "Problem and Proposed Solution",
+      words: [300, 450],
       hint: "The problem in the domain today and how your system solves it, including the gaps existing systems leave.",
     },
     {
       title: "Requirements",
       hint: "Short lead-in; the details go in the parts below.",
       children: [
-        { title: "Functional Requirements", hint: "What the system does: user actions, processing, outputs." },
-        { title: "Non-Functional Requirements", hint: "Performance, security, usability and scalability limits." },
+        {
+          title: "Functional Requirements",
+          words: [250, 400],
+          hint: "What the system does: user actions, processing, outputs.",
+        },
+        {
+          title: "Non-Functional Requirements",
+          words: [150, 250],
+          hint: "Performance, security, usability and scalability limits.",
+        },
         {
           title: "Requirement Prioritization",
+          words: [50, 100],
           hint: "MoSCoW: Must have, Should have, Could have, Won't have.",
           blocks: [table("Requirement Prioritization", ["Priority", "Requirement", "Category", "Status"], 3)],
         },
@@ -192,15 +235,17 @@ function guidelines(): Draft[] {
     },
     {
       title: "Budget",
+      words: [80, 150],
       hint: "Hardware, software and licences, hosting and domain, human resources, other costs.",
       blocks: [textBlock(), table("Estimated Budget", ["Item", "Description", "Cost (NPR)"], 5)],
     },
     {
       title: "Timeline",
+      words: [80, 150],
       hint: "Week-by-week plan as a Gantt chart: milestones, time for each phase and some buffer.",
       blocks: [textBlock(), ganttFigure()],
     },
-    { title: "Conclusion", hint: "The project's value, expected outcomes and significance." },
+    { title: "Conclusion", words: [150, 250], hint: "The project's value, expected outcomes and significance." },
     {
       title: "References",
       hint: "One source per line, in IEEE style; they are numbered [1], [2], … for you.",
@@ -215,14 +260,20 @@ function classic(): Draft[] {
       title: "Introduction",
       hint: "What the system is and where it will be used.",
       children: [
-        { title: "Context and Importance", hint: "Why the problem matters and who benefits." },
-        { title: "Problem Statement", hint: "The issues in the current way of doing things." },
+        { title: "Context and Importance", words: [200, 300], hint: "Why the problem matters and who benefits." },
+        { title: "Problem Statement", words: [200, 300], hint: "The issues in the current way of doing things." },
       ],
     },
-    { title: "Objectives", hint: "The goals of the project, one per line.", blocks: [textBlock("- ")] },
-    { title: "Literature Review", hint: "Related work and existing systems, with what they lack." },
+    {
+      title: "Objectives",
+      words: [80, 150],
+      hint: "The goals of the project, one per line.",
+      blocks: [textBlock("- ")],
+    },
+    { title: "Literature Review", words: [400, 600], hint: "Related work and existing systems, with what they lack." },
     {
       title: "Methodology/Approach",
+      words: [100, 180],
       hint: "The development model you follow (e.g. Agile) and why.",
       blocks: [textBlock(), figureBlock("Agile Model")],
       children: [
@@ -232,6 +283,7 @@ function classic(): Draft[] {
           children: [
             {
               title: "Requirement Analysis",
+              words: [300, 450],
               hint: "Functional and non-functional requirements, and the use case diagram.",
               blocks: [textBlock(), figureOfUseCases()],
             },
@@ -239,18 +291,24 @@ function classic(): Draft[] {
         },
         {
           title: "Feasibility Study",
+          words: [250, 400],
           hint: "Technical, operational, economic and schedule feasibility, with the Gantt chart.",
           blocks: [textBlock(), ganttFigure()],
         },
         {
           title: "High Level Design",
+          words: [250, 400],
           hint: "Frontend, backend, database and tools, and a flowchart.",
           blocks: [textBlock(), figureBlock("Flowchart")],
         },
       ],
     },
-    { title: "Conclusion", hint: "What the project will achieve, in short." },
-    { title: "Expected Outcomes", hint: "The deliverables: what will exist when the project is done." },
+    { title: "Conclusion", words: [150, 250], hint: "What the project will achieve, in short." },
+    {
+      title: "Expected Outcomes",
+      words: [120, 200],
+      hint: "The deliverables: what will exist when the project is done.",
+    },
     { title: "References", hint: "One source per line, in IEEE style.", blocks: [referencesBlock()] },
   ];
 }
@@ -285,31 +343,38 @@ function reportGuidelines(): Draft[] {
     leadIn(
       "A short lead-in to the chapter; the writing goes in the parts below.",
       [
-        { title: "Background of the Project", hint: "The domain, the problem today and why this project." },
+        {
+          title: "Background of the Project",
+          words: [400, 600],
+          hint: "The domain, the problem today and why this project.",
+        },
         {
           title: "Project Objectives",
+          words: [100, 180],
           hint: "What the project set out to do, one bullet each.",
           blocks: [textBlock("- ")],
         },
         leadIn(
           "",
           [
-            { title: "Purpose", hint: "Why the system exists and who it is for." },
-            { title: "Scope", hint: "What the system covers and what it leaves out." },
-            { title: "Applicability", hint: "Where else the system or its ideas can be used." },
+            { title: "Purpose", words: [150, 250], hint: "Why the system exists and who it is for." },
+            { title: "Scope", words: [150, 250], hint: "What the system covers and what it leaves out." },
+            { title: "Applicability", words: [120, 200], hint: "Where else the system or its ideas can be used." },
           ],
           "Purpose, Scope and Applicability",
         ),
         {
           title: "Achievements of the System",
+          words: [200, 300],
           hint: "What the finished system does well, and what you learned building it.",
         },
-        { title: "Organization of the Report", hint: "One line per chapter on what it covers." },
+        { title: "Organization of the Report", words: [120, 200], hint: "One line per chapter on what it covers." },
       ],
       "Introduction",
     ),
     {
       title: "Survey of Technologies",
+      words: [800, 1200],
       hint: "Similar and relevant projects or products, what they do and lack, and the technologies you chose and why.",
       blocks: [
         textBlock(),
@@ -319,26 +384,35 @@ function reportGuidelines(): Draft[] {
     leadIn(
       "A short lead-in to the chapter.",
       [
-        { title: "Problem Definition", hint: "The problem in detail, broken into the parts the system solves." },
+        {
+          title: "Problem Definition",
+          words: [300, 450],
+          hint: "The problem in detail, broken into the parts the system solves.",
+        },
         {
           title: "Requirements Specification",
+          words: [400, 600],
           hint: "Functional requirements (what the system does) and non-functional ones (speed, security, usability).",
         },
         {
           title: "Planning and Scheduling",
+          words: [150, 250],
           hint: "How the work was split over the weeks, with the Gantt chart.",
           blocks: [textBlock(), ganttFigure()],
         },
         {
           title: "Software and Hardware Requirements",
+          words: [150, 250],
           hint: "What the system needs to run and to be built: devices, operating system, tools, libraries.",
         },
         {
           title: "Preliminary Product Description",
+          words: [300, 500],
           hint: "The system's main functions and how users move through them.",
         },
         {
           title: "Conceptual Models",
+          words: [200, 350],
           hint: "Use case diagram, data flow diagram or other models of the system.",
           blocks: [textBlock(), figureOfUseCases()],
         },
@@ -348,46 +422,55 @@ function reportGuidelines(): Draft[] {
     leadIn(
       "A short lead-in to the chapter.",
       [
-        { title: "Introduction", hint: "The design approach in short." },
+        { title: "Introduction", words: [120, 200], hint: "The design approach in short." },
         {
           title: "System Design",
+          words: [300, 500],
           hint: "The architecture: the parts of the system and how they talk.",
           blocks: [textBlock(), figureBlock("System Architecture")],
         },
         {
           title: "Database Design",
+          words: [300, 500],
           hint: "The tables and their relations, with the ER diagram.",
           blocks: [textBlock(), figureBlock("Entity Relationship Diagram")],
         },
         {
           title: "Interface Design",
+          words: [300, 500],
           hint: "The main screens and how they were planned.",
           blocks: [textBlock(), figureBlock("User Interface Wireframe")],
         },
-        { title: "Summary", hint: "The design in a few lines." },
+        { title: "Summary", words: [100, 180], hint: "The design in a few lines." },
       ],
       "Design",
     ),
     leadIn(
       "A short lead-in to the chapter.",
       [
-        { title: "Implementation Approaches", hint: "How the system was built: model, languages, frameworks, tools." },
+        {
+          title: "Implementation Approaches",
+          words: [300, 450],
+          hint: "How the system was built: model, languages, frameworks, tools.",
+        },
         {
           title: "Coding Details and Code Efficiency",
+          words: [400, 600],
           hint: "Key parts of the code and how they were kept fast and maintainable.",
         },
         leadIn(
           "How the system was tested.",
           [
-            { title: "Unit Testing", hint: "Testing single functions and components." },
-            { title: "Integration Testing", hint: "Testing the parts working together." },
-            { title: "Beta Testing", hint: "Testing with real users and what they found." },
+            { title: "Unit Testing", words: [150, 250], hint: "Testing single functions and components." },
+            { title: "Integration Testing", words: [150, 250], hint: "Testing the parts working together." },
+            { title: "Beta Testing", words: [150, 250], hint: "Testing with real users and what they found." },
           ],
           "Testing Approach",
         ),
-        { title: "Modifications and Improvements", hint: "What changed after testing." },
+        { title: "Modifications and Improvements", words: [200, 300], hint: "What changed after testing." },
         {
           title: "Test Cases",
+          words: [80, 150],
           hint: "Each test with its expected and actual result.",
           blocks: [textBlock(), testCases()],
         },
@@ -399,22 +482,26 @@ function reportGuidelines(): Draft[] {
       [
         {
           title: "Test Reports",
+          words: [150, 250],
           hint: "The test results in summary.",
           blocks: [textBlock(), table("Test Summary Report", ["Test Type", "Total", "Passed", "Failed"], 3)],
         },
-        { title: "User Documentation", hint: "How to use the system, screen by screen." },
+        { title: "User Documentation", words: [300, 500], hint: "How to use the system, screen by screen." },
       ],
       "Results and Discussion",
     ),
     leadIn(
       "A short lead-in to the chapter.",
       [
-        leadIn(
-          "What the project achieved.",
-          [{ title: "Significance of the System", hint: "Why the system matters to its users." }],
-          "Conclusion",
-        ),
-        { title: "Recommendation", hint: "What could be added or improved next." },
+        {
+          ...leadIn(
+            "What the project achieved.",
+            [{ title: "Significance of the System", words: [150, 250], hint: "Why the system matters to its users." }],
+            "Conclusion",
+          ),
+          words: [120, 200],
+        },
+        { title: "Recommendation", words: [150, 250], hint: "What could be added or improved next." },
       ],
       "Conclusions",
     ),
@@ -427,19 +514,24 @@ function reportClassic(): Draft[] {
     leadIn(
       "A short lead-in to the chapter.",
       [
-        { title: "Background", hint: "The domain, the problem today and why this project." },
-        { title: "Objectives", hint: "What the project set out to do, one per line.", blocks: [textBlock("- ")] },
+        { title: "Background", words: [400, 600], hint: "The domain, the problem today and why this project." },
+        {
+          title: "Objectives",
+          words: [100, 180],
+          hint: "What the project set out to do, one per line.",
+          blocks: [textBlock("- ")],
+        },
         leadIn(
           "",
           [
-            { title: "Purpose", hint: "Why the system exists and who it is for." },
-            { title: "Scope and Limitation", hint: "What the system covers, and what it doesn't." },
-            { title: "Applicability", hint: "Where the system can be used." },
+            { title: "Purpose", words: [150, 250], hint: "Why the system exists and who it is for." },
+            { title: "Scope and Limitation", words: [150, 250], hint: "What the system covers, and what it doesn't." },
+            { title: "Applicability", words: [120, 200], hint: "Where the system can be used." },
           ],
           "Purpose, Scope, and Applicability",
         ),
-        { title: "Achievements", hint: "What the finished system does well." },
-        { title: "Organization of Report", hint: "One line per chapter on what it covers." },
+        { title: "Achievements", words: [200, 300], hint: "What the finished system does well." },
+        { title: "Organization of Report", words: [120, 200], hint: "One line per chapter on what it covers." },
       ],
       "Introduction",
     ),
@@ -448,6 +540,7 @@ function reportClassic(): Draft[] {
       [
         {
           title: "Review of the Similar/Relevant Projects",
+          words: [800, 1200],
           hint: "Existing systems, what they do and lack, and how yours differs.",
           blocks: [
             textBlock(),
@@ -460,33 +553,45 @@ function reportClassic(): Draft[] {
     leadIn(
       "A short lead-in to the chapter.",
       [
-        { title: "Requirements Specification", hint: "Functional and non-functional requirements." },
+        { title: "Requirements Specification", words: [400, 600], hint: "Functional and non-functional requirements." },
         {
           title: "Planning and Scheduling",
+          words: [150, 250],
           hint: "The plan over the weeks, with the Gantt chart.",
           blocks: [textBlock(), ganttFigure()],
         },
-        { title: "System Requirements", hint: "Hardware and software needed to build and run the system." },
-        { title: "Preliminary Product Description", hint: "The main functions and how users move through them." },
+        {
+          title: "System Requirements",
+          words: [150, 250],
+          hint: "Hardware and software needed to build and run the system.",
+        },
+        {
+          title: "Preliminary Product Description",
+          words: [300, 500],
+          hint: "The main functions and how users move through them.",
+        },
       ],
       "Requirements and Analysis",
     ),
     leadIn(
       "A short lead-in to the chapter.",
       [
-        { title: "Introduction", hint: "The design approach in short." },
+        { title: "Introduction", words: [120, 200], hint: "The design approach in short." },
         {
           title: "System Design",
+          words: [300, 500],
           hint: "The architecture of the system.",
           blocks: [textBlock(), figureBlock("System Architecture")],
         },
         {
           title: "Database Design",
+          words: [300, 500],
           hint: "The tables and relations, with the ER diagram.",
           blocks: [textBlock(), figureBlock("Entity Relationship Diagram")],
         },
         {
           title: "Interface Design",
+          words: [300, 500],
           hint: "The main screens.",
           blocks: [textBlock(), figureBlock("User Interface Wireframe")],
         },
@@ -496,23 +601,25 @@ function reportClassic(): Draft[] {
     leadIn(
       "A short lead-in to the chapter.",
       [
-        { title: "Implementation Approaches", hint: "How the system was built." },
+        { title: "Implementation Approaches", words: [300, 450], hint: "How the system was built." },
         {
           title: "Coding Details and Code Efficiency",
+          words: [400, 600],
           hint: "Key parts of the code and how they were kept efficient.",
         },
         leadIn(
           "How the system was tested.",
           [
-            { title: "Unit Testing", hint: "Testing single functions and components." },
-            { title: "Integration Testing", hint: "Testing the parts working together." },
-            { title: "User Testing", hint: "Testing with real users." },
+            { title: "Unit Testing", words: [150, 250], hint: "Testing single functions and components." },
+            { title: "Integration Testing", words: [150, 250], hint: "Testing the parts working together." },
+            { title: "User Testing", words: [150, 250], hint: "Testing with real users." },
           ],
           "Testing Approach",
         ),
-        { title: "Modifications and Improvements", hint: "What changed after testing." },
+        { title: "Modifications and Improvements", words: [200, 300], hint: "What changed after testing." },
         {
           title: "Test Cases",
+          words: [80, 150],
           hint: "Each test with its expected and actual result.",
           blocks: [textBlock(), testCases()],
         },
@@ -524,18 +631,19 @@ function reportClassic(): Draft[] {
       [
         {
           title: "Test Reports",
+          words: [150, 250],
           hint: "The test results in summary.",
           blocks: [textBlock(), table("Test Summary Report", ["Test Type", "Total", "Passed", "Failed"], 3)],
         },
-        { title: "User Documentation", hint: "How to use the system, screen by screen." },
+        { title: "User Documentation", words: [300, 500], hint: "How to use the system, screen by screen." },
       ],
       "Results and Discussion",
     ),
     leadIn(
       "A short lead-in to the chapter.",
       [
-        { title: "Conclusion", hint: "What the project achieved." },
-        { title: "Recommendation", hint: "What could be added or improved next." },
+        { title: "Conclusion", words: [200, 300], hint: "What the project achieved." },
+        { title: "Recommendation", words: [150, 250], hint: "What could be added or improved next." },
       ],
       "Conclusion",
     ),

@@ -1,4 +1,4 @@
-import { slugify } from "@/lib/catalog/slug";
+import { fileNameSlug, slugify } from "@/lib/catalog/slug";
 
 /**
  * Where a paper's or note's file is stored in R2, built from the catalog so
@@ -65,7 +65,7 @@ export function storedFileKey(
 export function storedFileName(place: FilePlace, file: { mimeType: string; kind: "pdf" | "image"; position: number }) {
   const extension = extensionFor(file.mimeType) ?? "bin";
   const page = file.kind === "image" ? ` page ${file.position + 1}` : "";
-  return `${slugify(`${place.subject.name} ${place.resource.title}${page}`) || "download"}.${extension}`;
+  return `${fileNameSlug(`${place.subject.name} ${place.resource.title}${page}`) || "download"}.${extension}`;
 }
 
 /** Keys that are still where an upload left them, not yet filed under a readable name. */
