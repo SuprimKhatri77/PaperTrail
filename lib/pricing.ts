@@ -22,11 +22,24 @@ export const documentNames: Record<DocKind, string> = {
 };
 
 /**
- * Where students send their payment screenshot. Placeholder until the real number is given (the user asked for a
- * mock one for now): it isn't a real number.
+ * Where students message us for a code. WhatsApp by username (@suprim77): wa.me/<username> opens a chat with it, the
+ * way wa.me/<number> does for a number.
  */
 export const payment = {
-  whatsapp: "+977 98XX-XXXXXX",
-  whatsappPlaceholder: true,
+  whatsapp: "@suprim77",
+  whatsappLink: "https://wa.me/suprim77",
   email: "hello@hernehoraa.com",
 } as const;
+
+/** A WhatsApp chat with us, the message box already holding `text`. */
+export function whatsappHref(text: string) {
+  return `${payment.whatsappLink}?text=${encodeURIComponent(text)}`;
+}
+
+/** The message a pricing card's "Get this code" starts: the document, the tier and its price, so we can reply. */
+export function codeRequestMessage(kind: DocKind, tier: Tier) {
+  return `Hi Hernehoraa! I'd like a code for the ${tierNames[tier]} plan for my ${documentNames[kind].toLowerCase()} (Rs ${prices[kind][tier]}). How do I pay?`;
+}
+
+/** The message the WhatsApp button and the pricing page's number start. */
+export const contactMessage = "Hi Hernehoraa! I have a question.";

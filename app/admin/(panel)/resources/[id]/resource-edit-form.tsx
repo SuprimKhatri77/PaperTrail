@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { AdminForm, AsideSection, FormGroup, PreviewCard } from "@/components/admin/form";
@@ -29,12 +28,10 @@ export function ResourceEditForm({
   /** The subject page's path, which the address hangs off. */
   subjectPath: string;
 }) {
-  const router = useRouter();
   const ids = useFieldIds();
   const update = useActionMutation(updateResource, {
     onSuccess: () => {
       toast.success("Changes saved");
-      router.refresh();
     },
   });
   const error = update.error;
