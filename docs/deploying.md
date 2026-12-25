@@ -21,6 +21,7 @@ previews use their own database.
 | `ADMIN_EMAILS`                                                                                     | Who may create an admin account (comma-separated)                                     |
 | `EMAIL_PROVIDER`, `EMAIL_FROM` and the SMTP or Resend settings                                     | Admin emails (see [Admin](admin.md#email-in-production))                              |
 | `UPLOADTHING_TOKEN`                                                                                | File storage                                                                          |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`                                           | Cloudflare Turnstile (a captcha) on the "send a paper" upload; both or neither        |
 | `CRON_SECRET`                                                                                      | Vercel Cron sends it to `/api/cron/*` (`openssl rand -hex 32`)                        |
 | `NEXT_PUBLIC_SENTRY_DSN` (and, at build time, `SENTRY_ORG`, `SENTRY_PROJECT`, `SENTRY_AUTH_TOKEN`) | Error reporting and source maps; leave the DSN empty to turn it off                   |
 
