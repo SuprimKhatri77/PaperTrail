@@ -140,7 +140,7 @@ function CatalogBarSkeleton({ steps }: { steps: number }) {
   );
 }
 
-/** The title band while it loads. */
+/** The title band while it loads; its title is no heading, so the page has one h1 (the real one). */
 export function PageTitleSkeleton({
   title,
   longTitle = false,
@@ -154,6 +154,7 @@ export function PageTitleSkeleton({
 }) {
   return (
     <PageTitle
+      titleAs="div"
       title={
         title ?? (
           <>

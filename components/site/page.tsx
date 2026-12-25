@@ -114,6 +114,7 @@ export function PageTitle({
   meta,
   actions,
   className,
+  titleAs: Title = "h1",
 }: {
   title: ReactNode;
   description?: ReactNode;
@@ -121,6 +122,8 @@ export function PageTitle({
   meta?: ReactNode;
   actions?: ReactNode;
   className?: string;
+  /** "div" in a skeleton: the page's real h1 streams in after it, and a page should have one. */
+  titleAs?: "h1" | "div";
 }) {
   return (
     <div className={cn("lp-hatch border-b border-line px-4 py-6 sm:px-6", className)}>
@@ -129,9 +132,9 @@ export function PageTitle({
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 px-5 py-5 sm:px-6">
           <div className="min-w-0 animate-[rise_380ms_var(--ease-out)]">
             {meta ? <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1.5">{meta}</div> : null}
-            <h1 className="text-[1.625rem] leading-[1.15] font-medium tracking-[-0.025em] text-ink sm:text-[2rem]">
+            <Title className="text-[1.625rem] leading-[1.15] font-medium tracking-[-0.025em] text-ink sm:text-[2rem]">
               {title}
-            </h1>
+            </Title>
             {description ? (
               <p className="mt-2 max-w-2xl text-[15px] leading-relaxed text-ink-soft">{description}</p>
             ) : null}
