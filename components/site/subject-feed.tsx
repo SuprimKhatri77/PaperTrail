@@ -7,7 +7,7 @@ import { downloadName } from "@/components/site/download-name";
 import { type FeedIndexGroup, FeedKeys, FeedTabs, SeenBeacon } from "@/components/site/feed-client";
 import { filesSummary, formatDate, plural, type SubjectData } from "@/components/site/resource-meta";
 import { FullscreenButton } from "@/components/site/fullscreen";
-import { RequestPapers } from "@/components/site/request-papers";
+import { RequestAnyPaper, RequestPapers } from "@/components/site/request-papers";
 import { ResourceViewer } from "@/components/site/resource-viewer";
 import { questionCount, questionIndex, SubjectQuestionsPanel } from "@/components/site/subject-questions";
 import { viewerId } from "@/components/site/viewer-id";
@@ -130,11 +130,8 @@ export function SubjectFeed({ subject, path }: { subject: SubjectData; path: Sub
             count: subject.papers.length,
             panel: (
               <FeedPanel title="Question papers" jump={papers}>
-                {papers.length === 0 ? (
-                  <EmptyState title="No question papers yet" description="Papers for this subject will show up here." />
-                ) : (
-                  groups(papers)
-                )}
+                {/* No papers: ask for any year (there's no first year to count gaps from). */}
+                {papers.length === 0 ? <RequestAnyPaper subjectId={subject.id} /> : groups(papers)}
                 {subject.missingPaperYears.length ? (
                   <RequestPapers subjectId={subject.id} years={subject.missingPaperYears} />
                 ) : null}
