@@ -10,7 +10,6 @@ import {
   BrowsePreview,
   type BrowseProgram,
   ExplorerPreview,
-  SemesterPreview,
   PeekPreview,
   type PreviewRow,
   SearchPreview,
@@ -279,19 +278,6 @@ export default async function LandingPage() {
         />
       ),
     },
-    ...(browse
-      ? [
-          {
-            id: "my-semester",
-            label: "My semester",
-            summary:
-              "Pick your semester once: its subjects, the newest paper, the syllabus and the repeated questions are one tap away, with the papers you opened last.",
-            href: "/my-semester" as Route,
-            cta: "Open my semester",
-            preview: <SemesterPreview data={browse} />,
-          },
-        ]
-      : []),
   ];
 
   return (
