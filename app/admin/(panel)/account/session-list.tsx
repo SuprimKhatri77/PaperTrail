@@ -48,7 +48,7 @@ export function SessionList({ sessions }: { sessions: Device[] }) {
     <div>
       <ul className="divide-y divide-line">
         {sessions.map((session) => (
-          <li key={session.id} className="flex items-center gap-3 px-4 py-3">
+          <li key={session.id} className="flex items-center gap-3 py-3 first:pt-0">
             <Desktop size={18} className="shrink-0 text-ink-muted" aria-hidden />
             <div className="min-w-0 flex-1">
               <p className="flex items-center gap-2 text-sm font-medium text-ink">
@@ -73,7 +73,7 @@ export function SessionList({ sessions }: { sessions: Device[] }) {
         ))}
       </ul>
       {others > 0 ? (
-        <div className="border-t border-line px-4 py-4">
+        <div className="border-t border-line pt-4">
           <Button variant="secondary" pending={revokeOthers.isPending} onClick={() => revokeOthers.mutate()}>
             Sign out of {others === 1 ? "the other device" : `all ${others} other devices`}
           </Button>
