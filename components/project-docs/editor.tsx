@@ -1583,57 +1583,64 @@ function TopBar({ children, parts }: { children?: React.ReactNode; parts?: { ope
   const framed = useFramed();
   // Under the site's top bar the bar's content keeps to the nav's centred column, so the name starts under its logo.
   const centred = framed && !parts;
+  const content = (
+    <>
+      {parts ? (
+        // The parts list's head, as wide as the list: the logo and the name go with it when it closes, leaving the
+        // button that opens it again. Below lg there is no list beside the form, so they always show. Closed, its border
+        // lines up with the form's sub-section tree line (outline-editor.tsx): change the two together.
+        <div
+          style={{ ["--pd-head" as string]: parts.open ? partsWidth : "3.25rem" }}
+          className="flex shrink-0 items-center overflow-hidden pr-2 pl-3 sm:pl-4 lg:w-[var(--pd-head)] lg:border-r lg:border-line motion-safe:transition-[width] motion-safe:duration-300 motion-safe:ease-out"
+        >
+          <div
+            className={cn(
+              "mr-2 flex min-w-0 flex-1 items-center gap-2 transition-[opacity,visibility,margin] duration-200",
+              // Closed, the button takes the logo's place.
+              !parts.open && "lg:invisible lg:mr-0 lg:opacity-0",
+            )}
+          >
+            {logo}
+            <h1 className="sr-only min-w-0 truncate text-sm font-medium text-ink lg:not-sr-only lg:overflow-hidden! lg:whitespace-nowrap!">
+              {name}
+            </h1>
+          </div>
+          <Tip label={label} side="bottom" shortcut={mac ? "⌘B" : "Ctrl+B"}>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={parts.onToggle}
+              aria-label={label}
+              aria-expanded={parts.open}
+              aria-controls="pd-parts"
+              className="hidden w-7 shrink-0 px-0 lg:inline-flex"
+            >
+              <SidebarSimple size={16} aria-hidden />
+            </Button>
+          </Tip>
+        </div>
+      ) : framed ? (
+        // Under the site's top bar (a start step): its logo is the way home.
+        <div className="flex shrink-0 items-center pl-3 sm:pl-4">
+          <h1 className="text-sm font-medium whitespace-nowrap text-ink max-sm:sr-only">{name}</h1>
+        </div>
+      ) : (
+        <div className="flex shrink-0 items-center gap-1.5 pl-3 sm:gap-2.5 sm:pl-4">
+          {logo}
+          <span aria-hidden className="hidden h-5 w-px shrink-0 bg-line sm:block" />
+          <h1 className="sr-only text-sm font-medium whitespace-nowrap text-ink xl:not-sr-only">{name}</h1>
+        </div>
+      )}
+      <div className="flex min-w-0 flex-1 items-center gap-1.5 px-3 sm:gap-3 sm:px-4">{children}</div>
+    </>
+  );
   return (
     <header className="flex h-12 shrink-0 items-stretch border-b border-line bg-paper">
-      <div className={cn("flex min-w-0 flex-1 items-stretch", centred && "mx-auto max-w-[1440px] px-1 sm:px-2")}>
-        {parts ? (
-          // The parts list's head, as wide as the list: the logo and the name go with it when it closes, leaving the
-          // button that opens it again. Below lg there is no list beside the form, so they always show. Closed, its border
-          // lines up with the form's sub-section tree line (outline-editor.tsx): change the two together.
-          <div
-            style={{ ["--pd-head" as string]: parts.open ? partsWidth : "3.25rem" }}
-            className="flex shrink-0 items-center overflow-hidden pr-2 pl-3 sm:pl-4 lg:w-[var(--pd-head)] lg:border-r lg:border-line motion-safe:transition-[width] motion-safe:duration-300 motion-safe:ease-out"
-          >
-            <div
-              className={cn(
-                "mr-2 flex min-w-0 flex-1 items-center gap-2 transition-[opacity,visibility,margin] duration-200",
-                // Closed, the button takes the logo's place.
-                !parts.open && "lg:invisible lg:mr-0 lg:opacity-0",
-              )}
-            >
-              {logo}
-              <h1 className="sr-only min-w-0 truncate text-sm font-medium text-ink lg:not-sr-only lg:overflow-hidden! lg:whitespace-nowrap!">
-                {name}
-              </h1>
-            </div>
-            <Tip label={label} side="bottom" shortcut={mac ? "⌘B" : "Ctrl+B"}>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={parts.onToggle}
-                aria-label={label}
-                aria-expanded={parts.open}
-                aria-controls="pd-parts"
-                className="hidden w-7 shrink-0 px-0 lg:inline-flex"
-              >
-                <SidebarSimple size={16} aria-hidden />
-              </Button>
-            </Tip>
-          </div>
-        ) : framed ? (
-          // Under the site's top bar (a start step): its logo is the way home.
-          <div className="flex shrink-0 items-center pl-3 sm:pl-4">
-            <h1 className="text-sm font-medium whitespace-nowrap text-ink max-sm:sr-only">{name}</h1>
-          </div>
-        ) : (
-          <div className="flex shrink-0 items-center gap-1.5 pl-3 sm:gap-2.5 sm:pl-4">
-            {logo}
-            <span aria-hidden className="hidden h-5 w-px shrink-0 bg-line sm:block" />
-            <h1 className="sr-only text-sm font-medium whitespace-nowrap text-ink xl:not-sr-only">{name}</h1>
-          </div>
-        )}
-        <div className="flex min-w-0 flex-1 items-center gap-1.5 px-3 sm:gap-3 sm:px-4">{children}</div>
-      </div>
+      {centred ? (
+        <div className="mx-auto flex w-full max-w-[1440px] min-w-0 items-stretch px-1 sm:px-2">{content}</div>
+      ) : (
+        content
+      )}
     </header>
   );
 }
