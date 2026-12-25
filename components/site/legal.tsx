@@ -41,14 +41,15 @@ export function LegalPage({
   const others = legalPages.map((page) => ({ ...page, current: page.href === href }));
   const rail = (
     <>
-      <RailSection title="On this page">
+      {/* OnThisPage brings its own heading, so it sits in a block of the rail's shape rather than a RailSection. */}
+      <div className="border-b border-lp-line px-5 py-4">
         <OnThisPage
           sections={sections.map((section, index) => ({
             id: slugOf(section.title),
             label: `${index + 1}. ${section.title}`,
           }))}
         />
-      </RailSection>
+      </div>
       <RailSection title="Other policies">
         <RailLinks links={others} />
       </RailSection>
@@ -56,9 +57,6 @@ export function LegalPage({
         <p className="mb-2 text-[13px] leading-relaxed text-ink-soft">Not sure about something? Write to us.</p>
         <ContactEmail />
       </RailSection>
-      <div className="px-5 py-4">
-        <span className="font-mono text-[11px] text-ink-muted">Last updated {legalUpdated}</span>
-      </div>
     </>
   );
 
