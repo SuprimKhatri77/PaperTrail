@@ -93,6 +93,43 @@ test("a subject's Questions tab lists the most repeated questions and practice o
   await expect(page.getByRole("tab", { name: /Questions/ })).toHaveAttribute("aria-selected", "true");
 });
 
+test("the questions have a page of their own, for search engines to read and cite", async ({ page, request }) => {
+  await page.goto(`${subjectPath}#questions`);
+  await page.getByRole("link", { name: "The questions on a page of their own" }).click();
+  await expect(page).toHaveURL(new RegExp(`${subjectPath}/questions$`));
+  const heading = page.getByRole("heading", { level: 1 });
+  await expect(heading).toHaveText(`Questions ${suffix}: most repeated questions`);
+  // The page navigated to (the one it came from can linger a moment as it goes).
+  const main = page.locator("main").filter({ has: heading });
+  await expect(main).toContainText("asked in two or more exams between 2023 and 2025");
+  await expect(page).toHaveTitle(
+    new RegExp(`^Questions ${suffix} most repeated questions 2023–2025 · .*BCA Semester 1`),
+  );
+  const repeated = main.locator("#repeated li article");
+  await expect(repeated).toHaveCount(2);
+  await expect(repeated.first().getByRole("link", { name: "2023 Fall · Q4(a)" })).toBeVisible();
+  await expect(main.locator("#practice")).toContainText("Design a mod-6 counter with T flip-flops.");
+  await expect(main).not.toContainText("A draft nobody should see.");
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", new RegExp(`${subjectPath}/questions$`));
+
+  // The repeated questions as an ItemList, most asked first, each naming the exams it was asked in.
+  const lists = await page.locator('script[type="application/ld+json"]').allTextContents();
+  const list = lists.map((text) => JSON.parse(text)).find((data) => data["@type"] === "ItemList");
+  expect(list.numberOfItems).toBe(2);
+  expect(list.itemListElement[0].item).toMatchObject({
+    "@type": "Question",
+    name: "Explain the working of a JK flip-flop.",
+    description: expect.stringContaining("Asked in 3 exams: 2023 Fall, 2024 Fall, 2025 Fall, old course"),
+  });
+
+  // A subject without questions has no such page: a real 404 to search engines (the sitemap lists only those with
+  // some: sitemap-urls.test.ts).
+  const none = await request.get("/u/pokhara-university/bca/semester-1/microprocessor/questions", {
+    headers: { "user-agent": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)" },
+  });
+  expect(none.status()).toBe(404);
+});
+
 test("a subject without published questions has no Questions tab", async ({ page }) => {
   await page.goto("/u/pokhara-university/bca/semester-1/microprocessor");
   await expect(page.getByRole("tab", { name: /Question papers/ })).toBeVisible();

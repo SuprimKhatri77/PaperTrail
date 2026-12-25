@@ -41,6 +41,7 @@ export async function publishedQuestionsOf(subjectId: string) {
       text: subjectQuestions.text,
       topic: subjectQuestions.topic,
       marks: subjectQuestions.marks,
+      updatedAt: subjectQuestions.updatedAt,
     })
     .from(subjectQuestions)
     .where(and(eq(subjectQuestions.subjectId, subjectId), eq(subjectQuestions.status, "published")))
@@ -82,5 +83,7 @@ export async function publishedQuestionsOf(subjectId: string) {
     .sort((a, b) => b.question.exams.length - a.question.exams.length || a.index - b.index)
     .map(({ question }) => question);
   const practice = rows.filter((row) => row.kind === "practice").map(toPublic);
-  return { repeated, practice };
+  // When the newest change to a published question was made (its questions page's "Updated"), as text: it's cached.
+  const newest = Math.max(...rows.map((row) => row.updatedAt.getTime()));
+  return { repeated, practice, updated: rows.length ? new Date(newest).toISOString() : null };
 }

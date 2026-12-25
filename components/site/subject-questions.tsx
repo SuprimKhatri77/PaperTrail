@@ -14,7 +14,12 @@ import { sessionLabel } from "@/lib/catalog/sessions";
  * the paper), then practice questions suggested from the syllabus.
  */
 
-export type SubjectQuestions = { repeated: PublicQuestion[]; practice: PublicQuestion[] };
+export type SubjectQuestions = {
+  repeated: PublicQuestion[];
+  practice: PublicQuestion[];
+  /** When a published question last changed (ISO), or null with none. */
+  updated: string | null;
+};
 
 export const questionCount = ({ repeated, practice }: SubjectQuestions) => repeated.length + practice.length;
 
