@@ -29,7 +29,7 @@ export async function generateMetadata({ params }: PageProps<"/u/[university]/[p
   return {
     title: `${program.shortName ?? program.name} ${label} old questions and notes · ${program.university.name}`,
     description: `Old questions (past papers) and notes for every ${label} subject of ${program.name} at ${program.university.name}, sorted by exam year.`,
-    ...pageUrls(termHref(program.university.slug, program.slug, program.termSystem, term)),
+    ...pageUrls(termHref(program.university.slug, program.slug, program.termSystem, term), { ownCard: true }),
   };
 }
 

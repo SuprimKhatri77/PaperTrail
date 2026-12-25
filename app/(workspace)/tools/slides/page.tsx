@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   title: "Presentation slides",
   description:
     "Make slides for any class presentation: a title slide with who presents and to whom, points, two columns, a big number, a quote and section breaks. Present full screen, or download as PowerPoint or PDF. No account, and it saves in your browser.",
-  ...pageUrls("/tools/slides"),
+  ...pageUrls("/tools/slides", { ownCard: true }),
 };
 
 /** The slides take the whole window, as the writer does (see app/(workspace)/layout.tsx). */
