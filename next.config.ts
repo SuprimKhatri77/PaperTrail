@@ -43,9 +43,12 @@ const nextConfig: NextConfig = {
   // The service worker (public/sw.js): always fetched fresh, so a fix reaches
   // phones on their next visit, and limited to this site plus the storage host
   // it saves papers from.
-  // The Overview page became My semester (24 Dec): old links and bookmarks follow it.
+  // The Overview page, later My semester, is gone (25 Dec): old links and bookmarks land on the home page.
   async redirects() {
-    return [{ source: "/overview", destination: "/my-semester", permanent: true }];
+    return [
+      { source: "/overview", destination: "/", permanent: true },
+      { source: "/my-semester", destination: "/", permanent: true },
+    ];
   },
   async headers() {
     return [

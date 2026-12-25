@@ -6,7 +6,6 @@ import {
   CaretDown,
   Files,
   GraduationCap,
-  House,
   List,
   MagnifyingGlass,
   PencilLine,
@@ -42,12 +41,6 @@ function itemsLabel(items: number) {
 export type NavTotals = { universities: number; classes: number };
 
 const browse = [
-  {
-    href: "/my-semester",
-    label: "My semester",
-    text: "Your subjects and their papers, kept on this device",
-    Icon: House,
-  },
   { href: "/papers", label: "Papers and notes", text: "Every item in one filterable table", Icon: Files },
   { href: "/universities", label: "Universities", text: "Courses, semesters and subjects", Icon: Buildings },
   { href: "/classes", label: "School classes", text: "Board papers by class and subject", Icon: GraduationCap },
