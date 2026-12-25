@@ -6,7 +6,8 @@ import { site } from "@/lib/site";
 /*
  * The share card a link shows when it's pasted into Messenger, Viber, WhatsApp or X: the site-wide one
  * (app/opengraph-image.tsx), one per catalog page (the opengraph-image.tsx files under app/(site)/) and the tools',
- * drawn on white in the landing's light palette with the logo. Images are rendered by Satori, which lays out only flex boxes, so every box
+ * drawn on white in the landing's light palette with the logo. The main and catalog pages show a screenshot of the
+ * page instead once one is taken (share-screenshot.ts); these cards stay for papers and notes, and until then. Images are rendered by Satori, which lays out only flex boxes, so every box
  * with more than one child says `display: flex`.
  */
 
@@ -147,6 +148,70 @@ export function shareImage({ eyebrow, title, highlight, context, facts }: ShareC
         >
           {new URL(site.url).host}
         </div>
+      </div>
+    </div>,
+    shareImageSize,
+  );
+}
+
+const siteCardRows = [
+  ["2024", "Fall · Regular", "PDF"],
+  ["2023", "Spring · Back", "PDF"],
+  ["2023", "Fall · Regular", "PDF"],
+];
+
+/** The site-wide card: the logo, the hero line (with its marker highlight) and a sample papers table. */
+export function siteCard() {
+  return new ImageResponse(
+    <div
+      style={{
+        width: "100%",
+        height: "100%",
+        display: "flex",
+        flexDirection: "column",
+        justifyContent: "space-between",
+        background,
+        padding: "64px 72px",
+        fontFamily: "sans-serif",
+        color: ink,
+      }}
+    >
+      <ShareLogo />
+
+      <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+        <div style={{ display: "flex", fontSize: 68, fontWeight: 600, letterSpacing: -2, lineHeight: 1.05 }}>
+          Exam aayo?&nbsp;<span style={{ background: marker, padding: "0 8px" }}>Herne hora.</span>
+        </div>
+        <div style={{ display: "flex", fontSize: 28, color: inkMuted }}>
+          Past papers by year and notes by unit, for your course or class.
+        </div>
+      </div>
+
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          border: `1px solid ${line}`,
+          background: raised,
+          fontSize: 22,
+        }}
+      >
+        {siteCardRows.map(([year, exam, kind], index) => (
+          <div
+            key={`${year}-${exam}`}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 32,
+              padding: "14px 24px",
+              borderTop: index === 0 ? "none" : `1px solid ${line}`,
+            }}
+          >
+            <div style={{ display: "flex", width: 80, color: inkMuted, fontFamily: "monospace" }}>{year}</div>
+            <div style={{ display: "flex", flex: 1 }}>{exam}</div>
+            <div style={{ display: "flex", color: inkMuted, fontSize: 18 }}>{kind}</div>
+          </div>
+        ))}
       </div>
     </div>,
     shareImageSize,

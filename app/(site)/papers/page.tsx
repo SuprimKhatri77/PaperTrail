@@ -33,7 +33,7 @@ export async function generateMetadata({ searchParams }: PageProps<"/papers">): 
   return {
     title: "Papers and notes",
     description,
-    ...pageUrls(papersHref),
+    ...pageUrls(papersHref, { ownCard: true }),
     // Filtered and paged views are the same content in another order.
     robots: filtered ? { index: false, follow: true } : undefined,
   };

@@ -16,7 +16,7 @@ import { pageParam, param, type SearchParams } from "@/lib/list-params";
 
 const description = "Question papers and notes for school classes, organised by subject.";
 
-export const metadata: Metadata = { title: "School classes", description, ...pageUrls(classesHref) };
+export const metadata: Metadata = { title: "School classes", description, ...pageUrls(classesHref, { ownCard: true }) };
 
 export default function ClassesPage({ searchParams }: PageProps<"/classes">) {
   return (
