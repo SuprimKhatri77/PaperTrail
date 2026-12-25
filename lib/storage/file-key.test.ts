@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { type FilePlace, isR2Key, isUnfiledKey, storedFileKey, storedFileName } from "./file-key";
+import { type FilePlace, isUnfiledKey, storedFileKey, storedFileName } from "./file-key";
 
 const paper: FilePlace = {
   university: { slug: "pokhara-university", shortName: "PU" },
@@ -55,9 +55,7 @@ test("storedFileName matches the download button's name", () => {
   );
 });
 
-test("keys are told apart by store and by whether they are filed", () => {
-  expect(isR2Key("incoming/0b6c.pdf")).toBe(true);
-  expect(isR2Key("IR3ubSktKe2utG0DWl5o0Dq2djsCUz6knyeJQH8rpEBIO5Tf")).toBe(false);
+test("keys are told apart by whether they are filed", () => {
   expect(isUnfiledKey("incoming/0b6c.pdf")).toBe(true);
   expect(isUnfiledKey("submissions/0b6c.pdf")).toBe(true);
   expect(isUnfiledKey("pu/bca/numerical-method/papers/x.pdf")).toBe(false);

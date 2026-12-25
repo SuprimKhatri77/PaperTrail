@@ -4,8 +4,9 @@ import { randomUUID } from "node:crypto";
 
 import { UTApi } from "uploadthing/server";
 
-import { extensionFor, isR2Key } from "./file-key";
-import { deleteR2Files, publicFileUrl, putFile } from "./r2";
+import { extensionFor } from "./file-key";
+import { hasRoomFor, storageFullMessage } from "./quota";
+import { deleteR2Files, inThisBucket, publicFileUrl, putFile } from "./r2";
 
 let uploadThing: UTApi | undefined;
 
@@ -14,10 +15,10 @@ let uploadThing: UTApi | undefined;
  * Failures are logged, not thrown; the result says whether storage confirmed
  * every delete, for callers that can retry.
  */
-export async function deleteStoredFiles(keys: string[]): Promise<boolean> {
-  if (keys.length === 0) return true;
-  const onR2 = keys.filter(isR2Key);
-  const onUploadThing = keys.filter((key) => !isR2Key(key));
+export async function deleteStoredFiles(files: { key: string; url: string }[]): Promise<boolean> {
+  if (files.length === 0) return true;
+  const onR2 = files.filter((file) => inThisBucket(file.key, file.url)).map((file) => file.key);
+  const onUploadThing = files.filter((file) => !inThisBucket(file.key, file.url)).map((file) => file.key);
   const [r2, old] = await Promise.all([
     onR2.length ? deleteR2Files(onR2).catch(() => false) : true,
     onUploadThing.length ? deleteUploadThingFiles(onUploadThing) : true,
@@ -45,6 +46,7 @@ async function deleteUploadThingFiles(keys: string[]) {
 export async function storeFile(file: File): Promise<{ key: string; url: string; name: string; size: number }> {
   const extension = extensionFor(file.type);
   if (!extension) throw new Error(`Storage takes PDFs and images, not ${file.type || "this file"}`);
+  if (!(await hasRoomFor(file.size))) throw new Error(storageFullMessage);
   const key = `incoming/${randomUUID()}.${extension}`;
   await putFile(key, file, { contentType: file.type });
   return { key, url: publicFileUrl(key), name: file.name, size: file.size };

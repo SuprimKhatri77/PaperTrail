@@ -87,17 +87,17 @@ export const approveSubmission = adminAction(
 export const rejectSubmission = adminAction(
   z.object({ id: z.uuid() }),
   async ({ id }) => {
-    const keys = await db.transaction(async (tx) => {
+    const stored = await db.transaction(async (tx) => {
       const files = await tx
-        .select({ key: submissionFiles.storageKey })
+        .select({ key: submissionFiles.storageKey, url: submissionFiles.url })
         .from(submissionFiles)
         .where(eq(submissionFiles.submissionId, id));
       const [row] = await tx.delete(submissions).where(eq(submissions.id, id)).returning({ id: submissions.id });
       if (!row) throw new ActionError(gone);
-      return files.map((file) => file.key);
+      return files;
     });
     // Stored files go after the rows are gone; a failure only leaves an orphan file.
-    after(() => deleteStoredFiles(keys));
+    after(() => deleteStoredFiles(stored));
     return null;
   },
   { invalidate: false },

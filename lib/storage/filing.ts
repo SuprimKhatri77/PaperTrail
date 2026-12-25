@@ -4,8 +4,8 @@ import { and, asc, eq } from "drizzle-orm";
 
 import { db } from "@/lib/db";
 import { programs, resourceFiles, resources, schoolClasses, subjects, universities } from "@/lib/db/schema";
-import { type FilePlace, isR2Key, storedFileKey, storedFileName } from "./file-key";
-import { copyFile, deleteR2Files, publicFileUrl, putFile, statFile } from "./r2";
+import { type FilePlace, storedFileKey, storedFileName } from "./file-key";
+import { copyFile, deleteR2Files, publicFileUrl, putFile, statFile, inThisBucket } from "./r2";
 
 /*
  * Filing: once a paper or note is saved, its files move from where the upload
@@ -74,7 +74,8 @@ export async function fileResource(
     }
     try {
       const downloadName = storedFileName(place, file);
-      if (isR2Key(file.storageKey)) {
+      const inBucket = inThisBucket(file.storageKey, file.url);
+      if (inBucket) {
         await copyFile(file.storageKey, target, { contentType: file.mimeType, downloadName });
       } else {
         await putFile(target, await fetchOldFile(file.url, file.sizeBytes), {
@@ -101,7 +102,7 @@ export async function fileResource(
         continue;
       }
       result.filed++;
-      if (isR2Key(file.storageKey)) await deleteR2Files([file.storageKey]);
+      if (inBucket) await deleteR2Files([file.storageKey]);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       console.error("[storage] Could not file a stored file", { resourceId, key: file.storageKey, error: message });

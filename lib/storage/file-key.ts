@@ -74,8 +74,3 @@ export const unfiledPrefixes = ["incoming/", "submissions/"] as const;
 export function isUnfiledKey(key: string) {
   return unfiledPrefixes.some((prefix) => key.startsWith(prefix));
 }
-
-/** R2 keys are paths; UploadThing keys are a single opaque token. */
-export function isR2Key(key: string) {
-  return key.includes("/");
-}

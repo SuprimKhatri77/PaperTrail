@@ -200,16 +200,16 @@ export const resetResourceOrder = adminAction(orderList, async (list) => {
 });
 
 export const deleteResource = adminAction(z.object({ id: z.uuid() }), async ({ id }) => {
-  const keys = await db.transaction(async (tx) => {
+  const stored = await db.transaction(async (tx) => {
     const files = await tx
-      .select({ key: resourceFiles.storageKey })
+      .select({ key: resourceFiles.storageKey, url: resourceFiles.url })
       .from(resourceFiles)
       .where(eq(resourceFiles.resourceId, id));
     const [row] = await tx.delete(resources).where(eq(resources.id, id)).returning({ id: resources.id });
     if (!row) throw new ActionError("This paper or note was already deleted.");
-    return files.map((file) => file.key);
+    return files;
   });
   // Stored files go after the rows are gone; a failure only leaves an orphan file.
-  after(() => deleteStoredFiles(keys));
+  after(() => deleteStoredFiles(stored));
   return null;
 });

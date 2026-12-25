@@ -56,6 +56,15 @@ function encodeKey(key: string) {
   return key.split("/").map(encodeURIComponent).join("/");
 }
 
+/**
+ * Whether a file's row points into this bucket: its link is this bucket's
+ * public URL for its key. Anything else (UploadThing, from before the move,
+ * even with a "/" in its key like the seeded files) is read from its link.
+ */
+export function inThisBucket(key: string, url: string) {
+  return Boolean(env.FILES_URL) && url === `${env.FILES_URL}/${encodeKey(key)}`;
+}
+
 /** The public URL a stored file is read from. */
 export function publicFileUrl(key: string) {
   const base = env.FILES_URL;

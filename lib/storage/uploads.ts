@@ -8,6 +8,7 @@ import { uploadLimits } from "@/lib/catalog/upload-limits";
 import { db } from "@/lib/db";
 import { pendingUploads, submissionUploads } from "@/lib/db/schema";
 import { extensionFor } from "./file-key";
+import { hasRoomFor, storageFullMessage } from "./quota";
 import { copyFile, deleteR2Files, publicFileUrl, readFileStart, signedUploadUrl, statFile } from "./r2";
 import { looksLike } from "./sniff";
 
@@ -79,6 +80,9 @@ export async function signUploads(route: UploadRoute, files: z.output<typeof sig
   }
   if (files.some((file) => file.type === "application/pdf") && files.length > 1) {
     throw new UploadRefused("Upload one PDF, or the pages as images.");
+  }
+  if (!(await hasRoomFor(files.reduce((sum, file) => sum + file.size, 0)))) {
+    throw new UploadRefused(storageFullMessage, 507);
   }
   return Promise.all(
     files.map(async (file) => {

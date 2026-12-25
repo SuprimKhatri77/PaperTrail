@@ -11,6 +11,8 @@ export const ABANDONED_AFTER_MS = 24 * 60 * 60 * 1000;
 const BATCH = 200;
 const MAX_BATCHES = 10;
 
+type StoredFile = { key: string; url: string };
+
 class StorageDeleteFailed extends Error {}
 
 /**
@@ -26,7 +28,7 @@ class StorageDeleteFailed extends Error {}
 export async function cleanUpAbandonedUploads({
   now = new Date(),
   deleteFiles = deleteStoredFiles,
-}: { now?: Date; deleteFiles?: (keys: string[]) => Promise<boolean> } = {}) {
+}: { now?: Date; deleteFiles?: (files: StoredFile[]) => Promise<boolean> } = {}) {
   const cutoff = new Date(now.getTime() - ABANDONED_AFTER_MS);
   let deleted = 0;
   for (const table of [pendingUploads, submissionUploads]) {
@@ -40,7 +42,7 @@ export async function cleanUpAbandonedUploads({
 async function cleanUpTable(
   table: typeof pendingUploads | typeof submissionUploads,
   cutoff: Date,
-  deleteFiles: (keys: string[]) => Promise<boolean>,
+  deleteFiles: (files: StoredFile[]) => Promise<boolean>,
 ) {
   let deleted = 0;
 
@@ -58,8 +60,8 @@ async function cleanUpTable(
         const rows = await tx
           .delete(table)
           .where(inArray(table.storageKey, stale))
-          .returning({ key: table.storageKey });
-        if (rows.length && !(await deleteFiles(rows.map((row) => row.key)))) throw new StorageDeleteFailed();
+          .returning({ key: table.storageKey, url: table.url });
+        if (rows.length && !(await deleteFiles(rows))) throw new StorageDeleteFailed();
         return rows.length;
       });
     } catch (error) {

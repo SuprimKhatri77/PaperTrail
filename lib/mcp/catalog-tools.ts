@@ -563,7 +563,7 @@ export const addPaper = defineTool({
       return { id, title: columns.title, slug: columns.slug, published: true };
     } catch (error) {
       // Nothing points at the stored file now: take it back out of storage.
-      await deleteStoredFiles([stored.key]);
+      await deleteStoredFiles([stored]);
       throw error;
     }
   },

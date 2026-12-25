@@ -38,8 +38,8 @@ export async function sendSubmission(raw: SubmissionInput): Promise<ActionResult
     const dropped = await db
       .delete(submissionUploads)
       .where(inArray(submissionUploads.storageKey, keys))
-      .returning({ key: submissionUploads.storageKey });
-    after(() => deleteStoredFiles(dropped.map((row) => row.key)));
+      .returning({ key: submissionUploads.storageKey, url: submissionUploads.url });
+    after(() => deleteStoredFiles(dropped));
     return { ok: true, data: null };
   }
 

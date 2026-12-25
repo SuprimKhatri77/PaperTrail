@@ -16,6 +16,7 @@ mock.module("./r2", () => ({
   StorageNotConfigured: class extends Error {},
   storageReady: () => true,
   publicFileUrl: (key: string) => `https://files-test.hernehoraa.com/${key}`,
+  inThisBucket: (key: string, url: string) => url === `https://files-test.hernehoraa.com/${key}`,
   signedUploadUrl: async (key: string) => `https://r2.test/${key}?signed`,
   statFile: async (key: string) => {
     const file = bucket.get(key);
@@ -172,6 +173,59 @@ describe.skipIf(!hasDb)("uploads and filing (database, fake R2)", () => {
     ).rejects.toThrow(/one PDF/);
   });
 
+  test.skipIf(!process.env.FILES_URL)(
+    "storage counts this bucket's files only, and signing stops past 9 GB",
+    async () => {
+      const { db } = await import("@/lib/db");
+      const { pendingUploads } = await import("@/lib/db/schema");
+      const { inArray } = await import("drizzle-orm");
+      const { env } = await import("@/lib/env");
+      const { hasRoomFor, storageCapBytes, storedBytes } = await import("./quota");
+      const { signUploads } = await import("./uploads");
+
+      const before = await storedBytes();
+      const row = (storageKey: string, sizeBytes: number, origin = env.FILES_URL) => ({
+        storageKey,
+        url: `${origin}/${storageKey}`,
+        name: "big.pdf",
+        mimeType: "application/pdf",
+        sizeBytes,
+        uploadedBy: userId,
+      });
+      // A file on UploadThing doesn't count, even with a "/" in its key (like the seeded ones).
+      const keys = [
+        `demo/${suffix}-on-uploadthing.pdf`,
+        ...[1, 2, 3, 4, 5].map((n) => `incoming/${suffix}-big-${n}.pdf`),
+      ];
+      await db
+        .insert(pendingUploads)
+        .values([row(keys[0], 1_000_000, "https://e2e.ufs.sh/f"), ...keys.slice(1).map((key) => row(key, 1_000))]);
+      try {
+        expect(await storedBytes()).toBe(before + 5_000);
+        expect(await hasRoomFor(10, before + 5_010)).toBe(true);
+        expect(await hasRoomFor(11, before + 5_010)).toBe(false);
+
+        // Fill storage to just under the cap: a small upload fits, one more byte doesn't.
+        const fill = storageCapBytes - before - 5_000 - 100;
+        const chunks = Math.ceil(fill / 2_000_000_000);
+        const fillKeys = Array.from({ length: chunks }, (_, n) => `incoming/${suffix}-fill-${n}.pdf`);
+        keys.push(...fillKeys);
+        await db
+          .insert(pendingUploads)
+          .values(
+            fillKeys.map((key, n) => row(key, n < chunks - 1 ? 2_000_000_000 : fill - 2_000_000_000 * (chunks - 1))),
+          );
+        expect(await signUploads("resource", [{ type: "application/pdf", size: 100 }])).toHaveLength(1);
+        await expect(signUploads("submission", [{ type: "application/pdf", size: 101 }])).rejects.toMatchObject({
+          status: 507,
+          message: expect.stringMatching(/storage is nearly full/),
+        });
+      } finally {
+        await db.delete(pendingUploads).where(inArray(pendingUploads.storageKey, keys));
+      }
+    },
+  );
+
   test("an upload is filed under its catalog key with a readable name, and the old key goes", async () => {
     const { fileResource } = await import("./filing");
     const key = `incoming/${crypto.randomUUID()}.pdf`;
@@ -222,6 +276,12 @@ describe.skipIf(!hasDb)("uploads and filing (database, fake R2)", () => {
       expect(result.failed[0].error).toMatch(/expected 999/);
       const [kept] = await filesOf(short.id);
       expect(kept).toMatchObject({ storageKey: `filing-short-${suffix}`, url });
+
+      // A "/" in the key doesn't make it an R2 file (the seeded ones are demo/…): its link decides.
+      const seeded = await paperWith({ key: `demo/${suffix}`, url, name: "seeded.pdf", size: pdfBytes.byteLength });
+      expect((await fileResource(seeded.id)).filed).toBe(1);
+      const [moved] = await filesOf(seeded.id);
+      expect(bucket.get(moved.storageKey)?.bytes).toEqual(pdfBytes);
     } finally {
       globalThis.fetch = realFetch;
     }

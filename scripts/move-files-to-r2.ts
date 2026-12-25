@@ -23,6 +23,7 @@ import { type ResourceFile, resourceFiles, resources } from "@/lib/db/schema";
 import { env } from "@/lib/env";
 import { type FilePlace, storedFileKey, storedFileName } from "@/lib/storage/file-key";
 import { fileResource, placeOf } from "@/lib/storage/filing";
+import { storageCapBytes, storedBytes } from "@/lib/storage/quota";
 import { storageReady } from "@/lib/storage/r2";
 
 const { values: options } = parseArgs({
@@ -67,6 +68,11 @@ async function main() {
   console.log(`${toMove} files in ${plan.length} resources to move, ${(bytes / 1024 ** 2).toFixed(1)} MB in all.`);
   if (options.apply && !(bytes <= maxBytes)) {
     throw new Error(`That's over the ${options["max-gb"]} GB cap (--max-gb), so nothing was copied.`);
+  }
+  const stored = await storedBytes();
+  console.log(`R2 holds ${(stored / 1024 ** 2).toFixed(1)} MB now; uploads stop at ${storageCapBytes / 1000 ** 3} GB.`);
+  if (options.apply && stored + bytes > storageCapBytes) {
+    throw new Error("With these files R2 would pass the storage cap, so nothing was copied.");
   }
 
   const rows: string[] = ["resource_id,old_key,new_key,old_name,new_name,result"];
