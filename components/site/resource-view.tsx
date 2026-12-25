@@ -1,17 +1,25 @@
 import Link from "next/link";
+import { Suspense } from "react";
 
 import { CatalogBar } from "@/components/shell/catalog-bar";
 import { CopyLinkButton } from "@/components/site/copy-link-button";
 import { DownloadButton } from "@/components/site/download-button";
 import { downloadName } from "@/components/site/download-name";
 import { FullscreenButton } from "@/components/site/fullscreen";
-import { PageBody, PageTitle, SitePage } from "@/components/site/page";
+import { PageBody, PageTitle, SitePage, TopBar } from "@/components/site/page";
 import { resourceSummary } from "@/components/site/page-meta";
 import { placeOfSubject, RailSection, SubjectRail } from "@/components/site/rail";
 import { Badge } from "@/components/ui/badge";
 import { filesSummary, formatDate, plural, subjectCrumbs, subjectPlace } from "@/components/site/resource-meta";
 import { ResourceViewer } from "@/components/site/resource-viewer";
 import { SendPaper } from "@/components/site/send-paper";
+import {
+  type PlaceKind,
+  ResourceBodySkeleton,
+  ResourceRailSkeleton,
+  ResourceTitleSkeleton,
+  ResourceTopBarSkeleton,
+} from "@/components/site/skeletons";
 import { sendPaperSubject } from "@/components/site/subject-view";
 import { ViewBeacon } from "@/components/site/view-beacon";
 import { viewerId } from "@/components/site/viewer-id";
@@ -23,72 +31,56 @@ import { yearsLabel } from "@/lib/catalog/years";
 import { cn } from "@/lib/utils";
 
 type Resource = NonNullable<Awaited<ReturnType<typeof getResource>>>;
+type Siblings = Awaited<ReturnType<typeof getSubject>>;
 
-/** `siblings` is the subject's listing, fetched alongside the resource (not after it). */
+/** A paper or note page's data: the resource and its subject's address. */
+export type ResourcePageData = { resource: Resource; path: SubjectPath };
+
+/*
+ * A paper or note page, in four parts that each stream in their own Suspense
+ * boundary, as a subject page does (components/site/subject-view.tsx): the
+ * top bar and the title band need only the resource, so they show without
+ * waiting for the viewer, the rail or the subject's listing (`siblings`,
+ * loaded alongside, not after).
+ */
 export function ResourceView({
-  resource,
+  page,
   siblings,
-  path,
+  kind,
 }: {
-  resource: Resource;
-  siblings: Awaited<ReturnType<typeof getSubject>>;
-  path: SubjectPath;
+  page: Promise<ResourcePageData>;
+  siblings: Promise<Siblings>;
+  kind: PlaceKind;
 }) {
-  const { subject, files } = resource;
-  const first = files[0];
-
-  const others = siblings
-    ? [...siblings.papers, ...siblings.notes, ...siblings.syllabi].filter((item) => item.id !== resource.id).slice(0, 8)
-    : [];
-
-  const totalBytes = files.reduce((sum, file) => sum + (file.sizeBytes ?? 0), 0);
-  const filesFact = [plural(files.length, "file"), totalBytes ? formatFileSize(totalBytes) : null]
-    .filter(Boolean)
-    .join(" · ");
-
-  const facts: [string, string][] = [["Kind", resourceKindLabel[resource.kind]]];
-  if (resource.year) facts.push([resource.yearFrom ? "Years" : "Year", yearsLabel(resource)]);
-  if (resource.kind === "question_paper") {
-    if (resource.examLabel) facts.push(["Exam", resource.examLabel]);
-  } else if (resource.unitNumber) {
-    facts.push(["Unit", `${resource.unitNumber}${resource.unitTitle ? ` · ${resource.unitTitle}` : ""}`]);
-  }
-  facts.push(["Files", filesFact]);
-  const published = formatDate(resource.publishedAt);
-  if (published) facts.push(["Published", published]);
-  facts.push(["Views", resource.viewCount.toLocaleString("en-US")]);
-  facts.push(["Downloads", resource.downloadCount.toLocaleString("en-US")]);
-
-  const details = (
-    <dl className="space-y-2 text-xs">
-      {facts.map(([term, value]) => (
-        <div key={term} className="flex items-baseline justify-between gap-4">
-          <dt className="text-ink-muted">{term}</dt>
-          <dd className="tabular min-w-0 text-right text-ink">{value}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-  const more =
-    others.length === 0 ? (
-      <p className="text-[13px] text-ink-muted">Nothing else here yet.</p>
-    ) : (
-      <ul className="-mx-2 space-y-0.5">
-        {others.map((item) => (
-          <li key={item.id}>
-            <Link href={resourceHref(path, item.slug)} className="block px-2 py-1.5 transition-colors hover:bg-ink/5">
-              <span className="block truncate text-[13px] text-ink">{item.title}</span>
-              <span className="tabular block font-mono text-[11px] text-ink-muted">
-                {resourceKindLabel[item.kind]} · {filesSummary(item.files)}
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-    );
-
   return (
     <SitePage
+      topBar={
+        <Suspense fallback={<ResourceTopBarSkeleton kind={kind} />}>
+          <ResourceTopBar page={page} />
+        </Suspense>
+      }
+      rail={
+        <Suspense fallback={<ResourceRailSkeleton />}>
+          <ResourceRail page={page} siblings={siblings} />
+        </Suspense>
+      }
+    >
+      <Suspense fallback={<ResourceTitleSkeleton />}>
+        <ResourceTitle page={page} />
+      </Suspense>
+      <Suspense fallback={<ResourceBodySkeleton />}>
+        <ResourceBody page={page} siblings={siblings} />
+      </Suspense>
+    </SitePage>
+  );
+}
+
+async function ResourceTopBar({ page }: { page: Promise<ResourcePageData> }) {
+  const { resource, path } = await page;
+  const { subject, files } = resource;
+  const first = files[0];
+  return (
+    <TopBar
       crumbs={[...subjectCrumbs(subject, path, true), { label: resource.title }]}
       bar={<CatalogBar place={subjectPlace(subject, path, true)} />}
       actions={
@@ -105,14 +97,15 @@ export function ResourceView({
           <CopyLinkButton />
         </>
       }
-      rail={
-        <>
-          <RailSection title="Details">{details}</RailSection>
-          <RailSection title={`More from ${subject.name}`}>{more}</RailSection>
-          <SubjectRail path={path} place={placeOfSubject(subject)} exclude={resource.id} />
-        </>
-      }
-    >
+    />
+  );
+}
+
+async function ResourceTitle({ page }: { page: Promise<ResourcePageData> }) {
+  const { resource } = await page;
+  const { subject } = resource;
+  return (
+    <>
       <ViewBeacon resourceId={resource.id} />
       <PageTitle
         // "Mathematics I · 2026": most titles are just a year or "Syllabus".
@@ -133,7 +126,16 @@ export function ResourceView({
           />
         }
       />
-      {siblings ? <SubjectTabs subject={siblings} path={path} current={resource.kind} /> : null}
+    </>
+  );
+}
+
+async function ResourceBody({ page, siblings }: { page: Promise<ResourcePageData>; siblings: Promise<Siblings> }) {
+  const [{ resource, path }, listing] = await Promise.all([page, siblings]);
+  const { subject, files } = resource;
+  return (
+    <>
+      {listing ? <SubjectTabs subject={listing} path={path} current={resource.kind} /> : null}
       <PageBody>
         <div className="min-w-0 lg:min-h-[75vh]">
           <ResourceViewer
@@ -156,15 +158,86 @@ export function ResourceView({
         <div className="grid gap-4 sm:grid-cols-2 xl:hidden">
           <Card className="p-4">
             <h2 className="mb-3 text-sm font-medium">Details</h2>
-            {details}
+            <Details resource={resource} />
           </Card>
           <Card className="p-4">
             <h2 className="mb-2 text-sm font-medium">More from {subject.name}</h2>
-            {more}
+            <MoreFrom resource={resource} siblings={listing} path={path} />
           </Card>
         </div>
       </PageBody>
-    </SitePage>
+    </>
+  );
+}
+
+async function ResourceRail({ page, siblings }: { page: Promise<ResourcePageData>; siblings: Promise<Siblings> }) {
+  const [{ resource, path }, listing] = await Promise.all([page, siblings]);
+  const { subject } = resource;
+  return (
+    <>
+      <RailSection title="Details">
+        <Details resource={resource} />
+      </RailSection>
+      <RailSection title={`More from ${subject.name}`}>
+        <MoreFrom resource={resource} siblings={listing} path={path} />
+      </RailSection>
+      <SubjectRail path={path} place={placeOfSubject(subject)} exclude={resource.id} />
+    </>
+  );
+}
+
+/** Kind, year, exam or unit, files, dates and counts, as label–value pairs. */
+function Details({ resource }: { resource: Resource }) {
+  const { files } = resource;
+  const totalBytes = files.reduce((sum, file) => sum + (file.sizeBytes ?? 0), 0);
+  const filesFact = [plural(files.length, "file"), totalBytes ? formatFileSize(totalBytes) : null]
+    .filter(Boolean)
+    .join(" · ");
+
+  const facts: [string, string][] = [["Kind", resourceKindLabel[resource.kind]]];
+  if (resource.year) facts.push([resource.yearFrom ? "Years" : "Year", yearsLabel(resource)]);
+  if (resource.kind === "question_paper") {
+    if (resource.examLabel) facts.push(["Exam", resource.examLabel]);
+  } else if (resource.unitNumber) {
+    facts.push(["Unit", `${resource.unitNumber}${resource.unitTitle ? ` · ${resource.unitTitle}` : ""}`]);
+  }
+  facts.push(["Files", filesFact]);
+  const published = formatDate(resource.publishedAt);
+  if (published) facts.push(["Published", published]);
+  facts.push(["Views", resource.viewCount.toLocaleString("en-US")]);
+  facts.push(["Downloads", resource.downloadCount.toLocaleString("en-US")]);
+
+  return (
+    <dl className="space-y-2 text-xs">
+      {facts.map(([term, value]) => (
+        <div key={term} className="flex items-baseline justify-between gap-4">
+          <dt className="text-ink-muted">{term}</dt>
+          <dd className="tabular min-w-0 text-right text-ink">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** Up to eight of the subject's other papers and notes. */
+function MoreFrom({ resource, siblings, path }: { resource: Resource; siblings: Siblings; path: SubjectPath }) {
+  const others = siblings
+    ? [...siblings.papers, ...siblings.notes, ...siblings.syllabi].filter((item) => item.id !== resource.id).slice(0, 8)
+    : [];
+  if (others.length === 0) return <p className="text-[13px] text-ink-muted">Nothing else here yet.</p>;
+  return (
+    <ul className="-mx-2 space-y-0.5">
+      {others.map((item) => (
+        <li key={item.id}>
+          <Link href={resourceHref(path, item.slug)} className="block px-2 py-1.5 transition-colors hover:bg-ink/5">
+            <span className="block truncate text-[13px] text-ink">{item.title}</span>
+            <span className="tabular block font-mono text-[11px] text-ink-muted">
+              {resourceKindLabel[item.kind]} · {filesSummary(item.files)}
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }
 

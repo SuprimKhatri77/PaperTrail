@@ -1,10 +1,8 @@
 import type { Metadata, Route } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
-import { Suspense } from "react";
 
 import { resourceMetadata } from "@/components/site/page-meta";
-import { ResourceView } from "@/components/site/resource-view";
-import { ResourceViewSkeleton } from "@/components/site/skeletons";
+import { type ResourcePageData, ResourceView } from "@/components/site/resource-view";
 import { findMovedResource, findMovedSubject, getResource, getSubject, type SubjectPath } from "@/lib/catalog/queries";
 
 type Props = PageProps<"/class/[class]/[subject]/[resource]">;
@@ -36,17 +34,16 @@ async function gone(path: SubjectPath, slug: string): Promise<never> {
 }
 
 export default function ResourcePage({ params }: Props) {
-  return (
-    <Suspense fallback={<ResourceViewSkeleton kind="class" />}>
-      <ResourceContent params={params} />
-    </Suspense>
-  );
+  const place = pathOf(params);
+  // Started here, not awaited: each part of the page awaits what it needs in its own boundary. Side by side:
+  // the subject's listing (for the rail) needs only the path.
+  return <ResourceView page={load(place)} siblings={place.then(({ path }) => getSubject(path))} kind="class" />;
 }
 
-async function ResourceContent({ params }: { params: Props["params"] }) {
-  const { path, slug } = await pathOf(params);
-  // Side by side: the subject's listing (for the rail) needs only the path.
-  const [resource, siblings] = await Promise.all([getResource(path, slug), getSubject(path)]);
+/** The resource, or a redirect to where it moved, or the 404 page. */
+async function load(place: ReturnType<typeof pathOf>): Promise<ResourcePageData> {
+  const { path, slug } = await place;
+  const resource = await getResource(path, slug);
   if (!resource) return gone(path, slug);
-  return <ResourceView resource={resource} siblings={siblings} path={path} />;
+  return { resource, path };
 }

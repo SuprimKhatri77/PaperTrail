@@ -1,10 +1,8 @@
 import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
-import { Suspense } from "react";
 
 import { subjectMetadata } from "@/components/site/page-meta";
-import { SubjectViewSkeleton } from "@/components/site/skeletons";
-import { SubjectView } from "@/components/site/subject-view";
+import { type SubjectPageData, SubjectView } from "@/components/site/subject-view";
 import { findMovedSubject, getSubject, type SubjectPath } from "@/lib/catalog/queries";
 
 type Props = PageProps<"/u/[university]/[program]/[term]/[subject]">;
@@ -29,16 +27,13 @@ async function gone(path: SubjectPath): Promise<never> {
 }
 
 export default function SubjectPage({ params }: Props) {
-  return (
-    <Suspense fallback={<SubjectViewSkeleton kind="program" />}>
-      <SubjectContent params={params} />
-    </Suspense>
-  );
+  return <SubjectView page={load(params)} kind="program" />;
 }
 
-async function SubjectContent({ params }: { params: Props["params"] }) {
+/** The subject, or the 404 page. Started here, not awaited: each part of the page awaits it in its own boundary. */
+async function load(params: Props["params"]): Promise<SubjectPageData> {
   const path = await pathOf(params);
   const subject = await getSubject(path);
   if (!subject) return gone(path);
-  return <SubjectView subject={subject} path={path} />;
+  return { subject, path };
 }
