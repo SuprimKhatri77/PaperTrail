@@ -21,7 +21,7 @@ const head = {
   description:
     "Question papers students asked for, most wanted first. A request goes away once a paper covering its year is published; “Any year” (a subject with no papers) once any paper is.",
 };
-const search = "Search by subject or place, e.g. bca micro";
+const search = "Subject or place, e.g. bca micro";
 const columns: ColumnSkeleton[] = [
   { label: "Subject", bar: "w-36" },
   { label: "Where", bar: "w-44" },

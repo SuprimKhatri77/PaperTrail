@@ -23,7 +23,7 @@ const head = {
   title: "Submissions",
   description: "Papers and notes students sent in, oldest first. None of it is on the site until you approve it.",
 };
-const search = "Search by subject or place, e.g. bca micro";
+const search = "Subject or place, e.g. bca micro";
 
 export default function SubmissionsPage({ searchParams }: PageProps<"/admin/submissions">) {
   return (
