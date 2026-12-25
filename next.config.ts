@@ -56,6 +56,17 @@ const nextConfig: NextConfig = {
   },
   async headers() {
     return [
+      // No other site may frame these pages (an admin clicking through a hidden frame); the site's own PDF frames are
+      // same-origin, so 'self' stays allowed. A full CSP waits on nonces for the inline theme scripts.
+      {
+        source: "/:path*",
+        headers: [
+          { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        ],
+      },
       // Staging, previews and local builds: every response says noindex, so a leaked staging link stays out of search.
       ...(isProductionSite()
         ? []
