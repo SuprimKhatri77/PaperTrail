@@ -4,7 +4,9 @@ import { inflateRawSync } from "node:zlib";
 import { expect as baseExpect, type Locator, type Page, test } from "@playwright/test";
 
 import { readZip } from "../lib/project-docs/stored-zip";
-import { downloadWithCode, enterCode, makeCode } from "./codes";
+import { downloadWithCode, enterCode, makeCode, ownVisitor } from "./codes";
+
+test.use(ownVisitor);
 
 /*
  * The project proposal writer (/tools/project-docs): start a draft, fill the
