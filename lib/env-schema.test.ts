@@ -25,6 +25,14 @@ describe("parseServerEnv", () => {
     expect(() => parseServerEnv({ ...valid, SMTP_USER: "someone" })).toThrow(/SMTP_PASSWORD/);
   });
 
+  test("Turnstile's site key and secret go together", () => {
+    expect(() => parseServerEnv({ ...valid, TURNSTILE_SITE_KEY: "0x4site" })).toThrow(/TURNSTILE_SECRET_KEY/);
+    expect(() => parseServerEnv({ ...valid, TURNSTILE_SECRET_KEY: "0x4secret" })).toThrow(/TURNSTILE_SECRET_KEY/);
+    expect(
+      parseServerEnv({ ...valid, TURNSTILE_SITE_KEY: "0x4site", TURNSTILE_SECRET_KEY: "0x4secret" }).TURNSTILE_SITE_KEY,
+    ).toBe("0x4site");
+  });
+
   test("Resend needs its key", () => {
     expect(() => parseServerEnv({ ...valid, EMAIL_PROVIDER: "resend" })).toThrow(/RESEND_API_KEY/);
     expect(parseServerEnv({ ...valid, EMAIL_PROVIDER: "resend", RESEND_API_KEY: "re_x" }).EMAIL_PROVIDER).toBe(

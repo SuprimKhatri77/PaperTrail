@@ -6,7 +6,7 @@ import { ServiceWorker } from "@/components/pwa/service-worker";
 import { siteOpenGraph } from "@/components/site/page-meta";
 import { fontVariables } from "@/lib/fonts";
 import { site } from "@/lib/site";
-import { themeScript } from "@/lib/theme";
+import { preferencesScript } from "@/lib/preferences";
 import { Providers } from "./providers";
 import "./globals.css";
 
@@ -29,7 +29,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" suppressHydrationWarning className={`${fontVariables} h-full antialiased`}>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        <script dangerouslySetInnerHTML={{ __html: preferencesScript }} />
       </head>
       <body className="flex min-h-full flex-col">
         <Providers>{children}</Providers>

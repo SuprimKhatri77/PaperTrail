@@ -26,6 +26,8 @@ export const env: ServerEnv = parseServerEnv({
   R2_SECRET_ACCESS_KEY: process.env.R2_SECRET_ACCESS_KEY || undefined,
   R2_BUCKET: process.env.R2_BUCKET || undefined,
   FILES_URL: process.env.FILES_URL || undefined,
+  TURNSTILE_SITE_KEY: process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || undefined,
+  TURNSTILE_SECRET_KEY: process.env.TURNSTILE_SECRET_KEY || undefined,
   CRON_SECRET: process.env.CRON_SECRET || undefined,
   ADMIN_MCP_TOKEN: process.env.ADMIN_MCP_TOKEN || undefined,
   REDIS_KEY_PREFIX: process.env.REDIS_KEY_PREFIX || undefined,

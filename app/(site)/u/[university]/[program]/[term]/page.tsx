@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
+import { CatalogBar } from "@/components/shell/catalog-bar";
 import { TreeSubjectsSeed } from "@/components/shell/catalog-tree";
 import { programBranches } from "@/components/shell/tree-seed";
 import { PageTitle, SitePage } from "@/components/site/page";
@@ -82,6 +83,7 @@ async function TermDetail({
         },
         { label: termLabel(termSystem, term) },
       ]}
+      bar={<CatalogBar place={{ kind: "university", university: university.slug, program: program.slug, term }} />}
       rail={
         <>
           <RailSection title={termSystem === "semester" ? "Semesters" : "Years"}>
@@ -94,7 +96,8 @@ async function TermDetail({
         </>
       }
       actions={
-        <span className="flex items-center gap-5 pr-1">
+        // On a phone the catalog bar's semester menu stands in for these (the bar needs the room).
+        <span className="flex items-center gap-5 pr-1 nav-bar:max-sm:hidden">
           {prev ? (
             <ArrowLink href={termHref(university.slug, program.slug, termSystem, prev)} direction="left">
               {termLabel(termSystem, prev)}
