@@ -1,11 +1,9 @@
 "use client";
 
 import { Check } from "@phosphor-icons/react";
-import type { Route } from "next";
-import Link from "next/link";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 
-import { documentNames, payment, prices, tierNames, type Tier } from "@/lib/pricing";
+import { codeRequestMessage, documentNames, prices, tierNames, type Tier, whatsappHref } from "@/lib/pricing";
 import type { DocKind } from "@/lib/project-docs/model";
 import { cn } from "@/lib/utils";
 
@@ -54,18 +52,11 @@ export function rupees(amount: number) {
   return `Rs ${amount}`;
 }
 
-/** Where a card's button goes: on /pricing, an email asking for that code; elsewhere, /pricing's how-to. */
-function codeHref(kind: DocKind, tier: Tier, ask: "email" | "page"): string {
-  if (ask === "page") return "/pricing#get-title";
-  const subject = `Code for my ${documentNames[kind].toLowerCase()} (${tierNames[tier]})`;
-  return `mailto:${payment.email}?subject=${encodeURIComponent(subject)}`;
-}
-
 /**
- * The document switch and the three tier cards. `ask` sets what "Get this code" does: "email" opens an email
- * (on /pricing, beside the how-to), "page" goes to /pricing.
+ * The document switch and the three tier cards. "Get this code" opens a WhatsApp chat with us, its message already
+ * saying which document, tier and price.
  */
-export function TierCards({ ask = "page", className }: { ask?: "email" | "page"; className?: string }) {
+export function TierCards({ className }: { className?: string }) {
   const [kind, setKind] = useState<DocKind>("report");
   // Its own radio group: a page Next keeps hidden after you leave it (the home page's cards, on /pricing) stays in the
   // document, and with a shared name the two switches would uncheck each other.
@@ -191,8 +182,10 @@ export function TierCards({ ask = "page", className }: { ask?: "email" | "page";
                   Coming soon
                 </span>
               ) : (
-                <CodeLink
-                  href={codeHref(kind, tier.key as Tier, ask)}
+                <a
+                  href={whatsappHref(codeRequestMessage(kind, tier.key as Tier))}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className={cn(
                     "mt-6 flex h-10 items-center justify-center border text-[14px] font-medium transition-colors duration-200",
                     tier.recommended
@@ -201,7 +194,7 @@ export function TierCards({ ask = "page", className }: { ask?: "email" | "page";
                   )}
                 >
                   Get this code
-                </CodeLink>
+                </a>
               )}
 
               <ul
@@ -226,17 +219,5 @@ export function TierCards({ ask = "page", className }: { ask?: "email" | "page";
         })}
       </ul>
     </div>
-  );
-}
-
-function CodeLink({ href, className, children }: { href: string; className: string; children: string }) {
-  return href.startsWith("mailto:") ? (
-    <a href={href} className={className}>
-      {children}
-    </a>
-  ) : (
-    <Link href={href as Route} className={className}>
-      {children}
-    </Link>
   );
 }

@@ -122,9 +122,23 @@ test("the pricing page shows each tier's price for the document picked, with bui
   await picked.hover();
   expect(await settled()).toBe(light);
   await expect(page.getByRole("listitem", { name: "Built-in AI, coming soon" })).toContainText("Coming soon");
-  // On /pricing the card's button is an email asking for that code.
-  await expect(aiPrompt.getByRole("link", { name: "Get this code" })).toHaveAttribute(
-    "href",
-    /^mailto:hello@hernehoraa\.com\?subject=Code%20for%20my%20proposal%20\(AI%20prompt\)$/,
+  // The card's button opens a WhatsApp chat, the message naming the document, tier and price.
+  const get = aiPrompt.getByRole("link", { name: "Get this code" });
+  await expect(get).toHaveAttribute("target", "_blank");
+  const href = new URL((await get.getAttribute("href"))!);
+  expect(href.origin + href.pathname).toBe("https://wa.me/suprim77");
+  expect(href.searchParams.get("text")).toBe(
+    "Hi Hernehoraa! I'd like a code for the AI prompt plan for my proposal (Rs 299). How do I pay?",
   );
+});
+
+test("the WhatsApp button opens a card with our WhatsApp and a chat link", async ({ page }) => {
+  await page.goto("/pricing");
+  await page.getByRole("button", { name: "Message us on WhatsApp" }).click();
+  const card = page.getByRole("dialog");
+  await expect(card).toContainText("@suprim77");
+  const open = card.getByRole("link", { name: "Open WhatsApp" });
+  await expect(open).toHaveAttribute("href", /^https:\/\/wa\.me\/suprim77\?text=/);
+  await page.keyboard.press("Escape");
+  await expect(card).toBeHidden();
 });
