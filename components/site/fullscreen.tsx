@@ -110,11 +110,14 @@ export function FullscreenButton({
   target,
   shortcut = false,
   variant = "secondary",
+  compact = false,
   className,
 }: {
   target: string;
   shortcut?: boolean;
   variant?: "secondary" | "ghost";
+  /** On a phone, a square icon button (the label stays for screen readers). */
+  compact?: boolean;
   className?: string;
 }) {
   useEffect(() => {
@@ -138,10 +141,10 @@ export function FullscreenButton({
       title={shortcut ? "Full screen (F)" : "Full screen"}
       aria-keyshortcuts={shortcut ? "F" : undefined}
       onClick={() => document.getElementById(target)?.dispatchEvent(new Event(REQUEST))}
-      className={className}
+      className={cn(compact && "max-sm:w-7 max-sm:px-0", className)}
     >
       <ArrowsOut size={16} aria-hidden />
-      Full screen
+      <span className={compact ? "max-sm:sr-only" : undefined}>Full screen</span>
     </Button>
   );
 }

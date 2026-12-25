@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 
 /** Copies the current page address; says "Copied" for a moment. */
-export function CopyLinkButton() {
+export function CopyLinkButton({ compact = false }: { compact?: boolean } = {}) {
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -25,9 +25,11 @@ export function CopyLinkButton() {
   }
 
   return (
-    <Button variant="secondary" size="sm" onClick={copy}>
+    <Button variant="secondary" size="sm" onClick={copy} className={compact ? "max-sm:w-7 max-sm:px-0" : undefined}>
       {copied ? <Check size={16} aria-hidden /> : <LinkSimple size={16} aria-hidden />}
-      <span aria-live="polite">{copied ? "Copied" : "Copy link"}</span>
+      <span aria-live="polite" className={compact ? "max-sm:sr-only" : undefined}>
+        {copied ? "Copied" : "Copy link"}
+      </span>
     </Button>
   );
 }
