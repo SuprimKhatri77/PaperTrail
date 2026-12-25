@@ -1,5 +1,6 @@
 import type { Metadata, Route } from "next";
 import { headers } from "next/headers";
+import { connection } from "next/server";
 import Link from "next/link";
 import { Suspense } from "react";
 
@@ -69,7 +70,11 @@ export default function SearchPage({ searchParams }: PageProps<"/search">) {
 
 async function SearchContent({ searchParams }: { searchParams: PageProps<"/search">["searchParams"] }) {
   const q = await readQuery(searchParams);
-  // Same per-visitor cap as /api/search: only a query costs a search.
+  // Same per-visitor cap as /api/search: only a query costs a search. Next also
+  // prerenders this page with the query during client navigations, and drops
+  // that render's fetches when it ends; waiting for the real request keeps the
+  // limiter's Redis call out of it (it would log a false Redis outage).
+  if (q) await connection();
   const limited = q ? !(await consumeSearch(await headers())).allowed : false;
   const hits = q && !limited ? toSearchHits(await searchCatalog(q)) : null;
   const total = hits ? hits.subjects.length + hits.resources.length : 0;
