@@ -51,6 +51,12 @@ export function clampText(text: string, max: number) {
   return `${(space > max * 0.6 ? cut.slice(0, space) : cut).replace(/[\s,.:;·–-]+$/, "")}…`;
 }
 
+/**
+ * Browsers, chat apps and Vercel's CDN keep a share image for an hour (ImageResponse's own default is max-age=0, so
+ * every link preview and crawler drew it again).
+ */
+export const shareImageCacheControl = "public, max-age=3600, s-maxage=3600, stale-while-revalidate=86400";
+
 /** Long names get a smaller size so they still fit on two lines. */
 function titleSize(title: string) {
   if (title.length <= 26) return 76;
@@ -150,7 +156,7 @@ export function shareImage({ eyebrow, title, highlight, context, facts }: ShareC
         </div>
       </div>
     </div>,
-    shareImageSize,
+    { ...shareImageSize, headers: { "cache-control": shareImageCacheControl } },
   );
 }
 
@@ -214,6 +220,6 @@ export function siteCard() {
         ))}
       </div>
     </div>,
-    shareImageSize,
+    { ...shareImageSize, headers: { "cache-control": shareImageCacheControl } },
   );
 }

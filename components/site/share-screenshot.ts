@@ -2,6 +2,7 @@ import "server-only";
 
 import { cacheLife } from "next/cache";
 
+import { shareImageCacheControl } from "@/components/site/share-image";
 import { env } from "@/lib/env";
 import { screenshotKey } from "@/lib/seo/og-screenshots";
 import { publicFileUrl } from "@/lib/storage/r2";
@@ -17,7 +18,7 @@ const fetchTimeoutMs = 3_000;
 
 // Browsers, chat apps and Vercel's CDN keep either image for an hour, so a drawn card served before the screenshot
 // was taken is replaced soon after.
-const cacheControl = "public, max-age=3600, s-maxage=3600, stale-while-revalidate=86400";
+const cacheControl = shareImageCacheControl;
 
 /**
  * The stored screenshot's bytes, kept for an hour (the routes that don't read params are prerendered, and refresh
