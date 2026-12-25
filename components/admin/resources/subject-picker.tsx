@@ -6,6 +6,7 @@ import { useId, useState } from "react";
 
 import { useFieldIds } from "@/components/ui/field";
 import { HoverGlide } from "@/components/ui/hover-glide";
+import { Bone } from "@/components/ui/skeletons";
 import { Spinner } from "@/components/ui/spinner";
 import { resourceContextLabel } from "@/lib/admin/format";
 import type { PickerSubject } from "@/lib/admin/queries";
@@ -46,14 +47,17 @@ export function placeOf(subject: PickerSubject) {
  */
 export function SubjectPicker({
   initialSubjectId,
+  initialSubject = null,
   onChange,
   error,
 }: {
   initialSubjectId?: string;
+  /** A subject already loaded (the last upload's, when the form starts over for the next one). */
+  initialSubject?: PickerSubject | null;
   onChange: (subject: PickerSubject | null) => void;
   error?: string;
 }) {
-  const [chosen, setChosen] = useState<PickerSubject | null>(null);
+  const [chosen, setChosen] = useState<PickerSubject | null>(initialSubject);
   const [cleared, setCleared] = useState(false);
   const preset = usePresetSubject(initialSubjectId);
   const selected = chosen ?? (cleared ? null : (preset.data ?? null));
@@ -119,9 +123,11 @@ function SubjectSearch({ error, onPick }: { error?: string; onPick: (subject: Pi
     queryFn: () => fetchSubjects({ q: query }),
     placeholderData: keepPreviousData,
   });
-  const options = results.data ?? [];
   const optionId = (index: number) => `${listId}-${index}`;
   const loading = results.isFetching || text.trim() !== query;
+  // While new results load, shimmer rows stand in for the old ones (which no longer match what's typed), and Enter
+  // can't pick one of those.
+  const options = loading ? [] : (results.data ?? []);
 
   return (
     <div className="grid grid-cols-1 gap-1.5">
@@ -213,8 +219,9 @@ function SubjectSearch({ error, onPick }: { error?: string; onPick: (subject: Pi
             : "Type a few words from the subject or where it's taught."}
         </p>
       ) : null}
+      {loading && !results.isError ? <OptionSkeletons /> : null}
       <HoverGlide items='[role="option"]'>
-        <ul id={listId} role="listbox" aria-label="Subjects" className="grid">
+        <ul id={listId} role="listbox" aria-label="Subjects" aria-busy={loading || undefined} className="grid">
           {results.isError
             ? null
             : options.map((subject, index) => (
@@ -242,6 +249,31 @@ function SubjectSearch({ error, onPick }: { error?: string; onPick: (subject: Pi
               ))}
         </ul>
       </HoverGlide>
+    </div>
+  );
+}
+
+const skeletonWidths = [
+  ["w-44", "w-28"],
+  ["w-32", "w-36"],
+  ["w-52", "w-28"],
+  ["w-36", "w-32"],
+  ["w-40", "w-36"],
+];
+
+/** Rows shaped like the options (name and code on the left, where it's taught on the right), while they load. */
+function OptionSkeletons() {
+  return (
+    <div aria-hidden className="grid" data-testid="subject-options-loading">
+      {skeletonWidths.map(([name, place], index) => (
+        <div key={index} className="flex items-center justify-between gap-4 px-2 py-2.5">
+          <span className="flex min-w-0 items-center gap-2">
+            <Bone className={name} />
+            <Bone className="h-2.5 w-12" />
+          </span>
+          <Bone className={cn("h-2.5", place)} />
+        </div>
+      ))}
     </div>
   );
 }
