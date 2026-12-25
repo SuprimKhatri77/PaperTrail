@@ -125,6 +125,37 @@ test("the bar's menus work from the keyboard", async ({ page }) => {
   await expect(bar(page).getByRole("link", { name: "Class 10" })).toHaveAttribute("aria-current", "page");
 });
 
+test("the bar's menus open on hover, one at a time, and a click keeps one open", async ({ page }) => {
+  await page.goto(subject);
+  await hydrated(page);
+  const expanded = (label: string) => page.locator(`button[aria-label="${label}"]`);
+  const semester = expanded("Switch semester");
+  const program = expanded("Switch program");
+
+  // Resting on a step's name opens its menu; moving along the bar switches to the next step's.
+  await bar(page).getByRole("link", { name: "Semester 1" }).hover();
+  await expect(semester).toHaveAttribute("aria-expanded", "true");
+  await bar(page).getByRole("link", { name: "BCA", exact: true }).hover();
+  await expect(program).toHaveAttribute("aria-expanded", "true");
+  await expect(semester).toHaveAttribute("aria-expanded", "false");
+
+  // The pointer crosses into the menu: it stays; leaving both closes it.
+  await page.getByRole("menu").getByRole("menuitem").first().hover();
+  await expect(program).toHaveAttribute("aria-expanded", "true");
+  await page.mouse.move(900, 700);
+  await expect(program).toHaveAttribute("aria-expanded", "false");
+
+  // A click on the caret of a hover-opened menu keeps it open after the pointer leaves; a second click closes it.
+  await semester.hover();
+  await expect(semester).toHaveAttribute("aria-expanded", "true");
+  await semester.click();
+  await page.mouse.move(900, 700);
+  await page.waitForTimeout(400);
+  await expect(semester).toHaveAttribute("aria-expanded", "true");
+  await semester.click();
+  await expect(semester).toHaveAttribute("aria-expanded", "false");
+});
+
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 375, height: 812 } });
 
