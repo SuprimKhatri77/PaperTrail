@@ -28,6 +28,7 @@ import {
   resourceSlugRedirects,
   schoolClasses,
   subjects,
+  subjectSlugRedirects,
   subjectStreams,
   universities,
 } from "@/lib/db/schema";
@@ -38,7 +39,7 @@ import { missingPaperYears } from "./missing-years";
 import { publishedQuestionsOf } from "./questions";
 import { resourceOrder } from "./resource-order";
 import { EXPLORE_PAGE_SIZE, type ExploreFilters, type ExploreWhere } from "./explore";
-import { resourceHref, subjectPathOf } from "./paths";
+import { resourceHref, subjectHref, subjectPathOf } from "./paths";
 import { parseTermSlug } from "./terms";
 
 /*
@@ -560,6 +561,55 @@ export async function findMovedResource(path: SubjectPath, resourceSlug: string)
     .limit(1);
   const target = row ? subjectPathOf(row) : null;
   return target ? resourceHref(target, row.slug) : null;
+}
+
+/**
+ * Where a subject now lives, when this path is one of its old addresses (its
+ * slug or term was changed): the same program, any term, or the same class.
+ * Null when a subject lives at this path, or nothing moved from there.
+ */
+export async function findMovedSubject(path: SubjectPath) {
+  "use cache: remote";
+  cacheLife("catalog");
+  cacheTag(CATALOG_TAG);
+
+  if (await findSubject(path)) return null;
+  const termNumber = path.kind === "program" ? Number(/-(\d{1,2})$/.exec(path.term)?.[1]) : null;
+  if (path.kind === "program" && !Number.isInteger(termNumber)) return null;
+
+  const [row] = await db
+    .select({
+      subject: { slug: subjects.slug, term: subjects.term },
+      program: { slug: programs.slug, termSystem: programs.termSystem, termCount: programs.termCount },
+      university: { slug: universities.slug },
+      schoolClass: { slug: schoolClasses.slug },
+    })
+    .from(subjectSlugRedirects)
+    .innerJoin(subjects, eq(subjectSlugRedirects.subjectId, subjects.id))
+    .leftJoin(programs, eq(subjects.programId, programs.id))
+    .leftJoin(universities, eq(programs.universityId, universities.id))
+    .leftJoin(schoolClasses, eq(subjects.classId, schoolClasses.id))
+    .where(
+      and(
+        eq(subjectSlugRedirects.slug, path.subject),
+        path.kind === "class"
+          ? eq(schoolClasses.slug, path.schoolClass)
+          : and(eq(universities.slug, path.university), eq(programs.slug, path.program)),
+      ),
+    )
+    // Two subjects of a program can share an old slug from different terms: the URL's term picks one.
+    .orderBy(
+      ...(termNumber === null ? [] : [desc(sql`${subjects.term} = ${termNumber}`)]),
+      desc(subjectSlugRedirects.createdAt),
+    )
+    .limit(1);
+  if (!row) return null;
+  // The old URL's term must be one the program has (semester-3, not year-3).
+  if (path.kind === "program" && row.program) {
+    if (parseTermSlug(row.program.termSystem, row.program.termCount, path.term) === null) return null;
+  }
+  const target = subjectPathOf(row);
+  return target ? subjectHref(target) : null;
 }
 
 /** Latest published resources across the catalog, with where they belong. */

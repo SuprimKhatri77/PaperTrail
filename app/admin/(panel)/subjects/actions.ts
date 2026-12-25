@@ -4,6 +4,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 
 import { ActionError, adminAction } from "@/lib/admin/action";
+import { claimSubjectAddress, recordSubjectAddressChange } from "@/lib/admin/subject-address";
 import { subjectInput } from "@/lib/catalog/schemas";
 import { termLabel } from "@/lib/catalog/terms";
 import { db } from "@/lib/db";
@@ -47,12 +48,17 @@ async function setSubjectStreams(
 export const createSubject = adminAction(subjectInput, async (input) => {
   const { name, slug, code, description } = input;
   if (input.parent === "program") {
-    await assertTermInProgram(input.programId, input.term);
-    const [row] = await db
-      .insert(subjects)
-      .values({ name, slug, code, description, programId: input.programId, term: input.term })
-      .returning({ id: subjects.id });
-    return { id: row.id };
+    const { programId, term } = input;
+    await assertTermInProgram(programId, term);
+    const id = await db.transaction(async (tx) => {
+      const [row] = await tx
+        .insert(subjects)
+        .values({ name, slug, code, description, programId, term })
+        .returning({ id: subjects.id });
+      await claimSubjectAddress(tx, { programId, classId: null }, slug);
+      return row.id;
+    });
+    return { id };
   }
   const { classId, streamIds } = input;
   const id = await db.transaction(async (tx) => {
@@ -60,6 +66,7 @@ export const createSubject = adminAction(subjectInput, async (input) => {
       .insert(subjects)
       .values({ name, slug, code, description, classId })
       .returning({ id: subjects.id });
+    await claimSubjectAddress(tx, { programId: null, classId }, slug);
     await setSubjectStreams(tx, row.id, classId, streamIds ?? []);
     return row.id;
   });
@@ -72,11 +79,11 @@ const updateSubjectInput = z.discriminatedUnion("parent", [
   classSubject.extend({ id: z.uuid() }),
 ]);
 
-// The parent can't change: the stored program or class wins over the input.
+// The parent can't change: the stored program or class wins over the input. A changed slug or term leaves a redirect.
 export const updateSubject = adminAction(updateSubjectInput, async (input) => {
   const { id, name, slug, code, description } = input;
   const [existing] = await db
-    .select({ programId: subjects.programId, classId: subjects.classId })
+    .select({ programId: subjects.programId, classId: subjects.classId, slug: subjects.slug, term: subjects.term })
     .from(subjects)
     .where(eq(subjects.id, id));
   if (!existing) throw new ActionError("This subject no longer exists.");
@@ -97,6 +104,8 @@ export const updateSubject = adminAction(updateSubjectInput, async (input) => {
       .where(eq(subjects.id, id))
       .returning({ id: subjects.id });
     if (!row) throw new ActionError("This subject no longer exists.");
+    // A new slug or term is a new address: the old one redirects here.
+    await recordSubjectAddressChange(tx, id, existing, existing, { slug, term });
     if (existing.classId && input.parent === "class" && input.streamIds) {
       await setSubjectStreams(tx, id, existing.classId, input.streamIds);
     }
