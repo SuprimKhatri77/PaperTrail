@@ -55,7 +55,8 @@ export async function searchCatalog(input: string) {
 
 async function runSearch(normalized: string) {
   "use cache: remote";
-  cacheLife("catalog");
+  // Each typed query is its own Redis entry: the search profile drops unpopular ones after a day, not 30.
+  cacheLife("search");
   cacheTag(CATALOG_TAG);
 
   const query = sql`to_tsquery('simple', ${toPrefixQuery(normalized)})`;
