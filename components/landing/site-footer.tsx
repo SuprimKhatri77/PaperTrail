@@ -99,7 +99,8 @@ export function SiteFooter({ className }: { className?: string }) {
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t border-lp-line px-5 py-3">
           <nav aria-label="Legal">
             <HoverGlide items="a[href]" pad={4} className="flex flex-wrap items-center gap-x-5 gap-y-2">
-              <Mono className="text-[12px]">© {site.name}</Mono>
+              {/* Its own line on phones: with it, the three links need ~334 px and wrap even at 402 px (iPhone 17). */}
+              <Mono className="basis-full text-[12px] sm:basis-auto">© {site.name}</Mono>
               {legalPages.map((page) => (
                 <FooterLinkItem key={page.href} {...page} className="text-[13px]" />
               ))}
