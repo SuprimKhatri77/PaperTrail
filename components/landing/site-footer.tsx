@@ -37,6 +37,7 @@ const columns: { title: string; links: FooterLink[] }[] = [
   {
     title: "Hernehoraa",
     links: [
+      { href: "/pricing", label: "Pricing" },
       { href: "/#how", label: "How it works" },
       { href: "/#faq", label: "FAQ" },
       { href: `mailto:${site.email}`, label: "Contact" },
