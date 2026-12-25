@@ -122,18 +122,23 @@ export function TierCards({ ask = "page", className }: { ask?: "email" | "page";
                 {tier.line}
               </p>
 
-              <p className="mt-6 flex items-baseline gap-2" aria-live="polite">
+              <p className="mt-6 flex flex-wrap items-baseline gap-x-2 gap-y-1" aria-live="polite">
                 {price === null ? (
                   <span className="text-[2.5rem] leading-none font-medium tracking-[-0.03em] text-ink-muted">Soon</span>
                 ) : (
                   <>
                     <span
                       key={`${kind}-${price}`}
-                      className="tabular animate-[rise_320ms_var(--ease-out)] text-[2.75rem] leading-none font-medium tracking-[-0.035em]"
+                      className="tabular animate-[rise_320ms_var(--ease-out)] text-[2.75rem] leading-none font-medium tracking-[-0.035em] whitespace-nowrap"
                     >
                       {rupees(price)}
                     </span>
-                    <span className={cn("text-[13px]", tier.recommended ? "text-lp-panel/60" : "text-ink-muted")}>
+                    <span
+                      className={cn(
+                        "text-[13px] whitespace-nowrap",
+                        tier.recommended ? "text-lp-panel/60" : "text-ink-muted",
+                      )}
+                    >
                       per {documentNames[kind].toLowerCase()}
                     </span>
                   </>
