@@ -9,7 +9,6 @@ import {
   ListBullets,
   MagnifyingGlass,
   Notebook,
-  SquaresFour,
 } from "@phosphor-icons/react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Command } from "cmdk";
@@ -18,7 +17,6 @@ import { useRouter } from "next/navigation";
 import { Dialog } from "radix-ui";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 
-import { adminQueryKey, fetchIsAdmin } from "@/components/site/admin-access";
 import { Kbd } from "@/components/ui/kbd";
 import { Spinner } from "@/components/ui/spinner";
 import type { SearchHits } from "@/lib/catalog/search-results";
@@ -75,9 +73,6 @@ export function Palette({ open, onOpenChange }: { open: boolean; onOpenChange: (
     placeholderData: keepPreviousData,
     retry: false,
   });
-
-  // Signed in as an admin: offer the way into the admin (also G then A).
-  const { data: admin = false } = useQuery({ queryKey: adminQueryKey, queryFn: fetchIsAdmin, staleTime: 60_000 });
 
   const go = useCallback(
     (href: string) => {
@@ -155,30 +150,23 @@ export function Palette({ open, onOpenChange }: { open: boolean; onOpenChange: (
                         <span className="min-w-0 truncate">{label}</span>
                       </Command.Item>
                     ))}
-                    {admin ? (
-                      <Command.Item value="page-/admin" onSelect={() => go("/admin")} className={itemClasses}>
-                        <SquaresFour size={15} className="shrink-0 text-ink-muted" aria-hidden />
-                        <span className="min-w-0 truncate">Admin panel</span>
-                        <span className="ml-auto flex shrink-0 items-center gap-1 pl-3">
-                          <Kbd>G</Kbd>
-                          <Kbd>A</Kbd>
-                        </span>
-                      </Command.Item>
-                    ) : null}
                   </Command.Group>
-                  <div className="mt-1 flex flex-wrap items-center gap-2 border-t border-line px-2 pt-3 pb-2">
-                    <span className="text-xs text-ink-muted">Try</span>
-                    {examples.map((example) => (
-                      <button
-                        key={example}
-                        type="button"
-                        onClick={() => setInput(example)}
-                        className="rounded-md border border-line bg-surface px-2 py-0.5 font-mono text-xs text-ink-soft transition-colors hover:border-line-strong hover:text-ink"
-                      >
-                        {example}
-                      </button>
+                  {/* Dotted text, not boxes: they fill the search in, like suggestions in a sentence. */}
+                  <p className="mt-1 flex flex-wrap items-baseline gap-x-1.5 gap-y-1 border-t border-line px-2 pt-3 pb-2 text-xs text-ink-muted">
+                    <span>Try</span>
+                    {examples.map((example, index) => (
+                      <span key={example} className="inline-flex items-baseline gap-x-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setInput(example)}
+                          className="font-mono text-ink-soft underline decoration-ink/30 decoration-dotted underline-offset-4 transition-colors hover:text-ink hover:decoration-ink"
+                        >
+                          {example}
+                        </button>
+                        {index < examples.length - 1 ? <span aria-hidden>·</span> : null}
+                      </span>
                     ))}
-                  </div>
+                  </p>
                 </>
               ) : null}
 

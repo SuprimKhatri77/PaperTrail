@@ -22,7 +22,7 @@ test("a visitor's G then A does nothing", async ({ page }) => {
 test.describe("signed in as an admin", () => {
   test.use({ storageState: adminState });
 
-  test("G then A opens the admin, and the palette offers it", async ({ page }) => {
+  test("G then A opens the admin, which the palette doesn't list", async ({ page }) => {
     await page.goto("/universities");
     // Retried: keys pressed before the page has hydrated go unheard.
     await expect(async () => {
@@ -33,15 +33,14 @@ test.describe("signed in as an admin", () => {
     }).toPass();
     await expect(page).toHaveURL(/\/admin$/);
 
+    // The palette is the public site's: the admin stays a shortcut only.
     await page.goto("/");
-    const entry = page.getByRole("option", { name: /Admin panel/ });
     await expect(async () => {
       // ⌘K toggles, so only press it while the palette is closed.
       if (!(await page.getByRole("dialog").isVisible())) await page.keyboard.press("ControlOrMeta+k");
-      await expect(entry).toBeVisible({ timeout: 2000 });
+      await expect(page.getByRole("option", { name: "Papers and notes" })).toBeVisible({ timeout: 2000 });
     }).toPass();
-    await entry.click();
-    await expect(page).toHaveURL(/\/admin$/);
+    await expect(page.getByRole("option", { name: /Admin panel/ })).toHaveCount(0);
   });
 
   test("typing g and a in a field doesn't leave the page", async ({ page }) => {
