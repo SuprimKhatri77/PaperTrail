@@ -4,6 +4,7 @@ import { and, asc, count, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { claimAddress, resourceColumns } from "@/lib/admin/resource-columns";
+import { claimSubjectAddress } from "@/lib/admin/subject-address";
 import { joiningPosition } from "@/lib/catalog/resource-order";
 import { programInput, slugInput, universityInput } from "@/lib/catalog/schemas";
 import { slugify } from "@/lib/catalog/slug";
@@ -330,6 +331,7 @@ export const addSubjects = defineTool({
               description: entry.description ?? null,
             })
             .returning({ id: subjects.id });
+          await claimSubjectAddress(tx, { programId, classId: null }, slug);
           existing.push({ name: entry.name, code: entry.code ?? null, slug, term: entry.term! });
           added.push({ id: row.id, name: entry.name, term: entry.term });
           await tx.insert(catalogEdits).values({
@@ -387,6 +389,7 @@ export const addSubjects = defineTool({
             description: entry.description ?? null,
           })
           .returning({ id: subjects.id });
+        await claimSubjectAddress(tx, { programId: null, classId: classId! }, slug);
         const streamIds = (entry.streams ?? []).map((s) => streams.find((stream) => stream.slug === s)!.id);
         if (streamIds.length) {
           await tx

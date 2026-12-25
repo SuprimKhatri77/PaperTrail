@@ -113,6 +113,13 @@
       "when": 1798186617025,
       "tag": "0015_subject_paper_requests",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1798188858000,
+      "tag": "0016_subject_slug_redirects",
+      "breakpoints": true
     }
   ]
 }

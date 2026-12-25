@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { subjectMetadata } from "@/components/site/page-meta";
 import { SubjectViewSkeleton } from "@/components/site/skeletons";
 import { SubjectView } from "@/components/site/subject-view";
-import { getSubject, type SubjectPath } from "@/lib/catalog/queries";
+import { findMovedSubject, getSubject, type SubjectPath } from "@/lib/catalog/queries";
 
 type Props = PageProps<"/class/[class]/[subject]">;
 
@@ -15,9 +15,17 @@ async function pathOf(params: Props["params"]): Promise<SubjectPath> {
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const subject = await getSubject(await pathOf(params));
-  if (!subject) notFound();
+  const path = await pathOf(params);
+  const subject = await getSubject(path);
+  if (!subject) return gone(path);
   return subjectMetadata(subject);
+}
+
+/** An old address of a subject redirects (308) to where it lives now; anything else is a 404. */
+async function gone(path: SubjectPath): Promise<never> {
+  const moved = await findMovedSubject(path);
+  if (moved) permanentRedirect(moved);
+  notFound();
 }
 
 export default function SubjectPage({ params }: Props) {
@@ -31,6 +39,6 @@ export default function SubjectPage({ params }: Props) {
 async function SubjectContent({ params }: { params: Props["params"] }) {
   const path = await pathOf(params);
   const subject = await getSubject(path);
-  if (!subject) notFound();
+  if (!subject) return gone(path);
   return <SubjectView subject={subject} path={path} />;
 }

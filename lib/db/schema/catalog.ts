@@ -183,6 +183,26 @@ export const subjects = pgTable(
 );
 
 /**
+ * Old page addresses of subjects: when a subject's slug (or term) changes, its
+ * old URL redirects (308) to the new one, and so do its papers' URLs under it.
+ * An old slug is looked up within the subject's program (any term, so a URL
+ * with the old term works too) or its class; the parent itself never changes.
+ * A subject that later takes the old slug there wins, and its row here is
+ * removed.
+ */
+export const subjectSlugRedirects = pgTable(
+  "subject_slug_redirects",
+  {
+    subjectId: uuid()
+      .notNull()
+      .references(() => subjects.id, { onDelete: "cascade" }),
+    slug: text().notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.subjectId, t.slug] }), index("subject_slug_redirects_slug_idx").on(t.slug)],
+);
+
+/**
  * Which streams a class subject belongs to. Both foreign keys carry the class,
  * so a subject can only join streams of its own class.
  */

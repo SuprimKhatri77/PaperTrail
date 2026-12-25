@@ -143,7 +143,7 @@ export function SubjectForm({ parent, subject }: { parent: SubjectParent; subjec
                 <p className="text-[13px] leading-relaxed text-ink-soft">
                   The URL name
                   {parent.kind === "program" ? ` and ${parent.termSystem === "annual" ? "year" : "semester"}` : ""} are
-                  part of every paper&apos;s link: changing them breaks links people have saved.
+                  part of every paper&apos;s link. If you change them, the old links redirect to the new ones.
                 </p>
               </AsideSection>
             ) : (
