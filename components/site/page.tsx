@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import { Corners } from "@/components/landing/frame";
+import { NavSwitch } from "@/components/shell/nav-switch";
 import { SidebarToggle } from "@/components/shell/sidebar-toggle";
 import { Breadcrumbs, type Crumb } from "@/components/ui/breadcrumbs";
 import { cn } from "@/lib/utils";
@@ -10,7 +11,7 @@ import { breadcrumbJsonLd, JsonLd } from "./json-ld";
  * A public page inside the site shell (components/shell/app-shell.tsx), after
  * langfuse.com's docs pages:
  *
- *   <SitePage crumbs={…} actions={…} rail={…}>   <main> in the middle column; the rail fills the right one
+ *   <SitePage crumbs={…} bar={…} actions={…} rail={…}>   <main> in the middle column; the rail fills the right one
  *     <PageTitle title=… meta=… />                 title band with a bottom border
  *     <ListToolbar … /> <DataTable …/>            lists run edge to edge (server-paginated)
  *     <PageBody>…panels…</PageBody>                or padded content (dashboards, viewers)
@@ -23,12 +24,18 @@ const railCell = "hidden w-60 border-l border-lp-line xl:col-start-3 xl:row-span
 
 export function SitePage({
   crumbs,
+  bar,
   actions,
   rail,
   className,
   children,
 }: {
   crumbs?: Crumb[];
+  /**
+   * A catalog page's <CatalogBar> (components/shell/catalog-bar.tsx), shown in the top bar in place of the
+   * breadcrumbs unless the visitor picked the sidebar tree.
+   */
+  bar?: ReactNode;
   /** Small controls on the right of the top bar. */
   actions?: ReactNode;
   /** The right rail: on this page, related links, most viewed (see components/site/rail.tsx). */
@@ -39,7 +46,7 @@ export function SitePage({
   return (
     <>
       <main className={mainCell}>
-        <TopBar crumbs={crumbs} actions={actions} />
+        <TopBar crumbs={crumbs} bar={bar} actions={actions} />
         <div className={cn("flex w-full flex-1 flex-col", className)}>{children}</div>
       </main>
       {rail ? <PageRail>{rail}</PageRail> : null}
@@ -59,20 +66,36 @@ export function PageRail({ children }: { children: ReactNode }) {
 export const topBarClasses =
   "sticky top-14 z-30 flex h-11 shrink-0 items-center gap-2 border-b border-line bg-paper/90 px-3 backdrop-blur-md lg:px-4";
 
-/** Breadcrumbs under the site navigation, sticking below it while the page scrolls. */
-export function TopBar({ crumbs, actions }: { crumbs?: Crumb[]; actions?: ReactNode }) {
+/**
+ * Breadcrumbs under the site navigation, sticking below it while the page
+ * scrolls. On a catalog page (`bar`) they give way to the catalog bar and
+ * its bar/tree switch, unless the visitor picked the sidebar tree: both are
+ * rendered, and <html>'s data-nav shows one (globals.css), so the first paint
+ * is right and the page stays static. The phone drawer's toggle is the tree's.
+ */
+export function TopBar({ crumbs, bar, actions }: { crumbs?: Crumb[]; bar?: ReactNode; actions?: ReactNode }) {
   return (
     <header className={topBarClasses}>
-      <SidebarToggle />
-      <span aria-hidden className="h-4 w-px shrink-0 bg-line lg:hidden" />
+      <SidebarToggle className="nav-bar:hidden" />
+      <span aria-hidden className="h-4 w-px shrink-0 bg-line nav-bar:hidden lg:hidden" />
       {crumbs && crumbs.length > 0 ? (
         <>
-          <Breadcrumbs items={crumbs} className="ml-1 flex-1 lg:ml-0" compact />
+          <Breadcrumbs
+            items={crumbs}
+            className={cn("ml-1 flex-1 lg:ml-0 nav-bar:ml-0", bar ? "nav-bar:hidden" : undefined)}
+            compact
+          />
           <JsonLd data={breadcrumbJsonLd(crumbs)} />
         </>
       ) : (
-        <span className="flex-1" />
+        <span className={cn("flex-1", bar ? "nav-bar:hidden" : undefined)} />
       )}
+      {bar ? (
+        <>
+          <div className="-ml-1.5 flex min-w-0 flex-1 nav-tree:hidden">{bar}</div>
+          <NavSwitch className="nav-tree:hidden" />
+        </>
+      ) : null}
       {actions ? <div className="flex shrink-0 items-center gap-1.5">{actions}</div> : null}
     </header>
   );

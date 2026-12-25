@@ -8,17 +8,21 @@ import { listClassStreamCounts, listSchoolClasses, listSubjectCounts, listUniver
 import { cn } from "@/lib/utils";
 import { CatalogBoundary } from "./catalog-boundary";
 import { CatalogTree, CatalogTreeView, SidebarLinks, SidebarLinksView } from "./catalog-tree";
+import { NavSwitch } from "./nav-switch";
 
 /**
  * The left rail: page links and the catalog tree, shared by the desktop rail
- * and the mobile drawer. The site navigation above it carries the logo and
- * search on desktop, so the title row and search box show in the drawer only.
+ * and the mobile drawer, for visitors who picked the tree over the bar (the
+ * switch heads it, level with the page's top bar). The site navigation above
+ * it carries the logo and search on desktop, so the search box shows in the
+ * drawer only.
  */
 export function SiteSidebar() {
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex h-12 shrink-0 items-center border-b border-lp-line px-4 pr-12 lg:hidden">
+      <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-lp-line px-4 pr-12 lg:h-11 lg:pr-3">
         <span className="font-mono text-[11px] text-ink-muted">library</span>
+        <NavSwitch />
       </div>
       <div className="px-3 pt-3 lg:hidden">
         <SearchButton className="w-full" />
