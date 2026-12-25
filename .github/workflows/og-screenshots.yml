@@ -5,12 +5,11 @@ name: Share screenshots
 # from; a repo without the R2 secrets skips the job.
 
 on:
-  deployment_status:
+  # Vercel reports its deploys to this repo as commit statuses ("Vercel"), not GitHub Deployments, so
+  # deployment_status never fires. A production deploy is a successful "Vercel" status on main's head: for a status
+  # event, github.sha is the default branch's last commit.
+  status:
   workflow_dispatch:
-
-concurrency:
-  group: og-screenshots
-  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -18,11 +17,14 @@ permissions:
 jobs:
   screenshots:
     name: Take share screenshots
-    # Vercel names the environment "Production", or "Production – <project>" when a repo has several projects.
     if: >-
       github.event_name == 'workflow_dispatch' ||
-      (github.event.deployment_status.state == 'success' &&
-      startsWith(github.event.deployment.environment, 'Production'))
+      (github.event.context == 'Vercel' && github.event.state == 'success' && github.event.sha == github.sha)
+    # On the job, not the workflow: every commit status starts this workflow, and those runs skip the job; at the
+    # workflow level they would cancel a run that is taking screenshots.
+    concurrency:
+      group: og-screenshots
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
