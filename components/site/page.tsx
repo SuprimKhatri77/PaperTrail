@@ -130,7 +130,7 @@ export function PageTitle({
       <div className="relative border border-line bg-surface">
         <Corners />
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 px-5 py-5 sm:px-6">
-          <div className="min-w-0 animate-[rise_380ms_var(--ease-out)]">
+          <div className="min-w-0 motion-safe:animate-[lift_380ms_var(--ease-out)]">
             {meta ? <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1.5">{meta}</div> : null}
             <Title className="text-[1.625rem] leading-[1.15] font-medium tracking-[-0.025em] text-ink sm:text-[2rem]">
               {title}
