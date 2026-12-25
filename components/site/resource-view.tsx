@@ -5,8 +5,7 @@ import { DownloadButton } from "@/components/site/download-button";
 import { downloadName } from "@/components/site/download-name";
 import { FullscreenButton } from "@/components/site/fullscreen";
 import { PageBody, PageTitle, SitePage } from "@/components/site/page";
-import { RememberPaper } from "@/components/site/my-semester";
-import { resourceSummary, searchContext } from "@/components/site/page-meta";
+import { resourceSummary } from "@/components/site/page-meta";
 import { placeOfSubject, RailSection, SubjectRail } from "@/components/site/rail";
 import { Badge } from "@/components/ui/badge";
 import { filesSummary, formatDate, plural, subjectCrumbs } from "@/components/site/resource-meta";
@@ -113,12 +112,6 @@ export function ResourceView({
       }
     >
       <ViewBeacon resourceId={resource.id} />
-      <RememberPaper
-        href={resourceHref(path, resource.slug)}
-        subject={subject.name}
-        title={resource.title}
-        place={searchContext(subject)}
-      />
       <PageTitle
         // "Mathematics I · 2026": most titles are just a year or "Syllabus".
         title={withSubject(subject.name, resource.title)}

@@ -87,9 +87,14 @@ test("streams: manage them, tick a subject's, and browse a class by stream", asy
   await shoot(page, "admin-class");
 
   // The sidebar away from the class: nothing seeded, so a stream branch fetches its subjects when opened.
-  await page.goto("/my-semester");
+  await page.goto("/papers");
   const sidebar = page.getByRole("navigation", { name: "Library" }).filter({ visible: true });
-  await sidebar.getByRole("button", { name: "Expand Class 11" }).click();
+  // A click before the sidebar hydrates does nothing: click again until the class opens.
+  await expect(async () => {
+    const toggle = sidebar.getByRole("button", { name: "Expand Class 11" });
+    if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
+    await expect(sidebar.getByRole("button", { name: "Expand Science" })).toBeVisible({ timeout: 2000 });
+  }).toPass();
   const loaded = page.waitForResponse((response) => /\/api\/catalog\/subjects\?class=.+&stream=/.test(response.url()));
   await sidebar.getByRole("button", { name: "Expand Science" }).click();
   expect((await loaded).ok()).toBe(true);

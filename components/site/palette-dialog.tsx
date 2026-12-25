@@ -6,7 +6,6 @@ import {
   Files,
   FilePdf,
   GraduationCap,
-  House,
   ListBullets,
   MagnifyingGlass,
   Notebook,
@@ -36,7 +35,6 @@ const pages = [
   { href: "/papers", label: "Papers and notes", Icon: Files },
   { href: "/universities", label: "Universities", Icon: Buildings },
   { href: "/classes", label: "School classes", Icon: GraduationCap },
-  { href: "/my-semester", label: "My semester", Icon: House },
 ];
 
 async function fetchHits(q: string, signal: AbortSignal): Promise<SearchHits> {

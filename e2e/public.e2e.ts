@@ -94,7 +94,7 @@ test("the sitemap lists a subject exactly when its page may be indexed", async (
 test("the footer's legal links open the privacy, terms and takedown pages, each with the contact address", async ({
   page,
 }) => {
-  await page.goto("/my-semester");
+  await page.goto("/papers");
   const legal = page.getByRole("navigation", { name: "Legal" });
   for (const [link, heading] of [
     ["Privacy", "Privacy"],
@@ -122,4 +122,12 @@ test("the home page tells search engines who runs the site, with its logo", asyn
   expect(website.publisher["@id"]).toBe(organization["@id"]);
   const logo = await request.get(new URL(organization.logo).pathname);
   expect(logo.headers()["content-type"]).toBe("image/png");
+});
+
+test("the removed Overview and My semester addresses land on the home page", async ({ request }) => {
+  for (const path of ["/overview", "/my-semester"]) {
+    const response = await request.get(path, { maxRedirects: 0 });
+    expect(response.status(), path).toBe(308);
+    expect(response.headers().location, path).toBe("/");
+  }
 });
