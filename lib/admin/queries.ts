@@ -431,13 +431,23 @@ export async function getAdminOverview() {
       (select count(*) from ${programs})::int as "programs",
       (select count(*) from ${schoolClasses})::int as "classes",
       (select count(*) from ${subjects})::int as "subjects",
-      (select count(*) from ${resources} where ${resources.status} = 'published' and ${resources.kind} = 'question_paper')::int as "papers",
-      (select count(*) from ${resources} where ${resources.status} = 'published' and ${resources.kind} = 'note')::int as "notes",
-      (select count(*) from ${resources} where ${resources.status} = 'draft')::int as "drafts",
-      (select coalesce(sum(${resources.viewCount}), 0) from ${resources})::int as "views",
-      (select coalesce(sum(${resources.downloadCount}), 0) from ${resources})::int as "downloads",
+      r.papers::int as "papers",
+      r.notes::int as "notes",
+      r.drafts::int as "drafts",
+      r.views::int as "views",
+      r.downloads::int as "downloads",
       (select count(*) from ${subjects} s where not exists (select 1 from ${resources} r where r.subject_id = s.id))::int as "emptySubjects",
       (select count(*) from ${programs} p where not exists (select 1 from ${subjects} s where s.program_id = p.id))::int as "emptyPrograms"
+    -- The resources figures in one pass over the table.
+    from (
+      select
+        count(*) filter (where ${resources.status} = 'published' and ${resources.kind} = 'question_paper') as papers,
+        count(*) filter (where ${resources.status} = 'published' and ${resources.kind} = 'note') as notes,
+        count(*) filter (where ${resources.status} = 'draft') as drafts,
+        coalesce(sum(${resources.viewCount}), 0) as views,
+        coalesce(sum(${resources.downloadCount}), 0) as downloads
+      from ${resources}
+    ) r
   `);
   return row;
 }

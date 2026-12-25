@@ -30,7 +30,6 @@ export function ClassForm({ schoolClass }: { schoolClass?: SchoolClass }) {
   const update = useActionMutation(updateSchoolClass, {
     onSuccess: () => {
       toast.success("Changes saved");
-      router.refresh();
     },
   });
   const mutation = schoolClass ? update : create;

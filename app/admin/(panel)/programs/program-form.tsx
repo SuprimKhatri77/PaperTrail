@@ -52,8 +52,6 @@ export function ProgramForm({
   const update = useActionMutation(updateProgram, {
     onSuccess: () => {
       toast.success("Changes saved");
-      // Refresh so the subject list reflects a changed number of terms.
-      router.refresh();
     },
   });
   const mutation = program ? update : create;

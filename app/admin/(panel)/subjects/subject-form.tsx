@@ -52,7 +52,6 @@ export function SubjectForm({ parent, subject }: { parent: SubjectParent; subjec
   const update = useActionMutation(updateSubject, {
     onSuccess: () => {
       toast.success("Changes saved");
-      router.refresh();
     },
   });
   const mutation = subject ? update : create;
