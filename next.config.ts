@@ -38,8 +38,10 @@ const nextConfig: NextConfig = {
   // Next's own list (next/dist/shared/lib/router/utils/html-bots.js, copied
   // here as Next 16.5 has it) leaves out Googlebot because it runs JavaScript,
   // so Search Console reported these pages as soft 404s; it is added back.
+  // AI search crawlers (OpenAI, Anthropic, Perplexity, Common Crawl, Amazon, Meta) are added too: many don't run
+  // JavaScript, and should get the same complete page, with its metadata in <head> and real status codes.
   htmlLimitedBots:
-    /Googlebot|[\w-]-Google|Google-[\w-]|Chrome-Lighthouse|Slurp|DuckDuckBot|baiduspider|yandex|sogou|bitlybot|tumblr|vkShare|quora link preview|redditbot|ia_archiver|Bingbot|BingPreview|applebot|facebookexternalhit|facebookcatalog|Twitterbot|LinkedInBot|Slackbot|Discordbot|WhatsApp|SkypeUriPreview|Yeti|googleweblight/i,
+    /Googlebot|[\w-]-Google|Google-[\w-]|Chrome-Lighthouse|Slurp|DuckDuckBot|baiduspider|yandex|sogou|bitlybot|tumblr|vkShare|quora link preview|redditbot|ia_archiver|Bingbot|BingPreview|applebot|facebookexternalhit|facebookcatalog|Twitterbot|LinkedInBot|Slackbot|Discordbot|WhatsApp|SkypeUriPreview|Yeti|googleweblight|GPTBot|OAI-SearchBot|ChatGPT-User|ClaudeBot|Claude-User|Claude-SearchBot|PerplexityBot|Perplexity-User|CCBot|Amazonbot|meta-externalagent/i,
   partialPrefetching: true,
   poweredByHeader: false,
   // The service worker (public/sw.js): always fetched fresh, so a fix reaches

@@ -6,7 +6,7 @@ import { ArrowLink } from "@/components/ui/arrow-link";
 
 export const metadata: Metadata = {
   title: "Page not found",
-  robots: { index: false },
+  // No robots here: Next adds noindex to every not-found page itself, and a second one only repeats it.
 };
 
 /*

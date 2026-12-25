@@ -20,7 +20,7 @@ import { site } from "@/lib/site";
 type Subject = SubjectContext & { slug: string };
 
 /** The root layout's Open Graph fields. A page that sets `openGraph` replaces the layout's whole object, so it spreads these. */
-export const siteOpenGraph = { type: "website", siteName: site.name, locale: "en" } as const;
+export const siteOpenGraph = { type: "website", siteName: site.name, locale: "en_US" } as const;
 
 /** The site-wide share card (app/opengraph-image.tsx), for a page without one of its own. */
 // Its size is shareImageSize (share-image.tsx), written out so page metadata doesn't load next/og.
@@ -86,6 +86,15 @@ export function canonicalSubjectPath(subject: Subject): SubjectPath | null {
   };
 }
 
+/**
+ * A university, program, term or class with no published paper or note yet is kept out of search (noindex, follow)
+ * and out of the sitemap (lib/seo/sitemap-urls.ts), as an empty subject is: a page that only says "No papers yet"
+ * reads as thin to search engines. Its links are still followed, and it comes back with its first paper.
+ */
+export function placeRobots(counts: { papers: number; notes: number } | undefined): Metadata["robots"] {
+  return (counts?.papers ?? 0) + (counts?.notes ?? 0) === 0 ? { index: false, follow: true } : undefined;
+}
+
 export function subjectMetadata(
   subject: Subject & { papers: unknown[]; notes: unknown[]; syllabi: unknown[] },
 ): Metadata {
@@ -112,11 +121,25 @@ export function subjectCard(subject: SubjectContext & { papers: unknown[]; notes
 }
 
 /** One sentence on what the resource is, for its page and its meta description. */
+/**
+ * The kind's word and the title, without saying the kind twice: a syllabus titled "Syllabus" is "syllabus", not
+ * "syllabus, Syllabus"; a title that already names it ("Syllabus 2024") drops the word.
+ */
+function kindAndTitle(word: string, title: string) {
+  const rest = title.trim();
+  if (rest.toLowerCase() === word.toLowerCase()) return { word, rest: "" };
+  const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  if (new RegExp(`\\b${escaped}\\b`, "i").test(rest)) return { word: "", rest };
+  return { word, rest };
+}
+
 export function resourceSummary(resource: { kind: ResourceKind; title: string; subject: SubjectContext }) {
   const words = kindWords[resource.kind];
+  const { word, rest } = kindAndTitle(words.one, resource.title);
   // "Old question paper" unless the paper is a model question, which isn't old.
-  const one = resource.kind === "question_paper" && !/model/i.test(resource.title) ? `old ${words.one}` : words.one;
-  return `${resource.subject.name} ${one}, ${resource.title}, for ${subjectPlace(resource.subject)}. Read ${words.it} here or download ${words.it}.`;
+  const one = word && resource.kind === "question_paper" && !/model/i.test(resource.title) ? `old ${word}` : word;
+  const name = one ? `${resource.subject.name} ${one}${rest ? `, ${rest}` : ""}` : `${resource.subject.name} ${rest}`;
+  return `${name}, for ${subjectPlace(resource.subject)}. Read ${words.it} here or download ${words.it}.`;
 }
 
 export function resourceMetadata(resource: {
@@ -127,12 +150,15 @@ export function resourceMetadata(resource: {
   subject: Subject;
 }): Metadata {
   const path = canonicalSubjectPath(resource.subject);
-  const what = kindWords[resource.kind].one;
+  const { word, rest } = kindAndTitle(kindWords[resource.kind].one, resource.title);
   // "Basic Mathematics question paper 2023 Fall regular"; a note's title is its unit, so it follows a comma.
-  const name =
-    resource.kind === "question_paper"
-      ? `${resource.subject.name} ${what} ${resource.title}`
-      : `${resource.subject.name} ${what}, ${resource.title}`;
+  const name = !word
+    ? `${resource.subject.name} ${rest}`
+    : !rest
+      ? `${resource.subject.name} ${word}`
+      : resource.kind === "question_paper"
+        ? `${resource.subject.name} ${word} ${rest}`
+        : `${resource.subject.name} ${word}, ${rest}`;
   return {
     title: `${name} · ${searchContext(resource.subject)}`,
     description: resource.description || resourceSummary(resource),

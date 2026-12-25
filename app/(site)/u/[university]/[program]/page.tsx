@@ -8,7 +8,7 @@ import { TreeSubjectsSeed } from "@/components/shell/catalog-tree";
 import { programBranches } from "@/components/shell/tree-seed";
 import { formatCompact } from "@/components/site/dashboard";
 import { PageTitle, SitePage, StatStrip } from "@/components/site/page";
-import { pageUrls } from "@/components/site/page-meta";
+import { pageUrls, placeRobots } from "@/components/site/page-meta";
 import { PlaceActivity, RailLinks, RailSection, termLinks } from "@/components/site/rail";
 import { activityRail, SitePageSkeleton, SubjectTableSkeleton } from "@/components/site/skeletons";
 import { GroupedSubjectTable } from "@/components/site/subject-list";
@@ -21,13 +21,14 @@ import { programLevelLabel, termLabel, termNumbers, termSlug, termSystemLabel } 
 
 export async function generateMetadata({ params }: PageProps<"/u/[university]/[program]">): Promise<Metadata> {
   const { university, program: programSlug } = await params;
-  const program = await getProgram(university, programSlug);
+  const [program, counts] = await Promise.all([getProgram(university, programSlug), getCatalogCounts()]);
   if (!program) notFound();
   const unit = program.termSystem === "semester" ? "semester" : "year";
   return {
     title: `${program.shortName ?? program.name} old questions and notes · ${program.university.name}`,
     description: `Old questions (past papers) and notes for every ${unit} of ${program.name} at ${program.university.name}, sorted by subject and exam year.`,
     ...pageUrls(programHref(program.university.slug, program.slug), { ownCard: true }),
+    robots: placeRobots(counts.programs[program.id]),
   };
 }
 
