@@ -58,17 +58,23 @@ export function identityOf(doc: Pick<ProjectDoc, "details">) {
   return JSON.stringify([doc.details.university, clean(doc.details.title), students]);
 }
 
-export async function useCode({
+/** `doc` is the draft being downloaded; a check or a prompt needs only its kind. */
+/** Whether the cover has a title and a named student yet. */
+export function identityComplete(doc: Pick<ProjectDoc, "details">) {
+  return Boolean(doc.details.title.trim()) && doc.details.students.some((student) => student.name.trim());
+}
+
+export async function applyCode({
   code,
   deviceId,
-  doc,
   use,
+  doc,
   now = new Date(),
 }: {
   code: string;
   deviceId: string;
-  doc: ProjectDoc;
   use: CodeUse;
+  doc: Pick<ProjectDoc, "kind"> | ProjectDoc;
   now?: Date;
 }): Promise<CodeResult> {
   const raw = normalizeCode(code);
@@ -101,13 +107,20 @@ export async function useCode({
 
     let update: Partial<typeof accessCodes.$inferInsert> = {};
     if (use === "download") {
+      if (!("sections" in doc)) throw new Error("A download needs the whole draft");
       if (row.downloads >= row.maxDownloads) return { ok: false, reason: "downloadsUsed" } as const;
 
-      const identityHash = keyedHash("access-identity", identityOf(doc), secret);
+      // The names are only tied once the cover has them: a download before then (trying the button out) mustn't
+      // use up the one change. The text check below still holds in the meantime.
+      let identityHash = row.identityHash;
       let identityChanges = row.identityChanges;
-      if (row.identityHash && row.identityHash !== identityHash) {
-        if (identityChanges >= maxIdentityChanges) return { ok: false, reason: "otherProject" } as const;
-        identityChanges++;
+      if (identityComplete(doc)) {
+        const hash = keyedHash("access-identity", identityOf(doc), secret);
+        if (identityHash && identityHash !== hash) {
+          if (identityChanges >= maxIdentityChanges) return { ok: false, reason: "otherProject" } as const;
+          identityChanges++;
+        }
+        identityHash = hash;
       }
 
       const hashes = shingles(doc);
