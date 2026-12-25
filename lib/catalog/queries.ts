@@ -1005,6 +1005,7 @@ export async function querySitemapEntries() {
     db
       .select({
         slug: resources.slug,
+        kind: resources.kind,
         subject: { slug: subjects.slug, term: subjects.term },
         ...parents,
         updatedAt: resources.updatedAt,
