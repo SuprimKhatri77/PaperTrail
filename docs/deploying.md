@@ -52,7 +52,8 @@ their drawn card.
 After each successful production deploy, the **Share screenshots** workflow (`.github/workflows/og-screenshots.yml`)
 runs `bun scripts/og-screenshots.ts`: it reads the pages from `/sitemap.xml`, opens each once in headless Chromium (two
 at a time, no retries, with link prefetches and analytics blocked) and uploads a 1200×630 PNG per page. It can also be
-run by hand from the Actions tab. A page's `opengraph-image` route serves its screenshot from `FILES_URL`, kept for an
+run by hand from the Actions tab. It starts on the "Vercel" commit status (Vercel posts statuses to the repo, not
+GitHub Deployments): a success on `main`'s head is a production deploy. A page's `opengraph-image` route serves its screenshot from `FILES_URL`, kept for an
 hour, and draws the card while there is none.
 
 Add these on GitHub, in the repo Vercel deploys from (Settings → Secrets and variables → Actions):
