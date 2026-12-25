@@ -95,6 +95,19 @@ describe("resourceMetadata", () => {
     );
   });
 
+  test('a syllabus titled "Syllabus" says it once, and a title naming its kind drops the word', () => {
+    const syllabus = { ...paper, kind: "syllabus" as const, title: "Syllabus", slug: "syllabus" };
+    expect(resourceMetadata(syllabus).title).toBe("Basic Mathematics syllabus · PU BCA Semester 1");
+    expect(resourceSummary(syllabus)).toBe(
+      "Basic Mathematics syllabus, for BCA Semester 1 at Pokhara University. Read it here or download it.",
+    );
+    const dated = { ...syllabus, title: "Syllabus 2024" };
+    expect(resourceMetadata(dated).title).toBe("Basic Mathematics Syllabus 2024 · PU BCA Semester 1");
+    expect(resourceSummary(dated)).toBe(
+      "Basic Mathematics Syllabus 2024, for BCA Semester 1 at Pokhara University. Read it here or download it.",
+    );
+  });
+
   test("the resource's own description wins", () => {
     expect(resourceMetadata({ ...paper, description: "Set A and Set B." }).description).toBe("Set A and Set B.");
   });

@@ -26,7 +26,6 @@ export function buildSitemap(entries: Awaited<ReturnType<typeof querySitemapEntr
     url(classesHref),
     url(papersHref),
     url("/proposal-report"),
-    url("/tools/project-docs"),
     url("/tools/slides"),
     url("/pricing"),
     url("/privacy"),
