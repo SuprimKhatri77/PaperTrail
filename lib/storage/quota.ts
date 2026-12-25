@@ -4,6 +4,7 @@ import { sql } from "drizzle-orm";
 
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
+import { unfinishedStudentBytes } from "@/lib/submissions/student-storage";
 
 /**
  * R2's free tier stores 10 GB. New files are refused once what's stored would
@@ -15,9 +16,11 @@ import { env } from "@/lib/env";
  * submission_uploads) and its link on FILES_URL, so each environment counts
  * its own bucket. (Not by the key: seeded files on UploadThing have keys with
  * a "/" too.)
- * The 1 GB left over covers what the rows don't see: uploads signed but not
- * completed (R2 deletes uploads/ after a day), a file briefly in two places
- * while it's filed, and uploads signed at the same moment.
+ * Students' uploads signed but not completed have no row yet, and are added
+ * from their own count (lib/submissions/student-storage.ts). The 1 GB left
+ * over covers what neither sees: an admin's uploads signed but not completed
+ * (R2 deletes uploads/ after a day), a file briefly in two places while it's
+ * filed, and uploads signed at the same moment.
  */
 export const storageCapBytes = 9 * 1000 ** 3;
 
@@ -40,5 +43,6 @@ export const storageFullMessage = "Uploads are paused: file storage is nearly fu
 
 /** Whether new files of `incomingBytes` in all still fit under the cap. */
 export async function hasRoomFor(incomingBytes: number, cap = storageCapBytes) {
-  return (await storedBytes()) + incomingBytes <= cap;
+  const [stored, unfinished] = await Promise.all([storedBytes(), unfinishedStudentBytes()]);
+  return stored + unfinished + incomingBytes <= cap;
 }
