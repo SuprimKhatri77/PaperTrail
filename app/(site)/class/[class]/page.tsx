@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
+import { CatalogBar } from "@/components/shell/catalog-bar";
 import { TreeSubjectsSeed } from "@/components/shell/catalog-tree";
 import { classBranches } from "@/components/shell/tree-seed";
 import { formatCompact } from "@/components/site/dashboard";
@@ -67,6 +68,7 @@ async function ClassDetail({
   return (
     <SitePage
       crumbs={[{ label: "School", href: classesHref }, { label: schoolClass.name }]}
+      bar={<CatalogBar place={{ kind: "class", schoolClass: schoolClass.slug }} />}
       rail={<PlaceActivity where={{ kind: "class", schoolClass: schoolClass.slug }} place={schoolClass.name} />}
     >
       <TreeSubjectsSeed branches={classBranches(schoolClass)} />
