@@ -128,3 +128,37 @@ test("the pricing page shows each tier's price for the document picked, with bui
     /^mailto:hello@hernehoraa\.com\?subject=Code%20for%20my%20proposal%20\(AI%20prompt\)$/,
   );
 });
+
+test("the admin makes codes from a drawer, and a code made isn't lost by closing it", async ({ browser }) => {
+  const admin = await browser.newContext({ storageState: adminState });
+  const page = await admin.newPage();
+  await page.goto("/admin/codes");
+  await page.getByRole("button", { name: "Make code" }).click();
+  const drawer = page.getByRole("dialog", { name: "Make a code" });
+  await drawer
+    .getByRole("group", { name: "Tier" })
+    .getByText(/^AI prompt ·/)
+    .click();
+  await expect(drawer).toContainText("Report · AI prompt");
+  await drawer.getByLabel("Note").fill("e2e drawer");
+  await drawer.getByRole("button", { name: "Make code" }).click();
+  const shown = drawer.getByText(/^HH-[0-9A-Z]{4}-[0-9A-Z]{4}-[0-9A-Z]{4}$/);
+  const code = (await shown.textContent())!;
+
+  // The list behind it has the new row.
+  await page.keyboard.press("Escape");
+  await expect(drawer).toBeHidden();
+  await expect(page.getByRole("row").filter({ hasText: code.slice(-4) })).toContainText("e2e drawer");
+
+  // Closed by accident: opening it again still shows the code, which can't be shown anywhere else.
+  await page.getByRole("button", { name: "Make code" }).click();
+  await expect(drawer.getByText(code, { exact: true })).toBeVisible();
+
+  // "Make another" starts a new form, which stays a form when the drawer is opened again.
+  await drawer.getByRole("button", { name: "Make another" }).click();
+  await expect(drawer.getByLabel("Note")).toHaveValue("");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Make code" }).click();
+  await expect(drawer.getByLabel("Note")).toBeVisible();
+  await admin.close();
+});

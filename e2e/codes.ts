@@ -20,18 +20,18 @@ export async function makeCode(
   try {
     const page = await context.newPage();
     await page.goto("/admin/codes");
+    // The form is in a drawer, opened from the title band.
+    await page.getByRole("button", { name: "Make code" }).click();
+    const drawer = page.getByRole("dialog", { name: "Make a code" });
     // The choices hide their native radios: their labels take the click, as in the other specs.
-    await page
-      .getByRole("group", { name: "Document" })
-      .getByText(new RegExp(`^${documentLabels[kind]} ·`))
-      .click();
-    await page
+    await drawer.getByRole("group", { name: "Document" }).getByText(documentLabels[kind], { exact: true }).click();
+    await drawer
       .getByRole("group", { name: "Tier" })
       .getByText(new RegExp(`^${tierLabels[tier]} ·`))
       .click();
-    await page.getByLabel("Note").fill("e2e");
-    await page.getByRole("button", { name: "Make code" }).click();
-    const shown = page.getByText(/^HH-[0-9A-Z]{4}-[0-9A-Z]{4}-[0-9A-Z]{4}$/);
+    await drawer.getByLabel("Note").fill("e2e");
+    await drawer.getByRole("button", { name: "Make code" }).click();
+    const shown = drawer.getByText(/^HH-[0-9A-Z]{4}-[0-9A-Z]{4}-[0-9A-Z]{4}$/);
     await expect(shown).toBeVisible();
     return (await shown.textContent())!;
   } finally {
