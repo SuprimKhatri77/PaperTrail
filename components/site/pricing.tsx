@@ -84,7 +84,7 @@ export function TierCards({ ask = "page", className }: { ask?: "email" | "page";
                 onChange={() => setKind(item)}
                 className="peer sr-only"
               />
-              <span className="block cursor-pointer px-3 py-1.5 text-[13px] text-ink-soft transition-colors duration-200 select-none not-first:border-l not-first:border-lp-line hover:text-ink peer-checked:bg-ink peer-checked:text-lp-panel peer-focus-visible:ring-3 peer-focus-visible:ring-ink/20">
+              <span className="block cursor-pointer px-3 py-1.5 text-[13px] text-ink-soft transition-colors duration-200 select-none not-first:border-l not-first:border-lp-line peer-not-checked:hover:text-ink peer-checked:bg-ink peer-checked:text-lp-panel peer-focus-visible:ring-3 peer-focus-visible:ring-ink/20">
                 {documentNames[item]}
               </span>
             </label>
