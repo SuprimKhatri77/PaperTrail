@@ -117,14 +117,20 @@ async function UniversityDetail({
           ) : null}
           {writable.length ? (
             <RailSection title="Proposal & report">
+              {/* Not prefetched: they carry a query (see writerHref). */}
               <RailLinks
                 links={writable.flatMap((format) => [
-                  { href: writerHref(format) as Route, label: `Write a ${formats[format].programme} project` },
+                  {
+                    href: writerHref(format) as Route,
+                    label: `Write a ${formats[format].programme} project`,
+                    prefetch: false as const,
+                  },
                   ...(offersKind(format, "internship")
                     ? [
                         {
                           href: writerHref(format, "internship") as Route,
                           label: `Write a ${formats[format].programme} internship report`,
+                          prefetch: false as const,
                         },
                       ]
                     : []),

@@ -567,11 +567,18 @@ export default async function LandingPage() {
                         <Mono>{group.name}</Mono>
                         <p className="mt-2 text-[15px] font-medium text-ink">{formats[key].programme}</p>
                         <p className="mt-0.5 text-[13px] text-ink-soft">{formats[key].programmeName}</p>
+                        {/* Not prefetched: they carry a query (see writerHref). */}
                         <HoverGlide items="a[href]" pad={6} className="mt-auto flex flex-wrap gap-x-5 gap-y-2 pt-4">
-                          <DotLink href={writerHref(key, "proposal") as Route}>Write the proposal</DotLink>
-                          <DotLink href={writerHref(key, "report") as Route}>Write the report</DotLink>
+                          <DotLink href={writerHref(key, "proposal") as Route} prefetch={false}>
+                            Write the proposal
+                          </DotLink>
+                          <DotLink href={writerHref(key, "report") as Route} prefetch={false}>
+                            Write the report
+                          </DotLink>
                           {offersKind(key, "internship") ? (
-                            <DotLink href={writerHref(key, "internship") as Route}>Write the internship report</DotLink>
+                            <DotLink href={writerHref(key, "internship") as Route} prefetch={false}>
+                              Write the internship report
+                            </DotLink>
                           ) : null}
                         </HoverGlide>
                       </li>
@@ -920,10 +927,11 @@ function PlaceTile({ href, mark, name, meta }: { href: Route; mark: string; name
 }
 
 /** A course or class name behind a small dot: plain text, no box. */
-function DotLink({ href, children }: { href: Route; children: ReactNode }) {
+function DotLink({ href, prefetch, children }: { href: Route; prefetch?: false; children: ReactNode }) {
   return (
     <Link
       href={href}
+      prefetch={prefetch}
       className="inline-flex items-center gap-2 text-[14px] text-ink-soft transition-colors hover:text-ink"
     >
       <span aria-hidden className="size-1 shrink-0 rounded-full bg-ink/40" />

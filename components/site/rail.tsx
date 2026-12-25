@@ -48,7 +48,14 @@ export function RailSection({
   );
 }
 
-export type RailLink = { href: Route; label: string; meta?: ReactNode; current?: boolean };
+export type RailLink = {
+  href: Route;
+  label: string;
+  meta?: ReactNode;
+  current?: boolean;
+  /** False for a link Next mustn't prefetch (a writer link with a query, see writerHref). */
+  prefetch?: false;
+};
 
 /** A list of sibling pages (semesters, subjects) with the current one marked, like "On this page". */
 export function RailLinks({ links }: { links: RailLink[] }) {
@@ -59,6 +66,7 @@ export function RailLinks({ links }: { links: RailLink[] }) {
           <li key={link.href}>
             <Link
               href={link.href}
+              prefetch={link.prefetch}
               aria-current={link.current ? "page" : undefined}
               className={cn(
                 "-ml-px flex items-baseline justify-between gap-3 border-l py-1.5 pl-3 text-[13px] transition-[color,border-color] duration-200",
