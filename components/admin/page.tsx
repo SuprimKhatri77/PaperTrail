@@ -107,26 +107,40 @@ export const detailsSection = {
   description: "Edit and save. The preview beside the fields updates as you type.",
 } as const;
 
-/** Panels side by side (stacked on phones), e.g. Profile beside Password. */
-export function PanelGrid({ children }: { children: ReactNode }) {
-  return <div className="grid divide-line border-b border-line lg:grid-cols-2 lg:divide-x">{children}</div>;
-}
-
-/** A small self-contained form or block in a PanelGrid: a heading and a line of help above it. */
-export function Panel({
+/**
+ * A settings page's row: the title and a line of help on the left, the form or list on the right (GitHub's and
+ * Vercel's settings). Rows stack down the page with a line between them; on a phone the title sits above.
+ */
+export function SettingsRow({
+  id,
   title,
+  count,
   description,
   children,
 }: {
+  id: string;
   title: string;
+  count?: number;
   description?: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <section className="min-w-0 border-b border-line px-4 pt-5 pb-7 last:border-b-0 lg:border-b-0">
-      <h2 className="text-sm font-medium text-ink">{title}</h2>
-      {description ? <p className="mt-1 text-[13px] leading-relaxed text-ink-muted">{description}</p> : null}
-      <div className="mt-6">{children}</div>
+    <section
+      aria-labelledby={`${id}-heading`}
+      className="grid gap-x-10 gap-y-5 border-b border-line px-4 py-7 md:grid-cols-[minmax(12rem,1fr)_minmax(0,2fr)]"
+    >
+      <div className="min-w-0">
+        <h2 id={`${id}-heading`} className="flex items-baseline gap-2 text-sm font-medium text-ink">
+          {title}
+          {count !== undefined ? (
+            <span className="tabular font-mono text-[11px] font-normal text-ink-muted">
+              {count.toLocaleString("en")}
+            </span>
+          ) : null}
+        </h2>
+        {description ? <p className="mt-1 max-w-xs text-[13px] leading-relaxed text-ink-muted">{description}</p> : null}
+      </div>
+      <div className="min-w-0 max-w-xl">{children}</div>
     </section>
   );
 }
