@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
-import { admin, baseURL, ci, databaseUrl, port } from "./e2e/env";
+import { admin, baseURL, ci, databaseUrl, fakeFilesOrigin, port } from "./e2e/env";
 
 /**
  * End-to-end specs (e2e/*.e2e.ts; not *.spec.ts, which `bun test` would pick up).
@@ -45,7 +45,8 @@ export default defineConfig({
     stdout: "pipe",
     // Locally these override .env.local: the e2e database, this port, the
     // test admin, and an UploadThing token that can't reach a real app
-    // (uploads are faked in the browser; Next treats an empty value as unset).
+    // (uploads are faked in the browser; Next treats an empty value as unset,
+    // so .env.local's R2 credentials are left out).
     // Runs from several worktrees share the local Redis, so each prefixes its
     // keys with its database's name: one run's sign-ins don't count against
     // another's rate limit.
@@ -56,6 +57,13 @@ export default defineConfig({
           NEXT_PUBLIC_SITE_URL: baseURL,
           ADMIN_EMAILS: admin.email,
           UPLOADTHING_TOKEN: "e2e-uploads-are-faked",
+          // No R2 credentials: uploads are faked in the browser. FILES_URL
+          // alone makes /stored/ links redirect to the faked files domain.
+          FILES_URL: fakeFilesOrigin,
+          R2_ACCOUNT_ID: "",
+          R2_ACCESS_KEY_ID: "",
+          R2_SECRET_ACCESS_KEY: "",
+          R2_BUCKET: "",
           REDIS_KEY_PREFIX: new URL(databaseUrl).pathname.slice(1),
         },
   },

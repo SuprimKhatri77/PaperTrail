@@ -30,13 +30,14 @@ const columns: { title: string; links: FooterLink[] }[] = [
   {
     title: "Tools",
     links: [
-      { href: "/tools/project-docs", label: "Project & internship report writer" },
+      { href: "/proposal-report", label: "Project & internship report writer" },
       { href: "/tools/slides", label: "Presentation slides" },
     ],
   },
   {
     title: "Hernehoraa",
     links: [
+      { href: "/pricing", label: "Pricing" },
       { href: "/#how", label: "How it works" },
       { href: "/#faq", label: "FAQ" },
       { href: `mailto:${site.email}`, label: "Contact" },

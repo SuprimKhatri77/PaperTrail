@@ -57,7 +57,7 @@ export type PagedPreviewHandle = {
    * pages that match the text. "failed" when the latest layout failed,
    * "busy" when it didn't finish in time.
    */
-  print: () => Promise<PrintResult>;
+  print: (options?: { unlocked?: boolean }) => Promise<PrintResult>;
   /**
    * Scrolls the page holding the element with this id into view ("cover" for
    * the first page). Does nothing when the pages don't have it (yet).
@@ -208,7 +208,7 @@ export function PagedPreview({
       if (/^H[2-4]$/.test(target.tagName)) scrollToTarget(target, 96);
       else scrollToTarget(target.closest(".pagedjs_page") ?? target, 48);
     },
-    async print() {
+    async print({ unlocked = false } = {}) {
       // Skip the typing pause and wait for the pages to catch up with the text.
       window.clearTimeout(timer.current);
       if (!queue.current.running && renderedRef.current !== latest.current) startNow.current();
@@ -228,9 +228,11 @@ export function PagedPreview({
       document.body.append(host);
       host.append(node);
       document.documentElement.classList.add("pd-printing");
+      // A print the server unlocked (a paid code) goes without the preview's watermark.
+      if (unlocked) document.documentElement.classList.add("pd-unlocked");
       const restore = () => {
         window.removeEventListener("afterprint", restore);
-        document.documentElement.classList.remove("pd-printing");
+        document.documentElement.classList.remove("pd-printing", "pd-unlocked");
         // Not if newer pages replaced these meanwhile (Safari keeps running while its print dialog is open).
         if (current.current?.node === node) pagesHost.current?.append(node);
         host.remove();
@@ -566,6 +568,20 @@ export const pagedPreviewGlobalCss = `
   .pd-preview[data-gantt-editable] .pd-gantt-name[data-gantt-task] { cursor: text; }
   .pd-preview[data-gantt-editable] .pd-gantt-name[data-gantt-task]:hover { outline: 1px dashed rgb(0 0 0 / 0.45); outline-offset: -2px; }
 }
+/*
+ * The watermark on every page, on screen and in any print the server didn't unlock (lib/codes): tiled diagonal
+ * text over the page. Workaround, labelled: it is page CSS, so the browser's developer tools can remove it; the
+ * Word file is built on the server, and server-made PDFs are the follow-up.
+ */
+.pagedjs_page { position: relative; }
+.pagedjs_page::after {
+  content: ""; position: absolute; inset: 0; z-index: 5; pointer-events: none;
+  background-image: url("data:image/svg+xml,${encodeURIComponent(
+    `<svg xmlns='http://www.w3.org/2000/svg' width='360' height='260'><text x='180' y='130' text-anchor='middle' transform='rotate(-30 180 130)' font-family='Arial, sans-serif' font-size='26' font-weight='700' fill='rgb(190,30,30)' fill-opacity='0.16'>Hernehoraa preview</text></svg>`,
+  )}");
+  -webkit-print-color-adjust: exact; print-color-adjust: exact;
+}
+html.pd-unlocked .pagedjs_page::after { content: none; }
 #pd-print-host { display: none; }
 @media print {
   html.pd-printing body > *:not(#pd-print-host) { display: none !important; }

@@ -139,7 +139,7 @@ export const uploadForm: GroupSkeleton[] = [
       {
         label: "Drop a PDF or page images here, or choose files",
         kind: "drop",
-        hint: "One PDF up to 32 MB, or up to 30 JPG, PNG or WebP images (8 MB each)",
+        hint: "One PDF up to 20 MB, or up to 30 JPG, PNG or WebP images (5 MB each)",
       },
     ],
   },
@@ -172,6 +172,6 @@ export const bulkUploadForm: GroupSkeleton[] = [
     title: "Files",
     step: 3,
     description: "Up to 20 PDFs. Year, exam and unit are guessed from each file name; check them.",
-    fields: [{ label: "Drop PDFs here, or choose files", kind: "drop", hint: "One paper per PDF, up to 32 MB each" }],
+    fields: [{ label: "Drop PDFs here, or choose files", kind: "drop", hint: "One paper per PDF, up to 20 MB each" }],
   },
 ];

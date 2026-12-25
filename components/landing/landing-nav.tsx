@@ -52,7 +52,7 @@ const browse = [
   { href: "/classes", label: "School classes", text: "Board papers by class and subject", Icon: GraduationCap },
   { href: "/search", label: "Search", text: "Subjects, codes, years and exams", Icon: MagnifyingGlass },
   {
-    href: "/tools/project-docs",
+    href: "/proposal-report",
     label: "Proposal & report",
     text: "Write it in your university's format",
     Icon: PencilLine,
@@ -280,8 +280,9 @@ export function LandingNav({
               </NavigationMenu.Item>
 
               {[
-                ["/tools/project-docs", "Proposal & report"],
+                ["/proposal-report", "Proposal & report"],
                 ["/tools/slides", "Slides"],
+                ["/pricing", "Pricing"],
                 ["/#how", "How it works"],
                 ["/#why", "Why Hernehoraa"],
                 ["/#faq", "FAQ"],
@@ -467,6 +468,7 @@ function MobileMenu({
             )}
             <Mono className="mt-5 block">about</Mono>
             {[
+              ["/pricing", "Pricing"],
               ["/#how", "How it works"],
               ["/#why", "Why Hernehoraa"],
               ["/#faq", "FAQ"],

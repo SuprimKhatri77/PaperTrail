@@ -20,6 +20,7 @@ import { SiteFooter } from "@/components/landing/site-footer";
 import { SiteNav } from "@/components/landing/site-nav";
 import { SathiPreview } from "@/components/landing/sathi-preview";
 import { SlidesPreview } from "@/components/landing/slides-preview";
+import { TierCards } from "@/components/site/pricing";
 import { ToolTabs } from "@/components/landing/tool-tabs";
 import { ArrowLink } from "@/components/ui/arrow-link";
 import { HoverGlide } from "@/components/ui/hover-glide";
@@ -90,6 +91,7 @@ const sections = [
   { id: "write", label: "Proposal & report" },
   { id: "sathi", label: "Write with AI" },
   { id: "slides", label: "Defense slides" },
+  { id: "pricing", label: "Pricing" },
   { id: "places", label: "Universities and classes" },
   { id: "why", label: "Why Hernehoraa" },
   { id: "start", label: "Get started" },
@@ -442,7 +444,7 @@ export default async function LandingPage() {
                   <p className="mt-6 text-[13px] text-ink-muted">
                     <span className="mr-2 bg-lp-mark px-1 font-mono text-[10px] text-ink">new</span>
                     <Link
-                      href={"/#write" as Route}
+                      href={"/proposal-report" as Route}
                       className="text-ink-soft underline underline-offset-4 hover:text-ink"
                     >
                       Write your project proposal and report in PU or TU format
@@ -545,12 +547,15 @@ export default async function LandingPage() {
                     Report lekhna jhyau lagyo? <Mark>We&rsquo;ll do the formatting.</Mark>
                   </>
                 }
-                lede="You write the chapters. The cover, the approval letters, the contents, numbered headings and captions come out ready to hand in, in your university’s format. Download a PDF or a Word file. Free, with no sign-up, and your draft stays in your browser."
+                lede="You write the chapters. The cover, the approval letters, the contents, numbered headings and captions come out ready to hand in, in your university’s format. Writing is free with no sign-up, and your draft stays in your browser; a code for your document unlocks the PDF and Word file."
               />
               <Frame className="lp-reveal mt-10">
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-lp-line px-5 py-3">
                   <span className="text-[13px] text-ink-muted">Pick your university and program</span>
-                  <ArrowLink href={writerHref() as Route}>Open the writer</ArrowLink>
+                  <span className="flex flex-wrap items-center gap-x-5 gap-y-1">
+                    <ArrowLink href={"/proposal-report" as Route}>See it in action</ArrowLink>
+                    <ArrowLink href={writerHref() as Route}>Open the writer</ArrowLink>
+                  </span>
                 </div>
                 <ul className="grid sm:grid-cols-2">
                   {formatGroups.flatMap((group) =>
@@ -657,6 +662,24 @@ export default async function LandingPage() {
                   ))}
                 </dl>
               </Frame>
+            </Section>
+
+            <Section id="pricing" className="pt-4">
+              <SectionHead
+                id="pricing"
+                title={
+                  <>
+                    Papers are free. <Mark>Your report is one code.</Mark>
+                  </>
+                }
+                lede="Write and preview as much as you like. When it's ready, a code for your document unlocks its Word and PDF downloads: pay once by eSewa or Khalti, fix and download again until you hand it in."
+              />
+              <Frame className="lp-reveal mt-10">
+                <TierCards />
+              </Frame>
+              <p className="mt-4 text-right">
+                <ArrowLink href={"/pricing" as Route}>See what a code covers</ArrowLink>
+              </p>
             </Section>
 
             <Section id="places" className="pt-4">
@@ -999,8 +1022,12 @@ function faq(universities: string[], classes: string[]): [string, ReactNode][] {
           proposal and report writer
         </Link>{" "}
         lays out your project in Pokhara University&rsquo;s BCA or BCSIT format, or Tribhuvan University&rsquo;s BCA or
-        BSc CSIT format: the cover, the approval pages, the contents and numbered captions. Download it as a PDF or a
-        Word file.
+        BSc CSIT format: the cover, the approval pages, the contents and numbered captions. Writing in it is free;
+        downloading the PDF or Word file takes a code for your document (
+        <Link href={"/pricing" as Route} className="text-ink underline underline-offset-2">
+          see pricing
+        </Link>
+        ).
       </>,
     ],
     [

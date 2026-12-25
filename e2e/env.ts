@@ -21,8 +21,11 @@ export const admin = {
   password: "e2e-password-not-secret",
 };
 
-/** Host the faked uploads claim to live on; the specs serve its files. */
+/** Host the faked UploadThing files (from before R2) claim to live on; the specs serve its files. */
 export const fakeStorageOrigin = "https://e2e-storage.ufs.sh";
+
+/** The faked R2 bucket's public domain (FILES_URL in the e2e build); the specs serve its files. */
+export const fakeFilesOrigin = "https://files-e2e.hernehoraa.com";
 
 /** Saved admin session, written by the setup project. */
 export const adminState = "e2e/.auth/admin.json";

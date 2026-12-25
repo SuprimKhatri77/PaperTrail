@@ -40,6 +40,30 @@ const serverSchema = z
 
     /** UploadThing app token; uploads are disabled without it. */
     UPLOADTHING_TOKEN: z.string().min(1).optional(),
+    /**
+     * Cloudflare R2, where papers and notes are stored (lib/storage/r2.ts).
+     * The four R2_ values go together, and need FILES_URL: the bucket's
+     * public custom domain, a files…hernehoraa.com host (the service worker
+     * and fileHref recognise stored files by that name). FILES_URL alone is
+     * enough to serve links to stored files (e2e fakes the storage host).
+     */
+    R2_ACCOUNT_ID: z
+      .string()
+      .regex(/^[a-f0-9]{32}$/, "The 32-character account id from the R2 dashboard")
+      .optional(),
+    R2_ACCESS_KEY_ID: z.string().min(1).optional(),
+    R2_SECRET_ACCESS_KEY: z.string().min(1).optional(),
+    R2_BUCKET: z
+      .string()
+      .regex(/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/)
+      .optional(),
+    FILES_URL: z
+      .string()
+      .regex(
+        /^https:\/\/files(-[a-z0-9]+)?\.hernehoraa\.com$/,
+        "https://files.hernehoraa.com or https://files-<name>.hernehoraa.com, no trailing slash",
+      )
+      .optional(),
 
     /** Vercel sends it as a bearer token to the cron routes; without it they refuse every call. */
     CRON_SECRET: z.string().min(16, "Use at least 16 characters (openssl rand -hex 32)").optional(),
@@ -61,6 +85,14 @@ const serverSchema = z
       .optional(),
   })
   .superRefine((env, context) => {
+    const r2 = [env.R2_ACCOUNT_ID, env.R2_ACCESS_KEY_ID, env.R2_SECRET_ACCESS_KEY, env.R2_BUCKET];
+    if (r2.some(Boolean) && !(r2.every(Boolean) && env.FILES_URL)) {
+      context.addIssue({
+        code: "custom",
+        path: ["R2_BUCKET"],
+        message: "Set R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY and R2_BUCKET together, with FILES_URL",
+      });
+    }
     if (env.EMAIL_PROVIDER === "resend" && !env.RESEND_API_KEY) {
       context.addIssue({
         code: "custom",

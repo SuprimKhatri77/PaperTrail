@@ -75,9 +75,9 @@ export async function fetchOfficialPdf(url: string, fetcher: typeof fetch = fetc
     }
     if (!response.ok) throw new ToolError(`${current} answered ${response.status}.`);
     const declared = Number(response.headers.get("content-length") ?? 0);
-    if (declared > uploadLimits.pdfMaxBytes) throw new ToolError("The PDF is larger than 32 MB.");
+    if (declared > uploadLimits.pdfMaxBytes) throw new ToolError("The PDF is larger than 20 MB.");
     const bytes = new Uint8Array(await response.arrayBuffer());
-    if (bytes.byteLength > uploadLimits.pdfMaxBytes) throw new ToolError("The PDF is larger than 32 MB.");
+    if (bytes.byteLength > uploadLimits.pdfMaxBytes) throw new ToolError("The PDF is larger than 20 MB.");
     if (new TextDecoder().decode(bytes.subarray(0, 5)) !== "%PDF-") {
       throw new ToolError(`${current} is not a PDF (it may be a web page that shows one: give the PDF's own link).`);
     }

@@ -22,7 +22,7 @@ import { guessFromFilename } from "@/lib/catalog/filename-guess";
 import { formatFileSize } from "@/lib/catalog/resources";
 import { yearsText } from "@/lib/catalog/years";
 import type { ResourceKind } from "@/lib/db/schema";
-import { uploadFiles } from "@/lib/storage/uploadthing-client";
+import { uploadFiles } from "@/lib/storage/upload-client";
 import { cn } from "@/lib/utils";
 import { createResource } from "../actions";
 
@@ -158,18 +158,15 @@ function BulkUpload({
   async function upload(row: Row) {
     update(row.id, { phase: { name: "uploading", progress: 0 } });
     try {
-      const [result] = await uploadFiles("resourceFiles", {
+      const [result] = await uploadFiles("resource", {
         files: [row.file],
-        onUploadProgress: ({ progress }) => update(row.id, { phase: { name: "uploading", progress } }),
+        onUploadProgress: (progress) => update(row.id, { phase: { name: "uploading", progress } }),
       });
       if (!result) throw new Error("incomplete");
       update(row.id, { key: result.key, phase: { name: "uploaded" } });
       return result.key;
     } catch (error) {
-      const message =
-        error instanceof Error && /token|unauthori/i.test(error.message)
-          ? "Uploads are not configured or you were signed out."
-          : "The upload did not finish. Retry.";
+      const message = error instanceof Error ? error.message : "The upload did not finish. Retry.";
       update(row.id, { phase: { name: "failed", error: message } });
       return null;
     }
@@ -592,7 +589,7 @@ function BulkDropzone({ onAdd, disabled }: { onAdd: (files: FileList | null) => 
           choose files
         </button>
       </p>
-      <p className="mt-1 text-[13px] text-ink-muted">One paper per PDF, up to 32 MB each</p>
+      <p className="mt-1 text-[13px] text-ink-muted">One paper per PDF, up to 20 MB each</p>
       <input
         ref={inputRef}
         type="file"

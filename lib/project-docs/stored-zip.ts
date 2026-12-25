@@ -126,3 +126,19 @@ export function editStoredZip(
     }),
   );
 }
+
+/**
+ * The zip with some entries' bytes replaced, by name, each stored as it is (pictures are compressed already): how the
+ * browser puts the real pictures into the Word file the server built with stand-ins (lib/codes/word.ts).
+ */
+export function replaceZipEntries(
+  zip: Uint8Array,
+  replacements: ReadonlyMap<string, Uint8Array>,
+): Uint8Array<ArrayBuffer> {
+  return writeZip(
+    readZip(zip).map((entry) => {
+      const data = replacements.get(entry.name);
+      return data ? { ...entry, method: 0, data, crc: crc32(data), size: data.length } : entry;
+    }),
+  );
+}

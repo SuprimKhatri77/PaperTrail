@@ -3,7 +3,9 @@ import { afterAll, describe, expect, mock, test } from "bun:test";
 // Additions refresh the public cache and ping IndexNow, which need a Next request; here they are only counted.
 let catalogChanges = 0;
 void mock.module("./catalog-changed", () => ({ catalogChanged: () => catalogChanges++ }));
-// add_paper stores the PDF in UploadThing; here the store and delete are recorded instead.
+// Filing a new paper under its catalog name runs after the response (after()), so not here; lib/storage tests it.
+void mock.module("@/lib/storage/file-later", () => ({ fileLater: () => {} }));
+// add_paper stores the PDF in R2; here the store and delete are recorded instead.
 const stored: string[] = [];
 const deleted: string[] = [];
 void mock.module("@/lib/storage/server", () => ({
@@ -12,8 +14,8 @@ void mock.module("@/lib/storage/server", () => ({
     stored.push(file.name);
     return { key, url: `https://files.example.test/${key}`, name: file.name, size: file.size };
   },
-  deleteStoredFiles: async (keys: string[]) => {
-    deleted.push(...keys);
+  deleteStoredFiles: async (files: { key: string }[]) => {
+    deleted.push(...files.map((file) => file.key));
     return true;
   },
 }));
