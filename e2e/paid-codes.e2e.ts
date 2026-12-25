@@ -103,13 +103,13 @@ test("the pricing page shows each tier's price for the document picked, with bui
   const manual = page.getByRole("listitem", { name: "Manual", exact: true });
   const aiPrompt = page.getByRole("listitem", { name: "AI prompt", exact: true });
   // A report by default; picking the proposal changes every price.
-  await expect(manual).toContainText("Rs 250per report");
-  await expect(aiPrompt).toContainText("Rs 350");
+  await expect(manual).toContainText("Rs 349per report");
+  await expect(aiPrompt).toContainText("Rs 499");
   await page.getByRole("group", { name: "Price for" }).getByText("Proposal").click();
   // Picked, after coming from the home page and its own switch (still in the document, hidden).
   await expect(page.getByRole("radio", { name: "Proposal" })).toBeChecked();
-  await expect(manual).toContainText("Rs 150per proposal");
-  await expect(aiPrompt).toContainText("Rs 250");
+  await expect(manual).toContainText("Rs 199per proposal");
+  await expect(aiPrompt).toContainText("Rs 299");
   // Hovering the picked document keeps its label light on the dark background.
   const picked = page.getByRole("group", { name: "Price for" }).getByText("Proposal");
   // The label fades between colours: compare them once each fade has finished.
