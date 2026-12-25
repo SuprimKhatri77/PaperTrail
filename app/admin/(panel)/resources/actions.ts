@@ -12,6 +12,7 @@ import { resourceInput, slugInput } from "@/lib/catalog/schemas";
 import { uploadLimits } from "@/lib/catalog/upload-limits";
 import { db } from "@/lib/db";
 import { pendingUploads, resourceFiles, resourceKind, resources } from "@/lib/db/schema";
+import { fileLater } from "@/lib/storage/file-later";
 import { deleteStoredFiles } from "@/lib/storage/server";
 
 const fileKeys = z
@@ -86,6 +87,7 @@ export const createResource = adminAction(
       }
       return row.id;
     });
+    fileLater(id);
 
     return { id };
   },

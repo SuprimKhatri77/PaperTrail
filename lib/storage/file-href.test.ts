@@ -8,6 +8,13 @@ test("a stored UploadThing URL becomes this site's /files link, and back", () =>
   expect(storedFileUrl("7jlabc123", "Nbvte9AHVyf3X9J2TKjQd2TnlYfE8u")).toBe(url);
 });
 
+test("a file on R2 becomes this site's /stored link", () => {
+  expect(fileHref("https://files.hernehoraa.com/pu/bca/numerical-method/papers/2024-fall-da1e32.pdf")).toBe(
+    "/stored/pu/bca/numerical-method/papers/2024-fall-da1e32.pdf",
+  );
+  expect(fileHref("https://files-dev.hernehoraa.com/incoming/0b6c2f3e.pdf")).toBe("/stored/incoming/0b6c2f3e.pdf");
+});
+
 test("any other URL is left alone", () => {
   for (const url of [
     "https://example.com/f/abc",
@@ -16,6 +23,11 @@ test("any other URL is left alone", () => {
     "https://app.ufs.sh/f/abc/../x",
     "https://evil.com#.ufs.sh/f/abc",
     "/files/app/key",
+    "https://files.hernehoraa.com/a/../b.pdf",
+    "https://files.hernehoraa.com/a.pdf?x=1",
+    "https://files.hernehoraa.com.evil.com/a.pdf",
+    "https://www.hernehoraa.com/a.pdf",
+    "https://files.hernehoraa.com/",
   ]) {
     expect(fileHref(url)).toBe(url);
   }

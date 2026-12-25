@@ -11,6 +11,7 @@ import { joiningPosition } from "@/lib/catalog/resource-order";
 import { resourceInput } from "@/lib/catalog/schemas";
 import { db } from "@/lib/db";
 import { resourceFiles, resources, submissionFiles, submissions } from "@/lib/db/schema";
+import { fileLater } from "@/lib/storage/file-later";
 import { deleteStoredFiles } from "@/lib/storage/server";
 
 const gone = "This was already approved or rejected. The queue now shows what's left.";
@@ -73,6 +74,7 @@ export const approveSubmission = adminAction(
       await tx.delete(submissions).where(eq(submissions.id, id));
       return row.id;
     });
+    fileLater(resourceId);
 
     return { id: resourceId };
   },

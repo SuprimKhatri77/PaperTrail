@@ -12,7 +12,8 @@
  * - The diagram canvas's fonts (/excalidraw/fonts, copied from Excalidraw at
  *   build): cache first, in their own cache, only the ones a canvas asked for
  *   (never precached: about 13 MB in all, most of them Chinese subsets).
- * - Papers and notes (UploadThing files, also linked as /files/<app>/<key>):
+ * - Papers and notes (on R2's files…hernehoraa.com domain, also linked as
+ *   /stored/<key>; older ones on UploadThing, also linked as /files/<app>/<key>):
  *   cache first, as CORS responses (readable, so their real size counts and
  *   opaque padding never eats the quota), capped at MAX_FILE_BYTES in all.
  * - Never touched: /admin, /api, POSTs (Server Actions), RSC requests, other
@@ -37,7 +38,7 @@ const MAX_STATIC = 300;
 const MAX_FILES = 300;
 const MAX_FONTS = 80;
 const MAX_FILE_BYTES = 100 * 1024 * 1024;
-/** Bigger than any upload (PDFs are capped at 32 MB), so only odd files skip the cache. */
+/** Bigger than any upload (PDFs are capped at 20 MB; older ones at 32 MB), so only odd files skip the cache. */
 const MAX_ONE_FILE_BYTES = 40 * 1024 * 1024;
 
 const ICONS = new Set([
@@ -53,6 +54,9 @@ const FILE_TYPES = new Set(["application/pdf", "image/jpeg", "image/png", "image
 /** UploadThing file URLs, as stored: https://<app>.ufs.sh/f/<key>. Same pattern as lib/storage/file-href.ts. */
 const UFS_FILE = /^https:\/\/([a-z0-9-]+)\.ufs\.sh\/f\/([A-Za-z0-9_-]+)$/;
 const SAME_ORIGIN_FILE = /^\/files\/([a-z0-9-]+)\/([A-Za-z0-9_-]+)$/;
+/** R2 files, by the bucket's domain: https://files[-<name>].hernehoraa.com/<key>. Same pattern as lib/storage/file-href.ts. */
+const R2_FILE = /^https:\/\/files(?:-[a-z0-9]+)?\.hernehoraa\.com\/((?:[a-z0-9][a-z0-9._-]*\/)*[a-z0-9][a-z0-9._-]*)$/;
+const SAME_ORIGIN_STORED = /^\/stored\/((?:[a-z0-9][a-z0-9._-]*\/)*[a-z0-9][a-z0-9._-]*)$/;
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -229,51 +233,68 @@ async function staleWhileRevalidate(event, request, name) {
 
 /* Files ------------------------------------------------------------------ */
 
-/** The stored UploadThing URL for a file request, or null if it is not one. */
+/**
+ * For a file request, where it is saved (`key`) and fetched from (`source`),
+ * or null if it is not one. An R2 file is saved under its /stored/ link,
+ * which this worker can fetch without knowing the files domain (the site's
+ * route redirects there); asked for by either link, it is the same copy.
+ * An UploadThing file is saved under its own URL.
+ */
 function fileUrl(url) {
   if (url.origin === self.location.origin) {
+    const stored = SAME_ORIGIN_STORED.exec(url.pathname);
+    if (stored) return { key: url.origin + url.pathname, source: url.origin + url.pathname, stored: true };
     const match = SAME_ORIGIN_FILE.exec(url.pathname);
-    return match ? `https://${match[1]}.ufs.sh/f/${match[2]}` : null;
+    if (!match) return null;
+    const file = `https://${match[1]}.ufs.sh/f/${match[2]}`;
+    return { key: file, source: file, stored: false };
   }
-  return UFS_FILE.test(url.origin + url.pathname) ? url.origin + url.pathname : null;
+  const onR2 = R2_FILE.exec(url.origin + url.pathname);
+  if (onR2) return { key: `${self.location.origin}/stored/${onR2[1]}`, source: url.origin + url.pathname, stored: true };
+  return UFS_FILE.test(url.origin + url.pathname) ? { key: url.origin + url.pathname, source: url.origin + url.pathname, stored: false } : null;
 }
 
 async function handleFile(event, file) {
   const { request } = event;
   const navigation = request.mode === "navigate";
   const cache = await caches.open(FILES);
-  const saved = await cache.match(file);
+  const saved = await cache.match(file.key);
   if (saved) return saved;
 
   let response;
   try {
     // A /files/ link first asks this site's route, which only sends links to
     // this site's own UploadThing app on (a redirect; anything else, a 404).
-    if (new URL(request.url).origin === self.location.origin) {
+    // A /stored/ link is fetched through its route, redirect and all.
+    if (!file.stored && new URL(request.url).origin === self.location.origin) {
       const check = await fetch(request.url, { redirect: "manual", credentials: "omit" });
       if (check.type !== "opaqueredirect") return check;
     }
     // Always CORS (the storage host allows any origin), even for an <img>:
     // a no-cors copy would be opaque, its size unknown and padded in the quota.
-    response = await fetch(file, { mode: "cors", credentials: "omit" });
+    response = await fetch(file.source, { mode: "cors", credentials: "omit" });
   } catch {
     if (!navigation) return Response.error();
+    // A /stored/ page: the browser follows the route's redirect itself, and
+    // shows the files domain's own answer (or, offline, the offline page).
+    if (file.stored) return fetch(request).catch(offlinePage);
     // The storage host answers errors (a missing file) without CORS headers,
     // which fails like no network does. If it can be reached, let it show its
     // own answer; if not, the offline page.
-    const reachable = await fetch(file, { mode: "no-cors", credentials: "omit" }).then(
+    const reachable = await fetch(file.source, { mode: "no-cors", credentials: "omit" }).then(
       () => true,
       () => false,
     );
-    if (reachable) return Response.redirect(file, 302);
-    return (await caches.match(OFFLINE_URL, { cacheName: PAGES })) ?? Response.error();
+    if (reachable) return Response.redirect(file.source, 302);
+    return offlinePage();
   }
 
   const type = (response.headers.get("content-type") ?? "").split(";")[0].trim();
   if (response.status !== 200 || !FILE_TYPES.has(type) || !response.body) {
     // Not a paper's file (an error, or another type): never shown as a page
     // of this site. The storage host shows it on its own.
-    return navigation ? Response.redirect(file, 302) : response;
+    if (!navigation) return response;
+    return file.stored ? fetch(request).catch(offlinePage) : Response.redirect(file.source, 302);
   }
 
   // Stream to the page while a copy goes into the cache. New responses, not
@@ -281,8 +302,12 @@ async function handleFile(event, file) {
   // origin's URL. Only PDFs and images get here, so nothing runs as this site.
   const headers = fileHeaders(response.headers, type);
   const [toPage, toCache] = response.body.tee();
-  event.waitUntil(saveFile(cache, file, new Response(toCache, { status: 200, headers })));
+  event.waitUntil(saveFile(cache, file.key, new Response(toCache, { status: 200, headers })));
   return new Response(toPage, { status: 200, headers });
+}
+
+async function offlinePage() {
+  return (await caches.match(OFFLINE_URL, { cacheName: PAGES })) ?? Response.error();
 }
 
 function fileHeaders(source, type) {

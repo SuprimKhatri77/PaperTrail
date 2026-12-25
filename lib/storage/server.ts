@@ -1,31 +1,51 @@
 import "server-only";
 
+import { randomUUID } from "node:crypto";
+
 import { UTApi } from "uploadthing/server";
 
-let api: UTApi | undefined;
+import { extensionFor, isR2Key } from "./file-key";
+import { deleteR2Files, publicFileUrl, putFile } from "./r2";
+
+let uploadThing: UTApi | undefined;
 
 /**
- * Deletes stored files. Failures are logged, not thrown; the result says
- * whether storage confirmed the delete, for callers that can retry.
+ * Deletes stored files, on R2 or (files from before the move) UploadThing.
+ * Failures are logged, not thrown; the result says whether storage confirmed
+ * every delete, for callers that can retry.
  */
 export async function deleteStoredFiles(keys: string[]): Promise<boolean> {
   if (keys.length === 0) return true;
+  const onR2 = keys.filter(isR2Key);
+  const onUploadThing = keys.filter((key) => !isR2Key(key));
+  const [r2, old] = await Promise.all([
+    onR2.length ? deleteR2Files(onR2).catch(() => false) : true,
+    onUploadThing.length ? deleteUploadThingFiles(onUploadThing) : true,
+  ]);
+  if (!r2) console.error("[storage] R2 did not confirm the delete", { count: onR2.length });
+  return r2 && old;
+}
+
+async function deleteUploadThingFiles(keys: string[]) {
   try {
-    api ??= new UTApi();
-    const { success } = await api.deleteFiles(keys);
-    if (!success) console.error("[storage] Storage did not confirm the delete", { count: keys.length });
+    uploadThing ??= new UTApi();
+    const { success } = await uploadThing.deleteFiles(keys);
+    if (!success) console.error("[storage] UploadThing did not confirm the delete", { count: keys.length });
     return success;
   } catch (error) {
-    console.error("[storage] Could not delete files", { count: keys.length, error });
+    console.error("[storage] Could not delete files on UploadThing", { count: keys.length, error });
     return false;
   }
 }
 
-/** Stores a file the server has in hand (e.g. a PDF the admin's agent fetched), like an upload from the browser. */
+/**
+ * Stores a file the server has in hand (e.g. a PDF the admin's agent
+ * fetched), like an admin's upload: under incoming/, until it is filed.
+ */
 export async function storeFile(file: File): Promise<{ key: string; url: string; name: string; size: number }> {
-  api ??= new UTApi();
-  const result = await api.uploadFiles(file);
-  if (result.error) throw new Error(`Storage refused the file: ${result.error.message}`);
-  const { key, ufsUrl, name, size } = result.data;
-  return { key, url: ufsUrl, name, size };
+  const extension = extensionFor(file.type);
+  if (!extension) throw new Error(`Storage takes PDFs and images, not ${file.type || "this file"}`);
+  const key = `incoming/${randomUUID()}.${extension}`;
+  await putFile(key, file, { contentType: file.type });
+  return { key, url: publicFileUrl(key), name: file.name, size: file.size };
 }

@@ -31,7 +31,7 @@ export function bulkRowProblem(
   currentYear = new Date().getFullYear(),
 ) {
   if (row.file.type !== "application/pdf") return "Not a PDF";
-  if (row.file.size > uploadLimits.pdfMaxBytes) return "Over 32 MB";
+  if (row.file.size > uploadLimits.pdfMaxBytes) return "Over 20 MB";
   const inRange = (year: number | null) =>
     year !== null && Number.isInteger(year) && year >= 1950 && year <= currentYear + 1;
   if (kind === "question_paper") {

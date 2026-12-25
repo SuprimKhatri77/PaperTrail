@@ -30,7 +30,7 @@ import { fieldError, useActionMutation } from "@/lib/admin/use-action";
 import { checkFileSet } from "@/lib/catalog/files";
 import { measureImages } from "@/lib/catalog/measure-images";
 import { formatFileSize, resourceKindLabel } from "@/lib/catalog/resources";
-import { useUploadThing } from "@/lib/storage/uploadthing-client";
+import { useUpload } from "@/lib/storage/upload-client";
 import { createResource } from "../actions";
 
 function fileId(file: File) {
@@ -85,7 +85,7 @@ function Upload({
   // Keys of files already in storage, so a failed save can retry without re-uploading.
   const [uploaded, setUploaded] = useState<Map<string, string>>(new Map());
 
-  const { startUpload, isUploading } = useUploadThing("resourceFiles", {
+  const { startUpload, isUploading } = useUpload("resource", {
     onUploadProgress: setProgress,
   });
 
@@ -132,11 +132,10 @@ function Upload({
         setUploaded(next);
         return files.map((file) => next.get(fileId(file))!);
       } catch (error) {
-        const message =
-          error instanceof Error && /token|unauthori/i.test(error.message)
-            ? "Uploads are not configured or you were signed out. Check UPLOADTHING_TOKEN, then sign in again."
-            : "The upload did not finish. Check your connection and try again.";
-        setProblem(message);
+        // The uploader's messages are written to be shown (signed out, too big, not set up).
+        setProblem(
+          error instanceof Error ? error.message : "The upload did not finish. Check your connection and try again.",
+        );
         return null;
       } finally {
         setProgress(null);

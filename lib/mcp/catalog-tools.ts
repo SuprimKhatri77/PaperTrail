@@ -21,6 +21,7 @@ import {
   universities,
   type CatalogEditChanges,
 } from "@/lib/db/schema";
+import { fileLater } from "@/lib/storage/file-later";
 import { deleteStoredFiles, storeFile } from "@/lib/storage/server";
 import { catalogChanged } from "./catalog-changed";
 import { assertOfficial, fetchOfficialPdf, officialDomains } from "./official-sources";
@@ -558,6 +559,7 @@ export const addPaper = defineTool({
         return row.id;
       });
       catalogChanged();
+      fileLater(id);
       return { id, title: columns.title, slug: columns.slug, published: true };
     } catch (error) {
       // Nothing points at the stored file now: take it back out of storage.

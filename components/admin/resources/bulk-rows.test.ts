@@ -40,7 +40,7 @@ test("only PDFs within the size limit", () => {
       { ...row({ year: "2024" }), file: { type: "application/pdf", size: 33 * 1024 * 1024 } },
       "question_paper",
     ),
-  ).toBe("Over 32 MB");
+  ).toBe("Over 20 MB");
 });
 
 test("titles follow the single upload's defaults", () => {
