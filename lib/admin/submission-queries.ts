@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, count, eq, sql, sum } from "drizzle-orm";
+import { and, asc, count, eq, sql } from "drizzle-orm";
 import type { PgSelect } from "drizzle-orm/pg-core";
 
 import { db } from "@/lib/db";
@@ -80,7 +80,7 @@ export type AdminSubmissionRow = Awaited<ReturnType<typeof listSubmissionsForAdm
 
 /** One submission with its files (in page order) and where it was sent for. */
 export async function getSubmissionForAdmin(id: string) {
-  const [submission, [context], [size]] = await Promise.all([
+  const [submission, [context]] = await Promise.all([
     db.query.submissions.findFirst({
       where: eq(submissions.id, id),
       with: { files: { orderBy: asc(submissionFiles.position) } },
@@ -93,12 +93,11 @@ export async function getSubmissionForAdmin(id: string) {
       .leftJoin(universities, eq(programs.universityId, universities.id))
       .leftJoin(schoolClasses, eq(subjects.classId, schoolClasses.id))
       .where(eq(submissions.id, id)),
-    db
-      .select({ bytes: sum(submissionFiles.sizeBytes).mapWith(Number) })
-      .from(submissionFiles)
-      .where(eq(submissionFiles.submissionId, id)),
   ]);
-  return submission && context ? { ...submission, context, totalBytes: size?.bytes ?? 0 } : null;
+  if (!submission || !context) return null;
+  // Summed from the files already loaded, not with a third query.
+  const totalBytes = submission.files.reduce((total, file) => total + file.sizeBytes, 0);
+  return { ...submission, context, totalBytes };
 }
 
 /** How many are waiting, for the admin overview and nav. */

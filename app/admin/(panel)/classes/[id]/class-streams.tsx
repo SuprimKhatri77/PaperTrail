@@ -101,7 +101,6 @@ export function ClassStreams({ classId, streams }: { classId: string; streams: A
                         title={`Delete ${stream.name}?`}
                         description={`Its ${stream.subjectCount} ${stream.subjectCount === 1 ? "subject stays" : "subjects stay"} in the class (with their papers and notes); they just leave this stream.`}
                         action={() => deleteClassStream({ id: stream.id })}
-                        onDeleted={() => router.refresh()}
                       />
                     </div>
                   </Td>
@@ -117,7 +116,6 @@ export function ClassStreams({ classId, streams }: { classId: string; streams: A
 }
 
 function EditRow({ stream, onDone }: { stream: AdminClassStream; onDone: () => void }) {
-  const router = useRouter();
   const ids = useFieldIds();
   const [name, setName] = useState(stream.name);
   const [slug, setSlug] = useState(stream.slug);
@@ -125,7 +123,6 @@ function EditRow({ stream, onDone }: { stream: AdminClassStream; onDone: () => v
     onSuccess: () => {
       toast.success("Changes saved");
       onDone();
-      router.refresh();
     },
   });
   const save = () => update.mutate({ id: stream.id, name, slug });
@@ -178,14 +175,12 @@ function EditRow({ stream, onDone }: { stream: AdminClassStream; onDone: () => v
 }
 
 function AddStream({ classId }: { classId: string }) {
-  const router = useRouter();
   // Remounting the fields clears them, including NameAndSlugFields' own state.
   const [formKey, setFormKey] = useState(0);
   const create = useActionMutation(createClassStream, {
     onSuccess: () => {
       setFormKey((key) => key + 1);
       toast.success("Stream added");
-      router.refresh();
     },
   });
 
