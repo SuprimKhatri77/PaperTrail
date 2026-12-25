@@ -2,8 +2,11 @@ import type { Route } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { OnThisPage } from "@/components/landing/on-this-page";
 import { PageBody, PageTitle, SitePage } from "@/components/site/page";
+import { RailLinks, RailSection } from "@/components/site/rail";
 import { site } from "@/lib/site";
+import { cn } from "@/lib/utils";
 
 /** The privacy, terms and takedown pages: their links, for the footer and each page's "see also". */
 export const legalPages = [
@@ -15,31 +18,68 @@ export const legalPages = [
 /** When the wording last changed, shown under each page's title. */
 export const legalUpdated = "24 December 2026";
 
-/** A legal page: the title band, then readable prose, then links to the other two. */
+/** A section's anchor: "What we collect" becomes "what-we-collect". */
+function slugOf(title: string) {
+  return title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
+/** A legal page: the title band, numbered sections, and a right rail with the contents and the other policies. */
 export function LegalPage({
   title,
   description,
   href,
-  children,
+  sections,
 }: {
   title: string;
   description: string;
   href: Route;
-  children: ReactNode;
+  sections: { title: string; content: ReactNode }[];
 }) {
+  const others = legalPages.map((page) => ({ ...page, current: page.href === href }));
+  const rail = (
+    <>
+      {/* OnThisPage brings its own heading, so it sits in a block of the rail's shape rather than a RailSection. */}
+      <div className="border-b border-lp-line px-5 py-4">
+        <OnThisPage
+          sections={sections.map((section, index) => ({
+            id: slugOf(section.title),
+            label: `${index + 1}. ${section.title}`,
+          }))}
+        />
+      </div>
+      <RailSection title="Other policies">
+        <RailLinks links={others} />
+      </RailSection>
+      <RailSection title="Questions">
+        <p className="mb-2 text-[13px] leading-relaxed text-ink-soft">Not sure about something? Write to us.</p>
+        <ContactEmail />
+      </RailSection>
+    </>
+  );
+
   return (
-    <SitePage crumbs={[{ label: title }]}>
+    <SitePage crumbs={[{ label: title }]} rail={rail}>
       <PageTitle
         title={title}
         description={description}
         meta={<span className="font-mono text-[11px] text-ink-muted">Last updated {legalUpdated}</span>}
       />
       <PageBody className="px-4 py-8 sm:px-6">
-        <article className="grid max-w-2xl gap-8 text-[15px] leading-relaxed text-ink-soft">{children}</article>
-        <nav aria-label="Other policies" className="mt-10 max-w-2xl border-t border-line pt-5 text-sm">
+        <article className="max-w-3xl text-[15px] leading-relaxed text-ink-soft">
+          {sections.map((section, index) => (
+            <LegalSection key={section.title} number={index + 1} title={section.title} first={index === 0}>
+              {section.content}
+            </LegalSection>
+          ))}
+        </article>
+        {/* The rail is hidden below xl, so the other policies move down here. */}
+        <nav aria-label="Other policies" className="mt-10 max-w-3xl border-t border-line pt-5 text-sm xl:hidden">
           <ul className="flex flex-wrap gap-x-6 gap-y-2">
-            {legalPages
-              .filter((page) => page.href !== href)
+            {others
+              .filter((page) => !page.current)
               .map((page) => (
                 <li key={page.href}>
                   <Link href={page.href} className="text-ink underline underline-offset-4 hover:text-ink-soft">
@@ -54,11 +94,24 @@ export function LegalPage({
   );
 }
 
-/** One titled part of a legal page. */
-export function LegalSection({ title, children }: { title: string; children: ReactNode }) {
+/** One numbered, titled part of a legal page; a hairline separates it from the one above. */
+function LegalSection({
+  number,
+  title,
+  first,
+  children,
+}: {
+  number: number;
+  title: string;
+  first: boolean;
+  children: ReactNode;
+}) {
   return (
-    <section className="grid gap-3">
-      <h2 className="text-lg font-medium tracking-[-0.01em] text-ink">{title}</h2>
+    <section id={slugOf(title)} className={cn("grid scroll-mt-20 gap-3 pb-6", !first && "border-t border-line pt-6")}>
+      <h2 className="text-lg font-medium tracking-[-0.01em] text-ink">
+        <span className="mr-2 font-mono text-ink-muted">{number}.</span>
+        {title}
+      </h2>
       {children}
     </section>
   );
