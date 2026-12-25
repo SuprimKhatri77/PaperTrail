@@ -5,6 +5,12 @@ import { figureBlock, newStudent, type ProjectDoc, type Section, textBlock } fro
 import { newDoc } from "./outlines";
 import {
   columnsOf,
+  pictureBoxes,
+  pictureBoxesFor,
+  picturePointsSize,
+  pictureSplit,
+  pointsShareOf,
+  snapPointsShare,
   contrastRatio,
   deckColors,
   defaultTheme,
@@ -603,6 +609,35 @@ describe("picture slides", () => {
     ];
     expect(presentationImageIds({ slides })).toEqual(["a", "b"]);
     expect(presentationImageIds({ slides: [] })).toEqual([]);
+  });
+
+  test("the line between the points and the picture snaps to steps, within its ends", () => {
+    expect(snapPointsShare(0.41)).toBe(0.4);
+    expect(snapPointsShare(0.43)).toBe(0.45);
+    expect(snapPointsShare(0.1)).toBe(pictureSplit.min);
+    expect(snapPointsShare(0.9)).toBe(pictureSplit.max);
+    expect(snapPointsShare(Number.NaN)).toBe(slideDesign.picture.points);
+    // Unset is the design's split; an odd saved value is pulled back in, not refused.
+    expect(pointsShareOf({})).toBe(slideDesign.picture.points);
+    expect(pointsShareOf({ pointsShare: 2 })).toBe(pictureSplit.max);
+    const slides = [{ ...newSlide("picture"), pointsShare: 7 }];
+    expect(presentationSchema.safeParse({ version: 1, slides, updatedAt: "x" }).success).toBe(true);
+  });
+
+  test("a patch snaps the split, and the boxes follow it, the gap kept", () => {
+    const slide = newSlide("picture");
+    expect(slideEdits.patch([slide], slide.id, { pointsShare: 0.33 })[0].pointsShare).toBe(0.35);
+    expect(pictureBoxesFor()).toEqual(pictureBoxes);
+    const wide = pictureBoxesFor(pictureSplit.min);
+    expect(wide.image.w).toBeGreaterThan(pictureBoxes.image.w);
+    expect(wide.points.w + slideDesign.picture.gap + wide.image.w).toBeCloseTo(slideDesign.textWidth);
+  });
+
+  test("points beside a bigger picture step down sooner, never up past the column's size", () => {
+    const points = Array.from({ length: 5 }, () => "A point of about forty characters, more or less");
+    expect(picturePointsSize({ points })).toBe(16);
+    expect(picturePointsSize({ points, pointsShare: pictureSplit.min })).toBe(14);
+    expect(picturePointsSize({ points: ["Short"], pointsShare: pictureSplit.max })).toBe(18);
   });
 });
 

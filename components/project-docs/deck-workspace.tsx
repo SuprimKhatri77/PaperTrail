@@ -8,7 +8,6 @@ import {
   FilePdf,
   Image as ImageIcon,
   Keyboard,
-  MagnifyingGlass,
   Play,
   Plus,
   PresentationChart,
@@ -318,21 +317,34 @@ export function DeckWorkspace({
     [onImage],
   );
 
+  /**
+   * A picture given to the open slide: a picture slide takes it, and a points slide becomes picture and text (its
+   * points kept) to take it, so adding a picture never means making a new slide.
+   */
+  const pictureOnSlide = useCallback(
+    (slide: Slide, file: File, extra?: PictureExtra) => {
+      if (slide.layout === "points") onSlides((all) => slideEdits.patch(all, slide.id, { layout: "picture" }));
+      return receiveImage(slide.id, file, extra);
+    },
+    [onSlides, receiveImage],
+  );
+
   // Pasting a picture (a screenshot, a copied image) fills the open picture slide, even from a text box, as long as
   // the clipboard holds no text: then it's the text the student means to paste.
-  const openLayout = slides.find((slide) => slide.id === selectedId)?.layout;
+  const open = slides.find((slide) => slide.id === selectedId);
+  const takesPicture = Boolean(onImage && open && picturesFit(open, layouts));
   useEffect(() => {
-    if (!onImage || !selectedId || !openLayout || !hasPicture(openLayout)) return;
+    if (!takesPicture || !open) return;
     function onPaste(event: ClipboardEvent) {
       const data = event.clipboardData;
       const file = [...(data?.files ?? [])].find((each) => each.type.startsWith("image/"));
-      if (!file || data?.getData("text/plain")) return;
+      if (!file || data?.getData("text/plain") || !open) return;
       event.preventDefault();
-      void receiveImage(selectedId!, file);
+      void pictureOnSlide(open, file);
     }
     window.addEventListener("paste", onPaste);
     return () => window.removeEventListener("paste", onPaste);
-  }, [onImage, selectedId, openLayout, receiveImage]);
+  }, [takesPicture, open, pictureOnSlide]);
 
   function remove(id: string) {
     const previous = slides;
@@ -387,13 +399,22 @@ export function DeckWorkspace({
 
   const index = slides.findIndex((slide) => slide.id === selectedId);
   const selected = index >= 0 ? slides[index] : undefined;
-  const selectedFigure = selected ? figures.get(selected.id) : undefined;
   const showPictures = Boolean(picturesOpen && onImage && selected && hasPicture(selected.layout));
   const sideOpen = showPictures || Boolean(aside?.open);
   /** Closes the pictures and hands the focus back to the button that opened them. */
   const closePictures = () => {
     setPicturesOpen(false);
     requestAnimationFrame(() => document.getElementById(pictureSearchButton)?.focus());
+  };
+  /** Opens Search pictures beside the slide, or closes it. */
+  const toggleSearch = () => {
+    if (picturesOpen) return closePictures();
+    setPicturesOpen(true);
+    // Beside the pictures, the slide is what they're picked for: bring it into view (wide screens; on a phone the
+    // panel stands in its place).
+    if (window.matchMedia("(min-width: 64rem)").matches) {
+      main.current?.scrollTo({ top: 0, behavior: "smooth" });
+    }
   };
   const total = slides.length;
 
@@ -518,9 +539,7 @@ export function DeckWorkspace({
         >
           {selected ? (
             <div className="mx-auto grid max-w-4xl gap-6 px-4 py-5 sm:px-8 sm:py-8">
-              <FileDrop
-                onFile={onImage && hasPicture(selected.layout) ? (file) => receiveImage(selected.id, file) : undefined}
-              >
+              <FileDrop onFile={takesPicture ? (file) => pictureOnSlide(selected, file) : undefined}>
                 <SlideView
                   slide={selected}
                   number={index + 1}
@@ -530,6 +549,20 @@ export function DeckWorkspace({
                   figure={figures.get(selected.id)}
                   theme={theme}
                   edit={(patch) => onSlides((all) => slideEdits.patch(all, selected.id, patch))}
+                  picture={
+                    onImage && hasPicture(selected.layout)
+                      ? {
+                          onFile: (file) => receiveImage(selected.id, file),
+                          onSearch: toggleSearch,
+                          searchOpen: showPictures,
+                          onRemove: () =>
+                            onSlides((all) =>
+                              slideEdits.patch(all, selected.id, { image: { alt: imageOf(selected).alt } }),
+                            ),
+                          searchId: pictureSearchButton,
+                        }
+                      : undefined
+                  }
                   placeholders
                   className="shadow-float"
                 />
@@ -538,22 +571,7 @@ export function DeckWorkspace({
                 key={selected.id}
                 slide={selected}
                 layouts={layouts}
-                pictureUrl={selectedFigure?.kind === "image" ? selectedFigure.url : undefined}
-                onFile={onImage ? (file, extra) => receiveImage(selected.id, file, extra) : undefined}
-                picturesOpen={showPictures}
-                onSearchPictures={
-                  onImage
-                    ? () => {
-                        if (picturesOpen) return closePictures();
-                        setPicturesOpen(true);
-                        // Beside the pictures, the slide is what they're picked for: bring it into view (wide screens;
-                        // on a phone the panel stands in its place).
-                        if (window.matchMedia("(min-width: 64rem)").matches) {
-                          main.current?.scrollTo({ top: 0, behavior: "smooth" });
-                        }
-                      }
-                    : undefined
-                }
+                takesPictures={Boolean(onImage)}
                 number={index + 1}
                 total={total}
                 defaultKicker={defaultKicker}
@@ -755,32 +773,24 @@ function LinesField({
 function SlideForm({
   slide,
   layouts,
-  pictureUrl,
-  onFile,
+  takesPictures,
   number,
   total,
   defaultKicker,
   theme,
   figureNote,
-  picturesOpen,
-  onSearchPictures,
   onChange,
   onMove,
   onAdd,
   onRemove,
 }: {
   slide: Slide;
-  /** Search pictures is open beside the slide; `onSearchPictures` opens or closes it. */
-  picturesOpen?: boolean;
-  onSearchPictures?: () => void;
   /** The deck's look: a slide's points follow its marker until the slide picks its own. */
   theme?: SlideTheme;
   /** The layouts the Layout box offers. */
   layouts: readonly TextLayout[];
-  /** The picture a picture slide shows, once it has one. */
-  pictureUrl?: string;
-  /** Given a file for the picture (with the credit of one found by search); unset where the deck takes no pictures. */
-  onFile?: (file: File, extra?: PictureExtra) => Promise<boolean>;
+  /** The deck takes pictures the student adds (unset: the defense slides, whose figures come from the report). */
+  takesPictures: boolean;
   number: number;
   total: number;
   defaultKicker: string;
@@ -831,6 +841,13 @@ function SlideForm({
               <ArrowDown size={14} aria-hidden />
             </Button>
           </Tip>
+          {takesPictures && picturesFit(slide, layouts) && !hasPicture(slide.layout) ? (
+            <Tip label="Make this slide picture and text, keeping its points">
+              <Button variant="ghost" size="sm" onClick={() => onChange({ layout: "picture" })}>
+                <ImageIcon size={14} aria-hidden /> Add a picture
+              </Button>
+            </Tip>
+          ) : null}
           <AddSlideMenu layouts={layouts} onAdd={onAdd} />
           <Button variant="ghost" size="sm" onClick={onRemove} className="hover:text-danger">
             <Trash size={14} aria-hidden /> Remove
@@ -977,21 +994,20 @@ function SlideForm({
           />
         )}
       </FormSection>
-      {onFile && hasPicture(slide.layout) ? (
+      {takesPictures && hasPicture(slide.layout) ? (
         <FormSection
           title="Picture"
-          hint={slide.layout === "photo" ? "Fills the slide behind the title." : "Sits beside the points."}
+          hint={
+            slide.layout === "photo"
+              ? "Fills the slide behind the title. Choose, search, drop or paste it on the slide."
+              : "Sits beside the points. Choose, search, drop or paste it on the slide, and drag the line between them to resize it."
+          }
         >
           <ImageField
             alt={imageOf(slide).alt}
             credit={imageOf(slide).id ? imageOf(slide).credit : undefined}
             source={imageOf(slide).source}
-            pictureUrl={pictureUrl}
-            onFile={onFile}
-            searchOpen={picturesOpen ?? false}
-            onSearch={onSearchPictures}
             onAlt={(alt) => onChange({ image: { ...imageOf(slide), alt } })}
-            onRemove={() => onChange({ image: { alt: imageOf(slide).alt } })}
           />
         </FormSection>
       ) : null}
@@ -1094,6 +1110,11 @@ function FileDrop({
 
 const pictureSearchButton = "sd-picture-search";
 
+/** Whether a slide can take a picture: a picture slide, or a points slide (it becomes picture and text). */
+function picturesFit(slide: Slide, layouts: readonly TextLayout[]) {
+  return hasPicture(slide.layout) || (slide.layout === "points" && layouts.includes("picture"));
+}
+
 /** A picture found by search as the file and credit the slide keeps. */
 async function pictureFromSearch(picture: OpenversePicture) {
   const file = await pictureFile(picture);
@@ -1106,117 +1127,22 @@ async function pictureFromSearch(picture: OpenversePicture) {
   return { file, extra };
 }
 
-/** A picture slide's picture: choose, drop or paste one, see it small, replace or remove it, and say what it shows. */
+/** A picture slide's picture, as the form has it: what it shows (its alt text), and the credit of one found by search. */
 function ImageField({
   alt,
   credit,
   source,
-  pictureUrl,
-  onFile,
-  searchOpen,
-  onSearch,
   onAlt,
-  onRemove,
 }: {
   alt: string;
-  searchOpen: boolean;
-  /** Opens or closes Search pictures beside the slide. */
-  onSearch?: () => void;
   /** The credit of a picture found by search, and its work's page. */
   credit?: string;
   source?: string;
-  pictureUrl?: string;
-  onFile: (file: File, extra?: PictureExtra) => Promise<boolean>;
   onAlt: (alt: string) => void;
-  onRemove: () => void;
 }) {
   const ids = useFieldIds();
-  const input = useRef<HTMLInputElement>(null);
-  const [busy, setBusy] = useState(false);
-  async function give(file: File, extra?: PictureExtra) {
-    setBusy(true);
-    try {
-      return await onFile(file, extra);
-    } finally {
-      setBusy(false);
-    }
-  }
   return (
-    <div className="grid gap-5">
-      <FileDrop
-        onFile={(file) => give(file).then(() => undefined)}
-        className="border border-dashed border-line-strong p-3"
-      >
-        <div className="flex items-center gap-4">
-          {pictureUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element -- a blob URL made in the browser
-            <img src={pictureUrl} alt="" className="h-16 w-28 shrink-0 border border-line bg-sunken object-contain" />
-          ) : null}
-          <div className="grid min-w-0 gap-1.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <Button variant="secondary" size="sm" pending={busy} onClick={() => input.current?.click()}>
-                <ImageIcon size={14} aria-hidden /> {pictureUrl ? "Replace" : "Choose a picture"}
-              </Button>
-              {onSearch ? (
-                <Button
-                  id={pictureSearchButton}
-                  variant={searchOpen ? "primary" : "secondary"}
-                  size="sm"
-                  disabled={busy}
-                  onClick={onSearch}
-                  aria-expanded={searchOpen}
-                >
-                  <MagnifyingGlass size={14} aria-hidden /> Search pictures
-                </Button>
-              ) : null}
-              {pictureUrl ? (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={onRemove}
-                  aria-label="Remove picture"
-                  className="hover:text-danger"
-                >
-                  <Trash size={14} aria-hidden /> Remove
-                </Button>
-              ) : null}
-            </div>
-            <p className="text-xs text-ink-muted">Drop one here, or paste one (Ctrl+V).</p>
-            {credit ? (
-              <p className="text-xs text-ink-muted">
-                Credit: {credit}
-                {source ? (
-                  <>
-                    {" "}
-                    (
-                    <a
-                      href={source}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="underline underline-offset-2 hover:text-ink"
-                    >
-                      source
-                    </a>
-                    )
-                  </>
-                ) : null}
-              </p>
-            ) : null}
-          </div>
-        </div>
-        <input
-          ref={input}
-          type="file"
-          accept="image/*"
-          hidden
-          aria-label="Picture file"
-          onChange={(event) => {
-            const file = event.target.files?.[0];
-            event.target.value = "";
-            if (file) void give(file);
-          }}
-        />
-      </FileDrop>
+    <div className="grid gap-3">
       <Field
         label="Describe the picture"
         htmlFor={ids("alt")}
@@ -1224,6 +1150,21 @@ function ImageField({
       >
         <Input id={ids("alt")} value={alt} onChange={(event) => onAlt(event.target.value)} />
       </Field>
+      {credit ? (
+        <p className="text-xs text-ink-muted">
+          Credit: {credit}
+          {source ? (
+            <>
+              {" "}
+              (
+              <a href={source} target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-ink">
+                source
+              </a>
+              )
+            </>
+          ) : null}
+        </p>
+      ) : null}
     </div>
   );
 }
