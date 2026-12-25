@@ -79,8 +79,8 @@ describe.skipIf(!hasDb)("cleanUpAbandonedUploads (database)", () => {
     const asked: string[] = [];
     const result = await cleanUpAbandonedUploads({
       now,
-      deleteFiles: async (keys) => {
-        asked.push(...keys);
+      deleteFiles: async (files) => {
+        asked.push(...files.map((file) => file.key));
         return true;
       },
     });
@@ -122,8 +122,8 @@ describe.skipIf(!hasDb)("cleanUpAbandonedUploads, student uploads (database)", (
     const asked: string[] = [];
     await cleanUpAbandonedUploads({
       now,
-      deleteFiles: async (keys) => {
-        asked.push(...keys);
+      deleteFiles: async (files) => {
+        asked.push(...files.map((file) => file.key));
         return true;
       },
     });

@@ -4,6 +4,7 @@ import { type Browser, expect, type Page, test } from "@playwright/test";
 import postgres from "postgres";
 
 import { adminState, databaseUrl, fakeStorageOrigin } from "./env";
+import { fakeStorage } from "./fake-storage";
 
 /*
  * Students sending in papers and notes, and the admin's review queue.
@@ -48,7 +49,7 @@ async function visitor(browser: Browser) {
   const ip = `10.${[0, 0, 0].map(() => Math.floor(Math.random() * 250) + 1).join(".")}`;
   const context = await browser.newContext({ extraHTTPHeaders: { "x-real-ip": ip } });
   const page = await context.newPage();
-  await fakeUploadThing(page);
+  await fakeStorage(page, sql, { route: "submission", files: { pdf } });
   return page;
 }
 
@@ -104,7 +105,7 @@ test("a student sends in a paper, and it shows on the site once an admin approve
     select r.status, f.storage_key from resources r join resource_files f on f.resource_id = r.id
     where r.subject_id = ${subject.id}`;
   expect(published.status).toBe("published");
-  expect(published.storage_key).toMatch(/^e2e-/);
+  expect(published.storage_key).toMatch(/^submissions\//);
   expect(await sql`select 1 from submissions where id = ${row.id}`).toHaveLength(0);
 
   // The subject page (cached before) shows it now, without the sender's name.
@@ -175,53 +176,3 @@ test("one visitor can send only so many in an hour", async ({ browser }) => {
 
   expect(await sql`select 1 from submissions where subject_id = ${subject.id}`).toHaveLength(8);
 });
-
-/** Answers UploadThing's requests in the browser, as upload.e2e.ts does, for students' uploads. */
-async function fakeUploadThing(page: Page) {
-  const cors = {
-    "access-control-allow-origin": "*",
-    "access-control-allow-headers": "*",
-    "access-control-allow-methods": "GET, HEAD, PUT, OPTIONS",
-  };
-  const uploads = new Map<string, { name: string; size: number; type: string }>();
-
-  await page.route("**/api/uploadthing?*", async (route) => {
-    const url = new URL(route.request().url());
-    if (route.request().method() !== "POST" || url.searchParams.get("actionType") !== "upload") {
-      return route.continue();
-    }
-    expect(url.searchParams.get("slug")).toBe("submissionFiles");
-    const { files } = route.request().postDataJSON() as { files: { name: string; size: number; type: string }[] };
-    const presigned = files.map((file) => {
-      const key = `e2e-${randomUUID()}`;
-      uploads.set(key, file);
-      return { key, name: file.name, customId: null, url: `${fakeStorageOrigin}/upload/${key}` };
-    });
-    await route.fulfill({ json: presigned });
-  });
-
-  await page.route(`${fakeStorageOrigin}/**`, async (route) => {
-    const request = route.request();
-    const [, kind, key] = new URL(request.url()).pathname.split("/");
-    if (request.method() === "OPTIONS" || request.method() === "HEAD") {
-      return route.fulfill({ status: 200, headers: cors });
-    }
-    if (kind === "upload" && request.method() === "PUT") {
-      const file = uploads.get(key);
-      if (!file) return route.fulfill({ status: 404, headers: cors });
-      const ufsUrl = `${fakeStorageOrigin}/f/${key}`;
-      // What the app's onUploadComplete callback writes when UploadThing calls it.
-      await sql`
-        insert into submission_uploads (storage_key, url, name, mime_type, size_bytes)
-        values (${key}, ${ufsUrl}, ${file.name}, ${file.type}, ${file.size})`;
-      return route.fulfill({
-        headers: cors,
-        json: { url: ufsUrl, appUrl: ufsUrl, ufsUrl, fileHash: "e2e", serverData: { key } },
-      });
-    }
-    if (kind === "f" && request.method() === "GET") {
-      return route.fulfill({ headers: cors, contentType: "application/pdf", body: pdf });
-    }
-    return route.fulfill({ status: 404, headers: cors });
-  });
-}

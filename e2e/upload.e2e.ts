@@ -2,19 +2,18 @@ import { randomUUID } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import { crc32, deflateSync } from "node:zlib";
 
-import { expect, type Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import postgres from "postgres";
 
-import { admin, adminState, databaseUrl, fakeStorageOrigin } from "./env";
+import { adminState, databaseUrl } from "./env";
+import { fakeStorage } from "./fake-storage";
 
 /*
  * The main admin flow end to end: upload a PDF as a published paper, find it
  * on the public site, view it and download it.
  *
- * UploadThing is faked in the browser so no file reaches a real storage app:
- * the presign request to /api/uploadthing and the file PUT are answered here,
- * and the row UploadThing's callback would write (pending_uploads) is
- * inserted directly. Everything after that (the create action, the public
+ * Storage is faked in the browser (e2e/fake-storage.ts), so no file reaches
+ * a real bucket. Everything after the upload (the create action, the public
  * pages, the counters) is the real app.
  */
 
@@ -60,7 +59,7 @@ const scan = png(30, 42);
 
 test("an admin uploads a paper and a visitor views and downloads it", async ({ page }) => {
   const [subject] = await sql<{ id: string }[]>`select id from subjects where slug = 'microprocessor'`;
-  await fakeUploadThing(page);
+  await fakeStorage(page, sql, { route: "resource", files: { pdf, image: scan } });
 
   const title = `E2E paper ${randomUUID().slice(0, 8)}`;
   await page.goto(`/admin/resources/new?subject=${subject.id}`);
@@ -90,11 +89,11 @@ test("an admin uploads a paper and a visitor views and downloads it", async ({ p
   const publicHref = await page.getByRole("link", { name: "View on the site" }).getAttribute("href");
   expect(publicHref).toMatch(/^\/u\/pokhara-university\/bca\/semester-1\/microprocessor\//);
   const visitor = await page.context().browser()!.newPage();
-  await fakeUploadThing(visitor);
+  await fakeStorage(visitor, sql, { route: "resource", files: { pdf, image: scan } });
   await visitor.goto(publicHref!);
   await expect(visitor.getByRole("heading", { name: title })).toBeVisible();
-  // Through this site (/files/<app>/<key>), so the service worker can keep it for offline.
-  await expect(visitor.locator("iframe")).toHaveAttribute("src", /^\/files\/e2e-storage\/[A-Za-z0-9_-]+$/);
+  // Through this site (/stored/<key>), so the service worker can keep it for offline.
+  await expect(visitor.locator("iframe")).toHaveAttribute("src", /^\/stored\/incoming\/[0-9a-f-]{36}\.pdf$/);
 
   // Full screen: a bar with the title and a way out.
   await visitor.getByRole("button", { name: "Full screen" }).click();
@@ -123,7 +122,7 @@ test("an admin uploads a paper and a visitor views and downloads it", async ({ p
 // still filled in, and locked by the finished save.
 test("the upload form starts fresh after a save", async ({ page }) => {
   const [subject] = await sql<{ id: string }[]>`select id from subjects where slug = 'microprocessor'`;
-  await fakeUploadThing(page);
+  await fakeStorage(page, sql, { route: "resource", files: { pdf, image: scan } });
 
   // Hidden pages stay in the document: only the visible form counts.
   const form = page.locator("form").filter({ visible: true });
@@ -159,7 +158,7 @@ test("the upload form starts fresh after a save", async ({ page }) => {
 test("a save whose upload expired uploads the file again on the next save", async ({ page }) => {
   const [subject] = await sql<{ id: string }[]>`select id from subjects where slug = 'microprocessor'`;
   // The first file reaches storage but its pending row is gone by the save, as after the cleanup cron.
-  const uploads = await fakeUploadThing(page, { expireFirst: true });
+  const uploads = await fakeStorage(page, sql, { route: "resource", files: { pdf, image: scan }, expireFirst: true });
 
   const title = `E2E expired ${randomUUID().slice(0, 8)}`;
   await page.goto(`/admin/resources/new?subject=${subject.id}`);
@@ -182,7 +181,7 @@ test("a save whose upload expired uploads the file again on the next save", asyn
 
 test("a removed file is uploaded again when it's added back", async ({ page }, testInfo) => {
   const [subject] = await sql<{ id: string }[]>`select id from subjects where slug = 'microprocessor'`;
-  const uploads = await fakeUploadThing(page);
+  const uploads = await fakeStorage(page, sql, { route: "resource", files: { pdf, image: scan } });
 
   const title = `E2E re-added ${randomUUID().slice(0, 8)}`;
   await page.goto(`/admin/resources/new?subject=${subject.id}`);
@@ -217,7 +216,7 @@ test("a removed file is uploaded again when it's added back", async ({ page }, t
 
 test("scanned pages keep their size, so the page doesn't jump while they load", async ({ page }) => {
   const [subject] = await sql<{ id: string }[]>`select id from subjects where slug = 'microprocessor'`;
-  await fakeUploadThing(page);
+  await fakeStorage(page, sql, { route: "resource", files: { pdf, image: scan } });
 
   const title = `E2E scan ${randomUUID().slice(0, 8)}`;
   await page.goto(`/admin/resources/new?subject=${subject.id}`);
@@ -258,7 +257,7 @@ test("an admin uploads several papers at once", async ({ page }) => {
       insert into resources (subject_id, kind, slug, title, year, status, published_at, position)
       values (${subject.id}, 'question_paper', ${`${year}-fall`}, ${`${year} Fall regular`}, ${year}, 'published', now(), ${position})`;
   }
-  await fakeUploadThing(page);
+  await fakeStorage(page, sql, { route: "resource", files: { pdf, image: scan } });
 
   await page.goto(`/admin/resources/bulk?subject=${subject.id}`);
   await expect(page.getByText(`Bulk ${suffix} ·`)).toBeVisible();
@@ -307,7 +306,7 @@ test("a paper can cover a range of years", async ({ page }) => {
     insert into subjects (program_id, term, slug, name)
     select program_id, term, ${`range-${suffix}`}, ${name} from subjects where slug = 'microprocessor'
     returning id`;
-  await fakeUploadThing(page);
+  await fakeStorage(page, sql, { route: "resource", files: { pdf, image: scan } });
 
   // The bulk upload reads it from the file name.
   await page.goto(`/admin/resources/bulk?subject=${subject.id}`);
@@ -371,67 +370,3 @@ test("on a phone the bulk upload fits the screen, with a long subject name", asy
   await expect(page.getByRole("button", { name: "Change" })).toBeVisible();
   expect(await fits()).toBe(true);
 });
-
-/** Answers UploadThing's presign and upload requests, and serves the "stored" files. */
-async function fakeUploadThing(page: Page, { expireFirst = false } = {}) {
-  /** Upload requests so far; one per batch of files. */
-  const counts = { started: 0 };
-  const cors = {
-    "access-control-allow-origin": "*",
-    "access-control-allow-headers": "*",
-    "access-control-allow-methods": "GET, HEAD, PUT, OPTIONS",
-  };
-  const uploads = new Map<string, { name: string; size: number; type: string }>();
-
-  await page.route("**/api/uploadthing?*", async (route) => {
-    const url = new URL(route.request().url());
-    if (route.request().method() !== "POST" || url.searchParams.get("actionType") !== "upload") {
-      return route.continue();
-    }
-    const { files } = route.request().postDataJSON() as { files: { name: string; size: number; type: string }[] };
-    counts.started++;
-    const presigned = files.map((file) => {
-      const key = `e2e-${randomUUID()}`;
-      uploads.set(key, file);
-      return { key, name: file.name, customId: null, url: `${fakeStorageOrigin}/upload/${key}` };
-    });
-    await route.fulfill({ json: presigned });
-  });
-
-  await page.route(`${fakeStorageOrigin}/**`, async (route) => {
-    const request = route.request();
-    const [, kind, key] = new URL(request.url()).pathname.split("/");
-    if (request.method() === "OPTIONS" || request.method() === "HEAD") {
-      return route.fulfill({ status: 200, headers: cors });
-    }
-    if (kind === "upload" && request.method() === "PUT") {
-      const file = uploads.get(key);
-      if (!file) return route.fulfill({ status: 404, headers: cors });
-      const ufsUrl = `${fakeStorageOrigin}/f/${key}`;
-      // What the app's onUploadComplete callback writes when UploadThing calls it (unless it's to look expired).
-      if (expireFirst && counts.started === 1) {
-        return route.fulfill({
-          headers: cors,
-          json: { url: ufsUrl, appUrl: ufsUrl, ufsUrl, fileHash: "e2e", serverData: { key } },
-        });
-      }
-      await sql`
-        insert into pending_uploads (storage_key, url, name, mime_type, size_bytes, uploaded_by)
-        select ${key}, ${ufsUrl}, ${file.name}, ${file.type}, ${file.size}, id from "user" where email = ${admin.email}`;
-      return route.fulfill({
-        headers: cors,
-        json: { url: ufsUrl, appUrl: ufsUrl, ufsUrl, fileHash: "e2e", serverData: { key } },
-      });
-    }
-    if (kind === "f" && request.method() === "GET") {
-      const image = uploads.get(key)?.type.startsWith("image/");
-      return route.fulfill({
-        headers: cors,
-        contentType: image ? "image/png" : "application/pdf",
-        body: image ? scan : pdf,
-      });
-    }
-    return route.fulfill({ status: 404, headers: cors });
-  });
-  return counts;
-}

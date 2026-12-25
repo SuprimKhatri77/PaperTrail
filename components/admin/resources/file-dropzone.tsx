@@ -85,7 +85,7 @@ export function FileDropzone({
           </button>
         </p>
         <p className="mt-1 text-[13px] text-ink-muted">
-          One PDF up to 32 MB, or up to 30 JPG, PNG or WebP images (8 MB each)
+          One PDF up to 20 MB, or up to 30 JPG, PNG or WebP images (5 MB each)
         </p>
         <input
           ref={inputRef}

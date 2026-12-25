@@ -15,7 +15,7 @@ import { fieldError, formMessage, useActionMutation } from "@/lib/admin/use-acti
 import { checkFileSet } from "@/lib/catalog/files";
 import { measureImages } from "@/lib/catalog/measure-images";
 import { formatFileSize } from "@/lib/catalog/resources";
-import { useUploadThing } from "@/lib/storage/uploadthing-client";
+import { useUpload } from "@/lib/storage/upload-client";
 import { sendSubmission } from "@/lib/submissions/actions";
 
 import type { SendPaperSubject } from "./send-paper";
@@ -52,7 +52,7 @@ export function SendPaperForm({
   const [uploaded, setUploaded] = useState<Map<string, string>>(new Map());
   const submitting = useRef(false);
 
-  const { startUpload, isUploading } = useUploadThing("submissionFiles", { onUploadProgress: setProgress });
+  const { startUpload, isUploading } = useUpload("submission", { onUploadProgress: setProgress });
   const send = useActionMutation(sendSubmission, {
     onSuccess: () => {
       setDone(true);
@@ -91,9 +91,7 @@ export function SendPaperForm({
         return files.map((file) => next.get(fileId(file))!);
       } catch (error) {
         setProblem(
-          error instanceof Error && error.message.startsWith("Slow down")
-            ? error.message
-            : "The upload didn't finish. Check your connection and try again.",
+          error instanceof Error ? error.message : "The upload didn't finish. Check your connection and try again.",
         );
         return null;
       } finally {

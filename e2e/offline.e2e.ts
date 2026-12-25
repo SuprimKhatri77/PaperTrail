@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
 
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, type Route, test } from "@playwright/test";
 import postgres from "postgres";
 
-import { databaseUrl, fakeStorageOrigin } from "./env";
+import { databaseUrl, fakeFilesOrigin, fakeStorageOrigin } from "./env";
 
 /*
  * The service worker (public/sw.js): a paper opened once still opens with no
@@ -83,6 +83,74 @@ test("a paper opened once opens again offline, PDF included", async ({ page, con
   const fresh = await page.goto("/papers");
   expect(fresh?.status()).toBe(200);
   expect(fresh?.headers()["x-hh-saved-at"]).toBeUndefined();
+});
+
+test("a paper on R2 is saved under its /stored/ link and opens offline, by either link", async ({ page, context }) => {
+  test.setTimeout(90_000);
+  const suffix = randomUUID().slice(0, 8);
+  const [subject] = await sql<{ id: string }[]>`
+    insert into subjects (program_id, term, slug, name)
+    select program_id, term, ${`offline-r2-${suffix}`}, ${`Offline R2 ${suffix}`} from subjects where slug = 'microprocessor'
+    returning id`;
+  const [paper] = await sql<{ id: string }[]>`
+    insert into resources (subject_id, kind, slug, title, year, status, published_at)
+    values (${subject.id}, 'question_paper', '2025-fall', '2025 Fall regular', 2025, 'published', now())
+    returning id`;
+  const key = `pu/bca/offline-r2-${suffix}/papers/2025-fall-abc123.pdf`;
+  await sql`
+    insert into resource_files (resource_id, kind, storage_key, url, name, mime_type, size_bytes)
+    values (${paper.id}, 'pdf', ${key}, ${`${fakeFilesOrigin}/${key}`}, '2025.pdf', 'application/pdf', ${pdf.length})`;
+  const paperPath = `/u/pokhara-university/bca/semester-1/offline-r2-${suffix}/2025-fall`;
+
+  // The file, on the files domain and through /stored/ (Playwright doesn't
+  // intercept the second hop of a redirect, so /stored/'s redirect to the
+  // files domain is answered here as its end; the next test checks the
+  // redirect itself).
+  let fetched = 0;
+  const serve = (route: Route) => {
+    fetched++;
+    return route.fulfill({
+      body: pdf,
+      headers: { "content-type": "application/pdf", "access-control-allow-origin": "*" },
+    });
+  };
+  await context.route(`${fakeFilesOrigin}/**`, serve);
+  await context.route(`**/stored/${key}`, serve);
+
+  await page.goto("/");
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true);
+
+  await page.goto(paperPath);
+  await expect(page.getByRole("heading", { name: "2025 Fall regular" })).toBeVisible();
+  await expect(page.locator("iframe")).toHaveAttribute("src", `/stored/${key}`);
+  const savedKey = `${new URL(page.url()).origin}/stored/${key}`;
+  await expect.poll(() => savedFiles(page), { timeout: 15_000 }).toContain(savedKey);
+
+  // The files domain's own URL (a download, an image) is the same saved copy.
+  const before = fetched;
+  const direct = await page.evaluate(async (href) => (await fetch(href)).text(), `${fakeFilesOrigin}/${key}`);
+  expect(direct).toBe(pdf);
+  expect(fetched).toBe(before);
+
+  await context.setOffline(true);
+  const file = await page.evaluate(async (href) => {
+    const response = await fetch(href);
+    return { status: response.status, type: response.headers.get("content-type"), body: await response.text() };
+  }, `/stored/${key}`);
+  expect(file).toEqual({ status: 200, type: "application/pdf", body: pdf });
+  await context.setOffline(false);
+});
+
+test("without the worker, a /stored/ link redirects to the files domain, and a bad key is not found", async ({
+  request,
+}) => {
+  const ok = await request.get("/stored/pu/bca/x/papers/2024-fall-abc123.pdf", { maxRedirects: 0 });
+  expect(ok.status()).toBe(307);
+  expect(ok.headers().location).toBe(`${fakeFilesOrigin}/pu/bca/x/papers/2024-fall-abc123.pdf`);
+  for (const bad of ["/stored/pu/..%2Fx.pdf", "/stored/PU/x.pdf", "/stored/pu/x.pdf%3Fa"]) {
+    expect((await request.get(bad, { maxRedirects: 0 })).status()).toBe(404);
+  }
 });
 
 test("a diagram font loaded once loads again offline", async ({ page, context }) => {

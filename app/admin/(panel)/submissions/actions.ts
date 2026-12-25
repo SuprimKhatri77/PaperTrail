@@ -11,6 +11,7 @@ import { joiningPosition } from "@/lib/catalog/resource-order";
 import { resourceInput } from "@/lib/catalog/schemas";
 import { db } from "@/lib/db";
 import { resourceFiles, resources, submissionFiles, submissions } from "@/lib/db/schema";
+import { fileLater } from "@/lib/storage/file-later";
 import { deleteStoredFiles } from "@/lib/storage/server";
 
 const gone = "This was already approved or rejected. The queue now shows what's left.";
@@ -73,6 +74,7 @@ export const approveSubmission = adminAction(
       await tx.delete(submissions).where(eq(submissions.id, id));
       return row.id;
     });
+    fileLater(resourceId);
 
     return { id: resourceId };
   },
@@ -85,17 +87,17 @@ export const approveSubmission = adminAction(
 export const rejectSubmission = adminAction(
   z.object({ id: z.uuid() }),
   async ({ id }) => {
-    const keys = await db.transaction(async (tx) => {
+    const stored = await db.transaction(async (tx) => {
       const files = await tx
-        .select({ key: submissionFiles.storageKey })
+        .select({ key: submissionFiles.storageKey, url: submissionFiles.url })
         .from(submissionFiles)
         .where(eq(submissionFiles.submissionId, id));
       const [row] = await tx.delete(submissions).where(eq(submissions.id, id)).returning({ id: submissions.id });
       if (!row) throw new ActionError(gone);
-      return files.map((file) => file.key);
+      return files;
     });
     // Stored files go after the rows are gone; a failure only leaves an orphan file.
-    after(() => deleteStoredFiles(keys));
+    after(() => deleteStoredFiles(stored));
     return null;
   },
   { invalidate: false },
