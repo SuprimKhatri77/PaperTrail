@@ -672,12 +672,11 @@ export default async function LandingPage() {
                 lede="Write and preview as much as you like. When it's ready, a code for your document unlocks its Word and PDF downloads: pay once by eSewa or Khalti, fix and download again until you hand it in."
               />
               <Frame className="lp-reveal mt-10">
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-lp-line px-5 py-3">
-                  <Mono>One code, one document</Mono>
-                  <ArrowLink href={"/pricing" as Route}>See what a code covers</ArrowLink>
-                </div>
                 <TierCards />
               </Frame>
+              <p className="mt-4 text-right">
+                <ArrowLink href={"/pricing" as Route}>See what a code covers</ArrowLink>
+              </p>
             </Section>
 
             <Section id="places" className="pt-4">
