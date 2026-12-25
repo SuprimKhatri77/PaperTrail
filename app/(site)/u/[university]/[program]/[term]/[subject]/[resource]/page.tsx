@@ -1,11 +1,11 @@
-import type { Metadata } from "next";
+import type { Metadata, Route } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { resourceMetadata } from "@/components/site/page-meta";
 import { ResourceView } from "@/components/site/resource-view";
 import { ResourceViewSkeleton } from "@/components/site/skeletons";
-import { findMovedResource, getResource, getSubject, type SubjectPath } from "@/lib/catalog/queries";
+import { findMovedResource, findMovedSubject, getResource, getSubject, type SubjectPath } from "@/lib/catalog/queries";
 
 type Props = PageProps<"/u/[university]/[program]/[term]/[subject]/[resource]">;
 
@@ -22,10 +22,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return resourceMetadata(resource);
 }
 
-/** An old address of a paper redirects (308) to where it lives now; anything else is a 404. */
+/**
+ * An old address of a paper redirects (308) to where it lives now, and so does a paper's address under an old
+ * address of its subject (to the paper under the subject's new one, which redirects again if the paper moved too);
+ * anything else is a 404.
+ */
 async function gone(path: SubjectPath, slug: string): Promise<never> {
   const moved = await findMovedResource(path, slug);
   if (moved) permanentRedirect(moved);
+  const subject = await findMovedSubject(path);
+  if (subject) permanentRedirect(`${subject}/${slug}` as Route);
   notFound();
 }
 

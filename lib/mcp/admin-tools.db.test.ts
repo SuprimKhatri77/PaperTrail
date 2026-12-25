@@ -419,6 +419,53 @@ describe.skipIf(!hasDb)("admin MCP tools (database)", () => {
     ).rejects.toThrow("No subject");
   });
 
+  test("update_subject changes a slug, logs it and leaves a redirect; refuses a taken or invalid one", async () => {
+    const { db, schema, drizzle } = await load();
+    const edits = await import("./edit-tools");
+    const { and, eq } = drizzle;
+    const reason = "The slug names another subject";
+    await expect(run(edits.updateSubject, { subjectId: ids.subject, slug: "Not A Slug", reason })).rejects.toThrow(
+      "can't be an address",
+    );
+    await expect(run(edits.updateSubject, { subjectId: ids.subject, slug: "other", reason })).rejects.toThrow(
+      '"Other Subject" in this term already has the address "other"',
+    );
+
+    const before = catalogChanges;
+    expect(await run(edits.updateSubject, { subjectId: ids.subject, slug: "digital-logic-design", reason })).toEqual({
+      updated: true,
+      subjectId: ids.subject,
+      changes: { slug: { from: "digital-logic", to: "digital-logic-design" } },
+    });
+    expect(catalogChanges).toBe(before + 1);
+    const slugOf = async () =>
+      (
+        await db.select({ slug: schema.subjects.slug }).from(schema.subjects).where(eq(schema.subjects.id, ids.subject))
+      )[0]!.slug;
+    const redirectsOf = () =>
+      db
+        .select({ slug: schema.subjectSlugRedirects.slug })
+        .from(schema.subjectSlugRedirects)
+        .where(eq(schema.subjectSlugRedirects.subjectId, ids.subject));
+    expect(await slugOf()).toBe("digital-logic-design");
+    expect(await redirectsOf()).toEqual([{ slug: "digital-logic" }]);
+    const logged = await db
+      .select({ changes: schema.catalogEdits.changes })
+      .from(schema.catalogEdits)
+      .where(and(eq(schema.catalogEdits.targetId, ids.subject), eq(schema.catalogEdits.reason, reason)));
+    expect(logged).toEqual([{ changes: { slug: { from: "digital-logic", to: "digital-logic-design" } } }]);
+
+    // The same slug again is nothing to change.
+    await expect(
+      run(edits.updateSubject, { subjectId: ids.subject, slug: "digital-logic-design", reason }),
+    ).rejects.toThrow("Nothing to change");
+
+    // Back to the old slug: it is the subject's own again, and the one it leaves redirects instead.
+    await run(edits.updateSubject, { subjectId: ids.subject, slug: "digital-logic", reason: "Put the slug back" });
+    expect(await slugOf()).toBe("digital-logic");
+    expect(await redirectsOf()).toEqual([{ slug: "digital-logic-design" }]);
+  });
+
   test("publish_questions publishes by kind or by id, only this subject's, and logs the counts", async () => {
     const { db, schema, drizzle } = await load();
     const edits = await import("./edit-tools");

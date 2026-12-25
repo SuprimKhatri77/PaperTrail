@@ -43,7 +43,7 @@ server names itself `hernehoraa-admin`.
 | `publish_questions`    | Publishes questions so students see them on the subject's Questions tab, or moves them back to drafts.                           |
 | `hide_paper`           | Takes a published paper, syllabus or note back to drafts (a duplicate or a wrong upload). Nothing is deleted.                    |
 | `update_paper`         | Fixes a paper's, syllabus's or note's years, title, exam label or description. Live at once, with a reason.                      |
-| `update_subject`       | Fixes a subject's name, course code or description. Live at once, with a reason.                                                 |
+| `update_subject`       | Fixes a subject's name, course code, description or address (slug; the old address redirects). Live at once, with a reason.      |
 | `list_catalog_edits`   | The edits made through `update_paper`, `update_subject`, `publish_questions` and `hide_paper`, with each value before and after. |
 
 Questions are drafts until published. `save_draft_questions` only touches drafts and never changes published
