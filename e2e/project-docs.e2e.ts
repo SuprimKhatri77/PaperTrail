@@ -1561,7 +1561,7 @@ test("Write with AI copies a prompt for the student's own agent, and its reply p
   const found = dialog.getByRole("region", { name: "What it fills" });
   await expect(found).toContainText("Fills 4 empty parts. 1 more has your own text:");
   await expect(found).toContainText("Not in this proposal’s outline, so left out: 12 Future Work.");
-  await expect(found).toContainText("It stopped part-way");
+  await expect(found).toContainText("More to come: say “continue”");
   // The student's own title stays unless they tick it.
   const replaceTitle = dialog.getByRole("checkbox", { name: /Replace my title/ });
   await expect(replaceTitle).not.toBeChecked();

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
+import { CatalogBar } from "@/components/shell/catalog-bar";
 import { formatCompact } from "@/components/site/dashboard";
 import { pageUrls } from "@/components/site/page-meta";
 import { PageTitle, SitePage, StatStrip } from "@/components/site/page";
@@ -31,7 +32,7 @@ export async function generateMetadata({ params }: PageProps<"/u/[university]">)
     description: names.length
       ? `Old questions (past papers) and notes for ${names.slice(0, 6).join(", ")} and more at ${university.name}, sorted by semester and subject.`
       : `Old questions (past papers) and notes at ${university.name}, sorted by semester and subject.`,
-    ...pageUrls(universityHref(university.slug)),
+    ...pageUrls(universityHref(university.slug), { ownCard: true }),
   };
 }
 
@@ -100,6 +101,7 @@ async function UniversityDetail({
   return (
     <SitePage
       crumbs={[{ label: "Universities", href: universitiesHref }, { label: university.name }]}
+      bar={<CatalogBar place={{ kind: "university", university: university.slug }} />}
       rail={
         <>
           {programCount > 0 ? (
@@ -115,14 +117,20 @@ async function UniversityDetail({
           ) : null}
           {writable.length ? (
             <RailSection title="Proposal & report">
+              {/* Not prefetched: they carry a query (see writerHref). */}
               <RailLinks
                 links={writable.flatMap((format) => [
-                  { href: writerHref(format) as Route, label: `Write a ${formats[format].programme} project` },
+                  {
+                    href: writerHref(format) as Route,
+                    label: `Write a ${formats[format].programme} project`,
+                    prefetch: false as const,
+                  },
                   ...(offersKind(format, "internship")
                     ? [
                         {
                           href: writerHref(format, "internship") as Route,
                           label: `Write a ${formats[format].programme} internship report`,
+                          prefetch: false as const,
                         },
                       ]
                     : []),

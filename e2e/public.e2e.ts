@@ -26,6 +26,10 @@ test("the home page and a program's page open the proposal and report writer on 
   await page.goto("/");
   const section = page.getByRole("region", { name: /Report lekhna jhyau lagyo/ });
   const csit = section.getByRole("listitem").filter({ hasText: "BSc CSIT" });
+  // Scrolled to first: the section rises in with the scroll (.lp-reveal, a scroll-driven animation), and a click that
+  // scrolls it into view presses where the link was before the scroll, then releases a frame later where it is now,
+  // on the card beside it. A visitor can't press in the frame of a jump scroll.
+  await csit.scrollIntoViewIfNeeded();
   await csit.getByRole("link", { name: "Write the proposal" }).click();
   await expect(page).toHaveURL(/\/tools\/project-docs$/);
   await expect(page.getByRole("group", { name: "University" }).getByRole("radio", { name: /Tribhuvan/ })).toBeChecked();

@@ -1,6 +1,8 @@
+import { CaretDown } from "@phosphor-icons/react/ssr";
 import type { ReactNode } from "react";
 
 import { mainCell, PageBody, PageRail, PageTitle, StatStrip, topBarClasses } from "@/components/site/page";
+import { NavSwitch } from "@/components/shell/nav-switch";
 import { SidebarToggle } from "@/components/shell/sidebar-toggle";
 import { Card } from "@/components/ui/card";
 import { Bone, ButtonSkeleton, type ColumnSkeleton, TableSkeleton, ToolbarSkeleton } from "@/components/ui/skeletons";
@@ -69,44 +71,9 @@ export function SitePageSkeleton({
   return (
     <>
       <main className={mainCell} aria-busy>
-        <header className={topBarClasses}>
-          <SidebarToggle />
-          <span aria-hidden className="h-4 w-px shrink-0 bg-line lg:hidden" />
-          <CrumbsSkeleton crumbs={crumbs} />
-          {actions ? (
-            <div aria-hidden className="flex shrink-0 items-center gap-1.5">
-              {actions}
-            </div>
-          ) : null}
-        </header>
+        <TopBarSkeleton crumbs={crumbs} actions={actions} />
         <div className="flex w-full flex-1 flex-col" aria-hidden>
-          <PageTitle
-            title={
-              title ?? (
-                <>
-                  <Bone className="h-[0.8em] w-72" />
-                  {longTitle ? (
-                    <>
-                      {" "}
-                      <Bone className="h-[0.8em] w-40 sm:hidden" />
-                    </>
-                  ) : null}
-                </>
-              )
-            }
-            meta={
-              meta
-                ? Array.from({ length: meta }, (_, index) => (
-                    // A public badge is a dot and a line of 13px text.
-                    <span key={index} className="inline-flex h-[1lh] items-center gap-1.5 text-[13px]">
-                      <span className="size-1 shrink-0 rounded-full bg-ink-muted opacity-45" />
-                      <Bone className={cn("h-2.5", index === 0 ? "w-14" : "w-10")} />
-                    </span>
-                  ))
-                : undefined
-            }
-            description={description === true ? <Bone className="h-3.5 w-80" /> : description}
-          />
+          <PageTitleSkeleton title={title} longTitle={longTitle} description={description} meta={meta} />
           {stats ? (
             <StatStrip items={stats.map((label) => ({ label, value: <Bone className="my-[3px] h-4 w-10" /> }))} />
           ) : null}
@@ -118,12 +85,114 @@ export function SitePageSkeleton({
   );
 }
 
+/**
+ * The top bar while its breadcrumbs load. `bar`: a catalog page's, whose top bar shows the catalog bar instead
+ * unless the visitor picked the sidebar tree (TopBar): its steps load, and <html>'s data-nav shows one of the two.
+ */
+export function TopBarSkeleton({
+  crumbs = [],
+  bar,
+  actions,
+}: {
+  crumbs?: CrumbSkeleton[];
+  /** How many steps the catalog bar has (University / Program / Semester / Subject: 4). */
+  bar?: number;
+  actions?: ReactNode;
+}) {
+  return (
+    <header className={topBarClasses}>
+      <SidebarToggle className="nav-bar:hidden" />
+      <span aria-hidden className="h-4 w-px shrink-0 bg-line nav-bar:hidden lg:hidden" />
+      <CrumbsSkeleton crumbs={crumbs} className={bar ? "nav-bar:hidden" : undefined} />
+      {bar ? (
+        <>
+          <div className="-ml-1.5 flex min-w-0 flex-1 nav-tree:hidden">
+            <CatalogBarSkeleton steps={bar} />
+          </div>
+          <NavSwitch className="nav-tree:hidden" />
+        </>
+      ) : null}
+      {actions ? (
+        <div aria-hidden className="flex shrink-0 items-center gap-1.5">
+          {actions}
+        </div>
+      ) : null}
+    </header>
+  );
+}
+
+/** The catalog bar's steps, as CatalogBarView draws them: a name, then its menu's caret. */
+function CatalogBarSkeleton({ steps }: { steps: number }) {
+  return (
+    <ol aria-hidden className="flex min-w-0 items-center overflow-hidden text-[13px]">
+      {Array.from({ length: steps }, (_, index) => (
+        <li key={index} className="flex shrink-0 items-center">
+          {index > 0 ? <span className="px-1 text-line-strong">/</span> : null}
+          <span className="flex h-7 items-center pr-0.5 pl-1.5">
+            <Bone className={cn("h-2.5", index === steps - 1 ? "w-24" : "w-14")} />
+          </span>
+          <span className="inline-flex h-7 w-5 items-center justify-center text-ink-muted">
+            <CaretDown size={11} />
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** The title band while it loads; its title is no heading, so the page has one h1 (the real one). */
+export function PageTitleSkeleton({
+  title,
+  longTitle = false,
+  description,
+  meta = 0,
+}: {
+  title?: string;
+  longTitle?: boolean;
+  description?: ReactNode;
+  meta?: number;
+}) {
+  return (
+    <PageTitle
+      titleAs="div"
+      title={
+        title ?? (
+          <>
+            <Bone className="h-[0.8em] w-72" />
+            {longTitle ? (
+              <>
+                {" "}
+                <Bone className="h-[0.8em] w-40 sm:hidden" />
+              </>
+            ) : null}
+          </>
+        )
+      }
+      meta={
+        meta
+          ? Array.from({ length: meta }, (_, index) => (
+              // A public badge is a dot and a line of 13px text.
+              <span key={index} className="inline-flex h-[1lh] items-center gap-1.5 text-[13px]">
+                <span className="size-1 shrink-0 rounded-full bg-ink-muted opacity-45" />
+                <Bone className={cn("h-2.5", index === 0 ? "w-14" : "w-10")} />
+              </span>
+            ))
+          : undefined
+      }
+      description={description === true ? <Bone className="h-3.5 w-80" /> : description}
+    />
+  );
+}
+
 /** The breadcrumbs, as the top bar's Breadcrumbs draws them (compact: the last two on phones). */
-function CrumbsSkeleton({ crumbs }: { crumbs: CrumbSkeleton[] }) {
+function CrumbsSkeleton({ crumbs, className }: { crumbs: CrumbSkeleton[]; className?: string }) {
   return (
     <ol
       aria-hidden
-      className="ml-1 flex min-w-0 flex-1 flex-nowrap items-center gap-1.5 text-[13px] text-ink-muted lg:ml-0 max-sm:[&>li:not(:nth-last-child(-n+2))]:hidden max-sm:[&>li:nth-last-child(2)>span:first-child]:hidden"
+      className={cn(
+        "ml-1 flex min-w-0 flex-1 flex-nowrap items-center gap-1.5 text-[13px] text-ink-muted lg:ml-0 nav-bar:ml-0 max-sm:[&>li:not(:nth-last-child(-n+2))]:hidden max-sm:[&>li:nth-last-child(2)>span:first-child]:hidden",
+        className,
+      )}
     >
       {crumbs.map((crumb, index) => (
         <li key={index} className="inline-flex min-w-0 items-center gap-1.5">
@@ -140,28 +209,35 @@ function CrumbsSkeleton({ crumbs }: { crumbs: CrumbSkeleton[] }) {
 }
 
 function RailSkeleton({ sections }: { sections: RailSectionSkeleton[] }) {
-  const activity = sections.some((section) => section.kind === "items");
   return (
     <PageRail>
-      <div aria-hidden>
-        {sections.map((section, index) => (
-          <section key={index} className="border-b border-lp-line px-5 py-4 last:border-b-0">
-            <div className="mb-3 flex items-baseline justify-between gap-3">
-              <h2 className="text-[13px] font-medium text-ink">{section.title ?? <Bone className="w-32" />}</h2>
-              {section.link ? (
-                <span className="font-mono text-[11px] text-ink-muted underline underline-offset-2">All</span>
-              ) : null}
-            </div>
-            <RailRows section={section} />
-          </section>
-        ))}
-        {activity ? (
-          <div className="px-5 py-4">
-            <span className="font-mono text-[11px] text-ink-muted">Open in the papers explorer →</span>
-          </div>
-        ) : null}
-      </div>
+      <RailSectionsSkeleton sections={sections} />
     </PageRail>
+  );
+}
+
+/** The rail's blocks while they load, for a rail that streams in its own boundary (a subject or paper page's). */
+export function RailSectionsSkeleton({ sections }: { sections: RailSectionSkeleton[] }) {
+  const activity = sections.some((section) => section.kind === "items");
+  return (
+    <div aria-hidden>
+      {sections.map((section, index) => (
+        <section key={index} className="border-b border-lp-line px-5 py-4 last:border-b-0">
+          <div className="mb-3 flex items-baseline justify-between gap-3">
+            <h2 className="text-[13px] font-medium text-ink">{section.title ?? <Bone className="w-32" />}</h2>
+            {section.link ? (
+              <span className="font-mono text-[11px] text-ink-muted underline underline-offset-2">All</span>
+            ) : null}
+          </div>
+          <RailRows section={section} />
+        </section>
+      ))}
+      {activity ? (
+        <div className="px-5 py-4">
+          <span className="font-mono text-[11px] text-ink-muted">Open in the papers explorer →</span>
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -256,7 +332,7 @@ export function SubjectTableSkeleton({ rows = 5, group }: { rows?: number; group
 
 // ------------------------------------------------------- subjects and papers
 
-type PlaceKind = "program" | "class";
+export type PlaceKind = "program" | "class";
 
 /** Breadcrumbs above a subject (and its papers): the list page is known, the rest loads. */
 function subjectCrumbs(kind: PlaceKind, extra = 0): CrumbSkeleton[] {
@@ -266,19 +342,40 @@ function subjectCrumbs(kind: PlaceKind, extra = 0): CrumbSkeleton[] {
   return [first, ...Array.from({ length: (kind === "program" ? 4 : 2) + extra }, () => null)];
 }
 
+/** The catalog bar's steps above a subject (and its papers): University / Program / Semester / Subject, or Class / Subject. */
+function barSteps(kind: PlaceKind) {
+  return kind === "program" ? 4 : 2;
+}
+
 /** The sibling subjects, then what's popular and new: SubjectRail. */
 const subjectRail: RailSectionSkeleton[] = [{ kind: "links", rows: 4 }, ...activityRail];
 
-/** A subject page: title band, the papers / notes / syllabus tabs and the first paper. */
-export function SubjectViewSkeleton({ kind }: { kind: PlaceKind }) {
+/*
+ * A subject or paper page streams in four parts, each behind its own skeleton
+ * (components/site/subject-view.tsx, resource-view.tsx): the top bar, the
+ * title band, the content and the rail.
+ */
+
+/** A subject page's top bar. */
+export function SubjectTopBarSkeleton({ kind }: { kind: PlaceKind }) {
+  return <TopBarSkeleton crumbs={subjectCrumbs(kind)} bar={barSteps(kind)} />;
+}
+
+/** A subject page's title band. */
+export function SubjectTitleSkeleton({ kind }: { kind: PlaceKind }) {
+  // Code, university, program and term (or class), then the counts.
+  return <PageTitleSkeleton meta={kind === "program" ? 6 : 3} description />;
+}
+
+/** A subject page's rail: its index, then SubjectRail. */
+export function SubjectRailSkeleton() {
+  return <RailSectionsSkeleton sections={[{ title: "On this page", kind: "links", rows: 8 }, ...subjectRail]} />;
+}
+
+/** The feed: the papers / notes / syllabus tabs and the first paper (SubjectFeed). */
+export function SubjectFeedSkeleton() {
   return (
-    <SitePageSkeleton
-      crumbs={subjectCrumbs(kind)}
-      // Code, university, program and term (or class), then the counts.
-      meta={kind === "program" ? 6 : 3}
-      description
-      rail={[{ title: "On this page", kind: "links", rows: 8 }, ...subjectRail]}
-    >
+    <div aria-hidden>
       <div className="flex flex-wrap items-end justify-between gap-x-4 border-b border-line px-4 pt-2 sm:px-6">
         <div className="relative -mb-px flex">
           {["Question papers", "Notes", "Syllabus"].map((label, index) => (
@@ -343,7 +440,7 @@ export function SubjectViewSkeleton({ kind }: { kind: PlaceKind }) {
           </div>
         </div>
       </div>
-    </SitePageSkeleton>
+    </div>
   );
 }
 
@@ -351,11 +448,12 @@ const details: RailSectionSkeleton = { title: "Details", kind: "pairs", rows: 7 
 // "More from <subject>": up to eight of its other papers and notes.
 const more: RailSectionSkeleton = { kind: "papers", rows: 8 };
 
-/** A paper or note page: its buttons, title band and the PDF viewer. */
-export function ResourceViewSkeleton({ kind }: { kind: PlaceKind }) {
+/** A paper or note page's top bar, with its buttons. */
+export function ResourceTopBarSkeleton({ kind }: { kind: PlaceKind }) {
   return (
-    <SitePageSkeleton
+    <TopBarSkeleton
       crumbs={subjectCrumbs(kind, 1)}
+      bar={barSteps(kind)}
       actions={
         <>
           <span className="max-sm:hidden">
@@ -374,9 +472,19 @@ export function ResourceViewSkeleton({ kind }: { kind: PlaceKind }) {
           </ButtonSkeleton>
         </>
       }
-      meta={2}
-      rail={[details, more, ...subjectRail]}
-    >
+    />
+  );
+}
+
+/** A paper or note page's title band. */
+export function ResourceTitleSkeleton() {
+  return <PageTitleSkeleton meta={2} />;
+}
+
+/** A paper or note page's content: the PDF viewer, and on narrower screens its details. */
+export function ResourceBodySkeleton() {
+  return (
+    <div aria-hidden className="flex flex-1 flex-col">
       <PageBody>
         <div className="min-w-0 lg:min-h-[75vh]">
           <FileCardSkeleton />
@@ -399,8 +507,13 @@ export function ResourceViewSkeleton({ kind }: { kind: PlaceKind }) {
           </Card>
         </div>
       </PageBody>
-    </SitePageSkeleton>
+    </div>
   );
+}
+
+/** A paper or note page's rail: its details, more from the subject, then SubjectRail. */
+export function ResourceRailSkeleton() {
+  return <RailSectionsSkeleton sections={[details, more, ...subjectRail]} />;
 }
 
 /** The file card phones get instead of the embedded PDF (ResourceViewer). */

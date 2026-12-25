@@ -5,22 +5,24 @@ import { site } from "@/lib/site";
 
 /*
  * The share card a link shows when it's pasted into Messenger, Viber, WhatsApp or X: the site-wide one
- * (app/opengraph-image.tsx) and one per catalog page (the opengraph-image.tsx files under app/(site)/), drawn in the
- * landing's dark palette with the logo. Images are rendered by Satori, which lays out only flex boxes, so every box
+ * (app/opengraph-image.tsx), one per catalog page (the opengraph-image.tsx files under app/(site)/) and the tools',
+ * drawn on white in the landing's light palette with the logo. The main and catalog pages show a screenshot of the
+ * page instead once one is taken (share-screenshot.ts); these cards stay for papers and notes, and until then. Images are rendered by Satori, which lays out only flex boxes, so every box
  * with more than one child says `display: flex`.
  */
 
 export const shareImageSize = { width: 1200, height: 630 };
 export const shareImageType = "image/png";
 
-// The landing's dark palette.
+// White, with the landing's light palette (globals.css): a chat's preview shows it as a bright card in light and dark
+// mode alike.
 export const sharePalette = {
-  background: "#0c0c0b",
-  raised: "#121211",
-  ink: "#f4f4f0",
-  inkMuted: "#a1a1aa",
-  line: "#2b2b28",
-  marker: "rgb(232 238 96 / 0.28)",
+  background: "#ffffff",
+  raised: "#fafaf7",
+  ink: "#27272a",
+  inkMuted: "#67676f",
+  line: "#d6d6cf",
+  marker: "rgb(236 239 90 / 0.7)",
 };
 const { background, raised, ink, inkMuted, line, marker } = sharePalette;
 
@@ -146,6 +148,70 @@ export function shareImage({ eyebrow, title, highlight, context, facts }: ShareC
         >
           {new URL(site.url).host}
         </div>
+      </div>
+    </div>,
+    shareImageSize,
+  );
+}
+
+const siteCardRows = [
+  ["2024", "Fall · Regular", "PDF"],
+  ["2023", "Spring · Back", "PDF"],
+  ["2023", "Fall · Regular", "PDF"],
+];
+
+/** The site-wide card: the logo, the hero line (with its marker highlight) and a sample papers table. */
+export function siteCard() {
+  return new ImageResponse(
+    <div
+      style={{
+        width: "100%",
+        height: "100%",
+        display: "flex",
+        flexDirection: "column",
+        justifyContent: "space-between",
+        background,
+        padding: "64px 72px",
+        fontFamily: "sans-serif",
+        color: ink,
+      }}
+    >
+      <ShareLogo />
+
+      <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+        <div style={{ display: "flex", fontSize: 68, fontWeight: 600, letterSpacing: -2, lineHeight: 1.05 }}>
+          Exam aayo?&nbsp;<span style={{ background: marker, padding: "0 8px" }}>Herne hora.</span>
+        </div>
+        <div style={{ display: "flex", fontSize: 28, color: inkMuted }}>
+          Past papers by year and notes by unit, for your course or class.
+        </div>
+      </div>
+
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          border: `1px solid ${line}`,
+          background: raised,
+          fontSize: 22,
+        }}
+      >
+        {siteCardRows.map(([year, exam, kind], index) => (
+          <div
+            key={`${year}-${exam}`}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 32,
+              padding: "14px 24px",
+              borderTop: index === 0 ? "none" : `1px solid ${line}`,
+            }}
+          >
+            <div style={{ display: "flex", width: 80, color: inkMuted, fontFamily: "monospace" }}>{year}</div>
+            <div style={{ display: "flex", flex: 1 }}>{exam}</div>
+            <div style={{ display: "flex", color: inkMuted, fontSize: 18 }}>{kind}</div>
+          </div>
+        ))}
       </div>
     </div>,
     shareImageSize,

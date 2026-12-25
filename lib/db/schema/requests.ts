@@ -32,3 +32,29 @@ export const paperRequests = pgTable(
 );
 
 export type PaperRequest = typeof paperRequests.$inferSelect;
+
+/**
+ * Requests for any paper of a subject that has none on the site yet ("Request
+ * papers"): its page can't know which years exist, so it asks for no year.
+ * One counter row per subject, kept the same way as paper_requests.
+ *
+ * Rows stay when a paper is published: reads skip a subject that has a
+ * published question paper, so taking it down again brings the requests back.
+ */
+export const subjectPaperRequests = pgTable(
+  "subject_paper_requests",
+  {
+    subjectId: uuid()
+      .primaryKey()
+      .references(() => subjects.id, { onDelete: "cascade" }),
+    count: integer().notNull().default(1),
+    firstRequestedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    lastRequestedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("subject_paper_requests_most_wanted_idx").on(t.count.desc(), t.lastRequestedAt.desc()),
+    check("subject_paper_requests_count_positive", sql`${t.count} > 0`),
+  ],
+);
+
+export type SubjectPaperRequest = typeof subjectPaperRequests.$inferSelect;

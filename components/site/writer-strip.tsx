@@ -41,10 +41,19 @@ export function WriterStrip({ format }: { format: UniversityKey }) {
           PDF or a Word file.
         </p>
       </div>
+      {/* Not prefetched: they carry a query (see writerHref). */}
       <div className="flex shrink-0 gap-5 pl-7 text-[13px] sm:pl-0">
-        <ArrowLink href={writerHref(format, "proposal") as Route}>Proposal</ArrowLink>
-        <ArrowLink href={writerHref(format, "report") as Route}>Report</ArrowLink>
-        {internship ? <ArrowLink href={writerHref(format, "internship") as Route}>Internship</ArrowLink> : null}
+        <ArrowLink href={writerHref(format, "proposal") as Route} prefetch={false}>
+          Proposal
+        </ArrowLink>
+        <ArrowLink href={writerHref(format, "report") as Route} prefetch={false}>
+          Report
+        </ArrowLink>
+        {internship ? (
+          <ArrowLink href={writerHref(format, "internship") as Route} prefetch={false}>
+            Internship
+          </ArrowLink>
+        ) : null}
       </div>
     </aside>
   );

@@ -4,6 +4,8 @@ import { sql } from "drizzle-orm";
 
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
+import { screenshotBudgetBytes } from "@/lib/seo/og-screenshots";
+import { unfinishedStudentBytes } from "@/lib/submissions/student-storage";
 
 /**
  * R2's free tier stores 10 GB. New files are refused once what's stored would
@@ -15,9 +17,14 @@ import { env } from "@/lib/env";
  * submission_uploads) and its link on FILES_URL, so each environment counts
  * its own bucket. (Not by the key: seeded files on UploadThing have keys with
  * a "/" too.)
- * The 1 GB left over covers what the rows don't see: uploads signed but not
- * completed (R2 deletes uploads/ after a day), a file briefly in two places
- * while it's filed, and uploads signed at the same moment.
+ * Students' uploads signed but not completed have no row yet, and are added
+ * from their own count (lib/submissions/student-storage.ts). The pages' share
+ * screenshots (og/, lib/seo/og-screenshots.ts) have no rows either: they count
+ * as the space set aside for them, screenshotBudgetBytes, which the job that
+ * takes them never goes past. The 1 GB left over covers what none of these
+ * sees: an admin's uploads signed but not completed (R2 deletes uploads/ after
+ * a day), a file briefly in two places while it's filed, and uploads signed at
+ * the same moment.
  */
 export const storageCapBytes = 9 * 1000 ** 3;
 
@@ -38,7 +45,8 @@ export async function storedBytes(): Promise<number> {
 
 export const storageFullMessage = "Uploads are paused: file storage is nearly full. Try again later.";
 
-/** Whether new files of `incomingBytes` in all still fit under the cap. */
+/** Whether new files of `incomingBytes` in all still fit under the cap, beside the screenshots' share. */
 export async function hasRoomFor(incomingBytes: number, cap = storageCapBytes) {
-  return (await storedBytes()) + incomingBytes <= cap;
+  const [stored, unfinished] = await Promise.all([storedBytes(), unfinishedStudentBytes()]);
+  return stored + unfinished + screenshotBudgetBytes + incomingBytes <= cap;
 }

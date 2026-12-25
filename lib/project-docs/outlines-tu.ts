@@ -22,6 +22,7 @@ import { figureOfUseCases } from "./use-case";
 
 const objectives = (): Draft => ({
   title: "Objectives",
+  words: [80, 150],
   hint: "Specific, measurable goals, one bullet each.",
   blocks: [textBlock("- ")],
 });
@@ -33,21 +34,31 @@ const feasibilityStudy = (withSchedule = false): Draft => ({
   title: "Feasibility Study",
   hint: `Whether the project can be built: with the tools and skills you have, by its users, within its budget${withSchedule ? " and in the time there is" : ""}.`,
   children: [
-    { title: "Technical", hint: "The hardware, software and skills the project needs, and that you have them." },
-    { title: "Operational", hint: "Whether its users will accept and use the system in their daily work." },
+    {
+      title: "Technical",
+      words: [100, 180],
+      hint: "The hardware, software and skills the project needs, and that you have them.",
+    },
+    {
+      title: "Operational",
+      words: [100, 180],
+      hint: "Whether its users will accept and use the system in their daily work.",
+    },
     {
       title: "Economic",
+      words: [80, 150],
       hint: "What building and running the system costs against what it saves or earns.",
       blocks: [textBlock(), costTable()],
     },
     ...(withSchedule
-      ? [
+      ? ([
           {
             title: "Schedule",
+            words: [80, 150],
             hint: "The project timeline as a Gantt chart: each phase, its weeks and some buffer.",
             blocks: [textBlock(), ganttFigure()],
           },
-        ]
+        ] satisfies Draft[])
       : []),
   ],
 });
@@ -55,6 +66,7 @@ const feasibilityStudy = (withSchedule = false): Draft => ({
 /** The report's feasibility analysis: one part at the writer's deepest level, each kind a bold lead-in. */
 const feasibilityAnalysis = (): Draft => ({
   title: "Feasibility Analysis",
+  words: [300, 450],
   hint: "Technical, operational, economic and schedule feasibility, each under its lead-in, with the cost table and the Gantt chart.",
   blocks: [
     textBlock("**Technical:** \n\n**Operational:** \n\n**Economic:** "),
@@ -67,6 +79,7 @@ const feasibilityAnalysis = (): Draft => ({
 /** The functional requirements with the use case diagram, then the non-functional ones. */
 const requirementAnalysis = (hint: string): Draft => ({
   title: "Requirement Analysis",
+  words: [400, 600],
   hint,
   blocks: [
     textBlock("**Functional Requirements:** "),
@@ -81,11 +94,13 @@ const testing = (): Draft =>
     [
       {
         title: "Test Cases for Unit Testing",
+        words: [100, 180],
         hint: "Single functions and components, each with its expected and actual result.",
         blocks: [textBlock(), testCases()],
       },
       {
         title: "Test Cases for System Testing",
+        words: [100, 180],
         hint: "The whole system working together, each case with its expected and actual result.",
         blocks: [textBlock(), { ...testCases(), caption: "System Test Cases" }],
       },
@@ -95,12 +110,14 @@ const testing = (): Draft =>
 
 const literatureReview = (hint: string): Draft => ({
   title: "Literature Review",
+  words: [800, 1200],
   hint,
   blocks: [textBlock(), table("Comparison of Similar Systems", ["Feature", "System A", "System B", "This Project"], 4)],
 });
 
 const backgroundStudy = (): Draft => ({
   title: "Background Study",
+  words: [400, 600],
   hint: "The theories, concepts and terms the project rests on: skip basic definitions and relate each to your project.",
 });
 
@@ -138,10 +155,12 @@ export function tuBcaProposal(): Draft[] {
   return [
     {
       title: "Introduction",
+      words: [250, 400],
       hint: "Introduce the topic, the domain and what made you pick it, so a reader knows what follows.",
     },
     {
       title: "Problem Statement",
+      words: [200, 300],
       hint: "The problem in the domain today and the gaps the current way of working leaves.",
     },
     objectives(),
@@ -155,10 +174,12 @@ export function tuBcaProposal(): Draft[] {
           children: [
             {
               title: "Study of Existing System",
+              words: [300, 450],
               hint: "How the work is done today, and the strengths and weaknesses of similar systems.",
             },
             {
               title: "Requirement Collection",
+              words: [250, 400],
               hint: "How the requirements are gathered (interviews, observation, documents) and what they are.",
               blocks: [textBlock(), figureOfUseCases()],
             },
@@ -167,6 +188,7 @@ export function tuBcaProposal(): Draft[] {
         feasibilityStudy(),
         {
           title: "High Level Design of System",
+          words: [250, 400],
           hint: "The system flow chart, the methodology of the proposed system and how it will work.",
           blocks: [textBlock(), figureBlock("System Flow Chart")],
         },
@@ -174,10 +196,15 @@ export function tuBcaProposal(): Draft[] {
     },
     {
       title: "Gantt Chart",
+      words: [80, 150],
       hint: "The project timeline: each phase, its weeks and some buffer.",
       blocks: [textBlock(), ganttFigure()],
     },
-    { title: "Expected Outcome", hint: "The deliverables: what will exist when the project is done." },
+    {
+      title: "Expected Outcome",
+      words: [120, 200],
+      hint: "The deliverables: what will exist when the project is done.",
+    },
     {
       title: "References",
       hint: "One source per line, in IEEE style; they are numbered [1], [2], … for you.",
@@ -191,11 +218,11 @@ export function tuBcaReport(): Draft[] {
     leadIn(
       "A short lead-in to the chapter; the writing goes in the parts below.",
       [
-        { title: "Introduction", hint: "The domain and what made you pick this project." },
-        { title: "Problem Statement", hint: "The problem today and the gaps your system fills." },
-        { ...objectives(), hint: "What the project set out to do, one bullet each." },
-        { title: "Scope and Limitation", hint: "What the system covers, and what it leaves out." },
-        { title: "Report Organization", hint: "One line per chapter on what it covers." },
+        { title: "Introduction", words: [300, 450], hint: "The domain and what made you pick this project." },
+        { title: "Problem Statement", words: [250, 400], hint: "The problem today and the gaps your system fills." },
+        { ...objectives(), words: [100, 180], hint: "What the project set out to do, one bullet each." },
+        { title: "Scope and Limitation", words: [150, 250], hint: "What the system covers, and what it leaves out." },
+        { title: "Report Organization", words: [120, 200], hint: "One line per chapter on what it covers." },
       ],
       "Introduction",
     ),
@@ -219,11 +246,13 @@ export function tuBcaReport(): Draft[] {
             feasibilityAnalysis(),
             {
               title: "Data Modelling",
+              words: [200, 350],
               hint: "The entities and their relationships, as an ER diagram.",
               blocks: [textBlock(), figureBlock("Entity Relationship Diagram")],
             },
             {
               title: "Process Modelling",
+              words: [200, 350],
               hint: "How data moves through the system, as a data flow diagram.",
               blocks: [textBlock(), figureBlock("Data Flow Diagram")],
             },
@@ -235,21 +264,25 @@ export function tuBcaReport(): Draft[] {
           [
             {
               title: "Architectural Design",
+              words: [300, 450],
               hint: "The parts of the system and how they talk to each other.",
               blocks: [textBlock(), figureBlock("System Architecture")],
             },
             {
               title: "Database Schema Design",
+              words: [300, 450],
               hint: "The tables, their columns and keys, and how they relate.",
               blocks: [textBlock(), figureBlock("Database Schema")],
             },
             {
               title: "Interface Design",
+              words: [250, 400],
               hint: "The main screens and how they connect: wireframes or an interface structure diagram.",
               blocks: [textBlock(), figureBlock("User Interface Wireframe")],
             },
             {
               title: "Physical DFD",
+              words: [150, 250],
               hint: "The data flow diagram with the real files, programs and devices that carry out each process.",
               blocks: [textBlock(), figureBlock("Physical Data Flow Diagram")],
             },
@@ -267,10 +300,12 @@ export function tuBcaReport(): Draft[] {
           [
             {
               title: "Tools Used",
+              words: [250, 400],
               hint: "The CASE tools, programming languages and database platforms, and why you chose them.",
             },
             {
               title: "Implementation Details of Modules",
+              words: [600, 900],
               hint: "Each module's main procedures and functions, and what they do.",
             },
           ],
@@ -285,10 +320,11 @@ export function tuBcaReport(): Draft[] {
       [
         {
           title: "Lesson Learnt / Outcome",
+          words: [200, 300],
           hint: "What you learned building it, and what the finished system delivers.",
         },
-        { title: "Conclusion", hint: "What the project achieved, in short." },
-        { title: "Future Recommendations", hint: "What could be added or improved next." },
+        { title: "Conclusion", words: [150, 250], hint: "What the project achieved, in short." },
+        { title: "Future Recommendations", words: [150, 250], hint: "What could be added or improved next." },
       ],
       "Conclusion and Future Recommendations",
     ),
@@ -320,11 +356,13 @@ export function tuCsitProposal(): Draft[] {
             {
               ...existing,
               title: "Study of Existing System / Literature Review",
+              words: [400, 600],
               hint: "How the work is done today, and similar systems and research, with what they lack.",
             },
             {
               ...collection,
               title: "Requirement Analysis",
+              words: [300, 450],
               hint: "What the system must do (with the use case diagram) and the limits it works within.",
               blocks: [
                 textBlock("**Functional Requirements:** "),
@@ -337,6 +375,7 @@ export function tuCsitProposal(): Draft[] {
         feasibilityStudy(true),
         {
           ...design,
+          words: [300, 450],
           hint: "The methodology of the proposed system, its flow charts or working mechanism, and the algorithms it uses.",
         },
       ],
@@ -354,6 +393,7 @@ function csitAnalysis(approach: CsitApproach): Draft {
     approach === "structured"
       ? {
           title: "Analysis",
+          words: [400, 600],
           hint: "Structured analysis: the data modelled as an ER diagram, the processes as data flow diagrams.",
           blocks: [
             textBlock("**Data Modelling:** "),
@@ -364,6 +404,7 @@ function csitAnalysis(approach: CsitApproach): Draft {
         }
       : {
           title: "Analysis",
+          words: [500, 750],
           hint: "Object-oriented analysis: objects as class and object diagrams, behaviour as state and sequence diagrams, processes as activity diagrams.",
           blocks: [
             textBlock("**Object Modelling:** "),
@@ -401,6 +442,7 @@ function csitDesign(approach: CsitApproach): Draft {
     approach === "structured"
       ? {
           title: "Design",
+          words: [400, 600],
           hint: "Structured design: the ER diagram turned into normalized relations, the forms and reports, the interface and dialogues.",
           blocks: [
             textBlock("**Database Design:** "),
@@ -412,6 +454,7 @@ function csitDesign(approach: CsitApproach): Draft {
         }
       : {
           title: "Design",
+          words: [400, 600],
           hint: "Object-oriented design: the analysis diagrams refined, then the component and deployment diagrams.",
           blocks: [
             textBlock("**Refinement of Class, Object, State, Sequence and Activity Diagrams:** "),
@@ -428,6 +471,7 @@ function csitDesign(approach: CsitApproach): Draft {
       design,
       {
         title: "Algorithm Details",
+        words: [400, 600],
         hint: "The main algorithms the system uses: how each works, step by step, and why you chose it.",
       },
     ],
@@ -452,6 +496,7 @@ function tuCsitReport(approach: CsitApproach): Draft[] {
         scope,
         {
           title: "Development Methodology",
+          words: [200, 300],
           hint: "The development model you followed (e.g. agile, waterfall) and why.",
         },
         organization,
@@ -477,10 +522,12 @@ function tuCsitReport(approach: CsitApproach): Draft[] {
           [
             {
               title: "Tools Used",
+              words: [250, 400],
               hint: "The CASE tools, programming languages and database platforms, and why you chose them.",
             },
             {
               title: "Implementation Details of Modules",
+              words: [600, 900],
               hint: "Each module's classes, procedures, functions, methods and algorithms, and what they do.",
             },
           ],
@@ -489,6 +536,7 @@ function tuCsitReport(approach: CsitApproach): Draft[] {
         testing,
         {
           title: "Result Analysis",
+          words: [200, 300],
           hint: "What the tests and the running system show, and how well it meets the objectives.",
           blocks: [textBlock(), table("Test Summary Report", ["Test Type", "Total", "Passed", "Failed"], 3)],
         },

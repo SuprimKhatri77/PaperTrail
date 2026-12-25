@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
 import { Tip } from "@/components/ui/tooltip";
-import { type Fill, matchReply } from "@/lib/project-docs/agent";
+import { type Fill, matchReply, parseReply } from "@/lib/project-docs/agent";
 import { plainText } from "@/lib/project-docs/markup";
 import type { ProjectDoc } from "@/lib/project-docs/model";
 import { cn } from "@/lib/utils";
@@ -189,7 +189,8 @@ export function AgentMenu({
           <DropdownMenu.Separator className="my-1 h-px bg-line" />
           <p className="px-2.5 py-1.5 text-xs leading-snug text-ink-muted">
             The prompt has this {doc.kind === "internship" ? "internship report" : doc.kind}&rsquo;s outline and no
-            names or college. Tell the agent about your project, then paste the code block it writes.
+            names or college. The agent asks about your project and how you want it (chapter by chapter gives fuller
+            text); paste each code block it writes.
           </p>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
@@ -231,7 +232,8 @@ export function PastePanel({
   const mine = matched?.fills.filter((fill) => fill.state === "replaces") ?? [];
   const chosen = [...fresh, ...mine.filter((fill) => replacing.has(fill.part.key))];
   const diagrams = chosen.filter((fill) => fill.part.kind === "diagram");
-  const continues = /^[\s>#*_]*@@\s*continue\b/im.test(reply);
+  // More to come: the reply so far ends with "@@ continue" (each reply but the last of several does).
+  const continues = useMemo(() => /^continue\b/i.test(parseReply(reply).at(-1)?.marker ?? ""), [reply]);
   /** Most of the reply fits nothing here: written for another document's outline. */
   const elsewhere = matched !== null && matched.unplaced.length > matched.fills.length;
 
@@ -268,8 +270,9 @@ export function PastePanel({
             Its reply
           </label>
           <p className="text-sm leading-relaxed text-ink-soft">
-            Copy the code block it wrote and paste it here. If it stops with &ldquo;@@ continue&rdquo;, tell it
-            &ldquo;continue&rdquo; and paste the next block under this one.
+            It first asks how you want it: chapter by chapter gives fuller text. Copy each code block it writes and
+            paste it here; when one ends with &ldquo;@@ continue&rdquo;, say &ldquo;continue&rdquo; and paste the next
+            under it.
           </p>
           <Textarea
             id={replyBox}
@@ -353,7 +356,7 @@ export function PastePanel({
             {!elsewhere && matched.fills.length > 0 && matched.missing.length > 0 ? (
               <Note tone={continues ? "warn" : "info"}>
                 {continues
-                  ? `It stopped part-way: say “continue” to the agent and paste the rest under this. Still to come: `
+                  ? `More to come: say “continue” to the agent and paste its next block under this. Still to come: `
                   : "Nothing in the reply for: "}
                 {listed(matched.missing.map((part) => part.marker))}.
               </Note>

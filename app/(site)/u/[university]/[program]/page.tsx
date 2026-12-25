@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
+import { CatalogBar } from "@/components/shell/catalog-bar";
 import { TreeSubjectsSeed } from "@/components/shell/catalog-tree";
 import { programBranches } from "@/components/shell/tree-seed";
 import { formatCompact } from "@/components/site/dashboard";
@@ -26,7 +27,7 @@ export async function generateMetadata({ params }: PageProps<"/u/[university]/[p
   return {
     title: `${program.shortName ?? program.name} old questions and notes · ${program.university.name}`,
     description: `Old questions (past papers) and notes for every ${unit} of ${program.name} at ${program.university.name}, sorted by subject and exam year.`,
-    ...pageUrls(programHref(program.university.slug, program.slug)),
+    ...pageUrls(programHref(program.university.slug, program.slug), { ownCard: true }),
   };
 }
 
@@ -88,6 +89,7 @@ async function ProgramDetail({
         { label: university.name, href: universityHref(university.slug) },
         { label: program.shortName ?? program.name },
       ]}
+      bar={<CatalogBar place={{ kind: "university", university: university.slug, program: program.slug }} />}
       rail={
         <>
           <RailSection title={termSystem === "semester" ? "Semesters" : "Years"}>

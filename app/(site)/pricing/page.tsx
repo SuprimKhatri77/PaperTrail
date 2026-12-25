@@ -12,7 +12,7 @@ export const metadata: Metadata = {
   title: "Pricing",
   description:
     "Past papers, notes and slides are free. The proposal and report writer is free to write in; a code for your document unlocks its Word and PDF downloads.",
-  ...pageUrls("/pricing"),
+  ...pageUrls("/pricing", { ownCard: true }),
 };
 
 const free = [

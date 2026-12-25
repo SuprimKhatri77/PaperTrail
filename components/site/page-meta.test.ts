@@ -113,6 +113,12 @@ describe("pageUrls", () => {
     expect(meta.openGraph).toMatchObject({ url: "/class/class-10", siteName: "Hernehoraa", type: "website" });
   });
 
+  test("a page without its own card gets the site's, and one with its own keeps it", () => {
+    const images = (meta: ReturnType<typeof pageUrls>) => (meta.openGraph as { images?: unknown } | undefined)?.images;
+    expect(images(pageUrls("/pricing"))).toEqual([expect.objectContaining({ url: "/opengraph-image" })]);
+    expect(images(pageUrls("/class/class-10", { ownCard: true }))).toBeUndefined();
+  });
+
   test("no path, no links", () => {
     expect(pageUrls(null)).toEqual({});
   });

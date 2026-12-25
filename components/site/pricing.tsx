@@ -3,7 +3,7 @@
 import { Check } from "@phosphor-icons/react";
 import type { Route } from "next";
 import Link from "next/link";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { documentNames, payment, prices, tierNames, type Tier } from "@/lib/pricing";
 import type { DocKind } from "@/lib/project-docs/model";
@@ -67,6 +67,9 @@ function codeHref(kind: DocKind, tier: Tier, ask: "email" | "page"): string {
  */
 export function TierCards({ ask = "page", className }: { ask?: "email" | "page"; className?: string }) {
   const [kind, setKind] = useState<DocKind>("report");
+  // Its own radio group: a page Next keeps hidden after you leave it (the home page's cards, on /pricing) stays in the
+  // document, and with a shared name the two switches would uncheck each other.
+  const group = useId();
 
   return (
     <div className={className}>
@@ -78,13 +81,13 @@ export function TierCards({ ask = "page", className }: { ask?: "email" | "page";
             <label key={item} className="relative">
               <input
                 type="radio"
-                name="price-kind"
+                name={group}
                 value={item}
                 checked={kind === item}
                 onChange={() => setKind(item)}
                 className="peer sr-only"
               />
-              <span className="block cursor-pointer px-3 py-1.5 text-[13px] text-ink-soft transition-colors duration-200 select-none not-first:border-l not-first:border-lp-line hover:text-ink peer-checked:bg-ink peer-checked:text-lp-panel peer-focus-visible:ring-3 peer-focus-visible:ring-ink/20">
+              <span className="block cursor-pointer px-3 py-1.5 text-[13px] text-ink-soft transition-colors duration-200 select-none not-first:border-l not-first:border-lp-line peer-not-checked:hover:text-ink peer-checked:bg-ink peer-checked:text-lp-panel peer-focus-visible:ring-3 peer-focus-visible:ring-ink/20">
                 {documentNames[item]}
               </span>
             </label>
@@ -119,18 +122,23 @@ export function TierCards({ ask = "page", className }: { ask?: "email" | "page";
                 {tier.line}
               </p>
 
-              <p className="mt-6 flex items-baseline gap-2" aria-live="polite">
+              <p className="mt-6 flex flex-wrap items-baseline gap-x-2 gap-y-1" aria-live="polite">
                 {price === null ? (
                   <span className="text-[2.5rem] leading-none font-medium tracking-[-0.03em] text-ink-muted">Soon</span>
                 ) : (
                   <>
                     <span
                       key={`${kind}-${price}`}
-                      className="tabular animate-[rise_320ms_var(--ease-out)] text-[2.75rem] leading-none font-medium tracking-[-0.035em]"
+                      className="tabular animate-[rise_320ms_var(--ease-out)] text-[2.75rem] leading-none font-medium tracking-[-0.035em] whitespace-nowrap"
                     >
                       {rupees(price)}
                     </span>
-                    <span className={cn("text-[13px]", tier.recommended ? "text-lp-panel/60" : "text-ink-muted")}>
+                    <span
+                      className={cn(
+                        "text-[13px] whitespace-nowrap",
+                        tier.recommended ? "text-lp-panel/60" : "text-ink-muted",
+                      )}
+                    >
                       per {documentNames[kind].toLowerCase()}
                     </span>
                   </>

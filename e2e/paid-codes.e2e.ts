@@ -106,8 +106,21 @@ test("the pricing page shows each tier's price for the document picked, with bui
   await expect(manual).toContainText("Rs 250per report");
   await expect(aiPrompt).toContainText("Rs 350");
   await page.getByRole("group", { name: "Price for" }).getByText("Proposal").click();
+  // Picked, after coming from the home page and its own switch (still in the document, hidden).
+  await expect(page.getByRole("radio", { name: "Proposal" })).toBeChecked();
   await expect(manual).toContainText("Rs 150per proposal");
   await expect(aiPrompt).toContainText("Rs 250");
+  // Hovering the picked document keeps its label light on the dark background.
+  const picked = page.getByRole("group", { name: "Price for" }).getByText("Proposal");
+  // The label fades between colours: compare them once each fade has finished.
+  const settled = () =>
+    picked.evaluate(async (el) => {
+      await Promise.all(el.getAnimations().map((animation) => animation.finished));
+      return getComputedStyle(el).color;
+    });
+  const light = await settled();
+  await picked.hover();
+  expect(await settled()).toBe(light);
   await expect(page.getByRole("listitem", { name: "Built-in AI, coming soon" })).toContainText("Coming soon");
   // On /pricing the card's button is an email asking for that code.
   await expect(aiPrompt.getByRole("link", { name: "Get this code" })).toHaveAttribute(

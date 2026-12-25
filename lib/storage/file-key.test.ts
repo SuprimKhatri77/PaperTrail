@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
+import { downloadName } from "@/components/site/download-name";
+
 import { type FilePlace, isUnfiledKey, storedFileKey, storedFileName } from "./file-key";
 
 const paper: FilePlace = {
@@ -53,6 +55,28 @@ test("storedFileName matches the download button's name", () => {
   expect(storedFileName(paper, { mimeType: "image/png", kind: "image", position: 1 })).toBe(
     "numerical-method-2023-fall-to-2026-spring-page-2.png",
   );
+});
+
+test("download names keep .NET, C# and C++ readable", () => {
+  const named = (name: string, title = "Syllabus") => ({
+    ...paper,
+    subject: { slug: "x", name },
+    resource: { ...paper.resource, title },
+  });
+  expect(storedFileName(named(".NET Technology"), pdf)).toBe("dotnet-technology-syllabus.pdf");
+  expect(storedFileName(named("Web Development with ASP.NET Core"), pdf)).toBe(
+    "web-development-with-asp-dotnet-core-syllabus.pdf",
+  );
+  expect(storedFileName(named("Programming in C#"), pdf)).toBe("programming-in-csharp-syllabus.pdf");
+  expect(storedFileName(named("Object Oriented Programming in C++"), pdf)).toBe(
+    "object-oriented-programming-in-cpp-syllabus.pdf",
+  );
+  // Plain C and words with "net" in them stay as they were.
+  expect(storedFileName(named("C Programming"), pdf)).toBe("c-programming-syllabus.pdf");
+  expect(storedFileName(named("Computer Network", "Internet basics"), pdf)).toBe(
+    "computer-network-internet-basics.pdf",
+  );
+  expect(downloadName(".NET Technology", "2025 Fall", "x.pdf")).toBe("dotnet-technology-2025-fall.pdf");
 });
 
 test("keys are told apart by whether they are filed", () => {

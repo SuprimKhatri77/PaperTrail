@@ -44,13 +44,15 @@ export async function uploadFiles(
   {
     files,
     website,
+    turnstile,
     onUploadProgress,
-  }: { files: File[]; website?: string; onUploadProgress?: (percent: number) => void },
+  }: { files: File[]; website?: string; turnstile?: string; onUploadProgress?: (percent: number) => void },
 ): Promise<UploadedFile[]> {
   const signed = await post<{ files: { key: string; uploadUrl: string }[] }>("/api/uploads", {
     for: route,
     files: files.map((file) => ({ type: file.type, size: file.size })),
     ...(website ? { website } : {}),
+    ...(turnstile ? { turnstile } : {}),
   });
 
   const total = files.reduce((sum, file) => sum + file.size, 0) || 1;
@@ -79,10 +81,10 @@ export function useUpload(
 ) {
   const [isUploading, setUploading] = useState(false);
   const startUpload = useCallback(
-    async (files: File[], input?: { website?: string }) => {
+    async (files: File[], input?: { website?: string; turnstile?: string }) => {
       setUploading(true);
       try {
-        return await uploadFiles(route, { files, website: input?.website, onUploadProgress });
+        return await uploadFiles(route, { files, ...input, onUploadProgress });
       } finally {
         setUploading(false);
       }

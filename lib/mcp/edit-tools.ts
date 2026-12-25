@@ -1,10 +1,12 @@
 import "server-only";
 
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { db } from "@/lib/db";
 import { setQuestionStatus } from "@/lib/admin/questions";
+import { recordSubjectAddressChange } from "@/lib/admin/subject-address";
+import { isValidSlug } from "@/lib/catalog/slug";
 import { catalogEdits, resources, subjectQuestions, subjects, type CatalogEditChanges } from "@/lib/db/schema";
 import { catalogChanged } from "./catalog-changed";
 import { defineTool, ToolError } from "./protocol";
@@ -12,10 +14,11 @@ import { defineTool, ToolError } from "./protocol";
 /*
  * Fixes to the live catalog by the admin's agent: a paper recorded as 2026
  * that holds the 2023–2026 exams, a vague title, a subject's code. Only
- * these fields, the admin form's limits, and never a page's address (the
- * slug stays, so links and search results keep working). Every edit is
- * logged in catalog_edits with its reason and the values before, so the
- * admin can see it and put it back. Nothing here deletes: publish_questions
+ * these fields, the admin form's limits, and never a paper's address. A
+ * subject's address (its slug) can be fixed, and its old one redirects, so
+ * links and search results keep working. Every edit is logged in
+ * catalog_edits with its reason and the values before, so the admin can see
+ * it and put it back. Nothing here deletes: publish_questions
  * (un)publishes questions, and hide_paper can only take a paper back to
  * drafts (a duplicate scan, say); publishing a paper stays with the admin.
  */
@@ -118,26 +121,73 @@ export const updateSubject = defineTool({
   description:
     "Fixes a subject's name, course code or description on the live site when the syllabus or papers show it " +
     'differently (the syllabus prints "MTH230" and the site says "MTH 301"). Only the fields you give change; ' +
-    "null clears the code or description. The page keeps its address. Logged with your reason for the admin.",
+    "null clears the code or description. The page keeps its address unless you give a slug: fix one only when it " +
+    "is plainly wrong (it names another subject), and the old address, and its papers' addresses, redirect to the " +
+    "new one. Logged with your reason for the admin.",
   input: z.object({
     subjectId: z.uuid(),
     name: z.string().trim().min(1).max(160).optional(),
     code: clearable(32),
     description: clearable(2000),
+    slug: z
+      .string()
+      .trim()
+      .optional()
+      .describe('The last part of its page address, in lowercase words joined by hyphens: "discrete-mathematics"'),
     reason,
   }),
   annotations: { destructiveHint: false, idempotentHint: true },
   async run({ subjectId, reason, ...fields }) {
     const [current] = await db
-      .select({ name: subjects.name, code: subjects.code, description: subjects.description })
+      .select({
+        name: subjects.name,
+        code: subjects.code,
+        description: subjects.description,
+        slug: subjects.slug,
+        term: subjects.term,
+        programId: subjects.programId,
+        classId: subjects.classId,
+      })
       .from(subjects)
       .where(eq(subjects.id, subjectId));
     if (!current) throw new ToolError(`No subject with id ${subjectId}; find it with list_subjects.`);
-    const changes = diff(current, fields);
+    const { term, programId, classId, ...editable } = current;
+    const { slug } = fields;
+    if (slug !== undefined && slug !== current.slug) {
+      if (!isValidSlug(slug)) {
+        throw new ToolError(
+          `"${slug}" can't be an address: use lowercase letters and numbers in words joined by single hyphens, ` +
+            "up to 80 characters.",
+        );
+      }
+      // Unique within the program's term or the class (the database's indexes say the same).
+      const sameParent = programId
+        ? and(eq(subjects.programId, programId), eq(subjects.term, term!))
+        : eq(subjects.classId, classId!);
+      const [taken] = await db
+        .select({ name: subjects.name })
+        .from(subjects)
+        .where(and(sameParent, eq(subjects.slug, slug), ne(subjects.id, subjectId)))
+        .limit(1);
+      if (taken) {
+        const where = programId ? "this term" : "this class";
+        throw new ToolError(`"${taken.name}" in ${where} already has the address "${slug}". Pick another.`);
+      }
+    }
+    const changes = diff(editable, fields);
     if (Object.keys(changes).length === 0) throw new ToolError("Nothing to change: the subject already says that.");
     await db.transaction(async (tx) => {
       const set = Object.fromEntries(Object.entries(changes).map(([field, change]) => [field, change.to]));
       await tx.update(subjects).set(set).where(eq(subjects.id, subjectId));
+      if (changes.slug) {
+        await recordSubjectAddressChange(
+          tx,
+          subjectId,
+          { programId, classId },
+          { slug: current.slug, term },
+          { slug: String(changes.slug.to), term },
+        );
+      }
       await tx.insert(catalogEdits).values({ target: "subject", targetId: subjectId, changes, reason, madeBy });
     });
     catalogChanged();

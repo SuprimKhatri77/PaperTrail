@@ -87,6 +87,8 @@ test("streams: manage them, tick a subject's, and browse a class by stream", asy
   await shoot(page, "admin-class");
 
   // The sidebar away from the class: nothing seeded, so a stream branch fetches its subjects when opened.
+  // The sidebar tree is a visitor's choice over the catalog bar (e2e/catalog-nav.e2e.ts).
+  await page.evaluate(() => localStorage.setItem("nav", "tree"));
   await page.goto("/papers");
   const sidebar = page.getByRole("navigation", { name: "Library" }).filter({ visible: true });
   // A click before the sidebar hydrates does nothing: click again until the class opens.

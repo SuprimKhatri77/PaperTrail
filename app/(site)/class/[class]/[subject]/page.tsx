@@ -1,11 +1,9 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
-import { Suspense } from "react";
+import { notFound, permanentRedirect } from "next/navigation";
 
 import { subjectMetadata } from "@/components/site/page-meta";
-import { SubjectViewSkeleton } from "@/components/site/skeletons";
-import { SubjectView } from "@/components/site/subject-view";
-import { getSubject, type SubjectPath } from "@/lib/catalog/queries";
+import { type SubjectPageData, SubjectView } from "@/components/site/subject-view";
+import { findMovedSubject, getSubject, type SubjectPath } from "@/lib/catalog/queries";
 
 type Props = PageProps<"/class/[class]/[subject]">;
 
@@ -15,22 +13,27 @@ async function pathOf(params: Props["params"]): Promise<SubjectPath> {
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const subject = await getSubject(await pathOf(params));
-  if (!subject) notFound();
+  const path = await pathOf(params);
+  const subject = await getSubject(path);
+  if (!subject) return gone(path);
   return subjectMetadata(subject);
 }
 
-export default function SubjectPage({ params }: Props) {
-  return (
-    <Suspense fallback={<SubjectViewSkeleton kind="class" />}>
-      <SubjectContent params={params} />
-    </Suspense>
-  );
+/** An old address of a subject redirects (308) to where it lives now; anything else is a 404. */
+async function gone(path: SubjectPath): Promise<never> {
+  const moved = await findMovedSubject(path);
+  if (moved) permanentRedirect(moved);
+  notFound();
 }
 
-async function SubjectContent({ params }: { params: Props["params"] }) {
+export default function SubjectPage({ params }: Props) {
+  return <SubjectView page={load(params)} kind="class" />;
+}
+
+/** The subject, or the 404 page. Started here, not awaited: each part of the page awaits it in its own boundary. */
+async function load(params: Props["params"]): Promise<SubjectPageData> {
   const path = await pathOf(params);
   const subject = await getSubject(path);
-  if (!subject) notFound();
-  return <SubjectView subject={subject} path={path} />;
+  if (!subject) return gone(path);
+  return { subject, path };
 }
