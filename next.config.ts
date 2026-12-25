@@ -1,6 +1,8 @@
 import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
 
+import { isProductionSite } from "./lib/site";
+
 const nextConfig: NextConfig = {
   experimental: {
     optimizePackageImports: ["@phosphor-icons/react"],
@@ -52,6 +54,10 @@ const nextConfig: NextConfig = {
   },
   async headers() {
     return [
+      // Staging, previews and local builds: every response says noindex, so a leaked staging link stays out of search.
+      ...(isProductionSite()
+        ? []
+        : [{ source: "/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] }]),
       {
         source: "/sw.js",
         headers: [

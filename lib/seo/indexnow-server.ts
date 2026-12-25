@@ -3,6 +3,7 @@ import "server-only";
 import { after } from "next/server";
 
 import { env } from "@/lib/env";
+import { isProductionSite } from "@/lib/site";
 import { querySitemapEntries } from "@/lib/catalog/queries";
 import { redis, redisKey } from "@/lib/redis";
 import { reportError } from "@/lib/report-error";
@@ -23,7 +24,8 @@ const store: SnapshotStore = {
 };
 
 export function indexNowEnabled() {
-  return env.VERCEL_ENV === "production";
+  // Both: a staging deployment can be a Vercel "production" of its own project, at another address.
+  return env.VERCEL_ENV === "production" && isProductionSite(env.SITE_URL);
 }
 
 export async function runIndexNow() {
