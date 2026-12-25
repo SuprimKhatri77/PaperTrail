@@ -3,6 +3,7 @@ import {
   BorderStyle,
   Document,
   Footer,
+  Header,
   HeadingLevel,
   HeightRule,
   ImageRun,
@@ -764,7 +765,28 @@ const bulletNumbering = {
   ],
 };
 
-export function buildProposalDocument(doc: ProjectDoc, images: ImageMap): Document {
+/** What a Word file can carry beyond the draft: `stamp`, a red line in every page's header (staging's files). */
+export type DocxOptions = { stamp?: string };
+
+/** The sections with `stamp` in each one's header, so no page goes without it. */
+function stamped<T extends object>(sections: T[], stamp: string | undefined): T[] {
+  if (!stamp) return sections;
+  return sections.map((section) => ({
+    ...section,
+    headers: {
+      default: new Header({
+        children: [
+          new Paragraph({
+            alignment: AlignmentType.CENTER,
+            children: [new TextRun({ text: stamp, bold: true, color: "C00000", size: 28 })],
+          }),
+        ],
+      }),
+    },
+  }));
+}
+
+export function buildProposalDocument(doc: ProjectDoc, images: ImageMap, options: DocxOptions = {}): Document {
   const { sections, captions } = numberDoc(doc);
   const lists = listStylesOf(doc);
   const pageProperties = pagePropertiesOf(doc.details, "proposal");
@@ -816,51 +838,54 @@ export function buildProposalDocument(doc: ProjectDoc, images: ImageMap): Docume
         },
       ],
     },
-    sections: [
-      {
-        properties: pageProperties,
-        children:
-          universityOf(doc.details).layout.pages === "tribhuvan"
-            ? tribhuvanCoverChildren(doc.details, images)
-            : coverChildren(doc.details, images),
-      },
-      {
-        properties: pageProperties,
-        footers: noPageNumbers,
-        children: [
-          ...(proposalHasAbstract(doc)
-            ? [
-                new Paragraph({
-                  alignment: AlignmentType.CENTER,
-                  spacing: { after: 200 },
-                  children: [new TextRun({ text: "Abstract", bold: true, size: 32 })],
-                }),
-                ...bodyParagraphs(doc.abstract, lists.document),
-              ]
-            : []),
-          new Paragraph({
-            pageBreakBefore: proposalHasAbstract(doc),
-            alignment: AlignmentType.CENTER,
-            children: [new TextRun({ text: "Table of Contents", bold: true, size: 32 })],
-          }),
-          new TableOfContents("Table of Contents", {
-            hyperlink: true,
-            headingStyleRange: "1-3",
-          }),
-        ],
-      },
-      {
-        properties: {
-          ...pageProperties,
-          page: {
-            ...pageProperties.page,
-            pageNumbers: { start: 1, formatType: NumberFormat.DECIMAL },
-          },
+    sections: stamped(
+      [
+        {
+          properties: pageProperties,
+          children:
+            universityOf(doc.details).layout.pages === "tribhuvan"
+              ? tribhuvanCoverChildren(doc.details, images)
+              : coverChildren(doc.details, images),
         },
-        footers: pageNumberFooter(),
-        children: sectionChildren(sections, captions, images, "proposal", lists, doc.details),
-      },
-    ],
+        {
+          properties: pageProperties,
+          footers: noPageNumbers,
+          children: [
+            ...(proposalHasAbstract(doc)
+              ? [
+                  new Paragraph({
+                    alignment: AlignmentType.CENTER,
+                    spacing: { after: 200 },
+                    children: [new TextRun({ text: "Abstract", bold: true, size: 32 })],
+                  }),
+                  ...bodyParagraphs(doc.abstract, lists.document),
+                ]
+              : []),
+            new Paragraph({
+              pageBreakBefore: proposalHasAbstract(doc),
+              alignment: AlignmentType.CENTER,
+              children: [new TextRun({ text: "Table of Contents", bold: true, size: 32 })],
+            }),
+            new TableOfContents("Table of Contents", {
+              hyperlink: true,
+              headingStyleRange: "1-3",
+            }),
+          ],
+        },
+        {
+          properties: {
+            ...pageProperties,
+            page: {
+              ...pageProperties.page,
+              pageNumbers: { start: 1, formatType: NumberFormat.DECIMAL },
+            },
+          },
+          footers: pageNumberFooter(),
+          children: sectionChildren(sections, captions, images, "proposal", lists, doc.details),
+        },
+      ],
+      options.stamp,
+    ),
   });
 }
 
@@ -1336,7 +1361,7 @@ function captionListField(styleName: string) {
   });
 }
 
-export function buildReportDocument(doc: ProjectDoc, images: ImageMap): Document {
+export function buildReportDocument(doc: ProjectDoc, images: ImageMap, options: DocxOptions = {}): Document {
   const { details } = doc;
   const { kind } = doc;
   const layout = layoutOf(details, kind);
@@ -1427,76 +1452,84 @@ export function buildReportDocument(doc: ProjectDoc, images: ImageMap): Document
         })),
       ],
     },
-    sections: [
-      {
-        properties: pageProperties,
-        footers: {
-          default: new Footer({ children: [new Paragraph({ children: [] })] }),
-        },
-        children:
-          layout.pages === "internship"
-            ? internshipCoverChildren(details, images)
-            : layout.pages === "tribhuvan"
-              ? tribhuvanCoverChildren(details, images)
-              : reportCoverChildren(details, images),
-      },
-      // The pages before the numbered ones (the internship's recommendations): no number in the footer.
-      ...(front.unnumbered.length
-        ? [
-            {
-              properties: {
-                page: { size: pageProperties.page.size, margin: { ...normalMargin, header: 720, footer: 720 } },
-              },
-              footers: unnumbered,
-              children: front.unnumbered,
-            },
-          ]
-        : []),
-      ...(front.before.length
-        ? [
-            {
-              properties: frontPage(normalMargin, 1),
-              footers: numbered,
-              children: front.before,
-            },
-          ]
-        : []),
-      // The letter of approval: the same margins, its letterhead and text reaching out into the left one.
-      ...(front.approval.length
-        ? [
-            {
-              properties: frontPage(normalMargin, front.before.length ? undefined : 1),
-              footers: numbered,
-              children: front.approval,
-            },
-          ]
-        : []),
-      ...(front.after.length
-        ? [
-            {
-              properties: frontPage(normalMargin),
-              footers: numbered,
-              children: front.after,
-            },
-          ]
-        : []),
-      {
-        properties: {
-          ...pageProperties,
-          page: {
-            ...pageProperties.page,
-            pageNumbers: { start: 1, formatType: NumberFormat.DECIMAL },
+    sections: stamped(
+      [
+        {
+          properties: pageProperties,
+          footers: {
+            default: new Footer({ children: [new Paragraph({ children: [] })] }),
           },
+          children:
+            layout.pages === "internship"
+              ? internshipCoverChildren(details, images)
+              : layout.pages === "tribhuvan"
+                ? tribhuvanCoverChildren(details, images)
+                : reportCoverChildren(details, images),
         },
-        footers: numbered,
-        children: sectionChildren(sections, captions, images, kind, lists, details),
-      },
-    ],
+        // The pages before the numbered ones (the internship's recommendations): no number in the footer.
+        ...(front.unnumbered.length
+          ? [
+              {
+                properties: {
+                  page: { size: pageProperties.page.size, margin: { ...normalMargin, header: 720, footer: 720 } },
+                },
+                footers: unnumbered,
+                children: front.unnumbered,
+              },
+            ]
+          : []),
+        ...(front.before.length
+          ? [
+              {
+                properties: frontPage(normalMargin, 1),
+                footers: numbered,
+                children: front.before,
+              },
+            ]
+          : []),
+        // The letter of approval: the same margins, its letterhead and text reaching out into the left one.
+        ...(front.approval.length
+          ? [
+              {
+                properties: frontPage(normalMargin, front.before.length ? undefined : 1),
+                footers: numbered,
+                children: front.approval,
+              },
+            ]
+          : []),
+        ...(front.after.length
+          ? [
+              {
+                properties: frontPage(normalMargin),
+                footers: numbered,
+                children: front.after,
+              },
+            ]
+          : []),
+        {
+          properties: {
+            ...pageProperties,
+            page: {
+              ...pageProperties.page,
+              pageNumbers: { start: 1, formatType: NumberFormat.DECIMAL },
+            },
+          },
+          footers: numbered,
+          children: sectionChildren(sections, captions, images, kind, lists, details),
+        },
+      ],
+      options.stamp,
+    ),
   });
 }
 
 export async function reportDocxBlob(doc: ProjectDoc, images: ImageMap): Promise<Blob> {
   return Packer.toBlob(buildReportDocument(doc, images));
+}
+
+/** The Word file for either kind of document, as the server builds it. */
+export function buildDocument(doc: ProjectDoc, images: ImageMap, options: DocxOptions = {}): Document {
+  return reportLike(doc.kind) ? buildReportDocument(doc, images, options) : buildProposalDocument(doc, images, options);
 }
 
 /** The Word file for either kind of document. */

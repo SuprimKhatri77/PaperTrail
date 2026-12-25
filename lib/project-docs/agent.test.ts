@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
-import { agentParts, agentPrompt, applyFills, matchReply, parseReply } from "./agent";
+import { agentParts, applyFills, matchReply, parseReply } from "./agent";
+import { agentPrompt } from "./agent-prompt";
 import { findGaps } from "./checks";
 import type { ProjectDoc, Section, TableBlock } from "./model";
 import { defaultDetails, newDoc } from "./outlines";
