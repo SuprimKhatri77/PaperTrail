@@ -36,6 +36,17 @@ describe("agentPrompt", () => {
     expect(prompt).toContain('"@@ continue"');
   });
 
+  test("a figure drawn in Hernehoraa isn't the AI's to write, but the text beside it says what it shows", () => {
+    const prompt = agentPrompt(newDoc("report", "guidelines", defaultDetails("report", "pu")));
+    expect(prompt).toContain(
+      "Figure 4.1 System Architecture is drawn in Hernehoraa: say what it shows (the parts and how they connect)",
+    );
+    expect(prompt).not.toContain("@@ Figure 4.1 System Architecture");
+    // A diagram the AI writes gets no such note.
+    expect(prompt).not.toContain("Entity Relationship Diagram is drawn in Hernehoraa");
+    expect(prompt).toContain("eSewa or Khalti");
+  });
+
   test("holds none of the student's own details", () => {
     const doc = proposal();
     doc.details.college = "Everest College of Management";

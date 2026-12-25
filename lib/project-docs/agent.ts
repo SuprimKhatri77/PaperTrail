@@ -16,6 +16,7 @@ import {
   reportLike,
   type Section,
 } from "./model";
+import { diagramCaptions } from "./diagram-captions";
 import { sectionIdOfBlock } from "./edit";
 import { type NumberedSection, numberDoc } from "./numbering";
 import { universityOf } from "./universities";
@@ -125,7 +126,7 @@ function sectionLines(section: NumberedSection, captions: Map<string, string>, t
   const lines: OutlineLine[] = [];
   if (text) {
     const lead = section.children.length > 0 && !/lead-in/i.test(hint) ? leadInNote : "";
-    const note = `${hint}${lead}`.trim();
+    const note = `${hint}${lead}${drawnFiguresNote(section.blocks, captions)}`.trim();
     lines.push({
       marker: heading,
       note,
@@ -181,6 +182,25 @@ function sectionLines(section: NumberedSection, captions: Map<string, string>, t
     });
   }
   return lines;
+}
+
+/**
+ * A figure the student draws on the canvas from a starter (a system architecture, a sequence or deployment diagram):
+ * not the AI's to write, but the text beside it says what it shows, so the drawing can follow the text.
+ */
+function drawnFigure(block: Block): block is FigureBlock {
+  if (block.type !== "figure" || block.gantt || agentDiagramOf(block)) return false;
+  return block.diagram ? true : Object.values(diagramCaptions).some((caption) => caption.test(block.caption));
+}
+
+/** " Figure 4.1 System Architecture is drawn in Hernehoraa: …", for the part a drawn figure sits under. */
+function drawnFiguresNote(blocks: Block[], captions: Map<string, string>) {
+  const figures = blocks
+    .filter(drawnFigure)
+    .map((block) => `${captions.get(block.id) ?? "Figure"} ${plain(block.caption)}`.trim());
+  if (!figures.length) return "";
+  const which = figures.join(" and ");
+  return ` ${which} ${figures.length > 1 ? "are" : "is"} drawn in Hernehoraa: say what ${figures.length > 1 ? "they show" : "it shows"} (the parts and how they connect), with the names the rest of the text uses, so the student can draw ${figures.length > 1 ? "them" : "it"} to match.`;
 }
 
 function skipReason(blocks: Block[], title: string) {

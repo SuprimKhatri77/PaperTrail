@@ -426,7 +426,7 @@ function reportGuidelines(): Draft[] {
         {
           title: "System Design",
           words: [300, 500],
-          hint: "The architecture: the parts of the system and how they talk. Its figure starts from a drawing to rename.",
+          hint: "The architecture: the parts of the system and how they talk.",
           blocks: [textBlock(), figureBlock("System Architecture")],
         },
         {
@@ -580,7 +580,7 @@ function reportClassic(): Draft[] {
         {
           title: "System Design",
           words: [300, 500],
-          hint: "The architecture of the system. Its figure starts from a drawing to rename.",
+          hint: "The architecture of the system.",
           blocks: [textBlock(), figureBlock("System Architecture")],
         },
         {
