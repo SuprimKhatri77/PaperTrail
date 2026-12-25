@@ -130,7 +130,7 @@ function streamBadges({ streams }: SubjectData) {
 }
 
 /** "PU", "BCA", "Semester 1" or "Class 10". */
-function contextBadges(subject: SubjectContext) {
+export function contextBadges(subject: SubjectContext) {
   if (subject.parent === "class") return subject.schoolClass ? [subject.schoolClass.name] : [];
   const { university, program } = subject;
   if (!university || !program) return [];

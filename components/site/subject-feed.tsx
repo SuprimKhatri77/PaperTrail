@@ -13,7 +13,7 @@ import { questionCount, questionIndex, SubjectQuestionsPanel } from "@/component
 import { viewerId } from "@/components/site/viewer-id";
 import { ArrowLink } from "@/components/ui/arrow-link";
 import { EmptyState } from "@/components/ui/table";
-import { resourceHref } from "@/lib/catalog/paths";
+import { questionsHref, resourceHref } from "@/lib/catalog/paths";
 import type { SubjectPath } from "@/lib/catalog/queries";
 import { yearsLabel } from "@/lib/catalog/years";
 
@@ -176,6 +176,8 @@ export function SubjectFeed({ subject, path }: { subject: SubjectData; path: Sub
                   panel: (
                     <FeedPanel title="Questions" jump={[]}>
                       <SubjectQuestionsPanel questions={subject.questions} path={path} />
+                      {/* Its own address too: one search engines and answer engines can read and link to. */}
+                      <ArrowLink href={questionsHref(path)}>The questions on a page of their own</ArrowLink>
                     </FeedPanel>
                   ),
                 },

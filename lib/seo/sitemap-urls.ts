@@ -4,6 +4,7 @@ import {
   classesHref,
   classHref,
   programHref,
+  questionsHref,
   resourceHref,
   subjectHref,
   subjectPathOf,
@@ -68,7 +69,11 @@ export function buildSitemap(entries: Awaited<ReturnType<typeof querySitemapEntr
       .map((row) => url(classHref(row.slug), row.updatedAt)),
     ...entries.subjects.flatMap((row) => {
       const path = subjectPathOf(row);
-      return path ? [url(subjectHref(path), row.updatedAt)] : [];
+      if (!path) return [];
+      // Its questions page, once it has repeated questions (one with practice ones only is noindex).
+      const questions =
+        row.repeatedQuestions > 0 ? [url(questionsHref(path), row.questionsUpdatedAt ?? undefined)] : [];
+      return [url(subjectHref(path), row.updatedAt), ...questions];
     }),
     ...entries.resources.flatMap((row) => {
       const path = subjectPathOf(row);
