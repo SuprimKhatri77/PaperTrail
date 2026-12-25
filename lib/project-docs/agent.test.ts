@@ -55,6 +55,46 @@ describe("agentPrompt", () => {
     const tribhuvan = newDoc("proposal", "guidelines", defaultDetails("proposal", "tu-bca"));
     expect(agentParts(tribhuvan).some((part) => part.kind === "abstract")).toBe(false);
   });
+  test("asks how the student wants it before writing, and marks where each reply starts chapter by chapter", () => {
+    const prompt = agentPrompt(proposal());
+    expect(prompt).toContain('First only ask, in plain words, with no code block and no "@@" lines:');
+    expect(prompt).toContain("2. How they want the proposal:");
+    expect(prompt).toContain("Chapter by chapter (recommended): 2 replies");
+    expect(prompt).toContain("== Reply 1 of 2 ==\n@@ title");
+    expect(prompt).toContain("== Reply 2 of 2 ==\n@@ 6 Requirements");
+    // A report goes a chapter or two a reply, the front parts with the first chapter.
+    const long = agentPrompt(report()).split("## Outline")[1];
+    const replies = [...long.matchAll(/^== Reply (\d+) of (\d+) ==$/gm)];
+    expect(replies.length).toBeGreaterThan(3);
+    expect(replies.map((reply) => Number(reply[1]))).toEqual(replies.map((_, index) => index + 1));
+    expect(replies.every((reply) => Number(reply[2]) === replies.length)).toBe(true);
+    expect(long.indexOf("== Reply 2 of")).toBeGreaterThan(long.indexOf("@@ 1.5 Report Organization"));
+    expect(long.indexOf("== Reply 2 of")).toBeLessThan(long.indexOf("@@ 2 Background Study and Literature Review"));
+    const internship = agentPrompt(newDoc("internship", "guidelines", defaultDetails("internship", "pu")));
+    expect(internship).toContain("write the internship report for their Pokhara University BCA project");
+  });
+
+  test("gives each part its words: its outline's, a lead-in's, or the kind's for a part the outline doesn't have", () => {
+    const doc = proposal();
+    sectionTitled(doc.sections, "Aim and Scope").title = "Project Scope";
+    const prompt = agentPrompt(doc);
+    expect(prompt).toContain("@@ 1 Introduction\n   (250-400 words. Introduce the topic");
+    expect(prompt).toContain("@@ 4 Study of Previous Systems\n   (400-600 words.");
+    expect(prompt).toContain("@@ 6 Requirements\n   (30-70 words. Short lead-in;");
+    expect(prompt).toContain("@@ 2 Project Scope\n   (150-250 words.");
+    // Tables and diagrams are sized by their own notes.
+    expect(prompt).toContain("@@ Table 8.1 Estimated Budget\n   (A table with these columns");
+    expect(prompt).not.toContain("80 to 250 words");
+    // A heading with more than a lead-in to write isn't told it's short.
+    const pokhara = agentPrompt(newDoc("report", "guidelines", defaultDetails("report", "pu")));
+    expect(pokhara).toContain("@@ 7.1 Conclusion\n   (120-200 words. What the project achieved.)");
+    expect(pokhara).toContain("@@ 2 Survey of Technologies\n   (800-1200 words.");
+    expect(pokhara).toContain("@@ 1.3 Purpose, Scope and Applicability\n   (30-70 words. A short lead-in:");
+  });
+
+  test("the proposal's prompt still fits in a link that opens the agent with it", () => {
+    expect(encodeURIComponent(agentPrompt(proposal())).length).toBeLessThan(14_000 - "https://claude.ai/new?q=".length);
+  });
 });
 
 describe("parseReply", () => {
@@ -78,6 +118,41 @@ describe("parseReply", () => {
       { marker: "1 Introduction", body: "First paragraph." },
       { marker: "2 Aim and Scope", body: "Scope text." },
     ]);
+  });
+
+  test("a chapter-by-chapter conversation pasted whole: the questions are left out, each reply's parts fill", () => {
+    const replies = [
+      "Before I start, two questions:",
+      "1. What is your project about, who uses it and what does it do?",
+      "2. Do you want the proposal chapter by chapter (recommended) or all in one reply?",
+      "continue with chapter by chapter. It's a hostel management system.",
+      "Here is reply 1 of 2:",
+      "```text",
+      "@@ title",
+      "Hostel Mate",
+      "@@ 1 Introduction",
+      "Hostels in Pokhara keep their rooms in paper registers.",
+      "@@ continue",
+      "```",
+      'Type "continue" for the next part.',
+      "continue",
+      "```text",
+      "@@ 6.1 Functional Requirements",
+      "- The warden allots a room to a student.",
+      "@@ 10 Conclusion",
+      "Hostel Mate replaces the register.",
+      "```",
+    ];
+    const expected = ["title", "1 Introduction", "6.1 Functional Requirements", "10 Conclusion"];
+    const fenced = matchReply(proposal(), replies.join("\n"));
+    expect(fenced.fills.map((fill) => fill.part.marker)).toEqual(expected);
+    expect(fenced.unplaced).toEqual([]);
+    // Copied as the chat shows it, without the fences: the questions come before any part, the chat between replies
+    // falls under "@@ continue", which fills nothing.
+    const bare = matchReply(proposal(), replies.filter((line) => !line.startsWith("```")).join("\n"));
+    expect(bare.fills.map((fill) => fill.part.marker)).toEqual(expected);
+    expect(bare.fills.map((fill) => fill.value)).toEqual(fenced.fills.map((fill) => fill.value));
+    expect(bare.unplaced).toEqual([]);
   });
 
   test("a code block cut off before its closing fence still counts, and so does a reply with no fences", () => {
@@ -121,6 +196,14 @@ describe("matchReply", () => {
     expect(fills[0].value).toBe("Smart Queue: A Hospital OPD Queue System");
     expect(unplaced).toEqual(["12 Future Work"]);
     expect(missing.map((part) => part.marker)).toContain("2 Aim and Scope");
+  });
+
+  test("a reply marker the agent copied from the prompt's outline isn't text", () => {
+    const [fill] = matchReply(
+      proposal(),
+      "@@ 1 Introduction\nIntro.\n== Reply 2 of 2 ==\n@@ 6.1 Functional Requirements",
+    ).fills;
+    expect(fill.value).toBe("Intro.");
   });
 
   test("text keeps its lists and marks, loses blank lines, rules and headings of its own", () => {
