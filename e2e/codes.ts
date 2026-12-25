@@ -53,3 +53,12 @@ export async function downloadWithCode(page: Page, button: string, code: string)
   await enterCode(page, code);
   return download;
 }
+
+/**
+ * Each test as its own visitor: wrong codes are limited per visitor (lib/codes/request.ts) and the local Redis keeps
+ * counting across runs, so specs that enter codes take a made-up address, as e2e/requests.e2e.ts does.
+ */
+export const ownVisitor = {
+  extraHTTPHeaders: async ({}, provide: (headers: Record<string, string>) => Promise<void>) =>
+    provide({ "x-real-ip": `10.${[0, 0, 0].map(() => Math.floor(Math.random() * 250) + 1).join(".")}` }),
+};
