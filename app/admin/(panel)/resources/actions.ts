@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { after } from "next/server";
 import { z } from "zod";
 
@@ -27,10 +27,43 @@ const fileKeys = z
 const pixels = z.number().int().min(1).max(50_000);
 const imageSizes = z.record(z.string().max(200), z.object({ width: pixels, height: pixels })).optional();
 
+/**
+ * The subject's paper for the same years and exam, or its syllabus for the same year: the upload form stays open after
+ * each upload, so the same file is easy to send twice. Notes are left alone (two notes on one unit are fine).
+ */
+async function sameResource(input: z.output<typeof resourceInput>) {
+  if (input.kind === "note") return null;
+  const yearFrom = input.kind === "question_paper" ? (input.yearFrom ?? null) : null;
+  const exam = input.kind === "question_paper" ? (input.examLabel ?? "").trim().toLowerCase() : "";
+  const [row] = await db
+    .select({ id: resources.id, title: resources.title, status: resources.status })
+    .from(resources)
+    .where(
+      and(
+        eq(resources.subjectId, input.subjectId),
+        eq(resources.kind, input.kind),
+        input.year == null ? isNull(resources.year) : eq(resources.year, input.year),
+        yearFrom == null ? isNull(resources.yearFrom) : eq(resources.yearFrom, yearFrom),
+        sql`lower(trim(coalesce(${resources.examLabel}, ''))) = ${exam}`,
+      ),
+    )
+    .limit(1);
+  return row ?? null;
+}
+
 export const createResource = adminAction(
-  z.intersection(resourceInput, z.object({ fileKeys, imageSizes })),
+  z.intersection(resourceInput, z.object({ fileKeys, imageSizes, allowDuplicate: z.boolean().optional() })),
   async (input, { userId }) => {
     await assertSubjectExists(input.subjectId);
+
+    if (!input.allowDuplicate) {
+      const same = await sameResource(input);
+      if (same) {
+        const where = same.status === "published" ? "already on this subject" : "already on this subject as a draft";
+        // On "duplicate", so the form offers to upload it anyway.
+        throw new ActionError(`“${same.title}” is ${where}.`, { duplicate: same.id });
+      }
+    }
 
     // Only files this admin uploaded and that are not attached yet.
     const keys = [...new Set(input.fileKeys)];
@@ -89,7 +122,7 @@ export const createResource = adminAction(
     });
     fileLater(id);
 
-    return { id };
+    return { id, title: columns.title };
   },
 );
 

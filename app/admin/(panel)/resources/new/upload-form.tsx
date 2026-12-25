@@ -1,7 +1,8 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import type { Route } from "next";
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import {
@@ -19,6 +20,7 @@ import {
   resourceInitialValues,
   resourceInputOf,
   ResourceFields,
+  type ResourceKindValue,
   suggestedTitle,
 } from "@/components/admin/resources/resource-fields";
 import { placeOf, SubjectPicker, usePresetSubject } from "@/components/admin/resources/subject-picker";
@@ -31,40 +33,89 @@ import { checkFileSet } from "@/lib/catalog/files";
 import { measureImages } from "@/lib/catalog/measure-images";
 import { formatFileSize, resourceKindLabel } from "@/lib/catalog/resources";
 import { useUpload } from "@/lib/storage/upload-client";
-import { createResource } from "../actions";
+import { createResource, setResourceStatus } from "../actions";
 
 function fileId(file: File) {
   return `${file.name}:${file.size}:${file.lastModified}`;
 }
 
+/** What the next upload keeps from the last one: admins upload a subject's papers one after another. */
+type Carried = { subject: PickerSubject | null; kind: ResourceKindValue; publish: boolean };
+
+/** One upload of this visit, listed in the rail. */
+type Uploaded = { id: string; title: string; subject: string; status: "published" | "draft" };
+
 /**
  * Upload a paper or note: the subject, what it is, its title and the files on
  * the left; on the right a summary that ticks off each part as it's filled
  * in, with the publish switch and the upload button (below the fields on
- * phones).
+ * phones). After an upload the form stays for the next one: it keeps the
+ * subject, the kind and the publish switch, clears the rest, and lists what
+ * was uploaded.
  */
 export function UploadForm({ initialSubjectId, initialYear }: { initialSubjectId?: string; initialYear?: number }) {
-  // After an upload, the next visit gets a new, empty form (subject, fields,
-  // files and the finished save's lock all start over).
   const [round, setRound] = useState(0);
-  const resetAfterLeaving = useResetAfterLeaving(() => setRound((value) => value + 1));
+  const [carried, setCarried] = useState<Carried | null>(null);
+  const [recent, setRecent] = useState<Uploaded[]>([]);
+  // What just happened, above the list. Not a toast: toasts pile up over the rail, on the list's Hide buttons.
+  const [notice, setNotice] = useState("");
+  // Leaving the page after an upload: the next visit gets a new, empty form and an empty list.
+  const resetAfterLeaving = useResetAfterLeaving(() => {
+    setCarried(null);
+    setRecent([]);
+    setNotice("");
+    setRound((value) => value + 1);
+  });
+
+  const hide = useActionMutation(setResourceStatus, {
+    onSuccess: (_, { id }) => {
+      setRecent((list) => list.map((item) => (item.id === id ? { ...item, status: "draft" } : item)));
+      const title = recent.find((item) => item.id === id)?.title;
+      setNotice(title ? `Moved to drafts: ${title}` : "Moved to drafts");
+    },
+    onError: (failure) => toast.error(failure.message),
+  });
+
   return (
-    <Upload key={round} initialSubjectId={initialSubjectId} initialYear={initialYear} onSaved={resetAfterLeaving} />
+    <Upload
+      key={round}
+      initialSubjectId={carried ? undefined : initialSubjectId}
+      initialYear={carried ? undefined : initialYear}
+      carried={carried}
+      recent={recent}
+      notice={notice}
+      onHide={(id) => hide.mutate({ id, status: "draft" })}
+      onSaved={(upload, next) => {
+        resetAfterLeaving();
+        setRecent((list) => [upload, ...list]);
+        setCarried(next);
+        setRound((value) => value + 1);
+        setNotice(upload.status === "published" ? `Published: ${upload.title}` : `Saved as a draft: ${upload.title}`);
+      }}
+    />
   );
 }
 
 function Upload({
   initialSubjectId,
   initialYear,
+  carried,
+  recent,
+  notice,
+  onHide,
   onSaved,
 }: {
   initialSubjectId?: string;
   initialYear?: number;
-  onSaved: () => void;
+  carried: Carried | null;
+  recent: Uploaded[];
+  notice: string;
+  onHide: (id: string) => void;
+  onSaved: (upload: Uploaded, next: Carried) => void;
 }) {
-  const router = useRouter();
+  const formRef = useRef<HTMLFormElement>(null);
   // undefined: untouched, so a subject preselected by the link (?subject=) counts.
-  const [picked, setPicked] = useState<PickerSubject | null | undefined>(undefined);
+  const [picked, setPicked] = useState<PickerSubject | null | undefined>(carried?.subject ?? undefined);
   const preset = usePresetSubject(initialSubjectId);
   const subject = picked === undefined ? (preset.data ?? null) : picked;
   // A preset counts while it loads; once settled, only if it was found (a
@@ -76,10 +127,10 @@ function Upload({
         ? initialSubjectId
         : (subject?.id ?? "");
 
-  const defaults = initialYear ? { year: initialYear } : undefined;
+  const defaults = carried ? { kind: carried.kind } : initialYear ? { year: initialYear } : undefined;
   const { values, track } = useLiveValues(resourceInitialValues(defaults));
   const [files, setFiles] = useState<File[]>([]);
-  const [publish, setPublish] = useState(true);
+  const [publish, setPublish] = useState(carried?.publish ?? true);
   const [progress, setProgress] = useState<number | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   // Keys of files already in storage, so a failed save can retry without re-uploading.
@@ -89,14 +140,28 @@ function Upload({
     onUploadProgress: setProgress,
   });
 
+  // The next upload starts where the typing does: the year of a paper, else the title.
+  useEffect(() => {
+    if (!carried) return;
+    const field = formRef.current?.querySelector<HTMLInputElement>(
+      carried.kind === "question_paper" ? 'input[name="year"]' : 'input[name="title"]',
+    );
+    field?.focus();
+    field?.select();
+  }, [carried]);
+
+  // Set by "Upload anyway", for the one save after it.
+  const allowDuplicate = useRef(false);
+
   // One upload at a time: locked from submit until the save fails, or for
-  // good once it succeeds (the page moves on to the new record).
+  // good once it succeeds (the form starts over for the next one).
   const submitting = useRef(false);
   const create = useActionMutation(createResource, {
-    onSuccess: ({ id }) => {
-      onSaved();
-      toast.success(publish ? "Published" : "Saved as draft");
-      router.push(`/admin/resources/${id}`);
+    onSuccess: ({ id, title }, input) => {
+      onSaved(
+        { id, title, subject: subject?.name ?? "", status: input.status === "published" ? "published" : "draft" },
+        { subject, kind: input.kind, publish },
+      );
     },
     onError: (failure) => {
       submitting.current = false;
@@ -104,6 +169,7 @@ function Upload({
       if (failure.fieldErrors.fileKeys) setUploaded(new Map());
     },
   });
+  const duplicate = fieldError(create.error, "duplicate");
 
   const busy = isUploading || create.isPending;
 
@@ -159,6 +225,7 @@ function Upload({
 
   return (
     <form
+      ref={formRef}
       onChange={track}
       onKeyDown={submitOnModEnter}
       onSubmit={async (event) => {
@@ -178,12 +245,15 @@ function Upload({
         }
         const data: Record<string, string> = {};
         for (const [key, value] of new FormData(form)) if (typeof value === "string") data[key] = value;
+        const anyway = allowDuplicate.current;
+        allowDuplicate.current = false;
         create.mutate({
           ...resourceInputOf(data),
           subjectId,
           status: publish ? "published" : "draft",
           fileKeys,
           imageSizes: await measureImages(files, fileKeys),
+          allowDuplicate: anyway,
         } as Parameters<typeof createResource>[0]);
       }}
     >
@@ -231,7 +301,32 @@ function Upload({
             </AsideSection>
             <div className="grid gap-3 px-5 py-5">
               {problem ? <Alert>{problem}</Alert> : null}
-              {create.error && !problem ? <Alert>{create.error.message}</Alert> : null}
+              {create.error && !problem ? (
+                <Alert>
+                  {create.error.message}
+                  {duplicate ? (
+                    <span className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1">
+                      <Link
+                        href={`/admin/resources/${duplicate}` as Route}
+                        target="_blank"
+                        className="underline decoration-ink/25 underline-offset-4 hover:decoration-ink"
+                      >
+                        See it
+                      </Link>
+                      <button
+                        type="button"
+                        className="underline decoration-ink/25 underline-offset-4 hover:decoration-ink"
+                        onClick={() => {
+                          allowDuplicate.current = true;
+                          formRef.current?.requestSubmit();
+                        }}
+                      >
+                        Upload anyway
+                      </button>
+                    </span>
+                  ) : null}
+                </Alert>
+              ) : null}
               <Button type="submit" size="lg" pending={busy} className="w-full">
                 {isUploading ? "Uploading" : publish ? "Upload and publish" : "Upload as draft"}
               </Button>
@@ -241,6 +336,40 @@ function Upload({
                 <span className="ml-1">from any field</span>
               </p>
             </div>
+            {recent.length ? (
+              <AsideSection label="Uploaded just now" className="border-t">
+                <p role="status" className="mb-3 text-xs text-ink">
+                  {notice}
+                </p>
+                <ul className="grid gap-3">
+                  {recent.map((item) => (
+                    <li key={item.id} className="grid min-w-0 gap-0.5 text-sm">
+                      <Link
+                        href={`/admin/resources/${item.id}` as Route}
+                        className="truncate font-medium text-ink underline decoration-ink/20 underline-offset-4 hover:decoration-ink"
+                      >
+                        {item.title}
+                      </Link>
+                      <span className="flex min-w-0 items-center gap-2 text-xs text-ink-muted">
+                        <span className="truncate">
+                          {item.subject}
+                          {item.status === "draft" ? " · draft" : ""}
+                        </span>
+                        {item.status === "published" ? (
+                          <button
+                            type="button"
+                            onClick={() => onHide(item.id)}
+                            className="shrink-0 underline decoration-ink/25 underline-offset-4 hover:text-ink hover:decoration-ink"
+                          >
+                            Hide
+                          </button>
+                        ) : null}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </AsideSection>
+            ) : null}
           </>
         }
       >
@@ -248,6 +377,7 @@ function Upload({
           <div className="sm:col-span-6">
             <SubjectPicker
               initialSubjectId={initialSubjectId}
+              initialSubject={carried?.subject}
               onChange={setPicked}
               error={fieldError(create.error, "subjectId")}
             />
