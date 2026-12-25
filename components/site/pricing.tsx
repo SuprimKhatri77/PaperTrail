@@ -3,7 +3,7 @@
 import { Check } from "@phosphor-icons/react";
 import type { Route } from "next";
 import Link from "next/link";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { documentNames, payment, prices, tierNames, type Tier } from "@/lib/pricing";
 import type { DocKind } from "@/lib/project-docs/model";
@@ -67,6 +67,9 @@ function codeHref(kind: DocKind, tier: Tier, ask: "email" | "page"): string {
  */
 export function TierCards({ ask = "page", className }: { ask?: "email" | "page"; className?: string }) {
   const [kind, setKind] = useState<DocKind>("report");
+  // Its own radio group: a page Next keeps hidden after you leave it (the home page's cards, on /pricing) stays in the
+  // document, and with a shared name the two switches would uncheck each other.
+  const group = useId();
 
   return (
     <div className={className}>
@@ -78,7 +81,7 @@ export function TierCards({ ask = "page", className }: { ask?: "email" | "page";
             <label key={item} className="relative">
               <input
                 type="radio"
-                name="price-kind"
+                name={group}
                 value={item}
                 checked={kind === item}
                 onChange={() => setKind(item)}
