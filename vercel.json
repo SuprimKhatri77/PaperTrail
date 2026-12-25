@@ -3,6 +3,13 @@
   "framework": "nextjs",
   "installCommand": "bun install --frozen-lockfile",
   "buildCommand": "bun run db:migrate:deploy && bun run build",
+  "git": {
+    "deploymentEnabled": {
+      "**": false,
+      "main": true,
+      "staging": true
+    }
+  },
   "crons": [
     {
       "path": "/api/cron/clean-uploads",

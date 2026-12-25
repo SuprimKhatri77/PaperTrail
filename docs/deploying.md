@@ -8,6 +8,10 @@ The site runs on Vercel.
 advisory lock). Preview deploys skip them unless `MIGRATE_ON_PREVIEW=1` is set, which should only be done when
 previews use their own database.
 
+Only `main` (production) and `staging` deploy (`git.deploymentEnabled` in `vercel.json`). The Hobby plan allows 100
+deployments a day, and every pushed feature branch used to start one; on 25 Dec a night of PRs used them up and staging
+stopped deploying for a day. Check a feature branch on staging, after merging it there.
+
 ## Environment variables
 
 `.env.example` lists them all, with comments. In production:
