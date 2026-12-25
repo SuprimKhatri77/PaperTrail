@@ -64,6 +64,9 @@ export default defineConfig({
           R2_ACCESS_KEY_ID: "",
           R2_SECRET_ACCESS_KEY: "",
           R2_BUCKET: "",
+          // No captcha: .env.local's Turnstile keys would put Cloudflare's real check in every upload spec.
+          NEXT_PUBLIC_TURNSTILE_SITE_KEY: "",
+          TURNSTILE_SECRET_KEY: "",
           REDIS_KEY_PREFIX: new URL(databaseUrl).pathname.slice(1),
         },
   },

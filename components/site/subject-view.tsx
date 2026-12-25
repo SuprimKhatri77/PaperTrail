@@ -1,7 +1,14 @@
+import { CatalogBar } from "@/components/shell/catalog-bar";
 import { FeedIndex } from "@/components/site/feed-client";
 import { PageTitle, SitePage } from "@/components/site/page";
 import { placeOfSubject, RailSection, SubjectRail } from "@/components/site/rail";
-import { plural, type SubjectContext, type SubjectData, subjectCrumbs } from "@/components/site/resource-meta";
+import {
+  plural,
+  type SubjectContext,
+  type SubjectData,
+  subjectCrumbs,
+  subjectPlace,
+} from "@/components/site/resource-meta";
 import { SendPaper } from "@/components/site/send-paper";
 import { feedIndex, SubjectFeed } from "@/components/site/subject-feed";
 import { Badge } from "@/components/ui/badge";
@@ -15,6 +22,7 @@ export function SubjectView({ subject, path }: { subject: SubjectData; path: Sub
   return (
     <SitePage
       crumbs={subjectCrumbs(subject, path, true)}
+      bar={<CatalogBar place={subjectPlace(subject, path, false)} />}
       rail={
         <>
           {index.length ? (

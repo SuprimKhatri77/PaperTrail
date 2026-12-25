@@ -1,3 +1,4 @@
+import type { CatalogPlace } from "@/components/shell/catalog-bar";
 import type { Crumb } from "@/components/ui/breadcrumbs";
 import {
   classesHref,
@@ -45,6 +46,19 @@ export function subjectCrumbs(subject: SubjectContext, path: SubjectPath, link: 
     },
     last,
   ];
+}
+
+/** The subject's place for the catalog bar; `below` on a paper's page, under the subject. */
+export function subjectPlace(subject: SubjectContext, path: SubjectPath, below: boolean): CatalogPlace {
+  if (path.kind === "class") return { kind: "class", schoolClass: path.schoolClass, subject: path.subject, below };
+  return {
+    kind: "university",
+    university: path.university,
+    program: path.program,
+    term: subject.term ?? 1,
+    subject: path.subject,
+    below,
+  };
 }
 
 export function plural(count: number, one: string, many = `${one}s`) {

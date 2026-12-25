@@ -182,8 +182,11 @@ describe.skipIf(!hasDb)("uploads and filing (database, fake R2)", () => {
       const { env } = await import("@/lib/env");
       const { hasRoomFor, storageCapBytes, storedBytes } = await import("./quota");
       const { signUploads } = await import("./uploads");
+      const { unfinishedStudentBytes } = await import("@/lib/submissions/student-storage");
 
       const before = await storedBytes();
+      // Students' uploads signed but not completed count too (other tests leave some in the local Redis).
+      const unfinished = await unfinishedStudentBytes();
       const row = (storageKey: string, sizeBytes: number, origin = env.FILES_URL) => ({
         storageKey,
         url: `${origin}/${storageKey}`,
@@ -202,11 +205,11 @@ describe.skipIf(!hasDb)("uploads and filing (database, fake R2)", () => {
         .values([row(keys[0], 1_000_000, "https://e2e.ufs.sh/f"), ...keys.slice(1).map((key) => row(key, 1_000))]);
       try {
         expect(await storedBytes()).toBe(before + 5_000);
-        expect(await hasRoomFor(10, before + 5_010)).toBe(true);
-        expect(await hasRoomFor(11, before + 5_010)).toBe(false);
+        expect(await hasRoomFor(10, before + unfinished + 5_010)).toBe(true);
+        expect(await hasRoomFor(11, before + unfinished + 5_010)).toBe(false);
 
         // Fill storage to just under the cap: a small upload fits, one more byte doesn't.
-        const fill = storageCapBytes - before - 5_000 - 100;
+        const fill = storageCapBytes - before - unfinished - 5_000 - 100;
         const chunks = Math.ceil(fill / 2_000_000_000);
         const fillKeys = Array.from({ length: chunks }, (_, n) => `incoming/${suffix}-fill-${n}.pdf`);
         keys.push(...fillKeys);
@@ -222,6 +225,39 @@ describe.skipIf(!hasDb)("uploads and filing (database, fake R2)", () => {
         });
       } finally {
         await db.delete(pendingUploads).where(inArray(pendingUploads.storageKey, keys));
+      }
+    },
+  );
+
+  test.skipIf(!process.env.FILES_URL)(
+    "students' files waiting for review have their own budget, counted on this bucket",
+    async () => {
+      const { db } = await import("@/lib/db");
+      const { submissionUploads } = await import("@/lib/db/schema");
+      const { inArray } = await import("drizzle-orm");
+      const { env } = await import("@/lib/env");
+      const { studentHasRoomFor, studentStoredBytes, unfinishedStudentBytes } =
+        await import("@/lib/submissions/student-storage");
+
+      const before = (await studentStoredBytes()) + (await unfinishedStudentBytes());
+      const keys = [`submissions/${suffix}-a.pdf`, `submissions/${suffix}-b.pdf`, `demo/${suffix}-ut.pdf`];
+      const row = (storageKey: string, sizeBytes: number, origin = env.FILES_URL) => ({
+        storageKey,
+        url: `${origin}/${storageKey}`,
+        name: "sent.pdf",
+        mimeType: "application/pdf",
+        sizeBytes,
+      });
+      await db
+        .insert(submissionUploads)
+        .values([row(keys[0], 3_000), row(keys[1], 2_000), row(keys[2], 1_000_000, "https://e2e.ufs.sh/f")]);
+      try {
+        // Only this bucket's files count, not UploadThing's.
+        expect(await studentStoredBytes()).toBeGreaterThanOrEqual(5_000);
+        expect(await studentHasRoomFor(10, before + 5_010)).toBe(true);
+        expect(await studentHasRoomFor(11, before + 5_010)).toBe(false);
+      } finally {
+        await db.delete(submissionUploads).where(inArray(submissionUploads.storageKey, keys));
       }
     },
   );

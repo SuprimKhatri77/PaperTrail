@@ -7,6 +7,12 @@ import { z } from "zod";
 import { uploadLimits } from "@/lib/catalog/upload-limits";
 import { db } from "@/lib/db";
 import { pendingUploads, submissionUploads } from "@/lib/db/schema";
+import { consumeSubmissionBytes, tooManyMessage } from "@/lib/submissions/rate-limit";
+import {
+  noteUnfinishedStudentBytes,
+  studentHasRoomFor,
+  studentStorageBusyMessage,
+} from "@/lib/submissions/student-storage";
 import { extensionFor } from "./file-key";
 import { hasRoomFor, storageFullMessage } from "./quota";
 import { copyFile, deleteR2Files, publicFileUrl, readFileStart, signedUploadUrl, statFile } from "./r2";
@@ -67,8 +73,16 @@ export const signInput = z.object({
     .max(uploadLimits.maxImagesPerResource),
 });
 
-/** Step 1: a key and a signed PUT URL for each file, in the same order. */
-export async function signUploads(route: UploadRoute, files: z.output<typeof signInput>["files"]) {
+/**
+ * Step 1: a key and a signed PUT URL for each file, in the same order. A
+ * student's files also have to fit the visitor's hourly bytes and the budget
+ * for files waiting for review (`headers` say who the visitor is).
+ */
+export async function signUploads(
+  route: UploadRoute,
+  files: z.output<typeof signInput>["files"],
+  { headers = new Headers() }: { headers?: Headers } = {},
+) {
   for (const file of files) {
     if (!allowedTypes.includes(file.type))
       throw new UploadRefused("Only PDFs and JPEG, PNG or WebP images can be uploaded.");
@@ -81,8 +95,13 @@ export async function signUploads(route: UploadRoute, files: z.output<typeof sig
   if (files.some((file) => file.type === "application/pdf") && files.length > 1) {
     throw new UploadRefused("Upload one PDF, or the pages as images.");
   }
-  if (!(await hasRoomFor(files.reduce((sum, file) => sum + file.size, 0)))) {
-    throw new UploadRefused(storageFullMessage, 507);
+  const bytes = files.reduce((sum, file) => sum + file.size, 0);
+  if (!(await hasRoomFor(bytes))) throw new UploadRefused(storageFullMessage, 507);
+  if (route === "submission") {
+    if (!(await studentHasRoomFor(bytes))) throw new UploadRefused(studentStorageBusyMessage, 503);
+    const limit = await consumeSubmissionBytes(headers, bytes);
+    if (!limit.allowed) throw new UploadRefused(tooManyMessage(limit.retryAfter), 429);
+    await noteUnfinishedStudentBytes(bytes);
   }
   return Promise.all(
     files.map(async (file) => {
@@ -133,6 +152,9 @@ export async function completeUploads(
       return { ...file, ...stat, problem: fits ? null : ("bad" as const) };
     }),
   );
+
+  // Whatever arrived leaves uploads/ now (moved or deleted): no longer unfinished.
+  if (route === "submission") await noteUnfinishedStudentBytes(-checked.reduce((sum, file) => sum + file.size, 0));
 
   const bad = checked.filter((file) => file.problem === "bad").map((file) => file.key);
   if (bad.length) {

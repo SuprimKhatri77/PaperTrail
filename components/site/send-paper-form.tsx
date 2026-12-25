@@ -19,6 +19,7 @@ import { useUpload } from "@/lib/storage/upload-client";
 import { sendSubmission } from "@/lib/submissions/actions";
 
 import type { SendPaperSubject } from "./send-paper";
+import { Turnstile, turnstileSiteKey } from "./turnstile";
 
 type Kind = "question_paper" | "note";
 
@@ -51,6 +52,9 @@ export function SendPaperForm({
   // Keys of files already in storage, so a failed send can retry without uploading again.
   const [uploaded, setUploaded] = useState<Map<string, string>>(new Map());
   const submitting = useRef(false);
+  // Cloudflare Turnstile's token for the next upload (one use each), when it's set up.
+  const [turnstile, setTurnstile] = useState<string | null>(null);
+  const [turnstileRound, setTurnstileRound] = useState(0);
 
   const { startUpload, isUploading } = useUpload("submission", { onUploadProgress: setProgress });
   const send = useActionMutation(sendSubmission, {
@@ -75,9 +79,13 @@ export function SendPaperForm({
   async function uploadMissing(website: string): Promise<string[] | null> {
     const missing = files.filter((file) => !uploaded.has(fileId(file)));
     if (missing.length) {
+      if (turnstileSiteKey && !turnstile) {
+        setProblem("Wait a moment for the quick check above the button to finish, then send it again.");
+        return null;
+      }
       setProgress(0);
       try {
-        const result = await startUpload(missing, { website });
+        const result = await startUpload(missing, { website, turnstile: turnstile ?? undefined });
         if (!result || result.length !== missing.length) throw new Error("incomplete");
         const next = new Map(uploaded);
         // Match results back to files by name and size: completion order can differ.
@@ -96,6 +104,8 @@ export function SendPaperForm({
         return null;
       } finally {
         setProgress(null);
+        // The token is spent, whether the upload went through or not.
+        if (turnstileSiteKey) setTurnstileRound((round) => round + 1);
       }
     }
     return files.map((file) => uploaded.get(fileId(file))!);
@@ -258,6 +268,19 @@ export function SendPaperForm({
               </label>
             </div>
           </FormGroup>
+
+          {turnstileSiteKey ? (
+            <FormGroup step={4} title="A quick check" description="So we know a person is sending it, not a bot.">
+              <div className="sm:col-span-6">
+                <Turnstile
+                  siteKey={turnstileSiteKey}
+                  action="submission"
+                  round={turnstileRound}
+                  onToken={setTurnstile}
+                />
+              </div>
+            </FormGroup>
+          ) : null}
         </div>
 
         <aside className="border-t border-line bg-surface/50 lg:border-t-0 lg:border-l">
