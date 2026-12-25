@@ -4,6 +4,11 @@
    in app/layout.tsx (system preference unless the visitor picked one). */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
+/* The catalog's navigation (lib/preferences.ts): data-nav on <html>, set before paint. The bar unless the visitor
+   picked the sidebar tree, so `nav-bar:` also covers a page where the script didn't run. */
+@custom-variant nav-tree (&:where([data-nav="tree"] *));
+@custom-variant nav-bar (&:where(:root:not([data-nav="tree"]) *));
+
 /* Inside the public site shell (shared components restyle there, admin keeps its look). */
 @custom-variant site (&:where(.site-theme *));
 

@@ -56,8 +56,14 @@ export type Part = {
   diagram?: AgentDiagramKind;
 };
 
-/** A line of the outline in the prompt: a part to write, or a heading for context that gets nothing. */
-export type OutlineLine = { marker: string; note: string; part?: Part };
+/**
+ * A line of the outline in the prompt: a part to write, or a heading for context that gets nothing. A section's
+ * heading line has its titles from the top and whether it has sections under it, which its word target goes by.
+ */
+export type OutlineLine = { marker: string; note: string; part?: Part; titles?: string[]; parent?: boolean };
+
+/** What a heading's note adds when its sections below hold the writing (and its guidelines' hint doesn't say so). */
+export const leadInNote = " A short lead-in: the parts below hold the rest.";
 
 const plain = (text: string) => text.replace(/\*+/g, "").replace(/\s+/g, " ").trim();
 
@@ -95,13 +101,14 @@ export function outline(doc: ProjectDoc): OutlineLine[] {
     );
   }
   const { sections, captions } = numberDoc(doc);
-  const walk = (list: NumberedSection[]) => {
+  const walk = (list: NumberedSection[], above: string[]) => {
     for (const section of list) {
-      lines.push(...sectionLines(section, captions));
-      walk(section.children);
+      const titles = [...above, plain(section.title)];
+      lines.push(...sectionLines(section, captions, titles));
+      walk(section.children, titles);
     }
   };
-  walk(sections);
+  walk(sections, []);
   return lines;
 }
 
@@ -109,7 +116,7 @@ function frontPart(kind: PartKind, hint: string): Part {
   return { key: kind, kind, marker: kind, hint };
 }
 
-function sectionLines(section: NumberedSection, captions: Map<string, string>): OutlineLine[] {
+function sectionLines(section: NumberedSection, captions: Map<string, string>, titles: string[]): OutlineLine[] {
   const title = plain(section.title) || "Untitled section";
   const heading = section.number ? `${section.number} ${title}` : title;
   // A bibliography is a list of sources, like the references: the student's own.
@@ -117,18 +124,17 @@ function sectionLines(section: NumberedSection, captions: Map<string, string>): 
   const hint = (section.hint ?? "").trim();
   const lines: OutlineLine[] = [];
   if (text) {
-    const lead =
-      section.children.length > 0 && !/lead-in/i.test(hint)
-        ? " A short lead-in of one or two sentences: the parts below hold the rest."
-        : "";
+    const lead = section.children.length > 0 && !/lead-in/i.test(hint) ? leadInNote : "";
     const note = `${hint}${lead}`.trim();
     lines.push({
       marker: heading,
       note,
       part: { key: text.id, kind: "text", marker: heading, hint: note, number: section.number, title },
+      titles,
+      parent: section.children.length > 0,
     });
   } else {
-    lines.push({ marker: heading, note: skipReason(section.blocks, title) });
+    lines.push({ marker: heading, note: skipReason(section.blocks, title), titles });
   }
   for (const block of section.blocks) {
     if (block.type === "figure") {
@@ -346,12 +352,15 @@ function costColumn(header: string[]) {
   return header.findIndex((cell) => /\b(cost|amount|price)\b/i.test(plain(cell)));
 }
 
+/** The prompt's "== Reply 2 of 5 ==" line, which marks where a reply starts: an agent may copy it into its reply. */
+const replyLine = /^\s*==\s*reply\s+\d+(\s+of\s+\d+)?\s*==\s*$/i;
+
 /** A part's body as the editor's text: blank lines out, a "#" heading made bold, rules dropped, no inline code. */
 function textValue(body: string) {
   return body
     .split("\n")
     .map((line) => unticked(line).replace(/\s+$/, ""))
-    .filter((line) => line.trim() && !/^\s*([-*_])(\s*\1){2,}\s*$/.test(line))
+    .filter((line) => line.trim() && !/^\s*([-*_])(\s*\1){2,}\s*$/.test(line) && !replyLine.test(line))
     .map((line) => {
       const heading = /^\s*#{1,6}\s+(.*)$/.exec(line);
       return heading ? `**${plain(heading[1])}**` : line;

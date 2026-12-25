@@ -20,7 +20,11 @@ import { ShellProvider, useShell } from "./shell-context";
  * Pages render straight into the grid (see components/site/page.tsx): their
  * <main> takes the middle cell and their optional rail the right column, so
  * the footer sits between the two rails. Below lg the sidebar is a drawer.
- * `site-theme` gives everything inside the landing's palette (globals.css).
+ * The sidebar shows only for visitors who picked the tree (data-nav, see
+ * components/shell/nav-switch.tsx); everyone else gets the catalog bar in the
+ * page's top bar (components/shell/catalog-bar.tsx), and the page takes the
+ * sidebar's width. `site-theme` gives everything inside the landing's palette
+ * (globals.css).
  */
 export function AppShell({
   nav,
@@ -39,7 +43,7 @@ export function AppShell({
         <div className="site-theme flex min-h-dvh flex-col bg-lp-bg text-ink">
           {nav}
           <div className="mx-auto grid w-full max-w-[1440px] flex-1 grid-rows-[1fr_auto] lg:grid-cols-[auto_minmax(0,1fr)_auto]">
-            <aside aria-label="Library" className="hidden w-60 border-r border-lp-line lg:row-span-2 lg:block">
+            <aside aria-label="Library" className="hidden w-60 border-r border-lp-line lg:row-span-2 nav-tree:lg:block">
               <div className="sticky top-14 flex h-[calc(100dvh-3.5rem)] flex-col">{sidebar}</div>
             </aside>
             <SidebarDrawer>{sidebar}</SidebarDrawer>
@@ -64,9 +68,9 @@ export function SidebarDrawer({
 }) {
   const { drawerOpen, setDrawerOpen } = useShell();
 
-  // Close after following a link inside the drawer.
+  // Close after following a link inside the drawer, or picking the bar over the tree.
   function onClick(event: MouseEvent<HTMLDivElement>) {
-    if ((event.target as HTMLElement).closest("a[href]")) setDrawerOpen(false);
+    if ((event.target as HTMLElement).closest("a[href], [data-drawer-close]")) setDrawerOpen(false);
   }
 
   return (

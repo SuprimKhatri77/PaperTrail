@@ -27,14 +27,17 @@ export function internshipGuidelines(): Draft[] {
       children: [
         {
           title: "Introduction",
+          words: [250, 400],
           hint: "The internship in short: the organization, your role, the project, the technologies and what you learned.",
         },
         {
           title: "Problem Statement",
+          words: [200, 300],
           hint: "The problem the work you did addresses, then how it does, and the key problems, as bullets.",
         },
         {
           title: "Objectives",
+          words: [100, 180],
           hint: "The primary objective, then the specific ones, one bullet each starting “To …”.",
           blocks: [textBlock("- To ")],
         },
@@ -45,11 +48,13 @@ export function internshipGuidelines(): Draft[] {
           children: [
             {
               title: "Scope",
+              words: [100, 180],
               hint: "The key features and your responsibilities, as bullets.",
               blocks: [textBlock("- ")],
             },
             {
               title: "Limitations",
+              words: [80, 150],
               hint: "What limited the work: the time, the internship's scope.",
               blocks: [textBlock("- ")],
             },
@@ -57,6 +62,7 @@ export function internshipGuidelines(): Draft[] {
         },
         {
           title: "Report Organization",
+          words: [100, 180],
           hint: "That the report has four chapters, then one bullet per chapter: its title and a sentence on it.",
           blocks: [textBlock("- ")],
         },
@@ -69,6 +75,7 @@ export function internshipGuidelines(): Draft[] {
       children: [
         {
           title: "Introduction to Organization",
+          words: [300, 450],
           hint: "Where it is, its history, what it specialises in, its mission and culture, its internship programme; then its contact details and your mentor's.",
           blocks: [
             textBlock(),
@@ -86,16 +93,19 @@ export function internshipGuidelines(): Draft[] {
         },
         {
           title: "Organizational Hierarchy",
+          words: [150, 250],
           hint: "The roles in the organization, with its hierarchy chart.",
           blocks: [textBlock(), figureBlock("Organization Hierarchy")],
         },
         {
           title: "Working Domains of Organization",
+          words: [150, 250],
           hint: "One bullet per domain: “Domain: what it does [n].”",
           blocks: [textBlock("- ")],
         },
         {
           title: "Description of Intern Department",
+          words: [300, 450],
           hint: "The department you were in, your role (bullets), its methods and tools; then the internship's dates and hours.",
           blocks: [
             textBlock(),
@@ -110,6 +120,7 @@ export function internshipGuidelines(): Draft[] {
         },
         {
           title: "Literature Review",
+          words: [500, 800],
           hint: "What published work says about the field (author and year, with the reference number [n]), then similar systems, a paragraph each.",
         },
       ],
@@ -121,6 +132,7 @@ export function internshipGuidelines(): Draft[] {
       children: [
         {
           title: "Roles and Responsibilities",
+          words: [200, 300],
           hint: "A paragraph, then the key responsibilities: one bullet each, “Area: what you did [n].”",
         },
         {
@@ -134,16 +146,18 @@ export function internshipGuidelines(): Draft[] {
         },
         {
           title: "Description of the Project Involved During Internship",
+          words: [400, 600],
           hint: "The project, its modules and your part in it, the key technologies and tools (bullets), and what it gave you.",
         },
         {
           title: "Tasks Performed",
+          words: [80, 150],
           hint: "A short lead-in, then your tasks by kind, as bullets; a closing paragraph.",
           children: [
-            { title: "Environment Setup and Project Familiarization", blocks: [textBlock("- ")] },
-            { title: "Development and Database Management", blocks: [textBlock("- ")] },
-            { title: "Testing and Debugging", blocks: [textBlock("- ")] },
-            { title: "Documentation and Reporting", blocks: [textBlock("- ")] },
+            { title: "Environment Setup and Project Familiarization", words: [80, 150], blocks: [textBlock("- ")] },
+            { title: "Development and Database Management", words: [80, 150], blocks: [textBlock("- ")] },
+            { title: "Testing and Debugging", words: [80, 150], blocks: [textBlock("- ")] },
+            { title: "Documentation and Reporting", words: [80, 150], blocks: [textBlock("- ")] },
           ],
         },
       ],
@@ -155,15 +169,16 @@ export function internshipGuidelines(): Draft[] {
       children: [
         {
           title: "Conclusion",
+          words: [200, 300],
           hint: "The experience and its period, what you learned technically, the soft skills, and where it leaves you.",
         },
         {
           title: "Learning Outcomes",
           hint: "A sentence, then the parts below.",
           children: [
-            { title: "Technical Skills Acquired", blocks: [textBlock("- ")] },
-            { title: "Project Development Experience", blocks: [textBlock("- ")] },
-            { title: "Professional Growth", blocks: [textBlock("- ")] },
+            { title: "Technical Skills Acquired", words: [100, 180], blocks: [textBlock("- ")] },
+            { title: "Project Development Experience", words: [100, 180], blocks: [textBlock("- ")] },
+            { title: "Professional Growth", words: [100, 180], blocks: [textBlock("- ")] },
           ],
         },
       ],
