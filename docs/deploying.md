@@ -39,6 +39,37 @@ them in production.
 into a paper or note, from storage and from the database. `/api/cron/indexnow` runs daily at 04:00 UTC and tells
 IndexNow about new, changed and removed pages (production only).
 
+## Share screenshots
+
+The main pages (home, the writer, Slides, pricing, universities, classes, papers) and the catalog pages down to a
+subject share a screenshot of the page, framed on a light card, as their link preview. Papers, notes and syllabi keep
+their drawn card.
+
+After each successful production deploy, the **Share screenshots** workflow (`.github/workflows/og-screenshots.yml`)
+runs `bun scripts/og-screenshots.ts`: it reads the pages from `/sitemap.xml`, opens each once in headless Chromium (two
+at a time, no retries, with link prefetches and analytics blocked) and uploads a 1200×630 PNG per page. It can also be
+run by hand from the Actions tab. A page's `opengraph-image` route serves its screenshot from `FILES_URL`, kept for an
+hour, and draws the card while there is none.
+
+Add these on GitHub, in the repo Vercel deploys from (Settings → Secrets and variables → Actions):
+
+| Name                                                                     | Kind     | What for                                                                      |
+| ------------------------------------------------------------------------ | -------- | ----------------------------------------------------------------------------- |
+| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | Secrets  | The production bucket, as on Vercel; without them the job skips with a notice |
+| `SITE_URL`                                                               | Variable | The site to photograph; optional, defaults to `https://www.hernehoraa.com`    |
+
+Storage rules:
+
+- One file per page, at `og/<page path>.png` (`/` is `og/index.png`), overwritten on each run: no versions.
+- After a run, screenshots of pages no longer in the sitemap are deleted. A page that failed keeps its old one.
+- The script's R2 client refuses any key outside `og/`, so it can't list, overwrite or delete papers and notes.
+- The screenshots count toward the 9 GB upload cap as a fixed 100 MB (`screenshotBudgetBytes` in
+  `lib/seo/og-screenshots.ts`). A run stops uploading once its files would pass that, and says so in the job's log;
+  the deploy itself is never affected.
+
+`bun scripts/og-screenshots.ts --dry` (with `SITE_URL` pointing at a local `bun run build && bun run start`) writes the
+images to a temp folder instead, to check how they look.
+
 ## Moving to a new domain
 
 1. Add the domain to the Vercel project and point its DNS there.
