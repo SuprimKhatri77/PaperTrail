@@ -1,7 +1,6 @@
 "use client";
 
 import { Plus } from "@phosphor-icons/react";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -58,16 +57,14 @@ export function MakeCodeButton() {
 
 function CodeForm({ onMade }: { onMade: (code: string) => void }) {
   const ids = useFieldIds();
-  const router = useRouter();
   const [documentKind, setDocumentKind] = useState<DocKind>("report");
   const [tier, setTier] = useState<Tier>("manual");
   const [note, setNote] = useState("");
 
   const create = useActionMutation(createCodeAction, {
     onSuccess: (data) => {
+      // The action refresh()es, so the list behind the drawer already has the new row.
       onMade(data.code);
-      // The list behind the drawer gets the new row.
-      router.refresh();
     },
   });
   const message = formMessage(create.error);
