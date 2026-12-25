@@ -37,7 +37,8 @@ export function ToolbarSkeleton({
     >
       <span className="flex h-8 w-full max-w-sm min-w-0 items-center gap-2 border-b border-line-strong font-mono text-xs text-ink-faint sm:w-72 sm:flex-none">
         <span className="size-3.5 shrink-0" />
-        {placeholder}
+        {/* One line, cut off like the input's placeholder: a long one mustn't wrap while the page loads. */}
+        <span className="min-w-0 truncate">{placeholder}</span>
       </span>
       {filters.map((label) => (
         <span
