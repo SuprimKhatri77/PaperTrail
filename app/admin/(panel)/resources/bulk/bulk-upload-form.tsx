@@ -16,6 +16,7 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { ChoiceGroup } from "@/components/ui/choice-group";
 import { inputClasses } from "@/components/ui/input";
 import { DataTable, Td, Th, Tr } from "@/components/ui/table";
+import { actionCallFailed } from "@/lib/action-errors";
 import type { ActionResult } from "@/lib/admin/action";
 import type { PickerSubject } from "@/lib/admin/queries";
 import { guessFromFilename } from "@/lib/catalog/filename-guess";
@@ -190,8 +191,8 @@ function BulkUpload({
     let result: ActionResult<{ id: string }>;
     try {
       result = await createResource(input);
-    } catch {
-      result = { ok: false, error: "Could not save. Check your connection and retry." };
+    } catch (error) {
+      result = { ok: false, error: actionCallFailed(error, "Could not save. Check your connection and retry.") };
     }
     if (result.ok) {
       update(row.id, { phase: { name: "saved", id: result.data.id } });
