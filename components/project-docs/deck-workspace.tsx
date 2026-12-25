@@ -1366,9 +1366,12 @@ export function DeckTopBar({ heading, children }: { heading: string; children?: 
   if (framed) {
     // Under the site's top bar (a start step): its logo is the way home, so the bar is the tool's name.
     return (
-      <header className="flex h-12 shrink-0 items-center gap-3 border-b border-line bg-paper px-3 sm:px-4">
-        <h1 className="text-sm font-medium whitespace-nowrap text-ink">{heading}</h1>
-        {children}
+      <header className="flex h-12 shrink-0 border-b border-line bg-paper">
+        {/* In the nav's centred column, so the name starts under its logo (as the writer's). */}
+        <div className="mx-auto flex w-full max-w-[1440px] items-center gap-3 px-4 sm:px-6">
+          <h1 className="text-sm font-medium whitespace-nowrap text-ink">{heading}</h1>
+          {children}
+        </div>
       </header>
     );
   }
