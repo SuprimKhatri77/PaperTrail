@@ -52,3 +52,32 @@ test("the account page works for a sign-in older than a day", async ({ browser }
 
   await page.context().close();
 });
+
+// The account page asks to sign other devices out on a password change, but the flag comes from the browser: the
+// server forces it, so a request that leaves it off still ends them. A user of its own, so the admin's sessions (which
+// the other specs share) stay signed in.
+test("changing the password signs other devices out, whatever the request asks", async ({ playwright, baseURL }) => {
+  const { hashPassword } = await import("better-auth/crypto");
+  const email = `password-${randomUUID()}@example.test`;
+  const password = "old-password-1234";
+  const [user] = await sql<{ id: string }[]>`
+    insert into "user" (name, email, email_verified) values ('Password test', ${email}, true) returning id`;
+  try {
+    await sql`
+      insert into account (user_id, account_id, provider_id, password)
+      values (${user.id}, ${user.id}, 'credential', ${await hashPassword(password)})`;
+    const otherToken = randomUUID();
+    await sql`insert into session (user_id, token, expires_at) values (${user.id}, ${otherToken}, now() + interval '1 day')`;
+
+    const api = await playwright.request.newContext({ baseURL, extraHTTPHeaders: { Origin: baseURL! } });
+    expect((await api.post("/api/auth/sign-in/email", { data: { email, password } })).ok()).toBe(true);
+    const changed = await api.post("/api/auth/change-password", {
+      data: { currentPassword: password, newPassword: "new-password-5678", revokeOtherSessions: false },
+    });
+    expect(changed.ok()).toBe(true);
+    expect(await sql`select 1 from session where token = ${otherToken}`).toHaveLength(0);
+    await api.dispose();
+  } finally {
+    await sql`delete from "user" where id = ${user.id}`;
+  }
+});
