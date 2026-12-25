@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { CatalogBar } from "@/components/shell/catalog-bar";
 import { CopyLinkButton } from "@/components/site/copy-link-button";
 import { DownloadButton } from "@/components/site/download-button";
 import { downloadName } from "@/components/site/download-name";
@@ -8,7 +9,7 @@ import { PageBody, PageTitle, SitePage } from "@/components/site/page";
 import { resourceSummary } from "@/components/site/page-meta";
 import { placeOfSubject, RailSection, SubjectRail } from "@/components/site/rail";
 import { Badge } from "@/components/ui/badge";
-import { filesSummary, formatDate, plural, subjectCrumbs } from "@/components/site/resource-meta";
+import { filesSummary, formatDate, plural, subjectCrumbs, subjectPlace } from "@/components/site/resource-meta";
 import { ResourceViewer } from "@/components/site/resource-viewer";
 import { SendPaper } from "@/components/site/send-paper";
 import { sendPaperSubject } from "@/components/site/subject-view";
@@ -89,6 +90,7 @@ export function ResourceView({
   return (
     <SitePage
       crumbs={[...subjectCrumbs(subject, path, true), { label: resource.title }]}
+      bar={<CatalogBar place={subjectPlace(subject, path, true)} />}
       actions={
         <>
           {first ? <FullscreenButton target={viewerId(resource.id)} shortcut /> : null}

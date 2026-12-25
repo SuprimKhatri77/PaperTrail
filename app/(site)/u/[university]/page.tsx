@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
+import { CatalogBar } from "@/components/shell/catalog-bar";
 import { formatCompact } from "@/components/site/dashboard";
 import { pageUrls } from "@/components/site/page-meta";
 import { PageTitle, SitePage, StatStrip } from "@/components/site/page";
@@ -100,6 +101,7 @@ async function UniversityDetail({
   return (
     <SitePage
       crumbs={[{ label: "Universities", href: universitiesHref }, { label: university.name }]}
+      bar={<CatalogBar place={{ kind: "university", university: university.slug }} />}
       rail={
         <>
           {programCount > 0 ? (

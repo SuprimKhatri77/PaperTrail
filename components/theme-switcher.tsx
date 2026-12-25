@@ -3,14 +3,9 @@
 import { Desktop, Moon, Sun } from "@phosphor-icons/react";
 import { useEffect, useSyncExternalStore } from "react";
 
-import {
-  applyTheme,
-  isThemePreference,
-  resolveTheme,
-  THEME_STORAGE_KEY,
-  themeColors,
-  type ThemePreference,
-} from "@/lib/theme";
+import { readPreference, subscribePreferences, writePreference } from "@/lib/preferences";
+import { applyTheme, resolveTheme, themeColors, type ThemePreference } from "@/lib/theme";
+import { usePreference } from "@/lib/use-preference";
 import { cn } from "@/lib/utils";
 
 const options = [
@@ -19,44 +14,25 @@ const options = [
   { value: "dark", label: "Dark", Icon: Moon },
 ] as const;
 
-const listeners = new Set<() => void>();
 const media = () => window.matchMedia("(prefers-color-scheme: dark)");
-
-function readPreference(): ThemePreference {
-  try {
-    const stored = localStorage.getItem(THEME_STORAGE_KEY);
-    return isThemePreference(stored) ? stored : "system";
-  } catch {
-    return "system";
-  }
-}
-
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
 
 function apply(preference: ThemePreference) {
   applyTheme(resolveTheme(preference, media().matches));
 }
 
+/** Saves the theme (lib/preferences.ts) and shows it. */
 function setPreference(preference: ThemePreference) {
-  try {
-    localStorage.setItem(THEME_STORAGE_KEY, preference);
-  } catch {
-    // Storage blocked: the choice still applies for this page view.
-  }
   apply(preference);
-  listeners.forEach((listener) => listener());
+  writePreference("theme", preference);
 }
 
 /** The theme showing, which changes with the preference and, under "system", with the OS. */
 function subscribeTheme(listener: () => void) {
   const query = media();
-  listeners.add(listener);
+  const unsubscribe = subscribePreferences(listener);
   query.addEventListener("change", listener);
   return () => {
-    listeners.delete(listener);
+    unsubscribe();
     query.removeEventListener("change", listener);
   };
 }
@@ -69,7 +45,7 @@ function subscribeTheme(listener: () => void) {
 export function ThemeBar() {
   const theme = useSyncExternalStore(
     subscribeTheme,
-    () => resolveTheme(readPreference(), media().matches),
+    () => resolveTheme(readPreference("theme"), media().matches),
     () => null,
   );
   return theme ? <meta name="theme-color" content={themeColors[theme]} /> : null;
@@ -110,7 +86,7 @@ export function ThemeShortcut() {
 }
 
 export function ThemeSwitcher({ className }: { className?: string }) {
-  const preference = useSyncExternalStore(subscribe, readPreference, () => null);
+  const preference = usePreference("theme");
 
   // Follow OS changes while the preference is "system".
   useEffect(() => {
