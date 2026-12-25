@@ -85,16 +85,17 @@ async function ResourceTopBar({ page }: { page: Promise<ResourcePageData> }) {
       bar={<CatalogBar place={subjectPlace(subject, path, true)} />}
       actions={
         <>
-          {first ? <FullscreenButton target={viewerId(resource.id)} shortcut /> : null}
+          {first ? <FullscreenButton target={viewerId(resource.id)} shortcut compact /> : null}
           {first?.kind === "pdf" ? (
             <DownloadButton
               resourceId={resource.id}
               url={first.url}
               filename={downloadName(subject.name, resource.title, first.name)}
               size="sm"
+              compact
             />
           ) : null}
-          <CopyLinkButton />
+          <CopyLinkButton compact />
         </>
       }
     />
