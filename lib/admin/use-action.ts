@@ -2,6 +2,8 @@
 
 import { useMutation } from "@tanstack/react-query";
 
+import { actionCallFailed } from "@/lib/action-errors";
+
 import type { ActionResult } from "./action";
 
 /** Error thrown on the client when a server action returns ok: false. */
@@ -30,9 +32,9 @@ export function useActionMutation<Input, Output>(
       let result: ActionResult<Output>;
       try {
         result = await action(input);
-      } catch {
-        // Network failures and unexpected server errors.
-        throw new ActionFailure("Could not save. Check your connection and try again.");
+      } catch (error) {
+        // Network failures, unexpected server errors, and pages from an older deploy.
+        throw new ActionFailure(actionCallFailed(error, "Could not save. Check your connection and try again."));
       }
       if (!result.ok) throw new ActionFailure(result.error, result.fieldErrors);
       return result.data;

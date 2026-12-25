@@ -4,6 +4,7 @@ import { ArrowRight, Check } from "@phosphor-icons/react";
 import { useState, useSyncExternalStore } from "react";
 
 import { Spinner } from "@/components/ui/spinner";
+import { actionCallFailed } from "@/lib/action-errors";
 import { requestPaper } from "@/lib/requests/actions";
 
 type State = { status: "idle" | "pending" | "asked" } | { status: "error"; message: string };
@@ -51,8 +52,11 @@ export function RequestPapers({ subjectId, years }: { subjectId: string; years: 
     try {
       const result = await requestPaper({ subjectId, year });
       next = result.ok ? { status: "asked" } : { status: "error", message: result.error };
-    } catch {
-      next = { status: "error", message: "Couldn't send that. Check your connection and try again." };
+    } catch (error) {
+      next = {
+        status: "error",
+        message: actionCallFailed(error, "Couldn't send that. Check your connection and try again."),
+      };
     }
     if (next.status === "asked") {
       try {
