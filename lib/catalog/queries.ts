@@ -1022,7 +1022,7 @@ export async function getNavCatalog() {
 
   const universityIds = universityRows.map((university) => university.id);
   const classIds = classRows.map((schoolClass) => schoolClass.id);
-  const [programRows, classItemRows] = await Promise.all([
+  const [programRows, classItemRows, streamRows, commonRows] = await Promise.all([
     // Every program of the shown universities: their count, and published items per program.
     universityIds.length
       ? db
@@ -1043,6 +1043,31 @@ export async function getNavCatalog() {
           .from(subjects)
           .leftJoin(resources, and(eq(resources.subjectId, subjects.id), published))
           .where(inArray(subjects.classId, classIds))
+          .groupBy(subjects.classId)
+      : Promise.resolve([]),
+    // The shown classes' streams, with published items of the subjects in each.
+    classIds.length
+      ? db
+          .select({
+            classId: classStreams.classId,
+            slug: classStreams.slug,
+            name: classStreams.name,
+            items: count(resources.id),
+          })
+          .from(classStreams)
+          .leftJoin(subjectStreams, eq(subjectStreams.streamId, classStreams.id))
+          .leftJoin(resources, and(eq(resources.subjectId, subjectStreams.subjectId), published))
+          .where(inArray(classStreams.classId, classIds))
+          .groupBy(classStreams.id)
+          .orderBy(asc(classStreams.position), asc(classStreams.name))
+      : Promise.resolve([]),
+    // Published items of the shown classes' subjects in no stream (common to all of them).
+    classIds.length
+      ? db
+          .select({ classId: sql<string>`${subjects.classId}`, items: count(resources.id) })
+          .from(subjects)
+          .innerJoin(resources, and(eq(resources.subjectId, subjects.id), published))
+          .where(and(inArray(subjects.classId, classIds), notExists(subjectsLinkedToStream())))
           .groupBy(subjects.classId)
       : Promise.resolve([]),
   ]);
@@ -1068,6 +1093,14 @@ export async function getNavCatalog() {
       slug: schoolClass.slug,
       name: schoolClass.name,
       items: classItemRows.find((row) => row.classId === schoolClass.id)?.items ?? 0,
+      // A stream's count matches its filtered class page: its own subjects plus the common ones.
+      streams: streamRows
+        .filter((row) => row.classId === schoolClass.id)
+        .map((row) => ({
+          slug: row.slug,
+          name: row.name,
+          items: row.items + (commonRows.find((common) => common.classId === schoolClass.id)?.items ?? 0),
+        })),
     })),
     totals: { universities: totals?.universities ?? 0, classes: totals?.classes ?? 0 },
   };

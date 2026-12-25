@@ -31,7 +31,13 @@ export type NavUniversity = {
   programCount: number;
   programs: { slug: string; label: string; items: number }[];
 };
-export type NavClass = { slug: string; name: string; items: number };
+export type NavClass = {
+  slug: string;
+  name: string;
+  items: number;
+  /** Classes 11 and 12: their streams, each with the items its filtered class page lists. */
+  streams: { slug: string; name: string; items: number }[];
+};
 
 /** "12 items", or "No papers yet" for a place listed before its papers arrive (empty ones are listed last). */
 function itemsLabel(items: number) {
@@ -222,25 +228,41 @@ export function LandingNav({
               <NavigationMenu.Item>
                 <Trigger>School</Trigger>
                 <NavigationMenu.Content className={contentClasses}>
-                  <HoverGlide items="a[href]" className="w-[360px] p-2">
+                  <HoverGlide items="a[href]" className="w-[560px] p-2">
                     {classes.length === 0 ? (
                       <MenuEmpty
                         title="No school classes yet"
                         detail="Classes show up here as their papers are added."
                       />
                     ) : null}
-                    <ul>
+                    <ul className="grid grid-cols-2 gap-px">
                       {classes.map((schoolClass) => (
-                        <li key={schoolClass.slug}>
+                        <li key={schoolClass.slug} className="p-3">
                           <MenuLink
                             href={`/class/${schoolClass.slug}`}
-                            className="flex items-center justify-between px-3 py-2 text-[13px] text-ink-soft transition-colors hover:text-ink"
+                            className="group flex items-baseline justify-between gap-3 text-[13px] font-medium text-ink"
                           >
-                            {schoolClass.name}
-                            <span className="font-mono text-[11px] text-ink-muted">
+                            <span className="underline-offset-4 group-hover:underline">{schoolClass.name}</span>
+                            <span className="font-mono text-[11px] font-normal text-ink-muted">
                               {itemsLabel(schoolClass.items)}
                             </span>
                           </MenuLink>
+                          {/* Streams hang off their class like a university's programs; each opens the class page filtered to it. */}
+                          {schoolClass.streams.length > 0 ? (
+                            <ul className="lp-tree mt-1.5">
+                              {schoolClass.streams.map((stream) => (
+                                <li key={stream.slug}>
+                                  <MenuLink
+                                    href={`/class/${schoolClass.slug}?group=${stream.slug}`}
+                                    className="flex items-baseline justify-between gap-3 py-1 pr-1 pl-1.5 text-[12.5px] text-ink-soft transition-colors hover:text-ink"
+                                  >
+                                    {stream.name}
+                                    <span className="font-mono text-[10.5px] text-ink-muted">{stream.items}</span>
+                                  </MenuLink>
+                                </li>
+                              ))}
+                            </ul>
+                          ) : null}
                         </li>
                       ))}
                     </ul>
@@ -416,9 +438,25 @@ function MobileMenu({
             )}
             <Mono className="mt-5 block">school</Mono>
             {classes.map((schoolClass) => (
-              <Link key={schoolClass.slug} href={`/class/${schoolClass.slug}` as Route} className={link}>
-                {schoolClass.name}
-              </Link>
+              <div key={schoolClass.slug}>
+                <Link href={`/class/${schoolClass.slug}` as Route} className={link}>
+                  {schoolClass.name}
+                </Link>
+                {schoolClass.streams.length > 0 ? (
+                  <ul className="lp-tree mb-1">
+                    {schoolClass.streams.map((stream) => (
+                      <li key={stream.slug}>
+                        <Link
+                          href={`/class/${schoolClass.slug}?group=${stream.slug}` as Route}
+                          className="block py-1 pl-1.5 text-[14px] text-ink-muted hover:text-ink"
+                        >
+                          {stream.name}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </div>
             ))}
             {totals.classes > 0 ? (
               <Link href="/classes" className="block py-1.5 font-mono text-[12px] text-ink-muted hover:text-ink">
