@@ -5,7 +5,7 @@ import { Suspense } from "react";
 
 import { CatalogBar } from "@/components/shell/catalog-bar";
 import { formatCompact } from "@/components/site/dashboard";
-import { pageUrls } from "@/components/site/page-meta";
+import { pageUrls, placeRobots } from "@/components/site/page-meta";
 import { PageTitle, SitePage, StatStrip } from "@/components/site/page";
 import { activityRail, SitePageSkeleton } from "@/components/site/skeletons";
 import { PlaceActivity, RailLinks, RailSection } from "@/components/site/rail";
@@ -23,7 +23,7 @@ import { matchesWords, pageParam, param, type SearchParams, slicePage } from "@/
 
 export async function generateMetadata({ params }: PageProps<"/u/[university]">): Promise<Metadata> {
   const { university: slug } = await params;
-  const university = await getUniversity(slug);
+  const [university, counts] = await Promise.all([getUniversity(slug), getCatalogCounts()]);
   if (!university) notFound();
   const names = university.programs.map((program) => program.shortName ?? program.name);
   const name = university.shortName ? `${university.name} (${university.shortName})` : university.name;
@@ -33,6 +33,7 @@ export async function generateMetadata({ params }: PageProps<"/u/[university]">)
       ? `Old questions (past papers) and notes for ${names.slice(0, 6).join(", ")} and more at ${university.name}, sorted by semester and subject.`
       : `Old questions (past papers) and notes at ${university.name}, sorted by semester and subject.`,
     ...pageUrls(universityHref(university.slug), { ownCard: true }),
+    robots: placeRobots(sumCounts(university.programs.map((program) => counts.programs[program.id]))),
   };
 }
 

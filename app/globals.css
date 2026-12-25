@@ -478,8 +478,9 @@ td.lp-tree-cell-last {
     animation: mark-sweep 900ms 250ms var(--ease-out) both;
   }
 
+  /* Lift, not rise: the hero holds the page's largest text, and a fade from opacity 0 holds back LCP. */
   .lp-rise {
-    animation: rise 700ms var(--ease-out) both;
+    animation: lift 700ms var(--ease-out) both;
   }
 
   /* Sections rise and their highlights sweep as they scroll into view. */
@@ -503,6 +504,17 @@ td.lp-tree-cell-last {
   }
   to {
     background-size: 100% var(--mark-height);
+  }
+}
+
+/* Rise without the fade, for what shows on the first paint (page titles, the hero): the browser counts the largest
+   text as painted only once it is visible, so a fade from opacity 0 delays LCP by its length. */
+@keyframes lift {
+  from {
+    transform: translateY(14px);
+  }
+  to {
+    transform: none;
   }
 }
 
@@ -663,4 +675,11 @@ input[list]::-webkit-calendar-picker-indicator {
   inset: 0.625rem 0.75rem auto;
   color: var(--color-ink-muted);
   pointer-events: none;
+}
+
+/* The figure canvas (components/project-docs/diagram-canvas.tsx): its Library panel holds our own shapes; "Browse
+   libraries" would send the student to libraries.excalidraw.com, whose "Add to Excalidraw" the canvas doesn't take
+   in (no #addLibrary handling, nothing kept between visits), so it's hidden until that's built. */
+.excalidraw .library-menu-control-buttons > .library-menu-browse-button {
+  display: none;
 }

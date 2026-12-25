@@ -100,7 +100,7 @@ export function internshipGuidelines(): Draft[] {
         {
           title: "Working Domains of Organization",
           words: [150, 250],
-          hint: "One bullet per domain: “Domain: what it does [n].”",
+          hint: "One bullet per domain: “Domain: what it does.”",
           blocks: [textBlock("- ")],
         },
         {
@@ -121,7 +121,7 @@ export function internshipGuidelines(): Draft[] {
         {
           title: "Literature Review",
           words: [500, 800],
-          hint: "What published work says about the field (author and year, with the reference number [n]), then similar systems, a paragraph each.",
+          hint: "What published work says about the field, then similar systems, a paragraph each. Add your sources as references in Hernehoraa.",
         },
       ],
     },
@@ -133,7 +133,7 @@ export function internshipGuidelines(): Draft[] {
         {
           title: "Roles and Responsibilities",
           words: [200, 300],
-          hint: "A paragraph, then the key responsibilities: one bullet each, “Area: what you did [n].”",
+          hint: "A paragraph, then the key responsibilities: one bullet each, “Area: what you did.”",
         },
         {
           title: "Weekly Internship Log",

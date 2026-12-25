@@ -3,6 +3,7 @@
 import { DownloadSimple } from "@phosphor-icons/react";
 import { type ReactNode, useState } from "react";
 
+import { cn } from "@/lib/utils";
 import { buttonClasses } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { sendCounterBeacon } from "./view-beacon";
@@ -19,6 +20,7 @@ export function DownloadButton({
   filename,
   variant = "primary",
   size = "md",
+  compact = false,
   className,
   children,
 }: {
@@ -27,6 +29,8 @@ export function DownloadButton({
   filename: string;
   variant?: "primary" | "secondary" | "ghost";
   size?: "sm" | "md" | "lg";
+  /** On a phone, a square icon button (the label stays for screen readers). */
+  compact?: boolean;
   className?: string;
   children?: ReactNode;
 }) {
@@ -64,10 +68,10 @@ export function DownloadButton({
       rel="noopener noreferrer"
       onClick={download}
       aria-busy={pending || undefined}
-      className={buttonClasses({ variant, size, className })}
+      className={buttonClasses({ variant, size, className: cn(compact && "max-sm:w-7 max-sm:px-0", className) })}
     >
       {pending ? <Spinner /> : <DownloadSimple size={16} aria-hidden />}
-      {children ?? "Download"}
+      <span className={compact ? "max-sm:sr-only" : undefined}>{children ?? "Download"}</span>
     </a>
   );
 }

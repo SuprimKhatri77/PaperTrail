@@ -6,7 +6,7 @@ import { CatalogBar } from "@/components/shell/catalog-bar";
 import { TreeSubjectsSeed } from "@/components/shell/catalog-tree";
 import { programBranches } from "@/components/shell/tree-seed";
 import { PageTitle, SitePage } from "@/components/site/page";
-import { pageUrls } from "@/components/site/page-meta";
+import { pageUrls, placeRobots } from "@/components/site/page-meta";
 import { activityRail, SitePageSkeleton, SubjectTableSkeleton } from "@/components/site/skeletons";
 import { PlaceActivity, RailLinks, RailSection, termLinks } from "@/components/site/rail";
 import { SubjectTable } from "@/components/site/subject-list";
@@ -26,10 +26,15 @@ export async function generateMetadata({ params }: PageProps<"/u/[university]/[p
   const term = parseTermSlug(program.termSystem, program.termCount, termParam);
   if (term === null) notFound();
   const label = termLabel(program.termSystem, term);
+  const inTerm = program.subjects.filter((subject) => subject.term === term);
   return {
     title: `${program.shortName ?? program.name} ${label} old questions and notes · ${program.university.name}`,
     description: `Old questions (past papers) and notes for every ${label} subject of ${program.name} at ${program.university.name}, sorted by exam year.`,
     ...pageUrls(termHref(program.university.slug, program.slug, program.termSystem, term), { ownCard: true }),
+    robots: placeRobots({
+      papers: inTerm.reduce((sum, subject) => sum + subject.paperCount, 0),
+      notes: inTerm.reduce((sum, subject) => sum + subject.noteCount, 0),
+    }),
   };
 }
 

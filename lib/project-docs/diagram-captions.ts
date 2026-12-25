@@ -15,4 +15,5 @@ export const diagramCaptions: Record<Diagram["kind"], RegExp> = {
   state: /\bstate[\s-]*(machine[\s-]*|chart[\s-]*|transition[\s-]*)?diagram|\bstatechart/i,
   component: /\bcomponent[\s-]*diagram/i,
   deployment: /\bdeployment[\s-]*diagram/i,
+  architecture: /\barchitectur(e|al)\b/i,
 };

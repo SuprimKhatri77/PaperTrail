@@ -70,18 +70,14 @@ const organizationJsonLd = {
   email: site.email,
 };
 
-// Lets search engines offer a search box for the site in results.
+// The site and who publishes it. No SearchAction: Google retired the search box in results (Nov 2024), and
+// /search is kept out of crawling (robots.ts).
 const websiteJsonLd = {
   "@context": "https://schema.org",
   "@type": "WebSite",
   name: site.name,
   url: absoluteUrl("/"),
   publisher: { "@id": absoluteUrl("/#organization") },
-  potentialAction: {
-    "@type": "SearchAction",
-    target: `${absoluteUrl("/search")}?q={search_term_string}`,
-    "query-input": "required name=search_term_string",
-  },
 };
 
 const sections = [
