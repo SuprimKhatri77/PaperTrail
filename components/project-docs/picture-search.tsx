@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Bone } from "@/components/ui/skeletons";
 import { Spinner } from "@/components/ui/spinner";
 import { OpenverseError, type OpenversePicture, searchOpenverse } from "@/lib/project-docs/openverse";
 import { cn } from "@/lib/utils";
@@ -136,9 +137,10 @@ function SearchBody({
       </form>
       <div className="min-h-0 overflow-y-auto" aria-live="polite">
         {found.state === "searching" ? (
-          <p className="flex items-center gap-2 py-8 text-sm text-ink-muted">
-            <Spinner /> Searching&hellip;
-          </p>
+          <>
+            <p className="sr-only">Searching&hellip;</p>
+            <PicturesSkeleton />
+          </>
         ) : found.state === "limit" ? (
           <p className="py-8 text-sm text-ink-soft">
             Openverse&rsquo;s 10 searches a day from this network are used up. Try again tomorrow, or paste or choose a
@@ -155,7 +157,7 @@ function SearchBody({
             ) : picked ? (
               <p className="pb-2 text-xs text-ink-soft">On the slide. Pick another to swap it.</p>
             ) : null}
-            <ul className="grid grid-cols-2 gap-3 max-lg:sm:grid-cols-3" aria-label="Pictures found">
+            <ul className={resultsGrid} aria-label="Pictures found">
               {found.results.map((picture) => (
                 <li key={picture.id}>
                   <button
@@ -200,5 +202,22 @@ function SearchBody({
         ) : null}
       </div>
     </>
+  );
+}
+
+/** The results' grid: two across beside the slide, three on a wider screen below lg where the panel takes the slide's place. */
+const resultsGrid = "grid grid-cols-2 gap-3 max-lg:sm:grid-cols-3";
+
+/** While Openverse answers: grey tiles shaped like the results (the picture, then its creator's line). */
+function PicturesSkeleton() {
+  return (
+    <ul aria-hidden className={resultsGrid}>
+      {Array.from({ length: 8 }, (_, index) => (
+        <li key={index} className="grid gap-1.5">
+          <span className="skeleton block aspect-[4/3]" />
+          <Bone className="h-2.5 w-2/3" />
+        </li>
+      ))}
+    </ul>
   );
 }

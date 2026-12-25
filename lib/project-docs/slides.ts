@@ -145,6 +145,12 @@ const slideSchema = z.object({
   to: z.array(z.string().max(slideLimits.person)).max(slideLimits.people).optional(),
   /** A two-column slide's columns, each with its heading and points. */
   columns: z.array(columnSchema).max(2).optional(),
+  /**
+   * Picture and text: the points' share of the slide's text width, as the student dragged the line between them and
+   * the picture (pictureSplit). Unset: the design's own split. Kept loose here and clamped where it's used, so an
+   * odd value never stops a saved deck from loading.
+   */
+  pointsShare: z.number().optional(),
   /** A big-number slide's number ("68%", "3x", "Rs 1.2 lakh"); its points are the lines under it. */
   value: z.string().max(slideLimits.value).optional(),
   /**
@@ -663,6 +669,7 @@ function clampPatch(change: SlidePatch): SlidePatch {
   if (change.by) clamped.by = clampLines(change.by, slideLimits.people, slideLimits.person);
   if (change.to) clamped.to = clampLines(change.to, slideLimits.people, slideLimits.person);
   if (change.value !== undefined) clamped.value = change.value.slice(0, slideLimits.value);
+  if (change.pointsShare !== undefined) clamped.pointsShare = snapPointsShare(change.pointsShare);
   if (change.image) {
     const { credit, source, ...image } = change.image;
     clamped.image = { ...image, alt: image.alt.slice(0, slideLimits.alt) };
@@ -869,26 +876,52 @@ export const slideDesign = {
 /** Whether a slide shows a picture's credit: it has the picture and the credit that came with it. */
 export const creditShown = (slide: Slide) => Boolean(slide.image?.id && slide.image.credit);
 
+/**
+ * Picture and text: how far the line between the points and the picture moves, as the points' share of the text
+ * width, in steps. At the ends the picture takes about a third or about two thirds of the slide.
+ */
+export const pictureSplit = { min: 0.3, max: 0.65, step: 0.05 } as const;
+
+/** A share of the width, on the split's steps and within its ends. */
+export function snapPointsShare(share: number): number {
+  if (!Number.isFinite(share)) return slideDesign.picture.points;
+  const { min, max, step } = pictureSplit;
+  const snapped = Math.round(share / step) * step;
+  return Math.round(Math.min(max, Math.max(min, snapped)) * 100) / 100;
+}
+
+/** The points' share on a picture slide: the student's split, else the design's. */
+export const pointsShareOf = (slide: Pick<Slide, "pointsShare">) =>
+  slide.pointsShare === undefined ? slideDesign.picture.points : snapPointsShare(slide.pointsShare);
+
 /** Picture and text: the points' box and the picture's box in the body (inches, from the slide's corner). */
-export const pictureBoxes = (() => {
+export function pictureBoxesFor(share: number = slideDesign.picture.points) {
   const { textWidth: width, left: x, body, picture } = slideDesign;
-  const pointsW = width * picture.points;
+  const pointsW = width * share;
   const imageX = x + pointsW + picture.gap;
   return {
     points: { x, y: body.y, w: pointsW, h: body.h },
     image: { x: imageX, y: body.y, w: x + width - imageX, h: body.h },
   };
-})();
+}
+
+/** The design's own split (the screen's CSS starts from it). */
+export const pictureBoxes = pictureBoxesFor();
 
 /** Each column's width on a two-column slide (inches). */
 export const columnWidth = (slideDesign.textWidth - slideDesign.columns.gap) / 2;
 
 /** Points' size in a column: half the width wraps twice as soon, so it steps down sooner than pointsSize. */
-export function columnPointsSize(points: string[]): number {
-  const characters = points.join(" ").length + points.length * 20;
+export function columnPointsSize(points: string[], widthScale = 1): number {
+  const characters = (points.join(" ").length + points.length * 20) * widthScale;
   if (characters > 450) return 14;
   if (characters > 330) return 16;
   return 18;
+}
+
+/** Points' size beside a picture: as in a column at the design's split, stepping down sooner as the points narrow. */
+export function picturePointsSize(slide: Pick<Slide, "points" | "pointsShare">): number {
+  return columnPointsSize(slide.points, Math.max(1, slideDesign.picture.points / pointsShareOf(slide)));
 }
 
 /** A big number's size in points: shorter numbers get bigger. */

@@ -15,6 +15,9 @@ import {
   lookOf,
   peopleSize,
   pictureBoxes,
+  pictureBoxesFor,
+  picturePointsSize,
+  pointsShareOf,
   pointsSize,
   pointStyleOf,
   quoteSize,
@@ -33,6 +36,7 @@ import {
   timelineSizes,
 } from "@/lib/project-docs/slides";
 import { cn } from "@/lib/utils";
+import { type PictureControls, PictureActions, SplitHandle } from "./slide-picture";
 import { EditableLines, EditableText } from "./slide-text";
 
 /*
@@ -242,6 +246,7 @@ export function SlideView({
   figure,
   theme,
   edit,
+  picture,
   placeholders = false,
   className,
 }: {
@@ -255,6 +260,8 @@ export function SlideView({
   theme?: SlideTheme;
   /** Makes the slide's text editable on the slide (the editor's big preview only). */
   edit?: SlideEdit;
+  /** The picture's controls on the slide (the editor's big preview of a picture slide only). */
+  picture?: PictureControls;
   /** In the editor: say where empty text goes (never printed). */
   placeholders?: boolean;
   className?: string;
@@ -281,7 +288,7 @@ export function SlideView({
     </>
   );
   return (
-    <div className={cn("sd-frame", className)}>
+    <div className={cn("sd-frame group/slide", className)}>
       <div
         className="sd-slide"
         data-layout={slide.layout}
@@ -360,7 +367,7 @@ export function SlideView({
         ) : slide.layout === "photo" ? (
           <>
             <div className="sd-photo">
-              <Picture slide={slide} figure={figure} placeholders={placeholders} cover />
+              <Picture slide={slide} figure={figure} placeholders={placeholders} controls={picture} cover />
             </div>
             <div className="sd-photo-band">
               <Text
@@ -381,19 +388,28 @@ export function SlideView({
             <div className="sd-body">
               {slide.layout === "picture" ? (
                 <>
-                  <Lines
-                    list
-                    className="sd-points sd-picture-points"
-                    style={{ fontSize: pt(columnPointsSize(slide.points)) }}
-                    lines={slide.points}
-                    onLines={onPoints}
-                    itemLabel="Point"
-                    addLabel="Click to add a point"
-                  />
-                  <div className={cn("sd-picture-box", credited && "sd-picture-credited")}>
-                    <Picture slide={slide} figure={figure} placeholders={placeholders} />
+                  {/* The points keep to their side, even empty: a list's "Click to add a point" fills its box. */}
+                  <div className="sd-picture-points" style={splitStyles(slide).points}>
+                    <Lines
+                      list
+                      className="sd-points"
+                      style={{ fontSize: pt(picturePointsSize(slide)) }}
+                      lines={slide.points}
+                      onLines={onPoints}
+                      itemLabel="Point"
+                      addLabel="Click to add a point"
+                    />
+                  </div>
+                  <div
+                    className={cn("sd-picture-box", credited && "sd-picture-credited")}
+                    style={splitStyles(slide).picture}
+                  >
+                    <Picture slide={slide} figure={figure} placeholders={placeholders} controls={picture} />
                     {credited ? <p className="sd-credit">{slide.image?.credit}</p> : null}
                   </div>
+                  {edit ? (
+                    <SplitHandle share={pointsShareOf(slide)} onShare={(pointsShare) => edit({ pointsShare })} />
+                  ) : null}
                 </>
               ) : slide.layout === "points" ? (
                 slide.points.length > 0 || edit ? (
@@ -447,24 +463,56 @@ export function SlideView({
 }
 
 /**
+ * A picture slide's student-dragged split: the points' width and the picture's place and width, over the CSS's
+ * default split (none when the slide keeps the design's).
+ */
+function splitStyles(slide: Slide): { points?: React.CSSProperties; picture?: React.CSSProperties } {
+  if (slide.pointsShare === undefined) return {};
+  const boxes = pictureBoxesFor(pointsShareOf(slide));
+  return {
+    points: { width: inch(boxes.points.w) },
+    picture: { left: inch(boxes.image.x - slideDesign.left), width: inch(boxes.image.w) },
+  };
+}
+
+/**
  * A picture slide's picture: the image (fitted, or covering the slide), else an empty box that says what goes there
- * (what the student said it shows, or, in the editor, how to add one).
+ * (what the student said it shows, or, in the editor, how to add one). On the editor's big preview, `controls` put
+ * choosing, searching and removing the picture on the picture itself.
  */
 function Picture({
   slide,
   figure,
   placeholders,
+  controls,
   cover = false,
 }: {
   slide: Slide;
   figure?: SlideFigure;
   placeholders: boolean;
+  controls?: PictureControls;
   cover?: boolean;
 }) {
   const { alt } = imageOf(slide);
   if (figure?.kind === "image") {
-    // eslint-disable-next-line @next/next/no-img-element -- a blob URL made in the browser
-    return <img src={figure.url} alt={alt || slide.title} className={cn("sd-image", cover && "sd-image-cover")} />;
+    const image = (
+      // eslint-disable-next-line @next/next/no-img-element -- a blob URL made in the browser
+      <img src={figure.url} alt={alt || slide.title} className={cn("sd-image", cover && "sd-image-cover")} />
+    );
+    if (!controls) return image;
+    return (
+      <div className="group/picture relative size-full">
+        {image}
+        <PictureActions controls={controls} filled />
+      </div>
+    );
+  }
+  if (controls) {
+    return (
+      <div className="sd-picture-empty relative">
+        <PictureActions controls={controls} filled={false} described={alt.trim()} />
+      </div>
+    );
   }
   const text = alt.trim() ? `[image: ${alt.trim()}]` : placeholders ? "Paste, drop or choose a picture" : "";
   return (
@@ -830,7 +878,7 @@ export const slideCss = `
 .sd-points li.sd-edit:empty { min-height: 1.15em; }
 .sd-add { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; text-align: inherit; font: inherit; color: var(--sd-muted); }
 .sd-add:hover { color: var(--sd-ink); }
-.sd-body > .sd-add { height: 100%; text-align: center; font-size: ${pt(16)}; }
+.sd-body > .sd-add, .sd-picture-points > .sd-add { height: 100%; text-align: center; font-size: ${pt(16)}; }
 `;
 
 /**
