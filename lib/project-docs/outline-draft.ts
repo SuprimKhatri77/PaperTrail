@@ -3,10 +3,25 @@ import { type Block, newId, type Section, tableBlock, textBlock } from "./model"
 /*
  * What a starting outline is written as (outlines.ts, outlines-tu.ts): a
  * tree of titles with a hint each and the blocks to start from, turned into
- * sections with fresh ids by `build`.
+ * sections with fresh ids by `build`. A part's word target stays here, out
+ * of the saved draft.
  */
 
-export type Draft = { title: string; hint?: string; unnumbered?: boolean; blocks?: Block[]; children?: Draft[] };
+/**
+ * How many words the Write with AI prompt asks for in a part, as [fewest, most] (agent-prompt.ts reads it by the
+ * section's titles, so drafts made before it get it too). Set against the sample proposal and reports, which are
+ * on the short side: these ask for fuller text.
+ */
+export type Words = [number, number];
+
+export type Draft = {
+  title: string;
+  hint?: string;
+  words?: Words;
+  unnumbered?: boolean;
+  blocks?: Block[];
+  children?: Draft[];
+};
 
 export function build(drafts: Draft[]): Section[] {
   return drafts.map((draft) => ({
