@@ -3,7 +3,8 @@ import Link from "next/link";
 
 import { plural } from "@/components/site/resource-meta";
 import { EmptyState } from "@/components/ui/table";
-import { resourceHref } from "@/lib/catalog/paths";
+import { ArrowLink } from "@/components/ui/arrow-link";
+import { questionsHref, resourceHref } from "@/lib/catalog/paths";
 import type { SubjectPath } from "@/lib/catalog/queries";
 import type { PublicQuestion } from "@/lib/catalog/questions";
 import { sessionLabel } from "@/lib/catalog/sessions";
@@ -121,5 +122,81 @@ function QuestionCard({ question, number, path }: { question: PublicQuestion; nu
         </div>
       ) : null}
     </article>
+  );
+}
+
+/**
+ * A question paper's page: the subject's repeated questions this paper asks, with their number in it and the other
+ * exams that asked them, most asked first. Text a search engine can read beside the PDF it can't; links to the
+ * subject's questions page.
+ */
+export function PaperQuestions({
+  questions,
+  resourceSlug,
+  path,
+}: {
+  questions: SubjectQuestions;
+  resourceSlug: string;
+  path: SubjectPath;
+}) {
+  const asked = questions.repeated.filter((question) =>
+    question.exams.some((exam) => exam.resourceSlug === resourceSlug),
+  );
+  if (!asked.length) return null;
+  return (
+    <section aria-labelledby="paper-questions" className="grid gap-3">
+      <div>
+        <h2 id="paper-questions" className="flex h-9 items-center gap-2 font-mono text-[13px] text-ink">
+          Asked again from this paper
+          <span className="text-[11px] text-ink-muted">· {plural(asked.length, "question")}</span>
+        </h2>
+        <p className="max-w-2xl text-[13px] leading-relaxed text-ink-soft">
+          Questions in this paper that other exams asked too, most asked first, with each exam that asked them.
+        </p>
+      </div>
+      <ol className="grid gap-3">
+        {asked.map((question) => {
+          const here = question.exams.find((exam) => exam.resourceSlug === resourceSlug);
+          return (
+            <li key={question.id} className="border border-line bg-surface">
+              <div className="flex gap-3 px-4 py-3">
+                <span className="tabular w-12 shrink-0 pt-px font-mono text-[12px] text-ink-muted">
+                  {here?.label ? `Q${here.label}` : "·"}
+                </span>
+                <p className="min-w-0 flex-1 text-[14px] leading-relaxed whitespace-pre-line text-ink">
+                  {question.text}
+                </p>
+                <span className="tabular shrink-0 self-start font-mono text-[12px] whitespace-nowrap text-ink">
+                  {question.exams.length}×
+                </span>
+              </div>
+              <div className="border-t border-line px-4 py-2">
+                <span className="sr-only">Asked in:</span>
+                <ul className="flex flex-wrap gap-x-4 gap-y-1 pl-15 font-mono text-[11.5px] text-ink-muted">
+                  {question.exams.map((exam) => {
+                    const name = `${exam.year} ${sessionLabel(exam.session)}`;
+                    return (
+                      <li key={`${exam.year}:${exam.session}`}>
+                        {exam.resourceSlug === resourceSlug ? (
+                          <span className="text-ink">{name}</span>
+                        ) : (
+                          <Link
+                            href={resourceHref(path, exam.resourceSlug) as Route}
+                            className="underline decoration-ink/20 underline-offset-4 hover:text-ink hover:decoration-ink"
+                          >
+                            {name}
+                          </Link>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+      <ArrowLink href={questionsHref(path)}>All of the subject&rsquo;s most repeated questions</ArrowLink>
+    </section>
   );
 }

@@ -20,6 +20,7 @@ import {
   ResourceTitleSkeleton,
   ResourceTopBarSkeleton,
 } from "@/components/site/skeletons";
+import { PaperQuestions } from "@/components/site/subject-questions";
 import { sendPaperSubject } from "@/components/site/subject-view";
 import { ViewBeacon } from "@/components/site/view-beacon";
 import { viewerId } from "@/components/site/viewer-id";
@@ -154,6 +155,10 @@ async function ResourceBody({ page, siblings }: { page: Promise<ResourcePageData
             subjectName={subject.name}
           />
         </div>
+
+        {resource.kind === "question_paper" && listing ? (
+          <PaperQuestions questions={listing.questions} resourceSlug={resource.slug} path={path} />
+        ) : null}
 
         {/* On wide screens these sit in the right rail. */}
         <div className="grid gap-4 sm:grid-cols-2 xl:hidden">

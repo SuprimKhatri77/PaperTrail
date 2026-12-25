@@ -87,6 +87,15 @@ test("a subject's Questions tab lists the most repeated questions and practice o
     .getByRole("link", { name: /2023 Fall/ })
     .click();
   await expect(page).toHaveURL(new RegExp(`${subjectPath}/2023-2025$`));
+  // The paper's page lists its repeated questions as text, with their number in it and the exams that asked them.
+  const asked = page.getByRole("region", { name: /Asked again from this paper/ });
+  await expect(asked.getByRole("listitem").filter({ hasText: "Q4(a)" })).toHaveCount(2);
+  await expect(asked).toContainText("Explain the working of a JK flip-flop.");
+  await expect(asked).not.toContainText("A draft nobody should see.");
+  await expect(asked.getByRole("link", { name: "All of the subject’s most repeated questions" })).toHaveAttribute(
+    "href",
+    `${subjectPath}/questions`,
+  );
   const tabs = page.getByRole("navigation", { name: /papers and notes/ });
   await tabs.getByRole("link", { name: /Questions\s*3/ }).click();
   await expect(page).toHaveURL(new RegExp(`${subjectPath}#questions$`));
