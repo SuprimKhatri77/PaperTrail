@@ -27,6 +27,8 @@ import {
   resources,
   resourceSlugRedirects,
   schoolClasses,
+  subjectQuestions,
+  subjectQuestionSources,
   subjects,
   subjectSlugRedirects,
   subjectStreams,
@@ -36,7 +38,7 @@ import { matchesSearch } from "@/lib/db/text-search";
 import { FILTER_PAGE_SIZE, type FilterOptionsPage, PAGE_SIZE, pageOffset } from "@/lib/list-params";
 import { CATALOG_TAG } from "./cache";
 import { missingPaperYears } from "./missing-years";
-import { publishedQuestionsOf } from "./questions";
+import { publishedQuestionsOf, REPEATED_MIN_EXAMS } from "./questions";
 import { resourceOrder } from "./resource-order";
 import { EXPLORE_PAGE_SIZE, type ExploreFilters, type ExploreWhere } from "./explore";
 import { resourceHref, subjectHref, subjectPathOf } from "./paths";
@@ -995,6 +997,21 @@ export async function querySitemapEntries() {
         subject: { slug: subjects.slug, term: subjects.term },
         ...parents,
         updatedAt: subjects.updatedAt,
+        // Its questions page is listed when it has repeated questions to show: published, asked in enough exams
+        // in papers students can open (as publishedQuestionsOf counts them).
+        repeatedQuestions: sql<number>`(
+          select count(*) from ${subjectQuestions} q
+          where q.subject_id = ${subjects.id} and q.status = 'published' and q.kind = 'repeated'
+            and (
+              select count(*) from ${subjectQuestionSources} s
+              join ${resources} r on r.id = s.resource_id
+              where s.question_id = q.id and r.status = 'published'
+            ) >= ${REPEATED_MIN_EXAMS}
+        )`.mapWith(Number),
+        questionsUpdatedAt: sql<Date | null>`(
+          select max(q.updated_at) from ${subjectQuestions} q
+          where q.subject_id = ${subjects.id} and q.status = 'published'
+        )`.mapWith((value: string | Date | null) => (value ? new Date(value) : null)),
       })
       .from(subjects)
       .leftJoin(programs, eq(subjects.programId, programs.id))
