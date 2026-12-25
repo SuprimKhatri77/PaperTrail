@@ -6,7 +6,7 @@ import { pageUrls } from "@/components/site/page-meta";
 import { PageBody, PageTitle, SitePage } from "@/components/site/page";
 import { TierCards } from "@/components/site/pricing";
 import { maxDevices } from "@/lib/codes/rules";
-import { payment } from "@/lib/pricing";
+import { contactMessage, payment, whatsappHref } from "@/lib/pricing";
 
 export const metadata: Metadata = {
   title: "Pricing",
@@ -25,7 +25,7 @@ const free = [
 const steps: [string, string][] = [
   [
     "Tell us what you need",
-    "Message us on WhatsApp or by email: the document (proposal, report or internship report) and the tier.",
+    "Press “Get this code” on a plan: WhatsApp opens with the message written for you. Or email us the document and the tier.",
   ],
   ["Pay by eSewa or Khalti", "We send you our QR code. Pay, then send us the screenshot."],
   ["Get your code", "We reply with your code: twelve letters and numbers after HH."],
@@ -68,7 +68,7 @@ export default function PricingPage() {
             The writer&rsquo;s tiers
           </h2>
           <Frame>
-            <TierCards ask="email" />
+            <TierCards />
           </Frame>
         </section>
 
@@ -118,11 +118,15 @@ export default function PricingPage() {
                   <dt>
                     <Mono>WhatsApp</Mono>
                   </dt>
-                  <dd className="mt-1 font-mono text-[15px] text-ink">
-                    {payment.whatsapp}
-                    {payment.whatsappPlaceholder ? (
-                      <span className="ml-2 font-sans text-[12px] text-ink-muted">number coming soon</span>
-                    ) : null}
+                  <dd className="mt-1 font-mono text-[15px]">
+                    <a
+                      href={whatsappHref(contactMessage)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-ink underline underline-offset-4 hover:text-ink-soft"
+                    >
+                      {payment.whatsapp}
+                    </a>
                   </dd>
                 </div>
                 <div className="px-5 py-4">
