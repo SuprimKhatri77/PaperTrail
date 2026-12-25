@@ -31,7 +31,6 @@ export function UniversityForm({ university }: { university?: University }) {
   const update = useActionMutation(updateUniversity, {
     onSuccess: () => {
       toast.success("Changes saved");
-      router.refresh();
     },
   });
   const mutation = university ? update : create;

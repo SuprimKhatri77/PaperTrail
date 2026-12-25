@@ -63,8 +63,8 @@ describe("formatFileSize", () => {
 
 describe("withSubject", () => {
   test("leads with the subject unless the title names it already", () => {
-    expect(withSubject("Mathematics I", "2026")).toBe("Mathematics I · 2026");
-    expect(withSubject("Mathematics I", "Syllabus")).toBe("Mathematics I · Syllabus");
+    expect(withSubject("Mathematics I", "2026")).toBe("Mathematics I\u00a0· 2026");
+    expect(withSubject("Mathematics I", "Syllabus")).toBe("Mathematics I\u00a0· Syllabus");
     expect(withSubject("Mathematics I", "mathematics i model questions")).toBe("mathematics i model questions");
   });
 });

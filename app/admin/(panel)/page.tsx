@@ -77,7 +77,7 @@ async function Overview() {
   const { user } = await requireAdmin();
   const [stats, recent, emptyPrograms, submissions, requests] = await Promise.all([
     getAdminOverview(),
-    listResourcesForAdmin({ limit: 8 }),
+    listResourcesForAdmin({ limit: 8 }, { withTotal: false }),
     listEmptyPrograms(),
     countSubmissions(),
     countOpenPaperRequests(),

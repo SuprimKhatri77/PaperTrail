@@ -52,15 +52,14 @@ const resourceVectors = sql`${resources.search}
   || coalesce(${universities.search}, ${none})
   || coalesce(${schoolClasses.search}, ${none})`;
 
-/** One page of papers and notes, most recently changed first, with the total for the filters. */
-export async function listResourcesForAdmin({
-  q = "",
-  status,
-  kind,
-  subjectId,
-  page = 1,
-  limit = PAGE_SIZE,
-}: ResourceFilters = {}) {
+/**
+ * One page of papers and notes, most recently changed first, with the total for the filters. `withTotal: false` skips
+ * the count (the overview's recent list shows no total).
+ */
+export async function listResourcesForAdmin(
+  { q = "", status, kind, subjectId, page = 1, limit = PAGE_SIZE }: ResourceFilters = {},
+  { withTotal = true }: { withTotal?: boolean } = {},
+) {
   const where = and(
     matchesSearch(resourceVectors, q),
     status ? eq(resources.status, status) : undefined,
@@ -96,7 +95,7 @@ export async function listResourcesForAdmin({
       .orderBy(desc(resources.updatedAt), asc(resources.id))
       .limit(limit)
       .offset(pageOffset(page, limit)),
-    joined(db.select({ count: count() }).from(resources).$dynamic()),
+    withTotal ? joined(db.select({ count: count() }).from(resources).$dynamic()) : [],
   ]);
   return { rows, total: total?.count ?? 0 };
 }

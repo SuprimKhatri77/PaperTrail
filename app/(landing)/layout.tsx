@@ -1,5 +1,6 @@
 import { InstallHint } from "@/components/pwa/install-hint";
 import { PaletteProvider } from "@/components/site/command-palette";
+import { WhatsappButton } from "@/components/site/whatsapp-button";
 
 /** The marketing front page: its own top navigation and footer, no app sidebar. */
 export default function LandingLayout({ children }: LayoutProps<"/">) {
@@ -8,6 +9,7 @@ export default function LandingLayout({ children }: LayoutProps<"/">) {
       <div className="lp-root flex min-h-dvh flex-col bg-lp-bg text-ink">
         {children}
         <InstallHint />
+        <WhatsappButton />
       </div>
     </PaletteProvider>
   );

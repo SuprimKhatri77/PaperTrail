@@ -3,7 +3,6 @@
 import { CheckCircle, EyeSlash } from "@phosphor-icons/react";
 import type { Route } from "next";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -48,7 +47,6 @@ function askedInSummary(question: AdminQuestion) {
  * back to drafts or delete them at once; open one to edit its wording.
  */
 export function QuestionReview({ subjectId, questions }: { subjectId: string; questions: AdminQuestion[] }) {
-  const router = useRouter();
   const counts = useMemo(() => {
     const draft = (kind: Kind) => questions.filter((q) => q.kind === kind && q.status === "draft").length;
     return {
@@ -74,7 +72,6 @@ export function QuestionReview({ subjectId, questions }: { subjectId: string; qu
 
   const done = () => {
     setSelected(new Set());
-    router.refresh();
   };
   const statusChange = useActionMutation(setQuestionsStatus, {
     onSuccess: ({ changed }, input) => {
@@ -273,7 +270,6 @@ export function QuestionReview({ subjectId, questions }: { subjectId: string; qu
             key={open.id}
             subjectId={subjectId}
             question={open}
-            onChanged={() => router.refresh()}
             onDeleted={() => {
               setOpenId(null);
               done();
@@ -288,12 +284,10 @@ export function QuestionReview({ subjectId, questions }: { subjectId: string; qu
 function QuestionEditor({
   subjectId,
   question,
-  onChanged,
   onDeleted,
 }: {
   subjectId: string;
   question: AdminQuestion;
-  onChanged: () => void;
   onDeleted: () => void;
 }) {
   const ids = useFieldIds();
@@ -308,13 +302,11 @@ function QuestionEditor({
   const save = useActionMutation(saveQuestion, {
     onSuccess: () => {
       toast.success("Saved");
-      onChanged();
     },
   });
   const status = useActionMutation(setQuestionsStatus, {
     onSuccess: (_, input) => {
       toast.success(input.status === "published" ? "Published" : "Moved to drafts");
-      onChanged();
     },
     onError: (error) => toast.error(error.message),
   });
