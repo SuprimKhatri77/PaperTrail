@@ -4,6 +4,7 @@ import { inflateRawSync } from "node:zlib";
 import { expect as baseExpect, type Locator, type Page, test } from "@playwright/test";
 
 import { readZip } from "../lib/project-docs/stored-zip";
+import { downloadWithCode, enterCode, makeCode } from "./codes";
 
 /*
  * The project proposal writer (/tools/project-docs): start a draft, fill the
@@ -74,7 +75,7 @@ test("an edit made just before a reload is kept", async ({ page }) => {
   await expect(page.getByLabel("Project title")).toHaveValue("Kept through a quick reload");
 });
 
-test("write a proposal, preview its pages, keep and reopen the draft", async ({ page }) => {
+test("write a proposal, preview its pages, keep and reopen the draft", async ({ page, browser }) => {
   await page.goto("/tools/project-docs");
   await page.getByText("Approved minor project").click();
   await page.getByRole("button", { name: "Start writing" }).click();
@@ -106,7 +107,7 @@ test("write a proposal, preview its pages, keep and reopen the draft", async ({ 
   await expect(page.getByLabel("Project title")).toHaveValue("Campus Lost and Found");
 
   // Word file.
-  const [word] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Word" }).click()]);
+  const word = await downloadWithCode(page, "Word", await makeCode(browser, "proposal"));
   expect(word.suggestedFilename()).toBe("campus-lost-and-found-proposal.docx");
   const docx = await readFile((await word.path())!);
   expect(docx.subarray(0, 2).toString()).toBe("PK");
@@ -201,7 +202,7 @@ test("removing a section with writing in it asks first", async ({ page }) => {
   await expect(page.getByRole("region", { name: /^1 Aim and Scope/ })).toBeVisible();
 });
 
-test("Save as PDF right after typing prints the new text", async ({ page }) => {
+test("Save as PDF right after typing prints the new text", async ({ page, browser }) => {
   await page.goto("/tools/project-docs");
   await page.getByRole("button", { name: "Start writing" }).click();
   await pagesShow(page, "Table of Contents");
@@ -214,6 +215,7 @@ test("Save as PDF right after typing prints the new text", async ({ page }) => {
   });
   await page.getByLabel("Project title").fill("Printed Right Away");
   await page.getByRole("button", { name: "Save as PDF" }).click();
+  await enterCode(page, await makeCode(browser, "proposal"));
   await expect
     .poll(() => page.evaluate(() => (window as unknown as { printed?: string }).printed ?? ""))
     .toContain('"Printed Right Away"');
@@ -510,6 +512,7 @@ test("a BSc CSIT report starts structured or object-oriented, under the Institut
 
 test("an internship report in Pokhara University's BCA format: its cover, recommendations, weekly log and Word file", async ({
   page,
+  browser,
 }) => {
   test.setTimeout(90_000);
   await page.goto("/tools/project-docs");
@@ -558,7 +561,7 @@ test("an internship report in Pokhara University's BCA format: its cover, recomm
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
 
-  const [word] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Word" }).click()]);
+  const word = await downloadWithCode(page, "Word", await makeCode(browser, "internship"));
   const xml = await wordXml((await word.path())!);
   expect(xml).toContain("AN INTERNSHIP REPORT AS &quot;WEB APPLICATION BACKEND DEVELOPER&quot; AT REYANSH INFOSYS");
   expect(xml).toContain("Table 1:");
@@ -926,6 +929,7 @@ test("a Gantt chart's names can be renamed right in the pages, and its bars reco
 
 test("a use case diagram is filled in as lists, drawn in the pages, and goes to Word as a picture", async ({
   page,
+  browser,
 }) => {
   await page.setViewportSize({ width: 1600, height: 1000 });
   await page.goto("/tools/project-docs");
@@ -956,7 +960,7 @@ test("a use case diagram is filled in as lists, drawn in the pages, and goes to 
   await expect(drawn.locator("svg")).toContainText("Member");
 
   // Word gets the drawing as SVG, with a PNG the browser drew for readers without SVG.
-  const [word] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Word" }).click()]);
+  const word = await downloadWithCode(page, "Word", await makeCode(browser, "proposal"));
   const docx = (await readFile((await word.path())!)).toString("latin1");
   expect(docx).toMatch(/word\/media\/[^/]+\.svg/);
   expect(docx).toMatch(/word\/media\/[^/]+\.png/);
@@ -1014,6 +1018,7 @@ test("a drawn diagram gets smaller by its Size or by dragging it in the pages, a
 
 test("a use case diagram opens on a canvas to change freely, and the drawing goes to the pages and Word", async ({
   page,
+  browser,
 }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1600, height: 1000 });
@@ -1079,7 +1084,7 @@ test("a use case diagram opens on a canvas to change freely, and the drawing goe
   await page.keyboard.press("Escape");
 
   // Word gets it as a picture.
-  const [word] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Word" }).click()]);
+  const word = await downloadWithCode(page, "Word", await makeCode(browser, "proposal"));
   const docx = (await readFile((await word.path())!)).toString("latin1");
   expect(docx).toMatch(/word\/media\/[^/]+\.png/);
   expect(docx).not.toMatch(/word\/media\/[^/]+\.svg/);
@@ -1481,6 +1486,7 @@ test("icon buttons show what they do in a tooltip, on hover and on keyboard focu
 test("Write with AI copies a prompt for the student's own agent, and its reply pasted beside the pages fills the parts it wrote, with Undo", async ({
   page,
   context,
+  browser,
 }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.setViewportSize({ width: 1600, height: 900 });
@@ -1492,6 +1498,13 @@ test("Write with AI copies a prompt for the student's own agent, and its reply p
   const before = Number(await bar.getAttribute("aria-valuenow"));
 
   // The prompt is made from this draft's outline, and holds nothing the student typed.
+  // It comes with the AI prompt code: without it the menu asks for the code, then shows the prompt beside the pages.
+  await page.getByRole("button", { name: "Write with AI" }).click();
+  await page.getByRole("menuitem", { name: "Enter your code" }).click();
+  await enterCode(page, await makeCode(browser, "proposal", "ai_prompt"), "Get the prompt");
+  await expect(page.getByRole("region", { name: "Paste your agent's reply" })).toContainText(
+    "@@ 6.1 Functional Requirements",
+  );
   // Each agent's item copies it and opens the agent's site in a new tab; "Copy prompt only" copies it for any other.
   await page.getByRole("button", { name: "Write with AI" }).click();
   const chatGpt = page.getByRole("menuitem", { name: /^ChatGPT/ });
