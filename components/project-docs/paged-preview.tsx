@@ -577,7 +577,7 @@ export const pagedPreviewGlobalCss = `
 .pagedjs_page::after {
   content: ""; position: absolute; inset: 0; z-index: 5; pointer-events: none;
   background-image: url("data:image/svg+xml,${encodeURIComponent(
-    `<svg xmlns='http://www.w3.org/2000/svg' width='360' height='260'><text x='180' y='130' text-anchor='middle' transform='rotate(-30 180 130)' font-family='Arial, sans-serif' font-size='26' font-weight='700' fill='rgb(190,30,30)' fill-opacity='0.16'>Hernehoraa preview</text></svg>`,
+    `<svg xmlns='http://www.w3.org/2000/svg' width='300' height='210'><g transform='rotate(-30 150 105)' text-anchor='middle' font-family='Arial, sans-serif' fill='rgb(190,30,30)'><text x='150' y='100' font-size='26' font-weight='700' fill-opacity='0.28'>Hernehoraa preview</text><text x='150' y='124' font-size='13' font-weight='600' fill-opacity='0.24'>Unlock the clean copy at hernehoraa.com</text></g></svg>`,
   )}");
   -webkit-print-color-adjust: exact; print-color-adjust: exact;
 }

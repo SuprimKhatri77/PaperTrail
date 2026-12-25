@@ -12,6 +12,7 @@ import { inputClasses, Textarea } from "@/components/ui/input";
 import { tableEdits } from "@/lib/project-docs/edit";
 import { defaultGantt } from "@/lib/project-docs/gantt";
 import { defaultUseCase, type DiagramActor } from "@/lib/project-docs/use-case";
+import { canvasOfArchitecture } from "@/lib/project-docs/architecture-canvas";
 import { diagramCaptions } from "@/lib/project-docs/diagram-captions";
 import { canvasOfUseCases } from "@/lib/project-docs/use-case-canvas";
 import { canvasOfDataFlow } from "@/lib/project-docs/data-flow-canvas";
@@ -137,6 +138,15 @@ const canvasDiagrams: Record<
     starts: "the client device, the web server and the database server, joined by HTTPS and TCP/IP",
     tip: "Rename the nodes and what runs on them for where your system really runs.",
     starter: () => canvasOfDeployment(),
+  },
+  architecture: {
+    name: "System architecture",
+    title: "System Architecture",
+    draw: "Draw the system architecture",
+    starts:
+      "a client for each actor of your use case diagram, the application server with its modules, the database and outside services",
+    tip: "Rename the parts for your system (its modules, the database you use, the services it calls), and add the ones it has besides.",
+    starter: (title, actors) => canvasOfArchitecture(title, actors),
   },
 };
 
