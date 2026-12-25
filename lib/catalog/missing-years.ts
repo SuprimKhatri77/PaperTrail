@@ -8,15 +8,16 @@
  * - Missing: every year from the subject's first paper up to last year that
  *   no paper covers, looking back at most `span` years (a subject whose
  *   oldest paper is from 1998 shouldn't list 25 gaps).
- * - With no papers at all, the last `recent` years (there's no first year to
- *   start from, and older papers are asked for less).
+ * - With no papers at all, no years: there's no first year to start from,
+ *   and guessing which years a subject was examined in would be wrong for
+ *   most programs. The subject page asks for "any paper" instead.
  *
  * Newest first, like the papers list.
  */
 
 export type PaperYears = { year: number | null; yearFrom?: number | null };
 
-export const missingYearsRule = { span: 10, recent: 3 } as const;
+export const missingYearsRule = { span: 10 } as const;
 
 export function coveredYears(papers: PaperYears[]) {
   const covered = new Set<number>();
@@ -31,11 +32,11 @@ export function coveredYears(papers: PaperYears[]) {
 export function missingPaperYears(
   papers: PaperYears[],
   thisYear: number,
-  { span, recent }: { span: number; recent: number } = missingYearsRule,
+  { span }: { span: number } = missingYearsRule,
 ): number[] {
   const lastExpected = thisYear - 1;
   const covered = coveredYears(papers);
-  if (covered.size === 0) return Array.from({ length: recent }, (_, index) => lastExpected - index);
+  if (covered.size === 0) return [];
 
   const first = Math.min(...covered);
   const start = Math.max(first, lastExpected - span + 1);

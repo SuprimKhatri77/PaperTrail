@@ -19,7 +19,7 @@ const crumbs = [{ label: "Requests" }];
 const head = {
   title: "Requests",
   description:
-    "Question papers students asked for, most wanted first. A request goes away once a paper covering its year is published.",
+    "Question papers students asked for, most wanted first. A request goes away once a paper covering its year is published; “Any year” (a subject with no papers) once any paper is.",
 };
 const search = "Search by subject or place, e.g. bca micro";
 const columns: ColumnSkeleton[] = [
@@ -63,7 +63,7 @@ async function Requests({ searchParams }: { searchParams: Promise<SearchParams> 
           pathname={pathname}
           noun="requests"
           title="Nobody's waiting on anything"
-          description="When a student taps “Request it” under a subject's missing years, it's counted here."
+          description="When a student taps “Request it” under a subject's missing years, or “Request papers” on a subject with none, it's counted here."
         />
       ) : (
         <DataTable minWidth={760}>
@@ -81,16 +81,24 @@ async function Requests({ searchParams }: { searchParams: Promise<SearchParams> 
           </thead>
           <tbody>
             {rows.map((row) => (
-              <Tr key={`${row.subject.id}-${row.year}`}>
+              <Tr key={`${row.subject.id}-${row.year ?? "any"}`}>
                 <Td className="max-w-64 truncate font-medium text-ink">{row.subject.name}</Td>
                 <Td className="max-w-64 truncate text-ink-soft">{subjectPlaceLabel(row)}</Td>
-                <Td className="tabular font-mono text-[12px] text-ink">{row.year}</Td>
+                <Td className="tabular font-mono text-[12px] text-ink">
+                  {row.year ?? <span className="text-ink-muted">Any year</span>}
+                </Td>
                 <NumTd>{row.count.toLocaleString("en")}</NumTd>
                 <NumTd className="whitespace-nowrap">{shortDate(row.lastRequestedAt)}</NumTd>
                 <Td className="text-right">
-                  <ArrowLink href={`/admin/resources/new?subject=${row.subject.id}&year=${row.year}` as Route}>
-                    Upload {row.year}
-                  </ArrowLink>
+                  {row.year === null ? (
+                    <ArrowLink href={`/admin/resources/new?subject=${row.subject.id}` as Route}>
+                      Upload a paper
+                    </ArrowLink>
+                  ) : (
+                    <ArrowLink href={`/admin/resources/new?subject=${row.subject.id}&year=${row.year}` as Route}>
+                      Upload {row.year}
+                    </ArrowLink>
+                  )}
                 </Td>
               </Tr>
             ))}
