@@ -32,7 +32,7 @@ export async function generateMetadata({ params }: PageProps<"/u/[university]">)
     description: names.length
       ? `Old questions (past papers) and notes for ${names.slice(0, 6).join(", ")} and more at ${university.name}, sorted by semester and subject.`
       : `Old questions (past papers) and notes at ${university.name}, sorted by semester and subject.`,
-    ...pageUrls(universityHref(university.slug)),
+    ...pageUrls(universityHref(university.slug), { ownCard: true }),
   };
 }
 

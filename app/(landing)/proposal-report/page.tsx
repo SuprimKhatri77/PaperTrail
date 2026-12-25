@@ -22,7 +22,7 @@ export const metadata: Metadata = {
   title: "Project proposal and report writer",
   description:
     "Write your project proposal, final report or internship report in your university's format: the cover, approval letters, contents, numbered headings, captions and diagrams are done for you. Word and PDF.",
-  ...pageUrls("/proposal-report"),
+  ...pageUrls("/proposal-report", { ownCard: true }),
 };
 
 const hero: Scene = {

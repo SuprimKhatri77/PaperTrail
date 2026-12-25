@@ -22,13 +22,25 @@ type Subject = SubjectContext & { slug: string };
 /** The root layout's Open Graph fields. A page that sets `openGraph` replaces the layout's whole object, so it spreads these. */
 export const siteOpenGraph = { type: "website", siteName: site.name, locale: "en" } as const;
 
+/** The site-wide share card (app/opengraph-image.tsx), for a page without one of its own. */
+// Its size is shareImageSize (share-image.tsx), written out so page metadata doesn't load next/og.
+const siteShareImage = { url: "/opengraph-image", width: 1200, height: 630, alt: site.name };
+
 /**
  * The canonical link and the share card's link (og:url) for a page. Without its own og:url a page shares the
- * layout's "/", and Facebook and Messenger then show the home page's card for every link.
+ * layout's "/", and Facebook and Messenger then show the home page's card for every link. Setting openGraph replaces
+ * the layout's, image included, so a page gets the site's card, unless it has its own (`ownCard`: an
+ * opengraph-image file in its segment, which the page's image would replace).
  */
-export function pageUrls(path: string | null): Pick<Metadata, "alternates" | "openGraph"> {
+export function pageUrls(
+  path: string | null,
+  { ownCard = false }: { ownCard?: boolean } = {},
+): Pick<Metadata, "alternates" | "openGraph"> {
   if (!path) return {};
-  return { alternates: { canonical: path }, openGraph: { ...siteOpenGraph, url: path } };
+  return {
+    alternates: { canonical: path },
+    openGraph: { ...siteOpenGraph, url: path, ...(ownCard ? {} : { images: [siteShareImage] }) },
+  };
 }
 
 const kindWords: Record<ResourceKind, { one: string; it: string }> = {
@@ -82,7 +94,7 @@ export function subjectMetadata(
   return {
     title: `${subject.name} old questions and notes · ${searchContext(subject)}`,
     description: `Old questions (past papers) and notes for ${subject.name}, ${subjectPlace(subject)}. Read them online or download them, free and without signing up.`,
-    ...pageUrls(path && subjectHref(path)),
+    ...pageUrls(path && subjectHref(path), { ownCard: true }),
     // Nothing published yet: a page search engines would count as thin. Its links are still followed, and it's
     // indexed (and back in the sitemap) once something is published.
     robots: empty ? { index: false, follow: true } : undefined,
@@ -124,7 +136,7 @@ export function resourceMetadata(resource: {
   return {
     title: `${name} · ${searchContext(resource.subject)}`,
     description: resource.description || resourceSummary(resource),
-    ...pageUrls(path && resourceHref(path, resource.slug)),
+    ...pageUrls(path && resourceHref(path, resource.slug), { ownCard: true }),
   };
 }
 
