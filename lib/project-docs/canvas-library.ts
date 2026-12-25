@@ -1,5 +1,6 @@
 import type { ExcalidrawElementSkeleton } from "@excalidraw/excalidraw/data/transform";
 
+import { cylinder } from "./architecture-canvas";
 import { canvasFont, canvasFontSize, starterStyle } from "./canvas";
 import { classBox } from "./class-canvas";
 
@@ -188,25 +189,6 @@ function lifeline(): Shapes {
   ];
 }
 
-/** A database: a cylinder with its name in it, grouped. */
-function database(): Shapes {
-  const groupIds = ["database"];
-  const [width, rim, height] = [110, 26, 110];
-  const line = (...points: Point[]) => ({ ...style, type: "line", groupIds, ...path(...points) }) as const;
-  const bottom = height - rim / 2;
-  return [
-    shape("ellipse", width, rim, undefined, { groupIds }),
-    line({ x: 0, y: rim / 2 }, { x: 0, y: bottom }),
-    line({ x: width, y: rim / 2 }, { x: width, y: bottom }),
-    // The front half of the bottom rim: a curve through its lowest point.
-    {
-      ...line({ x: 0, y: bottom }, { x: width / 2, y: height }, { x: width, y: bottom }),
-      roundness: { type: 2 },
-    },
-    text("Database", width / 2, (rim + height) / 2 - (canvasFontSize * 1.25) / 2, { groupIds }),
-  ];
-}
-
 /** The library, in the order the panel shows it: each diagram's shapes together. */
 export function libraryShapes(): LibraryShape[] {
   const of = (diagram: string, items: [name: string, shapes: Shapes][]) =>
@@ -272,9 +254,9 @@ export function libraryShapes(): LibraryShape[] {
       ["Return", [arrow(200, { name: "return", dashed: true })]],
     ]),
     ...of("Architecture", [
-      ["Database", database()],
+      ["Database", cylinder({ x: 0, y: 0, width: 110, height: 110 }, "Database")],
       ["Server or service", [shape("rectangle", 160, 70, "Server")]],
-      ["Client", [shape("rectangle", 140, 60, "Web browser", { roundness: { type: 3 } })]],
+      ["Client", [shape("rectangle", 140, 60, "Web browser")]],
       ["Request", [arrow(160, { name: "HTTPS", start: "arrow" })]],
     ]),
   ];

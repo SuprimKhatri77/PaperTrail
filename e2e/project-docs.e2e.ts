@@ -1226,6 +1226,33 @@ test("class and ER diagrams start on the canvas from the use case diagram's acto
   }
 });
 
+test("a report's System Architecture starts on the canvas, whose Library holds the diagrams' shapes", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await page.goto("/tools/project-docs");
+  await page.getByText("Final project report").click();
+  await page.getByRole("button", { name: "Start writing" }).click();
+  const figure = preview(page).locator("figure").filter({ hasText: "System Architecture" }).first();
+  await expect(figure).toContainText("goes here]", { timeout: 20_000 });
+  await page.getByRole("button", { name: "Draw the system architecture" }).click();
+  const canvas = page.getByRole("dialog", { name: /canvas/ });
+  await expect(canvas.locator("canvas").first()).toBeVisible({ timeout: 30_000 });
+
+  // The Library has our shapes, not a link out to libraries the canvas can't take in.
+  await canvas.getByTitle("Library").click();
+  await expect(canvas.locator(".library-unit").first()).toBeVisible({ timeout: 20_000 });
+  expect(await canvas.locator(".library-unit").count()).toBeGreaterThanOrEqual(40);
+  await expect(canvas.getByRole("link", { name: "Browse libraries" })).toBeHidden();
+
+  await canvas.getByRole("button", { name: "Done" }).click();
+  await expect(canvas).toHaveCount(0);
+  await expect(figure.locator("img")).toHaveAttribute("src", /^data:image\/svg\+xml/, { timeout: 20_000 });
+  const svg = decodeURIComponent((await figure.locator("img").getAttribute("src"))!);
+  for (const text of ["Application Server", "Authentication", "Database", "HTTPS"]) expect(svg).toContain(text);
+});
+
 test("an object-oriented report's UML diagrams start on the canvas, from the use case diagram's main actor", async ({
   page,
 }) => {
