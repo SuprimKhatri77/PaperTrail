@@ -139,6 +139,15 @@ test("streams: manage them, tick a subject's, and browse a class by stream", asy
   await expect(sidebar.getByRole("button", { name: "Collapse Management" })).toBeVisible();
   await shoot(page, "class-page-management");
 
+  // The top nav's School menu lists the class's streams, each opening the class page filtered to it.
+  await page.getByRole("button", { name: "School" }).hover();
+  const menuStream = page.getByRole("banner").locator('a[href="/class/class-11?group=management"]');
+  await expect(menuStream).toBeVisible();
+  await expect(page.getByRole("banner").locator('a[href="/class/class-11?group=law"]')).toBeVisible();
+  await menuStream.click();
+  await expect(page).toHaveURL(/\/class\/class-11\?group=management$/);
+  await expect(page.getByRole("combobox", { name: "Stream" })).toContainText("Management");
+
   // The sidebar links to empty streams too: the dropdown still names the one picked.
   await page.goto("/class/class-11?group=law");
   await expect(page.getByRole("combobox", { name: "Stream" })).toContainText("Law");
