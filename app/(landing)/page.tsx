@@ -444,7 +444,7 @@ export default async function LandingPage() {
                   <p className="mt-6 text-[13px] text-ink-muted">
                     <span className="mr-2 bg-lp-mark px-1 font-mono text-[10px] text-ink">new</span>
                     <Link
-                      href={"/#write" as Route}
+                      href={"/proposal-report" as Route}
                       className="text-ink-soft underline underline-offset-4 hover:text-ink"
                     >
                       Write your project proposal and report in PU or TU format
@@ -552,7 +552,10 @@ export default async function LandingPage() {
               <Frame className="lp-reveal mt-10">
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-lp-line px-5 py-3">
                   <span className="text-[13px] text-ink-muted">Pick your university and program</span>
-                  <ArrowLink href={writerHref() as Route}>Open the writer</ArrowLink>
+                  <span className="flex flex-wrap items-center gap-x-5 gap-y-1">
+                    <ArrowLink href={"/proposal-report" as Route}>See it in action</ArrowLink>
+                    <ArrowLink href={writerHref() as Route}>Open the writer</ArrowLink>
+                  </span>
                 </div>
                 <ul className="grid sm:grid-cols-2">
                   {formatGroups.flatMap((group) =>

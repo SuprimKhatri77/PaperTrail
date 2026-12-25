@@ -5,7 +5,9 @@ import { expect, type Page, test } from "@playwright/test";
 
 import { readZip } from "../lib/project-docs/stored-zip";
 import { adminState } from "./env";
-import { downloadWithCode, enterCode, makeCode } from "./codes";
+import { downloadWithCode, enterCode, makeCode, ownVisitor } from "./codes";
+
+test.use(ownVisitor);
 
 /*
  * Paid codes (lib/codes): writing and the preview are free, with a watermark on the pages; downloads ask for the
@@ -35,9 +37,10 @@ test("the preview is watermarked; Word asks for a code, refuses a wrong one, and
   await startProposal(page, "Campus Lost and Found");
   const firstPage = page.locator(".pd-preview .pagedjs_page").first();
   await expect(firstPage).toBeVisible({ timeout: 30_000 });
-  expect(await firstPage.evaluate((node) => getComputedStyle(node, "::after").backgroundImage)).toContain(
-    "Hernehoraa%20preview",
-  );
+  // The pages are laid out a moment before the preview's styles reach them.
+  await expect
+    .poll(() => firstPage.evaluate((node) => getComputedStyle(node, "::after").backgroundImage))
+    .toContain("Hernehoraa%20preview");
 
   // A code that doesn't exist, then a report's code for this proposal: both refused in the dialog.
   await page.getByRole("button", { name: "Word" }).click();
