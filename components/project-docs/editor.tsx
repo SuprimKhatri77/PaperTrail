@@ -1581,8 +1581,10 @@ function TopBar({ children, parts }: { children?: React.ReactNode; parts?: { ope
   );
   const name = "Proposal & report writer";
   const framed = useFramed();
-  return (
-    <header className="flex h-12 shrink-0 items-stretch border-b border-line bg-paper">
+  // Under the site's top bar the bar's content keeps to the nav's centred column, so the name starts under its logo.
+  const centred = framed && !parts;
+  const content = (
+    <>
       {parts ? (
         // The parts list's head, as wide as the list: the logo and the name go with it when it closes, leaving the
         // button that opens it again. Below lg there is no list beside the form, so they always show. Closed, its border
@@ -1630,6 +1632,15 @@ function TopBar({ children, parts }: { children?: React.ReactNode; parts?: { ope
         </div>
       )}
       <div className="flex min-w-0 flex-1 items-center gap-1.5 px-3 sm:gap-3 sm:px-4">{children}</div>
+    </>
+  );
+  return (
+    <header className="flex h-12 shrink-0 items-stretch border-b border-line bg-paper">
+      {centred ? (
+        <div className="mx-auto flex w-full max-w-[1440px] min-w-0 items-stretch px-1 sm:px-2">{content}</div>
+      ) : (
+        content
+      )}
     </header>
   );
 }
