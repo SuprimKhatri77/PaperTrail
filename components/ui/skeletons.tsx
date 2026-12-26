@@ -21,10 +21,13 @@ export function ToolbarSkeleton({
   placeholder,
   filters = [],
   count = true,
+  filtersOneRow = false,
   className,
 }: {
   placeholder: string;
   filters?: string[];
+  /** Keep the filters on one row of their own on phones, as the papers explorer does (from sm up they flow inline). */
+  filtersOneRow?: boolean;
   /** The "12 subjects" count on the right. */
   count?: boolean;
   /** Spacing overrides, for toolbars that aren't a ListToolbar (the papers explorer's). */
@@ -40,17 +43,11 @@ export function ToolbarSkeleton({
         {/* One line, cut off like the input's placeholder: a long one mustn't wrap while the page loads. */}
         <span className="min-w-0 truncate">{placeholder}</span>
       </span>
-      {filters.map((label) => (
-        <span
-          key={label}
-          className="inline-flex h-8 items-center gap-1.5 border border-line-strong bg-paper pr-2 pl-2.5 text-xs"
-        >
-          <span className="font-mono text-[11px] text-ink-muted">{label}</span>
-          <Bone className="w-16" />
-          {/* The caret. */}
-          <span className="size-[11px] shrink-0" />
-        </span>
-      ))}
+      {filtersOneRow ? (
+        <span className="flex w-full min-w-0 gap-2 sm:contents">{chips(filters, true)}</span>
+      ) : (
+        chips(filters, false)
+      )}
       {count ? (
         // A line of the count's 11px text, so the bar is as tall when it wraps on phones.
         <span className="ml-auto flex h-[1lh] items-center font-mono text-[11px]">
@@ -59,6 +56,24 @@ export function ToolbarSkeleton({
       ) : null}
     </div>
   );
+}
+
+/** The filter dropdowns' outlines; `tight` matches their narrower phone padding when they share a row. */
+function chips(filters: string[], tight: boolean) {
+  return filters.map((label) => (
+    <span
+      key={label}
+      className={cn(
+        "inline-flex h-8 min-w-0 items-center gap-1.5 border border-line-strong bg-paper pr-2 pl-2.5 text-xs",
+        tight && "max-sm:gap-1 max-sm:pl-2",
+      )}
+    >
+      <span className="shrink-0 font-mono text-[11px] text-ink-muted">{label}</span>
+      <Bone className="w-16 min-w-0 shrink" />
+      {/* The caret. */}
+      <span className="size-[11px] shrink-0" />
+    </span>
+  ));
 }
 
 export type ColumnSkeleton = {
