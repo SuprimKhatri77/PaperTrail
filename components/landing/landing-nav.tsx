@@ -17,7 +17,7 @@ import {
 import type { Route } from "next";
 import Link from "next/link";
 import { Dialog, NavigationMenu } from "radix-ui";
-import { Fragment, useId, useRef, useState, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 
 import { LogoMark } from "@/components/logo";
 import { SearchKeyButton, KeyLink } from "@/components/landing/key-link";
@@ -471,17 +471,19 @@ function MobileMenu({
                 ) : (
                   <ul>
                     {universities.map((university) => (
-                      <li key={university.slug} className="py-2">
+                      <li key={university.slug} className="border-t border-lp-line py-3 first:border-t-0 first:pt-1">
                         <Link
                           href={`/u/${university.slug}` as Route}
-                          className="flex items-baseline justify-between gap-3 text-[15px] text-ink"
+                          className="flex items-baseline justify-between gap-3 text-[15px] font-medium text-ink"
                         >
                           {university.name}
-                          <span className="shrink-0 font-mono text-[11px] text-ink-muted">
-                            {itemsLabel(university.items)}
-                          </span>
+                          {university.items > 0 ? (
+                            <span className="shrink-0 font-mono text-[11px] text-ink-muted">
+                              {itemsLabel(university.items)}
+                            </span>
+                          ) : null}
                         </Link>
-                        <DottedLinks
+                        <SubLinks
                           links={[
                             ...university.programs.map((program) => ({
                               href: `/u/${university.slug}/${program.slug}`,
@@ -491,7 +493,8 @@ function MobileMenu({
                               ? [
                                   {
                                     href: `/u/${university.slug}`,
-                                    label: `+${university.programCount - university.programs.length} more`,
+                                    label: `+${university.programCount - university.programs.length} more →`,
+                                    more: true,
                                   },
                                 ]
                               : []),
@@ -509,17 +512,19 @@ function MobileMenu({
                 ) : (
                   <ul>
                     {classes.map((schoolClass) => (
-                      <li key={schoolClass.slug} className="py-2">
+                      <li key={schoolClass.slug} className="border-t border-lp-line py-3 first:border-t-0 first:pt-1">
                         <Link
                           href={`/class/${schoolClass.slug}` as Route}
-                          className="flex items-baseline justify-between gap-3 text-[15px] text-ink"
+                          className="flex items-baseline justify-between gap-3 text-[15px] font-medium text-ink"
                         >
                           {schoolClass.name}
-                          <span className="shrink-0 font-mono text-[11px] text-ink-muted">
-                            {itemsLabel(schoolClass.items)}
-                          </span>
+                          {schoolClass.items > 0 ? (
+                            <span className="shrink-0 font-mono text-[11px] text-ink-muted">
+                              {itemsLabel(schoolClass.items)}
+                            </span>
+                          ) : null}
                         </Link>
-                        <DottedLinks
+                        <SubLinks
                           links={schoolClass.streams.map((stream) => ({
                             href: `/class/${schoolClass.slug}?group=${stream.slug}`,
                             label: stream.name,
@@ -611,20 +616,28 @@ function Fold({ label, count, children }: { label: string; count: number; childr
   );
 }
 
-/** Programs or streams as one line of text links split by dots. */
-function DottedLinks({ links }: { links: { href: string; label: string }[] }) {
+/**
+ * A place's programs or streams in two columns, indented beside a line so they read as belonging to it (a wrapped
+ * line of dotted links broke mid-list).
+ */
+function SubLinks({ links }: { links: { href: string; label: string; more?: boolean }[] }) {
   if (links.length === 0) return null;
   return (
-    <p className="mt-0.5 text-[13.5px] leading-relaxed text-ink-muted">
-      {links.map((link, index) => (
-        <Fragment key={link.href}>
-          {index > 0 ? <span aria-hidden> · </span> : null}
-          <Link href={link.href as Route} className="py-1 whitespace-nowrap hover:text-ink">
+    <ul className="mt-1.5 ml-0.5 grid grid-cols-2 gap-x-4 border-l border-lp-line pl-3">
+      {links.map((link) => (
+        <li key={link.href} className="min-w-0">
+          <Link
+            href={link.href as Route}
+            className={cn(
+              "block truncate py-1.5 text-ink-soft transition-colors hover:text-ink",
+              link.more ? "font-mono text-[12px] text-ink-muted" : "text-[14px]",
+            )}
+          >
             {link.label}
           </Link>
-        </Fragment>
+        </li>
       ))}
-    </p>
+    </ul>
   );
 }
 
