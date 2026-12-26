@@ -1,5 +1,5 @@
 import { expect as baseExpect, type Page, test } from "@playwright/test";
-import { choose, startWriting } from "./start-screen";
+import { choose, fromMore, startWriting } from "./start-screen";
 
 /*
  * The writer keeps several proposals and reports in the browser: a list of them, New that keeps the open one, and
@@ -43,7 +43,7 @@ test("drafts from before there could be several are listed once, each with its s
   await startDraft(page, "Approved minor project", "Old proposal");
   await page.getByRole("tab", { name: "Report" }).click();
   await startDraft(page, "Final project report", "Old report");
-  await page.getByRole("button", { name: "Slides" }).click();
+  await fromMore(page, "Make defense slides");
   await expect(page).toHaveURL(/\/tools\/project-docs\/slides\?report=/);
   await expect(page.getByRole("status").getByText("Saved in this browser")).toBeVisible();
   await page.evaluate(
@@ -102,7 +102,7 @@ test("drafts from before there could be several are listed once, each with its s
   await reports.getByRole("button", { name: "Old report, report" }).click();
   await expect(page.getByLabel("Project title")).toHaveValue("Old report");
   await expect(page).toHaveURL(/\?draft=report$/);
-  await page.getByRole("button", { name: "Slides" }).click();
+  await fromMore(page, "Make defense slides");
   await expect(page).toHaveURL(/\/slides\?report=report$/);
   await expect(
     page.getByRole("navigation", { name: "Slides" }).getByRole("button", { name: /^Slide 1: Old report/ }),
@@ -173,7 +173,7 @@ test("back from a report's slides, the address names the report again, so a relo
   await page.goto("/tools/project-docs");
   await startDraft(page, "Final project report", "Report with slides");
   const address = page.url();
-  await page.getByRole("button", { name: "Slides" }).click();
+  await fromMore(page, "Make defense slides");
   await expect(page).toHaveURL(/\/slides\?report=/);
   await page.getByRole("link", { name: "Back to the report" }).click();
   await expect(page.getByLabel("Project title")).toHaveValue("Report with slides");
@@ -189,7 +189,7 @@ test("several proposals: New keeps the open one, the list opens each, Delete has
   expect(first).toMatch(/\?draft=[\w-]+$/);
 
   // New starts another from this one's cover; this one stays.
-  await page.getByRole("button", { name: "New" }).click();
+  await fromMore(page, /^Start a new/);
   await page.getByRole("button", { name: "Start it" }).click();
   await expect(page.getByLabel("Project title")).toHaveValue("");
   await page.getByLabel("Project title").fill("Second proposal");
@@ -240,7 +240,7 @@ test("several proposals: New keeps the open one, the list opens each, Delete has
 test("Undo after deleting the open draft brings back what was typed a moment before", async ({ page }) => {
   await page.goto("/tools/project-docs");
   await startDraft(page, "Approved minor project", "Kept proposal");
-  await page.getByRole("button", { name: "New" }).click();
+  await fromMore(page, /^Start a new/);
   await page.getByRole("button", { name: "Start it" }).click();
   await page.getByLabel("Project title").fill("Typed just now");
   // No waiting for the save: Delete comes inside the moment it waits for.

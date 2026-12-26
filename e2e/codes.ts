@@ -1,10 +1,11 @@
 import { type Browser, expect, type Page } from "@playwright/test";
 
 import { adminState } from "./env";
+import { fromMore } from "./start-screen";
 
 /*
  * Paid codes for the writer's downloads (lib/codes): the admin makes one on /admin/codes, the student enters it in
- * the dialog the Word, Save as PDF and Write with AI buttons open.
+ * the dialog that Save as PDF, and Word and Write with AI in the More menu, open.
  */
 
 const documentLabels = { proposal: "Proposal", report: "Report", internship: "Internship report" } as const;
@@ -47,9 +48,10 @@ export async function enterCode(page: Page, code: string, button: "Download" | "
 }
 
 /** Clicks a download button, enters `code` when the dialog asks, and waits for the file. */
-export async function downloadWithCode(page: Page, button: string, code: string) {
+/** Starts a download from the writer's More menu (`item`, e.g. "Download as Word") and enters the code it asks for. */
+export async function downloadWithCode(page: Page, item: string, code: string) {
   const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: button }).click();
+  await fromMore(page, item);
   await enterCode(page, code);
   return download;
 }
