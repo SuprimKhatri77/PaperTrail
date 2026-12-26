@@ -113,8 +113,8 @@ const markStyle = [
  * Gives each page its watermark element, or puts back one that was removed or restyled.
  *
  * Workaround, labelled: the watermark lives in the browser, so someone set on it can still script it away (or copy
- * the pages out) and print. This only makes that real work instead of one class in the developer tools. The real
- * fix is a clean PDF made on the server after the code, like the Word file (card f6c9d02e).
+ * the pages out) and print. This only makes that real work instead of one class in the developer tools; a copy
+ * printed without the watermark is still scrambled (scrambleCss). Card f6c9d02e has the options weighed.
  */
 function stampPages(pages: HTMLElement) {
   for (const page of pages.querySelectorAll<HTMLElement>(".pagedjs_page")) {
@@ -127,6 +127,76 @@ function stampPages(pages: HTMLElement) {
     }
     if (mark.getAttribute("style") !== markStyle) mark.setAttribute("style", markStyle);
   }
+}
+
+/**
+ * Every print the writer didn't start after a code (Ctrl+P, or a script that copies the pages out and prints them)
+ * comes out scrambled: each line's letters run backwards, pictures are blurred, and every page says it's an unpaid
+ * copy. The screen is untouched. Only print() below switches it off, with a flag no other script can reach, so it
+ * doesn't matter who calls the browser's print.
+ *
+ * The rules are !important in a cascade layer put first in <head>: an important declaration in an earlier layer
+ * beats one in any later layer or in no layer, so a stylesheet added to undo them loses. A copy of the page's styles
+ * in another tab carries them along.
+ *
+ * Workaround, labelled: like the watermark, it lives in the browser, so someone set on it can still script around
+ * it (or take screenshots). It turns "paste five lines" into real work. Card f6c9d02e has the options that were
+ * weighed (a server-made PDF doesn't stop a copied preview either).
+ */
+const scrambleCss = `@layer pd-print-guard { @media print {
+  .pagedjs_page .pagedjs_area * { unicode-bidi: bidi-override !important; direction: rtl !important; }
+  .pagedjs_page :is(img, svg, canvas, picture, video) { filter: blur(12px) !important; }
+  .pagedjs_page::before {
+    content: "Unpaid copy · hernehoraa.com" !important; display: block !important; position: absolute !important;
+    left: 0 !important; right: 0 !important; top: 45% !important; z-index: 6 !important; text-align: center !important;
+    font: 700 44px/1 Arial, sans-serif !important; color: rgb(190 30 30 / 0.4) !important;
+    transform: rotate(-30deg) !important; visibility: visible !important; opacity: 1 !important;
+  }
+} }`;
+
+/** Set only while print() has the dialog open for a print the server allowed. */
+let allowedPrint = false;
+let scramble: HTMLStyleElement | null = null;
+let scrambleUsers = 0;
+let stopScramble: (() => void) | null = null;
+
+/** Puts the scramble rules back as they were, first in <head>, unless an allowed print is open. */
+function keepScramble({ fresh = false } = {}) {
+  if (allowedPrint) return;
+  // A fresh element also undoes edits made through the stylesheet object, which change no markup.
+  if (!scramble || fresh) {
+    scramble?.remove();
+    scramble = document.createElement("style");
+  }
+  if (scramble.textContent !== scrambleCss) scramble.textContent = scrambleCss;
+  for (const name of scramble.getAttributeNames()) scramble.removeAttribute(name);
+  if (document.head.firstChild !== scramble) document.head.prepend(scramble);
+  scramble.disabled = false;
+}
+
+/** Keeps the scramble rules in place while a preview is mounted. */
+function guardPrints() {
+  scrambleUsers++;
+  if (!stopScramble) {
+    keepScramble();
+    const watch = new MutationObserver(() => keepScramble());
+    watch.observe(document.head, { childList: true, subtree: true, characterData: true, attributes: true });
+    const beforePrint = () => keepScramble({ fresh: true });
+    window.addEventListener("beforeprint", beforePrint);
+    stopScramble = () => {
+      watch.disconnect();
+      window.removeEventListener("beforeprint", beforePrint);
+      scramble?.remove();
+      scramble = null;
+    };
+  }
+  return () => {
+    scrambleUsers--;
+    if (scrambleUsers === 0) {
+      stopScramble?.();
+      stopScramble = null;
+    }
+  };
 }
 
 /** A4 width in CSS pixels (210 mm). */
@@ -281,6 +351,9 @@ export function PagedPreview({
       document.body.append(host);
       host.append(node);
       document.documentElement.classList.add("pd-printing");
+      // The server allowed this print (print() is only called after a code): no scrambling until the dialog closes.
+      allowedPrint = true;
+      scramble?.remove();
       // A print the server unlocked (a paid code) goes without the preview's watermark, until the dialog closes.
       if (unlocked) {
         unlocking.current = true;
@@ -289,6 +362,8 @@ export function PagedPreview({
       const restore = () => {
         window.removeEventListener("afterprint", restore);
         document.documentElement.classList.remove("pd-printing");
+        allowedPrint = false;
+        keepScramble();
         unlocking.current = false;
         stampPages(node);
         // Not if newer pages replaced these meanwhile (Safari keeps running while its print dialog is open).
@@ -300,6 +375,9 @@ export function PagedPreview({
       return "printed";
     },
   }));
+
+  // Prints the writer didn't start come out scrambled (scrambleCss).
+  useEffect(() => guardPrints(), []);
 
   // Fit the A4 pages to the column.
   useEffect(() => {
