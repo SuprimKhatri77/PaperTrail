@@ -24,6 +24,7 @@ import { toolIcons } from "@/components/file-tools/tool-icon";
 import { LogoMark } from "@/components/logo";
 import { SearchKeyButton, KeyLink } from "@/components/landing/key-link";
 import { preloadPalette, useOpenPalette } from "@/components/site/command-palette";
+import { MyDocumentsLink, MyDocumentsMenuLink } from "@/components/site/my-documents-link";
 import { HoverGlide } from "@/components/ui/hover-glide";
 import { fileToolHref, fileTools, fileToolsHref } from "@/lib/file-tools/catalog";
 import { contactMessage, payment, whatsappHref } from "@/lib/pricing";
@@ -359,6 +360,7 @@ export function LandingNav({
         </NavigationMenu.Root>
 
         <div className="ml-auto flex items-center gap-2 lg:ml-0">
+          <MyDocumentsLink className="h-8 max-sm:hidden" />
           <SearchKeyButton className="hidden h-8 sm:inline-flex">Search</SearchKeyButton>
           <KeyLink href="/papers" shortcut="l" tone="dark" className="h-8 max-sm:hidden">
             Open library
@@ -510,6 +512,7 @@ function MobileMenu({
             className="flex-1 px-5 pt-4"
             onClick={(event) => (event.target as HTMLElement).closest("a") && close()}
           >
+            <MyDocumentsMenuLink />
             <ul className="grid grid-cols-2 border-t border-l border-lp-line">
               {menuTiles.map(({ href, label, Icon }) => (
                 <li key={href} className="border-r border-b border-lp-line">
