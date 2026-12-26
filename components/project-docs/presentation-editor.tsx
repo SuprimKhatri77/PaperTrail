@@ -438,7 +438,7 @@ function DeckEditor({
       }
       actions={
         <>
-          <PresentationMenu current={{ ...deck, id }} hrefFor={hrefFor} />
+          <PresentationMenu current={{ ...deck, id }} hrefFor={hrefFor} onNew={() => setStarting(true)} />
           {demoAgent ? (
             <Tip label="Chat with the agent (a demo)" side="bottom">
               <Button
