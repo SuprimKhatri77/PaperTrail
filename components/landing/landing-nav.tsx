@@ -64,7 +64,7 @@ const browse = [
     text: "Write it in your university's format",
     Icon: PencilLine,
   },
-  { href: "/tools/slides", label: "Slides", text: "Presentation slides for any class", Icon: PresentationChart },
+  { href: "/slides", label: "Slides", text: "Presentation slides for any class", Icon: PresentationChart },
 ] as const;
 
 const triggerClasses =
@@ -421,7 +421,7 @@ const writingTools = [
     text: "Your project or internship report in your university's format",
     Icon: PencilLine,
   },
-  { href: "/tools/slides", label: "Slides", text: "Presentation slides for any class", Icon: PresentationChart },
+  { href: "/slides", label: "Slides", text: "Presentation slides for any class", Icon: PresentationChart },
 ] as const;
 
 /** The pages a tile in the phone menu leads to (the universities and classes get their own folding sections). */

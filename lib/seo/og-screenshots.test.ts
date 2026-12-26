@@ -59,7 +59,16 @@ describe("assertScreenshotKey", () => {
 
 describe("which pages get a screenshot", () => {
   test("the main pages and catalog pages down to a subject, not papers or other pages", () => {
-    for (const path of ["/", "/proposal-report", "/tools/slides", "/pricing", "/universities", "/classes", "/papers"]) {
+    for (const path of [
+      "/",
+      "/proposal-report",
+      "/slides",
+      "/tools/slides",
+      "/pricing",
+      "/universities",
+      "/classes",
+      "/papers",
+    ]) {
       expect(isScreenshotPage(path)).toBe(true);
     }
     expect(isScreenshotPage("/u/pu")).toBe(true);
@@ -136,6 +145,7 @@ describe("which pages get a screenshot", () => {
         "/classes",
         "/papers",
         "/proposal-report",
+        "/slides",
         "/tools/slides",
         "/pricing",
         "/u/pu",
