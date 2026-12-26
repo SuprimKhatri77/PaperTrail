@@ -3,7 +3,7 @@
 import { FolderOpen } from "@phosphor-icons/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 
 import { KeyLink } from "@/components/landing/key-link";
 import { hasSavedDocuments } from "@/lib/project-docs/saved";
@@ -31,8 +31,16 @@ export function useHasDocuments() {
   return has;
 }
 
-/** The nav bar's button, with M as its key. */
+/** The nav bar's button, with M as its key. In Suspense: it reads the address, which a prerendered page can't. */
 export function MyDocumentsLink({ className }: { className?: string }) {
+  return (
+    <Suspense fallback={null}>
+      <NavButton className={className} />
+    </Suspense>
+  );
+}
+
+function NavButton({ className }: { className?: string }) {
   const has = useHasDocuments();
   if (!has) return null;
   return (
@@ -45,6 +53,14 @@ export function MyDocumentsLink({ className }: { className?: string }) {
 
 /** The phone menu's row, above the page tiles. */
 export function MyDocumentsMenuLink() {
+  return (
+    <Suspense fallback={null}>
+      <MenuRow />
+    </Suspense>
+  );
+}
+
+function MenuRow() {
   const has = useHasDocuments();
   if (!has) return null;
   return (
