@@ -307,6 +307,19 @@ describe("editing slides", () => {
     expect(slideEdits.move(slides, ids[2], 1)).toBe(slides);
   });
 
+  test("moves a dragged slide before another, or to the end", () => {
+    const order = (moved: typeof slides) => moved.map((slide) => slide.id);
+    expect(order(slideEdits.moveTo(slides, ids[2], ids[0]))).toEqual([ids[2], ids[0], ids[1]]);
+    expect(order(slideEdits.moveTo(slides, ids[0], ids[2]))).toEqual([ids[1], ids[0], ids[2]]);
+    expect(order(slideEdits.moveTo(slides, ids[0], null))).toEqual([ids[1], ids[2], ids[0]]);
+    // Dropped where it already is, on itself, or with an id that isn't there: the same slides back.
+    expect(slideEdits.moveTo(slides, ids[0], ids[1])).toBe(slides);
+    expect(slideEdits.moveTo(slides, ids[1], ids[1])).toBe(slides);
+    expect(slideEdits.moveTo(slides, ids[2], null)).toBe(slides);
+    expect(slideEdits.moveTo(slides, "gone", ids[0])).toBe(slides);
+    expect(slideEdits.moveTo(slides, ids[0], "gone")).toBe(slides);
+  });
+
   test("adds a slide after one, removes one and edits one", () => {
     const added = slideEdits.add(slides, ids[0]);
     expect(added).toHaveLength(4);
