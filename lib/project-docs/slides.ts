@@ -777,6 +777,19 @@ export const slideEdits = {
     [next[index], next[to]] = [next[to], next[index]];
     return next;
   },
+  /**
+   * Moves a slide to just before `beforeId`, or to the end when that's null (dragging a thumbnail). Unchanged when
+   * either isn't found or the slide would land where it is.
+   */
+  moveTo(slides: Slide[], id: string, beforeId: string | null): Slide[] {
+    const moving = slides.find((slide) => slide.id === id);
+    if (!moving || id === beforeId) return slides;
+    const rest = slides.filter((slide) => slide.id !== id);
+    const at = beforeId === null ? rest.length : rest.findIndex((slide) => slide.id === beforeId);
+    if (at < 0) return slides;
+    const next = [...rest.slice(0, at), moving, ...rest.slice(at)];
+    return next.every((slide, index) => slide === slides[index]) ? slides : next;
+  },
   /** A new empty points slide after `afterId` (at the end when it's not found). */
   add(slides: Slide[], afterId: string | null, slide: Slide = newSlide()): Slide[] {
     const index = afterId ? slides.findIndex((each) => each.id === afterId) : -1;
