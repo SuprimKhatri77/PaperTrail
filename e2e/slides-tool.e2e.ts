@@ -546,10 +546,12 @@ test("several presentations: New starts another, the list shows both, and a dele
   await form(page).getByLabel("Slide title").fill("Agile in Nepal");
   await expect(page.getByRole("status").getByText("Saved in this browser")).toBeVisible();
 
-  // The All menu: the open one ticked and named as open, the editor still in view behind it.
+  // The All menu: a + for a new one, the open one ticked and named as open, the editor still in view behind it.
   await page.getByRole("button", { name: "Your presentations" }).click();
   const menu = page.getByRole("menu");
+  await expect(menu.getByRole("menuitem").first()).toHaveAccessibleName("New presentation");
   await expect(menu.getByRole("menuitem")).toHaveText([
+    "",
     /^Agile in Nepal/,
     /^Solar power in Nepal/,
     "See all presentations",

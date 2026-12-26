@@ -26,6 +26,7 @@ import { canvasFont, canvasFontSize, followed } from "@/lib/project-docs/canvas"
 import { libraryShapes } from "@/lib/project-docs/canvas-library";
 import { restacked } from "@/lib/project-docs/class-canvas";
 import { type CanvasDrawing, maxCanvasElements, maxCanvasSvgLength } from "@/lib/project-docs/model";
+import { HoverGlide } from "@/components/ui/hover-glide";
 
 /*
  * The full-screen canvas a diagram figure opens in (Excalidraw), for drawing
@@ -386,29 +387,31 @@ export default function DiagramCanvas({
                 collisionPadding={8}
                 className="z-[60] w-64 border border-line bg-surface p-1 shadow-float animate-fade"
               >
-                <DropdownMenu.Label className="px-2.5 pt-1.5 pb-1 font-mono text-[11px] text-ink-muted">
-                  Switch to
-                </DropdownMenu.Label>
-                <DropdownMenu.RadioGroup value={kind} onValueChange={switchTo}>
-                  {switcher.kinds.map((each) => (
-                    <DropdownMenu.RadioItem
-                      key={each.key}
-                      value={each.key}
-                      className="flex cursor-default items-center gap-2.5 px-2.5 py-1.5 text-[13px] text-ink outline-none data-[highlighted]:bg-sunken"
-                    >
-                      <span className="grid size-4 shrink-0 place-items-center">
-                        <DropdownMenu.ItemIndicator>
-                          <Check size={13} weight="bold" aria-hidden />
-                        </DropdownMenu.ItemIndicator>
-                      </span>
-                      {each.name}
-                    </DropdownMenu.RadioItem>
-                  ))}
-                </DropdownMenu.RadioGroup>
-                <DropdownMenu.Separator className="my-1 h-px bg-line" />
-                <p className="px-2.5 py-1.5 text-xs leading-snug text-ink-muted">
-                  Starts the drawing over from that diagram&rsquo;s starter. Undo (or Ctrl+Z) brings this one back.
-                </p>
+                <HoverGlide items='[role^="menuitem"]'>
+                  <DropdownMenu.Label className="px-2.5 pt-1.5 pb-1 font-mono text-[11px] text-ink-muted">
+                    Switch to
+                  </DropdownMenu.Label>
+                  <DropdownMenu.RadioGroup value={kind} onValueChange={switchTo}>
+                    {switcher.kinds.map((each) => (
+                      <DropdownMenu.RadioItem
+                        key={each.key}
+                        value={each.key}
+                        className="flex cursor-default items-center gap-2.5 px-2.5 py-1.5 text-[13px] text-ink outline-none"
+                      >
+                        <span className="grid size-4 shrink-0 place-items-center">
+                          <DropdownMenu.ItemIndicator>
+                            <Check size={13} weight="bold" aria-hidden />
+                          </DropdownMenu.ItemIndicator>
+                        </span>
+                        {each.name}
+                      </DropdownMenu.RadioItem>
+                    ))}
+                  </DropdownMenu.RadioGroup>
+                  <DropdownMenu.Separator className="my-1 h-px bg-line" />
+                  <p className="px-2.5 py-1.5 text-xs leading-snug text-ink-muted">
+                    Starts the drawing over from that diagram&rsquo;s starter. Undo (or Ctrl+Z) brings this one back.
+                  </p>
+                </HoverGlide>
               </DropdownMenu.Content>
             </DropdownMenu.Portal>
           </DropdownMenu.Root>

@@ -15,6 +15,8 @@ import { plainText } from "@/lib/project-docs/markup";
 import type { DocKind } from "@/lib/project-docs/model";
 import type { SavedDraft } from "@/lib/project-docs/storage";
 import { formatLabel } from "@/lib/project-docs/universities";
+import { HoverGlide } from "@/components/ui/hover-glide";
+import { cn } from "@/lib/utils";
 import { edited } from "./presentation-home";
 
 /*
@@ -23,8 +25,7 @@ import { edited } from "./presentation-home";
  * way to start another of each kind.
  */
 
-const menuItem =
-  "flex cursor-default items-center gap-2.5 px-2.5 py-2 text-[13px] text-ink outline-none data-[highlighted]:bg-sunken";
+const menuItem = "flex cursor-default items-center gap-2.5 px-2.5 py-2 text-[13px] text-ink outline-none";
 
 const groups: { kind: DocKind; title: string; add: string }[] = [
   { kind: "proposal", title: "Proposals", add: "New proposal" },
@@ -126,9 +127,14 @@ export function DraftsHome({
                             collisionPadding={8}
                             className="z-50 w-44 border border-line bg-surface p-1 shadow-float animate-fade"
                           >
-                            <DropdownMenu.Item className={menuItem} onSelect={() => onDelete(draft)}>
-                              <Trash size={14} aria-hidden className="text-ink-muted" /> Delete
-                            </DropdownMenu.Item>
+                            <HoverGlide items='[role^="menuitem"]'>
+                              <DropdownMenu.Item
+                                className={cn(menuItem, "text-danger")}
+                                onSelect={() => onDelete(draft)}
+                              >
+                                <Trash size={14} aria-hidden className="text-danger" /> Delete
+                              </DropdownMenu.Item>
+                            </HoverGlide>
                           </DropdownMenu.Content>
                         </DropdownMenu.Portal>
                       </DropdownMenu.Root>
