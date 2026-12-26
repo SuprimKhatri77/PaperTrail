@@ -15,6 +15,8 @@ type Pending = { resolve: (value: Output | boolean) => void; reject: (error: Err
 
 let worker: Worker | null | undefined;
 let nextId = 1;
+/** Workers given up on so far: a job that waited out a stall was reported as one, not again as slow. */
+let stalls = 0;
 const pending = new Map<number, Pending>();
 
 function workerCanDraw() {
@@ -73,6 +75,7 @@ function jobLimitMs(job: ImageJob) {
 
 /** Gives up on the worker: what's waiting on it is finished on the page, and the next job starts a fresh one. */
 function dropWorker(reason: string, job: ImageJob) {
+  stalls++;
   const waiting = [...pending.values()];
   pending.clear();
   worker?.terminate();
@@ -87,7 +90,55 @@ function dropWorker(reason: string, job: ImageJob) {
   );
 }
 
+/**
+ * A job past this many milliseconds is reported (ImageJobSlow) with its steps' times and where it ran. A 314 KB
+ * iPhone screenshot took 5–10 s to crop on an iPhone, but under a second in desktop Safari and Chrome, so the cause
+ * can only be seen from real phones.
+ */
+const slowJobMs = 3_000;
+
 async function runJob(job: ImageJob): Promise<Output | boolean> {
+  const started = performance.now();
+  const stallsBefore = stalls;
+  const result = await runSomewhere(job);
+  const took = performance.now() - started;
+  if (took > slowJobMs && job.op !== "canWrite" && stalls === stallsBefore) {
+    const source = job.op === "merge" ? job.sources[0] : job.source;
+    const output = typeof result === "boolean" ? undefined : result;
+    const steps = output?.steps;
+    // All in the message too: Sentry keeps an error's message but not a plain-object `cause`.
+    const said = [
+      `Image ${job.op} took ${(took / 1000).toFixed(1)} s on the ${worker ? "worker" : "page"}`,
+      steps ? `decode ${steps.decode} ms, draw ${steps.draw} ms, encode ${steps.encode} ms` : null,
+      source ? `${source.type} ${Math.round(source.size / 1024)} KB` : null,
+      output
+        ? `to ${output.blob.type} ${output.width}×${output.height} ${Math.round(output.blob.size / 1024)} KB`
+        : null,
+    ];
+    reportError(
+      Object.assign(new Error(said.filter(Boolean).join("; ")), {
+        name: "ImageJobSlow",
+        cause: {
+          op: job.op,
+          type: source?.type,
+          bytes: jobBytes(job),
+          out: output && {
+            type: output.blob.type,
+            bytes: output.blob.size,
+            width: output.width,
+            height: output.height,
+          },
+          steps,
+          ms: Math.round(took),
+          where: worker ? "worker" : "page",
+        },
+      }),
+    );
+  }
+  return result;
+}
+
+async function runSomewhere(job: ImageJob): Promise<Output | boolean> {
   const target = getWorker();
   if (target) {
     try {
