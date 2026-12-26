@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
+import { identityOf, signedIdentity } from "@/lib/codes/identity";
+
 import { reportHtml } from "./html";
 import { newStudent, projectDocSchema, type Section, supervisorLogColumns, tableBlock, textBlock } from "./model";
 import { captionList, numberSections } from "./numbering";
@@ -75,6 +77,9 @@ describe("the supervisor log", () => {
     expect(block).toEqual({ id: table.id, type: "supervisorLog", rows: table.rows });
     expect(parsed.details.supervisor).toBe("sup");
     expect(parsed.details.title).toBe("qms");
+    // The server signs a print pass for the parsed draft: the browser checks it against the same, not the typed one.
+    expect(identityOf(doc)).not.toBe(identityOf(parsed));
+    expect(signedIdentity(doc)).toBe(identityOf(parsed));
   });
 
   test("the upgrade keeps details already filled in, and leaves a log written some other way alone", () => {

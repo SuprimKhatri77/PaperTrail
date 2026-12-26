@@ -199,6 +199,14 @@ test("on a subject's page the floating button starts on that subject, and a #sen
   await student.goto("/papers#send-paper");
   await expect(student.getByRole("dialog").getByLabel("Find the subject")).toBeVisible();
   await expect(student).toHaveURL(/\/papers$/);
+
+  // The menu's "Send a paper" from a page without the button (the writer) opens it on the home page.
+  await student.setViewportSize({ width: 1280, height: 800 });
+  await student.goto("/tools/project-docs");
+  await student.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Browse" }).click();
+  await student.getByLabel("Browse").getByRole("link", { name: "Send a paper" }).click();
+  await expect(student.getByRole("dialog").getByLabel("Find the subject")).toBeVisible();
+  await expect(student).toHaveURL(/\/$/);
 });
 
 test("an admin rejects a submission, and it's gone", async ({ browser }) => {
