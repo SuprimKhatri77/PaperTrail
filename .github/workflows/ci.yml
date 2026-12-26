@@ -33,6 +33,12 @@ jobs:
         image: redis:7-alpine
         ports:
           - 6379:6379
+      # Catches the emails the e2e build sends: admin sign-in needs the emailed code.
+      mailpit:
+        image: axllent/mailpit:latest
+        ports:
+          - 1025:1025
+          - 8025:8025
       redis-http:
         image: hiett/serverless-redis-http:latest
         env:
@@ -48,10 +54,14 @@ jobs:
       UPSTASH_REDIS_REST_URL: http://localhost:8079
       UPSTASH_REDIS_REST_TOKEN: ci-token
       BETTER_AUTH_SECRET: ci-secret-that-is-at-least-32-characters-long
-      ADMIN_EMAILS: admin@example.com,e2e-admin@example.com
+      ADMIN_EMAILS: admin@example.com,e2e-admin@example.com,e2e-app-admin@example.com
       # The e2e specs fake R2 in the browser; /stored/ links redirect here.
       FILES_URL: https://files-e2e.hernehoraa.com
       NEXT_TELEMETRY_DISABLED: 1
+      # 127.0.0.1, not "localhost": the production build refuses that name as "no email server set up".
+      SMTP_HOST: 127.0.0.1
+      SMTP_PORT: 1025
+      MAILPIT_URL: http://localhost:8025
 
     steps:
       - uses: actions/checkout@v7

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { render } from "@react-email/components";
 
-import { passwordChangedMessage, resetPasswordMessage, verifyEmailMessage } from "./messages";
+import { passwordChangedMessage, resetPasswordMessage, twoFactorCodeMessage, verifyEmailMessage } from "./messages";
 import type { RequestDetails } from "./request-details";
 
 const user = { name: "Asha", email: "asha@mail.test" };
@@ -81,5 +81,22 @@ describe("passwordChangedMessage", () => {
     const { text } = await both(passwordChangedMessage({ user, how: "changed", request, siteUrl }));
     expect(text).toContain("changed from the account page");
     expect(text).toContain("Every other device");
+  });
+});
+
+describe("twoFactorCodeMessage", () => {
+  test("the code leads the subject, shows large, with its expiry and no button", async () => {
+    const message = twoFactorCodeMessage({ user, code: "482913", expiresIn: "5 minutes", request, siteUrl });
+    expect(message.subject).toBe("482913 is your Hernehoraa sign-in code");
+    const { html, text } = await both(message);
+    for (const part of [
+      "Hi Asha",
+      "482913",
+      "The code expires in 5 minutes.",
+      "Chrome on macOS",
+      "Didn't just sign in?",
+    ]) {
+      expect(text).toContain(part);
+    }
   });
 });
