@@ -30,6 +30,7 @@ import { ToolGlyph } from "@/components/file-tools/tool-glyph";
 import { toolIcons } from "@/components/file-tools/tool-icon";
 import { Alert } from "@/components/ui/alert";
 import { Spinner } from "@/components/ui/spinner";
+import { Tip } from "@/components/ui/tooltip";
 import { fileTool, fileToolHref, type FileToolSlug } from "@/lib/file-tools/catalog";
 import { fileKind, formatBytes } from "@/lib/file-tools/files";
 import { handOff } from "@/lib/file-tools/handoff";
@@ -489,8 +490,8 @@ function SizeMeter({ before, after }: { before: number; after: number }) {
 }
 
 /**
- * What to do with the results: download (one file, or all as a zip), share (phones), carry them into another
- * tool, or start over.
+ * What to do with the results: download (one file, or all as a zip) on the left, the one thing to do; share (phones)
+ * and start over as icons on the right, their names in a tooltip; then carry them into another tool.
  */
 export function ResultBar({
   items,
@@ -516,7 +517,7 @@ export function ResultBar({
 
   return (
     <div className="grid gap-4 animate-[rise_380ms_var(--ease-out)]">
-      <div className="flex flex-wrap gap-2">
+      <div className="flex items-center gap-2">
         <button
           type="button"
           className={primaryButton}
@@ -533,26 +534,31 @@ export function ResultBar({
           {zipping ? <Spinner /> : <DownloadSimple size={16} aria-hidden />}
           {items.length === 1 ? "Download" : `Download all (${items.length}, zip)`}
         </button>
-        {shareable ? (
-          <button
-            type="button"
-            className={cn(quietButton, "h-10")}
-            disabled={sharing}
-            onClick={async () => {
-              setSharing(true);
-              const done = await share(items);
-              setSharing(false);
-              if (!done) items.forEach(download);
-            }}
-          >
-            <ShareNetwork size={15} aria-hidden />
-            Share
-          </button>
-        ) : null}
-        <button type="button" className={cn(quietButton, "h-10")} onClick={onReset}>
-          <ArrowCounterClockwise size={15} aria-hidden />
-          {resetLabel}
-        </button>
+        <div className="ml-auto flex gap-2">
+          {shareable ? (
+            <Tip label="Share">
+              <button
+                type="button"
+                aria-label="Share"
+                className={cn(quietButton, "size-10 px-0")}
+                disabled={sharing}
+                onClick={async () => {
+                  setSharing(true);
+                  const done = await share(items);
+                  setSharing(false);
+                  if (!done) items.forEach(download);
+                }}
+              >
+                {sharing ? <Spinner /> : <ShareNetwork size={16} aria-hidden />}
+              </button>
+            </Tip>
+          ) : null}
+          <Tip label={resetLabel}>
+            <button type="button" aria-label={resetLabel} className={cn(quietButton, "size-10 px-0")} onClick={onReset}>
+              <ArrowCounterClockwise size={16} aria-hidden />
+            </button>
+          </Tip>
+        </div>
       </div>
       {next.length ? (
         <div>
