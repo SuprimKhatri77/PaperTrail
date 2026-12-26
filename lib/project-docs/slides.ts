@@ -790,6 +790,16 @@ export const slideEdits = {
     const next = [...rest.slice(0, at), moving, ...rest.slice(at)];
     return next.every((slide, index) => slide === slides[index]) ? slides : next;
   },
+  /**
+   * A copy of a slide just after it, under `copyId` (made before, so an updater run twice makes the same copy). Its
+   * picture, if any, is shared: stored once.
+   */
+  duplicate(slides: Slide[], id: string, copyId: string = newId()): Slide[] {
+    const index = slides.findIndex((slide) => slide.id === id);
+    if (index < 0) return slides;
+    const copy: Slide = { ...structuredClone(slides[index]), id: copyId };
+    return [...slides.slice(0, index + 1), copy, ...slides.slice(index + 1)];
+  },
   /** A new empty points slide after `afterId` (at the end when it's not found). */
   add(slides: Slide[], afterId: string | null, slide: Slide = newSlide()): Slide[] {
     const index = afterId ? slides.findIndex((each) => each.id === afterId) : -1;

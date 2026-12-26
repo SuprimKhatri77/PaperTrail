@@ -4,6 +4,13 @@ import { DotsThree, FileText, FolderOpen, Plus, Trash } from "@phosphor-icons/re
 import { DropdownMenu } from "radix-ui";
 
 import { Button } from "@/components/ui/button";
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuTrigger,
+} from "@/components/ui/context-menu";
 import { plainText } from "@/lib/project-docs/markup";
 import type { DocKind } from "@/lib/project-docs/model";
 import type { SavedDraft } from "@/lib/project-docs/storage";
@@ -77,21 +84,34 @@ export function DraftsHome({
                   const when = edited(draft.doc.updatedAt);
                   return (
                     <li key={draft.id} className="group relative">
-                      <button
-                        type="button"
-                        onClick={() => onOpen(draft.id)}
-                        aria-label={`${name}, ${group.kind === "internship" ? "internship report" : group.kind}`}
-                        className="flex h-full w-full items-start gap-3 border border-line bg-surface p-4 pr-10 text-left transition-colors hover:border-ink/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-                      >
-                        <FileText size={20} aria-hidden className="mt-0.5 shrink-0 text-ink-muted" />
-                        <span className="min-w-0">
-                          <span className="line-clamp-2 text-sm font-medium text-ink">{name}</span>
-                          <span className="mt-1 block truncate text-xs text-ink-muted">
-                            {formatLabel(draft.doc.details.university)}
-                            {when ? ` · ${when}` : ""}
-                          </span>
-                        </span>
-                      </button>
+                      <ContextMenu>
+                        <ContextMenuTrigger asChild>
+                          <button
+                            type="button"
+                            onClick={() => onOpen(draft.id)}
+                            aria-label={`${name}, ${group.kind === "internship" ? "internship report" : group.kind}`}
+                            className="flex h-full w-full items-start gap-3 border border-line bg-surface p-4 pr-10 text-left transition-colors hover:border-ink/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                          >
+                            <FileText size={20} aria-hidden className="mt-0.5 shrink-0 text-ink-muted" />
+                            <span className="min-w-0">
+                              <span className="line-clamp-2 text-sm font-medium text-ink">{name}</span>
+                              <span className="mt-1 block truncate text-xs text-ink-muted">
+                                {formatLabel(draft.doc.details.university)}
+                                {when ? ` · ${when}` : ""}
+                              </span>
+                            </span>
+                          </button>
+                        </ContextMenuTrigger>
+                        <ContextMenuContent aria-label={name}>
+                          <ContextMenuItem icon={<FolderOpen size={14} />} onSelect={() => onOpen(draft.id)}>
+                            Open
+                          </ContextMenuItem>
+                          <ContextMenuSeparator />
+                          <ContextMenuItem icon={<Trash size={14} />} danger onSelect={() => onDelete(draft)}>
+                            Delete
+                          </ContextMenuItem>
+                        </ContextMenuContent>
+                      </ContextMenu>
                       <DropdownMenu.Root>
                         <DropdownMenu.Trigger
                           aria-label={`More for ${name}`}
