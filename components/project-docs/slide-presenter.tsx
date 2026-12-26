@@ -70,6 +70,9 @@ export function SlidePresenter({
   const [controls, setControls] = useState(true);
   const root = useRef<HTMLDivElement>(null);
   const hideTimer = useRef<number>(0);
+  // Where a touch began, and whether it ended as a swipe (whose click then mustn't turn the slide again).
+  const touch = useRef<{ x: number; y: number } | null>(null);
+  const swiped = useRef(false);
   const latest = useLatest({ index, onClose });
 
   const wake = () => {
@@ -185,9 +188,28 @@ export function SlidePresenter({
       role="dialog"
       aria-modal="true"
       aria-label="Presenting"
+      data-presenting
       tabIndex={-1}
       onMouseMove={wake}
+      // On a phone: a swipe left or right turns the slide (a tap still does too), and a touch brings the controls back.
+      onTouchStart={(event) => {
+        const start = event.touches[0];
+        touch.current = start ? { x: start.clientX, y: start.clientY } : null;
+        wake();
+      }}
+      onTouchEnd={(event) => {
+        const start = touch.current;
+        const end = event.changedTouches[0];
+        touch.current = null;
+        if (!start || !end) return;
+        const dx = end.clientX - start.x;
+        if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(end.clientY - start.y) * 1.5) return;
+        swiped.current = true;
+        window.setTimeout(() => (swiped.current = false), 400);
+        step(dx < 0 ? 1 : -1);
+      }}
       onClick={(event) => {
+        if (swiped.current) return;
         if (event.target instanceof Element && event.target.closest("[data-presenter-ui]")) return;
         step(event.clientX < window.innerWidth * 0.3 ? -1 : 1);
       }}
@@ -218,6 +240,12 @@ export function SlidePresenter({
         />
       </div>
       {blank ? <div aria-hidden className="absolute inset-0 bg-black" /> : null}
+      <p
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 top-6 hidden text-center text-xs text-white/45 portrait:max-sm:block"
+      >
+        Turn your phone sideways for a bigger slide
+      </p>
       <p className="sr-only" aria-live="polite">
         Slide {index + 1} of {total}
       </p>

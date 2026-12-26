@@ -39,7 +39,8 @@ export function Sheet({
             size === "narrow" ? "sm:w-[32rem]" : "max-w-[min(56rem,100vw)] sm:w-[85vw]",
           )}
         >
-          <div className="flex h-12 shrink-0 items-center gap-2 border-b border-line pr-2 pl-4">
+          {/* On a phone the buttons get a row of their own under the title, so Close always stays in reach. */}
+          <div className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1.5 border-b border-line py-2 pr-2 pl-4 sm:h-12 sm:flex-nowrap sm:py-0">
             <div className="min-w-0 flex-1">
               <Dialog.Title className="truncate text-sm font-semibold">{title}</Dialog.Title>
               {description ? (
@@ -48,7 +49,11 @@ export function Sheet({
                 <Dialog.Description className="sr-only">Details</Dialog.Description>
               )}
             </div>
-            {actions ? <div className="flex shrink-0 items-center gap-1">{actions}</div> : null}
+            {actions ? (
+              <div className="flex shrink-0 items-center gap-1 max-sm:order-last max-sm:-ml-2 max-sm:basis-full max-sm:overflow-x-auto">
+                {actions}
+              </div>
+            ) : null}
             <Dialog.Close
               aria-label="Close"
               className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-sunken hover:text-ink"

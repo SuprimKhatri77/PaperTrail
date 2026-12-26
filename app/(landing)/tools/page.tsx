@@ -29,7 +29,7 @@ export const metadata: Metadata = {
   title: "Free file tools: compress, resize, crop, convert and merge",
   description:
     "Free tools for everyday files: compress a photo to 200 KB for a form, resize, crop, convert JPG and PNG, turn photos into a PDF, merge or compress PDFs. In your browser; nothing is uploaded.",
-  ...pageUrls(fileToolsHref),
+  ...pageUrls(fileToolsHref, { ownCard: true }),
 };
 
 const facts = [
