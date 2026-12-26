@@ -67,6 +67,10 @@ export default defineConfig({
           // No captcha: .env.local's Turnstile keys would put Cloudflare's real check in every upload spec.
           NEXT_PUBLIC_TURNSTILE_SITE_KEY: "",
           TURNSTILE_SECRET_KEY: "",
+          // Nothing to Sentry: .env.local's DSN would file this build's test errors (no email server, the
+          // e2e database) as production issues, and its auth token would upload this build's source maps.
+          NEXT_PUBLIC_SENTRY_DSN: "",
+          SENTRY_AUTH_TOKEN: "",
           REDIS_KEY_PREFIX: new URL(databaseUrl).pathname.slice(1),
           // Emails (admin sign-in codes) go to the local Mailpit, never a real inbox, whatever .env.local says.
           // 127.0.0.1, not "localhost": a production build refuses that name as "no email server set up".
