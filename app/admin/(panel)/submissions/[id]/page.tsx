@@ -15,6 +15,7 @@ import { getSubmissionForAdmin } from "@/lib/admin/submission-queries";
 import { requireAdmin } from "@/lib/auth/session";
 import { formatFileSize, resourceKindLabel } from "@/lib/catalog/resources";
 import { isUuid } from "@/lib/list-params";
+import { adminFileHref } from "@/lib/storage/server";
 import { ApproveForm } from "./approve-form";
 import { RejectSubmission } from "./reject-submission";
 
@@ -58,6 +59,8 @@ async function SubmissionDetail({ params }: { params: Promise<{ id: string }> })
   const submission = await getSubmissionForAdmin(id);
   if (!submission) notFound();
 
+  // Signed links: a student's files aren't on the public files domain until they're approved.
+  const hrefs = await Promise.all(submission.files.map((file) => adminFileHref(file)));
   const place = resourceContextLabel(submission.context);
   const title = `${resourceKindLabel[submission.kind]} for ${submission.context.subject.name}`;
 
@@ -102,7 +105,7 @@ async function SubmissionDetail({ params }: { params: Promise<{ id: string }> })
 
       <AdminSection {...filesSection} count={submission.files.length}>
         <ol>
-          {submission.files.map((file) => (
+          {submission.files.map((file, index) => (
             <li key={file.id} className="flex items-center gap-3 border-b border-line px-4 py-3 last:border-b-0">
               {file.kind === "pdf" ? (
                 <FilePdf size={18} className="shrink-0 text-ink-muted" aria-hidden />
@@ -115,7 +118,7 @@ async function SubmissionDetail({ params }: { params: Promise<{ id: string }> })
                 {formatFileSize(file.sizeBytes)}
               </span>
               <a
-                href={file.url}
+                href={hrefs[index]}
                 target="_blank"
                 rel="noreferrer"
                 className="group inline-flex shrink-0 items-center gap-1 text-[13px] text-ink-soft hover:text-ink"
