@@ -15,6 +15,8 @@ type Pending = { resolve: (value: Output | boolean) => void; reject: (error: Err
 
 let worker: Worker | null | undefined;
 let nextId = 1;
+/** Workers given up on so far: a job that waited out a stall was reported as one, not again as slow. */
+let stalls = 0;
 const pending = new Map<number, Pending>();
 
 function workerCanDraw() {
@@ -73,6 +75,7 @@ function jobLimitMs(job: ImageJob) {
 
 /** Gives up on the worker: what's waiting on it is finished on the page, and the next job starts a fresh one. */
 function dropWorker(reason: string, job: ImageJob) {
+  stalls++;
   const waiting = [...pending.values()];
   pending.clear();
   worker?.terminate();
@@ -96,9 +99,10 @@ const slowJobMs = 3_000;
 
 async function runJob(job: ImageJob): Promise<Output | boolean> {
   const started = performance.now();
+  const stallsBefore = stalls;
   const result = await runSomewhere(job);
   const took = performance.now() - started;
-  if (took > slowJobMs && job.op !== "canWrite") {
+  if (took > slowJobMs && job.op !== "canWrite" && stalls === stallsBefore) {
     const source = job.op === "merge" ? job.sources[0] : job.source;
     const output = typeof result === "boolean" ? undefined : result;
     const steps = output?.steps;
