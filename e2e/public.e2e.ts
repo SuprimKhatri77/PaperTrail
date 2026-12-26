@@ -30,7 +30,7 @@ test("the home page and a program's page open the proposal and report writer on 
   // scrolls it into view presses where the link was before the scroll, then releases a frame later where it is now,
   // on the card beside it. A visitor can't press in the frame of a jump scroll.
   await csit.scrollIntoViewIfNeeded();
-  await csit.getByRole("link", { name: "Write the proposal" }).click();
+  await csit.getByRole("link", { name: "Proposal", exact: true }).click();
   await expect(page).toHaveURL(/\/tools\/project-docs$/);
   await expect(page.getByRole("group", { name: "University" }).getByRole("radio", { name: /Tribhuvan/ })).toBeChecked();
   await expect(page.getByRole("group", { name: "Program" }).getByRole("radio", { name: /BSc CSIT/ })).toBeChecked();
@@ -57,6 +57,30 @@ test("a shared subject link previews the subject, not the home page", async ({ p
   const response = await request.get(image.pathname + image.search);
   expect(response.status()).toBe(200);
   expect(response.headers()["content-type"]).toBe("image/png");
+});
+
+test("the home page's search box searches the catalog", async ({ page }) => {
+  await page.goto("/");
+  const box = page.getByRole("search").getByRole("searchbox", { name: "Search papers and notes" });
+  await box.scrollIntoViewIfNeeded();
+  await box.fill("microprocessor");
+  await box.press("Enter");
+  await expect(page).toHaveURL(/\/search\?q=microprocessor$/);
+  await expect(page.getByRole("link", { name: /Microprocessor/ }).first()).toBeVisible();
+});
+
+test("the universities list filters by program, and its rows open a program or the university", async ({ page }) => {
+  await page.goto("/universities?program=BCA");
+  const pokhara = page.getByRole("listitem").filter({ hasText: "Pokhara University" });
+  await expect(pokhara).toBeVisible();
+  // Kathmandu University has no BCA, so the filter leaves it out.
+  await expect(page.getByRole("listitem").filter({ hasText: "Kathmandu University" })).toHaveCount(0);
+  await pokhara.getByRole("link", { name: "BCA", exact: true }).click();
+  await expect(page).toHaveURL(/\/u\/pokhara-university\/bca$/);
+
+  await page.goto("/universities?q=pokhara");
+  await page.getByRole("link", { name: "Pokhara University" }).click();
+  await expect(page).toHaveURL(/\/u\/pokhara-university$/);
 });
 
 test("search finds a subject", async ({ page }) => {

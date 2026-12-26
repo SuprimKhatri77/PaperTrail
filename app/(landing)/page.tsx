@@ -1,7 +1,8 @@
-import { ArrowRight, ArrowUpRight, MagnifyingGlass } from "@phosphor-icons/react/ssr";
+import { ArrowRight, FileDoc, FileText, KeyReturn, MagnifyingGlass, TreeStructure } from "@phosphor-icons/react/ssr";
 
 import { FaqItem } from "@/components/landing/faq-item";
 import type { Metadata, Route } from "next";
+import Form from "next/form";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -40,6 +41,7 @@ import {
   listSchoolClasses,
   listUniversities,
   noCounts,
+  type PlaceCounts,
   sumCounts,
 } from "@/lib/catalog/queries";
 import { searchCatalog } from "@/lib/catalog/search";
@@ -543,65 +545,78 @@ export default async function LandingPage() {
                     Report lekhna jhyau lagyo? <Mark>We&rsquo;ll do the formatting.</Mark>
                   </>
                 }
-                lede="You write the chapters. The cover, the approval letters, the contents, numbered headings and captions come out ready to hand in, in your university’s format. Writing is free with no sign-up, and your draft stays in your browser; a code for your document unlocks the PDF and Word file."
+                lede="You write the chapters. The cover, approval letters, contents, numbered headings and captions come out in your university’s format, ready to hand in. Free to write with no sign-up; a code for your document unlocks the PDF and Word file."
               />
               <Frame className="lp-reveal mt-10">
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-lp-line px-5 py-3">
-                  <span className="text-[13px] text-ink-muted">Pick your university and program</span>
+                <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 border-b border-lp-line px-5 py-3">
+                  <Mono>Pick your format</Mono>
                   <span className="flex flex-wrap items-center gap-x-5 gap-y-1">
                     <ArrowLink href={"/proposal-report" as Route}>See it in action</ArrowLink>
                     <ArrowLink href={writerHref() as Route}>Open the writer</ArrowLink>
                   </span>
                 </div>
-                <ul className="grid sm:grid-cols-2">
-                  {formatGroups.flatMap((group) =>
-                    group.formats.map((key) => (
-                      <li
-                        key={key}
-                        className="flex flex-col border-b border-lp-line p-5 sm:nth-[odd]:border-r sm:nth-last-[-n+2]:border-b-0 max-sm:last:border-b-0"
-                      >
+                <div className="grid grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_250px]">
+                  <div className="space-y-6 px-5 py-5">
+                    {formatGroups.map((group) => (
+                      <div key={group.name}>
                         <Mono>{group.name}</Mono>
-                        <p className="mt-2 text-[15px] font-medium text-ink">{formats[key].programme}</p>
-                        <p className="mt-0.5 text-[13px] text-ink-soft">{formats[key].programmeName}</p>
-                        {/* Not prefetched: they carry a query (see writerHref). */}
-                        <HoverGlide items="a[href]" pad={6} className="mt-auto flex flex-wrap gap-x-5 gap-y-2 pt-4">
-                          <DotLink href={writerHref(key, "proposal") as Route} prefetch={false}>
-                            Write the proposal
-                          </DotLink>
-                          <DotLink href={writerHref(key, "report") as Route} prefetch={false}>
-                            Write the report
-                          </DotLink>
-                          {offersKind(key, "internship") ? (
-                            <DotLink href={writerHref(key, "internship") as Route} prefetch={false}>
-                              Write the internship report
-                            </DotLink>
-                          ) : null}
-                        </HoverGlide>
-                      </li>
-                    )),
-                  )}
-                </ul>
-                <dl className="grid border-t border-lp-line sm:grid-cols-3">
-                  {[
-                    [
-                      "The pages, done for you",
-                      "Cover, approval letters, contents, and lists of figures and tables, numbered as you write.",
-                    ],
-                    [
-                      "Diagrams as you type",
-                      "Gantt chart, use case and data flow diagrams, and UML that starts on a canvas.",
-                    ],
-                    ["PDF and Word", "Save as PDF or download a Word file; a draft file carries it to another device."],
-                  ].map(([term, detail]) => (
-                    <div
-                      key={term}
-                      className="border-b border-lp-line px-5 py-4 last:border-b-0 sm:border-r sm:border-b-0 sm:last:border-r-0"
-                    >
-                      <dt className="text-[14px] text-ink">{term}</dt>
-                      <dd className="mt-1 text-[13px] leading-relaxed text-ink-soft">{detail}</dd>
-                    </div>
-                  ))}
-                </dl>
+                        <ul className="lp-tree mt-2 [--tree-mid:1.2rem]">
+                          {group.formats.map((key) => (
+                            <li key={key} className="py-2">
+                              <p className="flex min-w-0 items-baseline gap-2">
+                                <span className="shrink-0 text-[15px] font-medium text-ink">
+                                  {formats[key].programme}
+                                </span>
+                                <span className="truncate text-[13px] text-ink-muted">
+                                  {formats[key].programmeName}
+                                </span>
+                              </p>
+                              {/* Not prefetched: they carry a query (see writerHref). */}
+                              <HoverGlide items="a[href]" pad={5} className="mt-1.5 flex flex-wrap gap-x-5 gap-y-1.5">
+                                <DotLink href={writerHref(key, "proposal") as Route} prefetch={false}>
+                                  Proposal
+                                </DotLink>
+                                <DotLink href={writerHref(key, "report") as Route} prefetch={false}>
+                                  Report
+                                </DotLink>
+                                {offersKind(key, "internship") ? (
+                                  <DotLink href={writerHref(key, "internship") as Route} prefetch={false}>
+                                    Internship report
+                                  </DotLink>
+                                ) : null}
+                              </HoverGlide>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ))}
+                  </div>
+                  <dl className="grid content-start gap-5 border-t border-lp-line bg-lp-bg/50 px-5 py-5 lg:border-t-0 lg:border-l">
+                    {(
+                      [
+                        [
+                          FileText,
+                          "The pages, done for you",
+                          "Cover, approvals, contents and lists of figures, numbered as you write.",
+                        ],
+                        [
+                          TreeStructure,
+                          "Diagrams as you type",
+                          "Gantt chart, use case and data flow diagrams, and UML on a canvas.",
+                        ],
+                        [FileDoc, "PDF and Word", "Download either; a draft file carries your work to another device."],
+                      ] as const
+                    ).map(([Icon, term, detail]) => (
+                      <div key={term} className="flex gap-3">
+                        <Icon size={18} aria-hidden className="mt-0.5 shrink-0 text-ink-muted" />
+                        <div>
+                          <dt className="text-[14px] text-ink">{term}</dt>
+                          <dd className="mt-0.5 text-[13px] leading-relaxed text-ink-soft">{detail}</dd>
+                        </div>
+                      </div>
+                    ))}
+                  </dl>
+                </div>
               </Frame>
             </Section>
 
@@ -699,58 +714,51 @@ export default async function LandingPage() {
                 <div className="lp-reveal mt-10">
                   <EmptyPreview />
                 </div>
-              ) : null}
-              <div className="lp-reveal mt-10 grid gap-3 empty:hidden sm:grid-cols-2">
-                {featured.map(({ university, totals: place }) => (
-                  <Frame key={university.id} className="flex flex-col p-5">
-                    <div className="flex items-baseline justify-between gap-3">
-                      <Link
+              ) : (
+                <Frame className="lp-reveal mt-10">
+                  <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 border-b border-lp-line px-5 py-3">
+                    <Mono>University → program → semester → subject</Mono>
+                    <span className="flex flex-wrap items-center gap-x-5 gap-y-1">
+                      <ArrowLink href={"/universities" as Route}>All universities</ArrowLink>
+                      {classTotals.length ? <ArrowLink href={"/classes" as Route}>All classes</ArrowLink> : null}
+                    </span>
+                  </div>
+                  {/* Columns, not a grid: each place keeps its own height, so an odd count leaves no empty cell. */}
+                  <div className="sm:columns-2 sm:gap-0 sm:[column-rule:1px_solid_var(--color-lp-line)]">
+                    {featured.map(({ university, totals: place }) => (
+                      <PlaceGroup
+                        key={university.id}
                         href={universityHref(university.slug)}
-                        className="text-[15px] font-medium text-ink hover:underline"
-                      >
-                        {university.name}
-                      </Link>
-                      <Mono>{university.location}</Mono>
-                    </div>
-                    <HoverGlide items="a[href]" pad={6} className="mt-4 flex flex-wrap gap-x-5 gap-y-2">
-                      {university.programs.map((item) => (
-                        <DotLink key={item.id} href={programHref(university.slug, item.slug)}>
-                          {item.shortName ?? item.name}
-                        </DotLink>
-                      ))}
-                    </HoverGlide>
-                    <Mono className="mt-auto pt-5">
-                      {plural(place.subjects, "subject", "subjects")} ·{" "}
-                      {place.papers + place.notes
-                        ? `${plural(place.papers, "paper", "papers")} · ${plural(place.notes, "note", "notes")}`
-                        : "No papers yet"}
-                    </Mono>
-                  </Frame>
-                ))}
-                {classTotals.length ? (
-                  <Frame className="flex flex-col p-5">
-                    <div className="flex items-baseline justify-between gap-3">
-                      <Link href={"/classes" as Route} className="text-[15px] font-medium text-ink hover:underline">
-                        School
-                      </Link>
-                      <Mono>board exams</Mono>
-                    </div>
-                    <HoverGlide items="a[href]" pad={6} className="mt-4 flex flex-wrap gap-x-5 gap-y-2">
-                      {classTotals.map(({ schoolClass }) => (
-                        <DotLink key={schoolClass.id} href={classHref(schoolClass.slug)}>
-                          {schoolClass.name}
-                        </DotLink>
-                      ))}
-                    </HoverGlide>
-                    <Mono className="mt-auto pt-5">
-                      {(() => {
-                        const school = sumCounts(classTotals.map((item) => item.totals));
-                        return `${plural(school.subjects, "subject", "subjects")} · ${plural(school.papers, "paper", "papers")} · ${plural(school.notes, "note", "notes")}`;
-                      })()}
-                    </Mono>
-                  </Frame>
-                ) : null}
-              </div>
+                        name={university.name}
+                        meta={university.location}
+                        totals={place}
+                        rows={university.programs.map((item) => ({
+                          id: item.id,
+                          href: programHref(university.slug, item.slug),
+                          label: item.shortName ?? item.name,
+                          detail: item.shortName ? item.name : null,
+                          totals: counts.programs[item.id] ?? noCounts,
+                        }))}
+                      />
+                    ))}
+                    {classTotals.length ? (
+                      <PlaceGroup
+                        href={"/classes" as Route}
+                        name="School classes"
+                        meta="board exams"
+                        totals={sumCounts(classTotals.map((item) => item.totals))}
+                        rows={classTotals.map(({ schoolClass, totals: place }) => ({
+                          id: schoolClass.id,
+                          href: classHref(schoolClass.slug),
+                          label: schoolClass.name,
+                          detail: null,
+                          totals: place,
+                        }))}
+                      />
+                    ) : null}
+                  </div>
+                </Frame>
+              )}
             </Section>
 
             {/* Why */}
@@ -816,47 +824,66 @@ export default async function LandingPage() {
                     Free: <span className="text-ink">every paper and note</span>. No sign-up, no limits.
                   </p>
                 </div>
-                <div className="grid gap-2">
-                  <KeyLink href={papersHref} shortcut="b" tone="dark" className="justify-between">
+                <div className="flex flex-wrap gap-2">
+                  <KeyLink href={papersHref} shortcut="b" tone="dark">
                     Browse papers
                   </KeyLink>
-                  <KeyLink href={"/universities" as Route} shortcut="u" className="justify-between">
+                  <KeyLink href={"/universities" as Route} shortcut="u">
                     Find your university
                   </KeyLink>
                 </div>
               </div>
               <Frame className="lp-reveal mt-10">
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-lp-line px-5 py-3 text-[13px] text-ink-muted">
-                  <span className="text-ink">Try a search</span>
-                  <span>by subject, course code, year or exam</span>
+                {/* A real search: Enter opens /search with the words (a plain GET form, so it works before the
+                    script loads too). The ink line under the row grows in on focus, like the site's inputs. */}
+                <Form
+                  action="/search"
+                  role="search"
+                  className="relative flex items-center gap-3 border-b border-lp-line py-2 pr-2 pl-5 after:absolute after:-bottom-px after:left-0 after:h-0.5 after:w-0 after:bg-ink after:transition-[width] after:duration-300 after:ease-out focus-within:after:w-full motion-reduce:after:transition-none"
+                >
+                  <MagnifyingGlass size={18} aria-hidden className="shrink-0 text-ink-muted" />
+                  <label htmlFor="start-q" className="sr-only">
+                    Search papers and notes
+                  </label>
+                  <input
+                    id="start-q"
+                    name="q"
+                    type="search"
+                    required
+                    maxLength={100}
+                    autoComplete="off"
+                    enterKeyHint="search"
+                    placeholder="Subject, code or year"
+                    className="h-11 min-w-0 flex-1 bg-transparent text-[16px] text-ink outline-none placeholder:text-ink-muted [&::-webkit-search-cancel-button]:hidden"
+                  />
+                  <button
+                    type="submit"
+                    className="inline-flex h-9 shrink-0 items-center gap-2 bg-ink px-3 text-[13px] font-medium text-paper transition-[background-color,transform] duration-150 ease-out hover:bg-ink/88 active:scale-[0.97]"
+                  >
+                    Search
+                    <KeyReturn size={14} aria-hidden className="opacity-70 max-sm:hidden" />
+                  </button>
+                </Form>
+                <div className="px-5 py-3.5">
+                  <HoverGlide items="a[href]" pad={5} className="flex flex-wrap items-baseline gap-x-5 gap-y-2">
+                    <Mono>Try</Mono>
+                    {tryRows(dashboard, search, newestYear).map((row) => (
+                      <DotLink key={row.label} href={`/search?q=${encodeURIComponent(row.query)}` as Route}>
+                        {row.query}
+                      </DotLink>
+                    ))}
+                  </HoverGlide>
                 </div>
-                <ul>
-                  {tryRows(dashboard, search, newestYear).map((row) => (
-                    <li key={row.label} className="border-b border-lp-line last:border-b-0">
-                      <Link
-                        href={`/search?q=${encodeURIComponent(row.query)}` as Route}
-                        className="group grid items-center gap-1 px-5 py-3.5 transition-colors hover:bg-lp-bg sm:grid-cols-[160px_1fr_auto] sm:gap-4"
-                      >
-                        <span className="text-[14px] text-ink">{row.label}</span>
-                        <span className="text-[14px] text-ink-soft">
-                          <b className="font-medium text-ink">Search:</b> {row.query}
-                        </span>
-                        <ArrowUpRight
-                          size={15}
-                          aria-hidden
-                          className="text-ink-muted transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-ink max-sm:hidden"
-                        />
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
                 <p className="border-t border-lp-line px-5 py-3 text-[13px] text-ink-muted">
-                  Can&rsquo;t find your course? —{" "}
-                  <Link href={"/universities" as Route} className="text-ink underline-offset-2 hover:underline">
+                  Can&rsquo;t find your course?{" "}
+                  <Link
+                    href={"/universities" as Route}
+                    className="text-ink underline underline-offset-4 hover:no-underline"
+                  >
                     Browse all universities
                   </Link>{" "}
                   or{" "}
-                  <Link href={papersHref} className="text-ink underline-offset-2 hover:underline">
+                  <Link href={papersHref} className="text-ink underline underline-offset-4 hover:no-underline">
                     filter every paper
                   </Link>
                   .
@@ -933,6 +960,72 @@ function DotLink({ href, prefetch, children }: { href: Route; prefetch?: false; 
       <span aria-hidden className="size-1 shrink-0 rounded-full bg-ink/40" />
       {children}
     </Link>
+  );
+}
+
+type PlaceRow = { id: string; href: Route; label: string; detail: string | null; totals: PlaceCounts };
+
+/** "12 subjects · 80 papers", or a plain note while a place has nothing yet. */
+function countsLine(totals: PlaceCounts) {
+  if (!totals.papers && !totals.notes)
+    return totals.subjects ? plural(totals.subjects, "subject", "subjects") : "Coming soon";
+  return [
+    plural(totals.subjects, "subject", "subjects"),
+    totals.papers ? plural(totals.papers, "paper", "papers") : null,
+    totals.notes ? plural(totals.notes, "note", "notes") : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** A university (or the school classes) and its programs, each a linked row on a tree line with its counts. */
+function PlaceGroup({
+  href,
+  name,
+  meta,
+  totals,
+  rows,
+}: {
+  href: Route;
+  name: string;
+  meta: string | null;
+  totals: PlaceCounts;
+  rows: PlaceRow[];
+}) {
+  return (
+    <section className="break-inside-avoid border-t border-lp-line px-5 pt-4 pb-3 first:border-t-0 sm:border-t-0 sm:pb-4">
+      <div className="flex items-baseline justify-between gap-3">
+        <Link href={href} className="truncate text-[15px] font-medium text-ink underline-offset-4 hover:underline">
+          {name}
+        </Link>
+        {meta ? <Mono className="shrink-0">{meta}</Mono> : null}
+      </div>
+      <p className="mt-0.5 font-mono text-[11px] text-ink-muted">{countsLine(totals)}</p>
+      <HoverGlide items="a[href]" pad={4}>
+        <ul className="lp-tree mt-2">
+          {rows.map((row) => (
+            <li key={row.id}>
+              <Link
+                href={row.href}
+                className="group flex min-w-0 items-baseline gap-2 py-1.5 text-[14px] text-ink-soft transition-colors hover:text-ink"
+              >
+                <span className="shrink-0 text-ink">{row.label}</span>
+                {row.detail ? (
+                  <span className="min-w-0 truncate text-[12.5px] text-ink-muted">{row.detail}</span>
+                ) : null}
+                <span className="ml-auto shrink-0 pl-2 font-mono text-[11px] text-ink-muted tabular">
+                  {row.totals.papers
+                    ? plural(row.totals.papers, "paper", "papers")
+                    : row.totals.notes
+                      ? plural(row.totals.notes, "note", "notes")
+                      : "soon"}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </HoverGlide>
+    </section>
   );
 }
 
