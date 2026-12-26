@@ -112,6 +112,26 @@ export async function signedUploadUrl(
   return signed.url.toString();
 }
 
+/**
+ * A URL that reads one file for a few minutes, straight from the bucket's S3 endpoint rather than its public domain.
+ * For files not public yet (a student's, waiting for an admin): the files domain refuses uploads/ and submissions/.
+ */
+export async function signedFileUrl(key: string, expiresInSeconds = 600) {
+  const { endpoint, accessKeyId, secretAccessKey } = r2();
+  const url = new URL(`${endpoint}/${encodeKey(key)}`);
+  url.searchParams.set("X-Amz-Expires", String(expiresInSeconds));
+  const signer = new AwsV4Signer({
+    method: "GET",
+    url: url.toString(),
+    accessKeyId,
+    secretAccessKey,
+    service: "s3",
+    region: "auto",
+    signQuery: true,
+  });
+  return (await signer.sign()).url.toString();
+}
+
 /** A stored file's size and type, or null if there is none under that key. */
 export async function statFile(key: string): Promise<{ size: number; contentType: string } | null> {
   const response = await send("HEAD", key);
