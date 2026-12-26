@@ -114,7 +114,7 @@ const markStyle = [
  *
  * Workaround, labelled: the watermark lives in the browser, so someone set on it can still script it away (or copy
  * the pages out) and print. This only makes that real work instead of one class in the developer tools; a copy
- * printed without the watermark is still scrambled (scrambleCss). Card f6c9d02e has the options weighed.
+ * printed without the watermark still comes out blank (scrambleCss). Card f6c9d02e has the options weighed.
  */
 function stampPages(pages: HTMLElement) {
   for (const page of pages.querySelectorAll<HTMLElement>(".pagedjs_page")) {
@@ -131,9 +131,9 @@ function stampPages(pages: HTMLElement) {
 
 /**
  * Every print the writer didn't start after a code (Ctrl+P, or a script that copies the pages out and prints them)
- * comes out scrambled: each line's letters run backwards, pictures are blurred, and every page says it's an unpaid
- * copy. The screen is untouched. Only print() below switches it off, with a flag no other script can reach, so it
- * doesn't matter who calls the browser's print.
+ * comes out as blank pages, each with a joke (blankPageJokes, in turn) and where the clean PDF is: the text and
+ * pictures aren't in that PDF at all. The screen is untouched. Only print() below switches it off, with a flag no
+ * other script can reach, so it doesn't matter who calls the browser's print.
  *
  * The rules are !important in a cascade layer put first in <head>: an important declaration in an earlier layer
  * beats one in any later layer or in no layer, so a stylesheet added to undo them loses. A copy of the page's styles
@@ -143,15 +143,36 @@ function stampPages(pages: HTMLElement) {
  * it (or take screenshots). It turns "paste five lines" into real work. Card f6c9d02e has the options that were
  * weighed (a server-made PDF doesn't stop a copied preview either).
  */
+const blankPageJokes = [
+  // Nepali: "Planning to steal, are you?"
+  ["Chorne horaa??? 🤨"],
+  // Nepali: "You pressed Ctrl+P, but where's the code?"
+  ["Ctrl+P ta thichyau,", "code chai khai?"],
+  ["This page intentionally left blank.", "Just like the payment."],
+  ["Your supervisor is going to love this one. 😌"],
+  ["5 lines of JavaScript ✓", "Clean report ✗"],
+  ["Printer ink saved: 100%", "Report printed: 0%"],
+];
+
+/** CSS string content: lines joined by line breaks (shown by white-space: pre). */
+function cssLines(lines: string[]) {
+  return lines.map((line) => JSON.stringify(line)).join(' "\\A" ');
+}
+
 const scrambleCss = `@layer pd-print-guard { @media print {
-  .pagedjs_page .pagedjs_area * { unicode-bidi: bidi-override !important; direction: rtl !important; }
-  .pagedjs_page :is(img, svg, canvas, picture, video) { filter: blur(12px) !important; }
+  .pagedjs_page * { visibility: hidden !important; }
   .pagedjs_page::before {
-    content: "Unpaid copy · hernehoraa.com" !important; display: block !important; position: absolute !important;
-    left: 0 !important; right: 0 !important; top: 45% !important; z-index: 6 !important; text-align: center !important;
-    font: 700 44px/1 Arial, sans-serif !important; color: rgb(190 30 30 / 0.4) !important;
-    transform: rotate(-30deg) !important; visibility: visible !important; opacity: 1 !important;
+    white-space: pre !important; display: block !important; position: absolute !important; left: 0 !important;
+    right: 0 !important; top: 40% !important; z-index: 6 !important; text-align: center !important;
+    font: 700 26px/1.6 Arial, sans-serif !important; color: #000 !important; visibility: visible !important;
+    opacity: 1 !important; transform: none !important;
   }
+${blankPageJokes
+  .map(
+    (joke, index) =>
+      `  .pagedjs_page:nth-child(${blankPageJokes.length}n+${index + 1})::before { content: ${cssLines([...joke, "", "Get the clean PDF at hernehoraa.com/pricing"])} !important; }`,
+  )
+  .join("\n")}
 } }`;
 
 /** Set only while print() has the dialog open for a print the server allowed. */
@@ -351,7 +372,7 @@ export function PagedPreview({
       document.body.append(host);
       host.append(node);
       document.documentElement.classList.add("pd-printing");
-      // The server allowed this print (print() is only called after a code): no scrambling until the dialog closes.
+      // The server allowed this print (print() is only called after a code): not blanked until the dialog closes.
       allowedPrint = true;
       scramble?.remove();
       // A print the server unlocked (a paid code) goes without the preview's watermark, until the dialog closes.
@@ -376,7 +397,7 @@ export function PagedPreview({
     },
   }));
 
-  // Prints the writer didn't start come out scrambled (scrambleCss).
+  // Prints the writer didn't start come out blank (scrambleCss).
   useEffect(() => guardPrints(), []);
 
   // Fit the A4 pages to the column.

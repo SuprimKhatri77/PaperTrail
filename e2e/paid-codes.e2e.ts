@@ -54,9 +54,9 @@ test("the preview is watermarked; Word asks for a code, refuses a wrong one, and
   await expect(firstPage).toBeHidden();
   await page.emulateMedia({ media: "screen" });
 
-  // A script that copies the pages out, strips their watermarks and prints the copy gets them scrambled: lines run
-  // backwards and every page says it's unpaid. A stylesheet added to undo it loses, and deleting the rules brings
-  // them back.
+  // A script that copies the pages out, strips their watermarks and prints the copy gets blank pages, each asking
+  // "Chorne horaa???" and pointing at the pricing. A stylesheet added to undo it loses, and deleting the rules
+  // brings them back.
   await page.evaluate(() => {
     const pages = document.querySelector(".pd-preview .pagedjs_pages")!.cloneNode(true) as HTMLElement;
     pages.querySelectorAll("[data-pd-mark]").forEach((mark) => mark.remove());
@@ -68,28 +68,29 @@ test("the preview is watermarked; Word asks for a code, refuses a wrong one, and
   const copied = page.locator("#pd-print-host .pagedjs_page").first();
   const printedAs = () =>
     copied.evaluate((node) => ({
-      direction: getComputedStyle(node.querySelector(".pagedjs_area p, .pagedjs_area h1, .pagedjs_area h2")!).direction,
-      stamp: getComputedStyle(node, "::before").content,
+      text: getComputedStyle(node.querySelector(".pagedjs_area p, .pagedjs_area h1, .pagedjs_area h2")!).visibility,
+      note: getComputedStyle(node, "::before").content,
     }));
   await page.emulateMedia({ media: "print" });
   await expect(copied).toBeVisible();
-  expect(await printedAs()).toEqual({ direction: "rtl", stamp: '"Unpaid copy · hernehoraa.com"' });
-  await page.addStyleTag({
-    content: "@media print { * { direction: ltr !important; unicode-bidi: normal !important; } }",
-  });
-  expect((await printedAs()).direction).toBe("rtl");
+  const printed = await printedAs();
+  expect(printed.text).toBe("hidden");
+  expect(printed.note).toContain("Chorne horaa???");
+  expect(printed.note).toContain("Get the clean PDF at hernehoraa.com/pricing");
+  await page.addStyleTag({ content: "@media print { * { visibility: visible !important; } }" });
+  expect((await printedAs()).text).toBe("hidden");
   await page.evaluate(() => {
     for (const style of document.querySelectorAll("style"))
       if (style.textContent?.includes("pd-print-guard")) style.remove();
   });
-  await expect.poll(async () => (await printedAs()).direction).toBe("rtl");
+  await expect.poll(async () => (await printedAs()).text).toBe("hidden");
   await page.emulateMedia({ media: "screen" });
   // On screen nothing changes.
   expect(
     await firstPage.evaluate(
-      (node) => getComputedStyle(node.querySelector(".pagedjs_area p, .pagedjs_area h1")!).direction,
+      (node) => getComputedStyle(node.querySelector(".pagedjs_area p, .pagedjs_area h1, .pagedjs_area h2")!).visibility,
     ),
-  ).toBe("ltr");
+  ).toBe("visible");
   await page.evaluate(() => {
     document.querySelector("#pd-print-host")?.remove();
     document.documentElement.classList.remove("pd-printing");
