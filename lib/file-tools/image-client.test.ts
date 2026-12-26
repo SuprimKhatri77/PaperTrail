@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, jest, mock, test } from "bun:tes
 
 /*
  * A worker that takes a job and never answers (no error, no reply) must not leave a tool spinning: after the time
- * limit the job is done on the page, the stall is reported, and the next job gets a fresh worker.
+ * limit the job is done on the page, the stall is reported, and the rest of the visit's jobs run on the page too.
  */
 
 const reported: unknown[] = [];
@@ -51,44 +51,6 @@ afterAll(() => {
   globals.OffscreenCanvas = saved.OffscreenCanvas;
 });
 
-describe("a worker that never answers", () => {
-  test("the job is finished on the page after its time limit, reported, and the worker replaced", async () => {
-    const { transformImage } = await import("./image-client");
-    jest.useFakeTimers();
-    try {
-      const photo = new Blob([new Uint8Array(7_000)], { type: "image/png" });
-      let settled = false;
-      const job = transformImage(photo, { type: "image/jpeg", quality: 0.85, size: undefined }).then((out) => {
-        settled = true;
-        return out;
-      });
-      expect(workers).toHaveLength(1);
-      expect(workers[0]!.posted).toBe(1);
-
-      // Still waiting just before the limit (20 s for a small photo)...
-      jest.advanceTimersByTime(19_900);
-      await Promise.resolve();
-      expect(settled).toBe(false);
-
-      // ...then given up on: done on the page instead.
-      jest.advanceTimersByTime(200);
-      const out = await job;
-      expect(out.width).toBe(1);
-      expect(onPage).toEqual(["transform"]);
-      expect(workers[0]!.terminated).toBe(true);
-      expect(reported).toHaveLength(1);
-      expect((reported[0] as Error).name).toBe("ImageWorkerStall");
-
-      // The next job starts a fresh worker rather than the stuck one.
-      void transformImage(photo, { type: "image/jpeg", quality: 0.85, size: undefined });
-      expect(workers).toHaveLength(2);
-      expect(workers[1]!.posted).toBe(1);
-    } finally {
-      jest.useRealTimers();
-    }
-  });
-});
-
 describe("a slow job", () => {
   test("one over 3 s is reported with its steps' times; a quick one isn't", async () => {
     const { transformImage } = await import("./image-client");
@@ -125,5 +87,65 @@ describe("a slow job", () => {
     } finally {
       jest.useRealTimers();
     }
+  });
+});
+
+describe("a worker that never answers", () => {
+  test("the job is finished on the page after its time limit, reported, and later jobs stay on the page", async () => {
+    const { transformImage } = await import("./image-client");
+    jest.useFakeTimers();
+    try {
+      // The slow-job test above used this worker already.
+      const reportedBefore = reported.length;
+      const photo = new Blob([new Uint8Array(7_000)], { type: "image/png" });
+      let settled = false;
+      const job = transformImage(photo, { type: "image/jpeg", quality: 0.85, size: undefined }).then((out) => {
+        settled = true;
+        return out;
+      });
+      expect(workers).toHaveLength(1);
+      const postedBefore = workers[0]!.posted;
+      expect(postedBefore).toBeGreaterThan(0);
+
+      // Still waiting just before the limit (20 s for a small photo)...
+      jest.advanceTimersByTime(19_900);
+      await Promise.resolve();
+      expect(settled).toBe(false);
+
+      // ...then given up on: done on the page instead.
+      jest.advanceTimersByTime(200);
+      const out = await job;
+      expect(out.width).toBe(1);
+      expect(onPage).toEqual(["transform"]);
+      expect(workers[0]!.terminated).toBe(true);
+      expect(reported).toHaveLength(reportedBefore + 1);
+      expect((reported.at(-1) as Error).name).toBe("ImageWorkerStall");
+      expect((reported.at(-1) as Error).message).toBe("Image worker gave no answer in 20 s; transform; image/png 7 KB");
+
+      // The next job goes straight to the page: no new worker to wait out the limit again.
+      await transformImage(photo, { type: "image/jpeg", quality: 0.85, size: undefined });
+      expect(workers).toHaveLength(1);
+      expect(workers[0]!.posted).toBe(postedBefore);
+      expect(onPage).toEqual(["transform", "transform"]);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+});
+
+describe("iPhones and iPads", () => {
+  test("run image jobs on the page, since Safari's worker there never answered", async () => {
+    const { workerHangsHere } = await import("./image-client");
+    const iphone =
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 Version/27.2 Mobile/15E148 Safari/604.1";
+    const mac =
+      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15";
+    expect(workerHangsHere({ userAgent: iphone, maxTouchPoints: 5 })).toBe(true);
+    // An iPad asking for the desktop site looks like a Mac, but with a touch screen.
+    expect(workerHangsHere({ userAgent: mac, maxTouchPoints: 5 })).toBe(true);
+    expect(workerHangsHere({ userAgent: mac, maxTouchPoints: 0 })).toBe(false);
+    expect(workerHangsHere({ userAgent: "Mozilla/5.0 (Linux; Android 15) Chrome/140 Mobile", maxTouchPoints: 5 })).toBe(
+      false,
+    );
   });
 });
