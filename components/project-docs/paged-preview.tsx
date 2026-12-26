@@ -160,6 +160,15 @@ const blankPageJokes = [
   ["Achievement unlocked 🏆", "Printed a whole report of nothing"],
   // Nepali: "Not everything on the internet is free, dai (bro)."
   ["Internet ma sabai free hunna, dai."],
+  ["Ctrl+C, Ctrl+V, Ctrl+P…", "you forgot Ctrl+Pay 👀"],
+  ["Breaking news:", "student prints a stack of blank pages,", "calls it minimalist design."],
+  ["Dear printer,", "sorry for wasting your time.", "— Hernehoraa"],
+  // Nepali: "Bro, this is a blank page."
+  ["Bhai, yo ta khali pana ho. 📄"],
+  ["Fun fact:", "stealing this took longer", "than buying it would have."],
+  ["404: Report not found"],
+  ["Ctrl+Z won't save you now."],
+  ["Terms and conditions apply.", "(mostly: get a code)"],
 ];
 
 /** CSS string content: lines joined by line breaks (shown by white-space: pre). */
