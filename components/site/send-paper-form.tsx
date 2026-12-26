@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircle } from "@phosphor-icons/react";
+import { CaretRight, CheckCircle } from "@phosphor-icons/react";
 import { useRef, useState } from "react";
 
 import { AsideSection, CheckRow, FormGroup, NextSteps, submitOnModEnter } from "@/components/admin/form";
@@ -11,12 +11,15 @@ import { ChoiceGroup } from "@/components/ui/choice-group";
 import { Field, useFieldIds } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Kbd } from "@/components/ui/kbd";
+import { SubjectSearch } from "@/components/ui/subject-search";
 import { fieldError, formMessage, useActionMutation } from "@/lib/admin/use-action";
 import { checkFileSet } from "@/lib/catalog/files";
 import { measureImages } from "@/lib/catalog/measure-images";
 import { formatFileSize } from "@/lib/catalog/resources";
 import { useUpload } from "@/lib/storage/upload-client";
 import { sendSubmission } from "@/lib/submissions/actions";
+
+import type { SearchHits } from "@/lib/catalog/search-results";
 
 import type { SendPaperSubject } from "./send-paper";
 import { Turnstile, turnstileSiteKey } from "./turnstile";
@@ -27,22 +30,37 @@ function fileId(file: File) {
   return `${file.name}:${file.size}:${file.lastModified}`;
 }
 
-/** The form inside the "Send it in" panel; loaded when the panel first opens. */
+/** Subjects matching what's typed, from the site's search (the command palette's). */
+async function searchSubjects(q: string): Promise<(SendPaperSubject & { code: string | null })[]> {
+  if (!q) return [];
+  const response = await fetch(`/api/search?q=${encodeURIComponent(q)}`);
+  if (response.status === 429) throw new Error("Too many searches. Try again in a minute.");
+  if (!response.ok) throw new Error("Could not load subjects");
+  const hits: SearchHits = await response.json();
+  return hits.subjects.map(({ id, name, code, context }) => ({ id, name, code, place: context }));
+}
 
+/**
+ * The form inside the "Send it in" panel; loaded when the panel first opens. With `subject` the paper is for that
+ * subject; without, the student finds it first (starting on `startSubject`, the page's, when there is one).
+ */
 export function SendPaperForm({
   subject,
+  startSubject,
   defaultKind,
   onSent,
   onAnother,
   onClose,
 }: {
-  subject: SendPaperSubject;
+  subject: SendPaperSubject | null;
+  startSubject: SendPaperSubject | null;
   defaultKind: Kind;
   onSent: () => void;
   onAnother: () => void;
   onClose: () => void;
 }) {
   const ids = useFieldIds();
+  const [picked, setPicked] = useState<SendPaperSubject | null>(subject ?? startSubject);
   const [kind, setKind] = useState<Kind>(defaultKind);
   const [year, setYear] = useState("");
   const [files, setFiles] = useState<File[]>([]);
@@ -70,6 +88,12 @@ export function SendPaperForm({
   });
   const busy = isUploading || send.isPending;
   const error = send.error;
+  // Name and email are optional: folded away unless the student opens them or the server has a problem with one.
+  const aboutYouError = fieldError(error, "name") || fieldError(error, "email");
+  const step = (() => {
+    let next = 0;
+    return () => ++next;
+  })();
 
   const fileCheck = checkFileSet(files.map((file) => ({ mimeType: file.type, sizeBytes: file.size })));
   const yearNumber = Number(year);
@@ -118,7 +142,7 @@ export function SendPaperForm({
           <CheckCircle size={28} className="mx-auto text-success" aria-hidden />
           <h2 className="mt-3 text-lg font-medium tracking-[-0.01em] text-ink">Dhanyabad! It&rsquo;s in the queue.</h2>
           <p className="mt-2 text-sm leading-relaxed text-ink-soft">
-            We&rsquo;ll check it&rsquo;s readable and really {subject.name}, then put it up on the subject page. Your
+            We&rsquo;ll check it&rsquo;s readable and really {picked?.name}, then put it up on the subject page. Your
             name and email, if you gave them, stay with us.
           </p>
           <div className="mt-6 flex justify-center gap-2">
@@ -143,6 +167,7 @@ export function SendPaperForm({
         if (busy || submitting.current) return;
         setProblem(null);
         send.reset();
+        if (!picked) return setProblem("Find the subject first: type a few words from its name or where it's taught.");
         if (!fileCheck.ok) return setProblem(fileCheck.error);
 
         const data = new FormData(event.currentTarget);
@@ -154,7 +179,7 @@ export function SendPaperForm({
           return;
         }
         send.mutate({
-          subjectId: subject.id,
+          subjectId: picked.id,
           kind,
           year: text("year") === "" ? null : Number(text("year")),
           examLabel: kind === "question_paper" ? text("examLabel") : null,
@@ -174,7 +199,40 @@ export function SendPaperForm({
             </div>
           ) : null}
 
-          <FormGroup step={1} title="The file" description="A clear PDF, or photos of each page in order.">
+          {subject ? null : (
+            <FormGroup step={step()} title="The subject" description="Which subject is it for?">
+              <div className="sm:col-span-6">
+                {picked ? (
+                  <div className="flex items-center gap-3 border-b border-ink py-2">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium text-ink">{picked.name}</p>
+                      <p className="truncate text-xs text-ink-muted">{picked.place}</p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => setPicked(null)}
+                      className="shrink-0 text-xs text-ink-muted underline decoration-ink/25 underline-offset-4 hover:text-ink hover:decoration-ink"
+                    >
+                      Change
+                    </button>
+                  </div>
+                ) : (
+                  <SubjectSearch
+                    queryKey={["send-paper", "subjects"]}
+                    fetchSubjects={searchSubjects}
+                    placeOf={(item) => item.place}
+                    idleHint="Type a few words from the subject or where it's taught, e.g. bca sem 2 micro."
+                    noMatch="No subject matches. Try fewer words, or tell us on WhatsApp and we'll add it."
+                    error={fieldError(error, "subjectId")}
+                    onPick={({ id, name, place }) => setPicked({ id, name, place })}
+                  />
+                )}
+              </div>
+            </FormGroup>
+          )}
+
+          <FormGroup step={step()} title="The file" description="A clear PDF, or photos of each page in order.">
             <div className="sm:col-span-6">
               <FileDropzone files={files} onChange={setFiles} disabled={busy} progress={progress} />
               {fieldError(error, "fileKeys") ? (
@@ -185,7 +243,7 @@ export function SendPaperForm({
             </div>
           </FormGroup>
 
-          <FormGroup step={2} title="What it is" description={`For ${subject.name}.`}>
+          <FormGroup step={step()} title="What it is" description={picked ? `For ${picked.name}.` : undefined}>
             <ChoiceGroup
               name="kind"
               legend="Type"
@@ -202,7 +260,7 @@ export function SendPaperForm({
               htmlFor={ids("year")}
               hint={kind === "question_paper" ? "e.g. 2024" : "Optional, when they were written"}
               error={fieldError(error, "year")}
-              className="sm:col-span-2 sm:col-start-1"
+              className="sm:col-span-2 sm:col-start-1 max-sm:w-32"
             >
               <Input
                 id={ids("year")}
@@ -230,47 +288,54 @@ export function SendPaperForm({
             ) : null}
           </FormGroup>
 
-          <FormGroup
-            step={3}
-            title="You"
-            description="Optional. Only our admin sees these, never the site. Leave them empty to stay anonymous."
-          >
-            <Field label="Name" htmlFor={ids("name")} error={fieldError(error, "name")} className="sm:col-span-3">
-              <Input
-                id={ids("name")}
-                name="name"
-                maxLength={80}
-                autoComplete="name"
-                aria-invalid={Boolean(fieldError(error, "name")) || undefined}
+          <details open={Boolean(aboutYouError) || undefined} className="group border-b border-line">
+            <summary className="flex cursor-pointer list-none items-baseline gap-x-3 px-4 py-5 [&::-webkit-details-marker]:hidden">
+              <CaretRight
+                size={11}
+                aria-hidden
+                className="self-center text-ink-muted transition-transform duration-200 group-open:rotate-90"
               />
-            </Field>
-            <Field
-              label="Email"
-              htmlFor={ids("email")}
-              hint="In case we have a question about the file"
-              error={fieldError(error, "email")}
-              className="sm:col-span-3"
-            >
-              <Input
-                id={ids("email")}
-                name="email"
-                type="email"
-                maxLength={254}
-                autoComplete="email"
-                aria-invalid={Boolean(fieldError(error, "email")) || undefined}
-              />
-            </Field>
-            {/* The honeypot: off screen and skipped by keyboards and screen readers, so only bots fill it in. */}
-            <div aria-hidden className="absolute -left-[10000px] h-px w-px overflow-hidden">
-              <label>
-                Website
-                <input type="text" name="website" tabIndex={-1} autoComplete="off" defaultValue="" />
-              </label>
+              <span className="text-sm font-medium text-ink">Add your name</span>
+              <span className="text-[13px] text-ink-muted">Optional. Only our admin sees it, never the site.</span>
+            </summary>
+            <div className="grid grid-cols-1 gap-x-8 gap-y-6 px-4 pb-7 sm:grid-cols-6">
+              <Field label="Name" htmlFor={ids("name")} error={fieldError(error, "name")} className="sm:col-span-3">
+                <Input
+                  id={ids("name")}
+                  name="name"
+                  maxLength={80}
+                  autoComplete="name"
+                  aria-invalid={Boolean(fieldError(error, "name")) || undefined}
+                />
+              </Field>
+              <Field
+                label="Email"
+                htmlFor={ids("email")}
+                hint="In case we have a question about the file"
+                error={fieldError(error, "email")}
+                className="sm:col-span-3"
+              >
+                <Input
+                  id={ids("email")}
+                  name="email"
+                  type="email"
+                  maxLength={254}
+                  autoComplete="email"
+                  aria-invalid={Boolean(fieldError(error, "email")) || undefined}
+                />
+              </Field>
             </div>
-          </FormGroup>
+          </details>
+          {/* The honeypot: off screen and skipped by keyboards and screen readers, so only bots fill it in. */}
+          <div aria-hidden className="absolute -left-[10000px] h-px w-px overflow-hidden">
+            <label>
+              Website
+              <input type="text" name="website" tabIndex={-1} autoComplete="off" defaultValue="" />
+            </label>
+          </div>
 
           {turnstileSiteKey ? (
-            <FormGroup step={4} title="A quick check" description="So we know a person is sending it, not a bot.">
+            <FormGroup title="A quick check" description="So we know a person is sending it, not a bot.">
               <div className="sm:col-span-6">
                 <Turnstile
                   siteKey={turnstileSiteKey}
@@ -286,6 +351,9 @@ export function SendPaperForm({
         <aside className="border-t border-line bg-surface/50 lg:border-t-0 lg:border-l">
           <AsideSection label="Summary">
             <ul className="grid gap-3">
+              {subject ? null : (
+                <CheckRow done={Boolean(picked)} label="The subject" detail={picked?.name ?? "Not picked yet"} />
+              )}
               <CheckRow
                 done={fileCheck.ok}
                 label="The file"
@@ -306,7 +374,7 @@ export function SendPaperForm({
             <NextSteps
               steps={[
                 "We check it's readable and in the right subject.",
-                `It goes up on ${subject.name}'s page for everyone, free.`,
+                `It goes up on ${picked ? `${picked.name}'s` : "the subject's"} page for everyone, free.`,
                 "Blurry, wrong or a duplicate? We quietly let it go.",
               ]}
             />
