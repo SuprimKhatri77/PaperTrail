@@ -36,7 +36,7 @@ import {
   timelineSizes,
 } from "@/lib/project-docs/slides";
 import { cn } from "@/lib/utils";
-import { type PictureControls, PictureActions, SplitHandle } from "./slide-picture";
+import { type PictureControls, PictureActions, PictureOnSlide, SplitHandle } from "./slide-picture";
 import { EditableLines, EditableText } from "./slide-text";
 
 /*
@@ -404,7 +404,17 @@ export function SlideView({
                     className={cn("sd-picture-box", credited && "sd-picture-credited")}
                     style={splitStyles(slide).picture}
                   >
-                    <Picture slide={slide} figure={figure} placeholders={placeholders} controls={picture} />
+                    <Picture
+                      slide={slide}
+                      figure={figure}
+                      placeholders={placeholders}
+                      controls={picture}
+                      resize={
+                        edit
+                          ? { share: pointsShareOf(slide), onShare: (pointsShare) => edit({ pointsShare }) }
+                          : undefined
+                      }
+                    />
                     {credited ? <p className="sd-credit">{slide.image?.credit}</p> : null}
                   </div>
                   {edit ? (
@@ -485,12 +495,15 @@ function Picture({
   figure,
   placeholders,
   controls,
+  resize,
   cover = false,
 }: {
   slide: Slide;
   figure?: SlideFigure;
   placeholders: boolean;
   controls?: PictureControls;
+  /** Picture and text's split, for the picture's corner handles. */
+  resize?: { share: number; onShare: (share: number) => void };
   cover?: boolean;
 }) {
   const { alt } = imageOf(slide);
@@ -501,10 +514,15 @@ function Picture({
     );
     if (!controls) return image;
     return (
-      <div className="group/picture relative size-full">
-        {image}
+      <PictureOnSlide
+        src={figure.url}
+        alt={alt || slide.title}
+        cover={cover}
+        onRemove={controls.onRemove}
+        resize={resize}
+      >
         <PictureActions controls={controls} filled />
-      </div>
+      </PictureOnSlide>
     );
   }
   if (controls) {
