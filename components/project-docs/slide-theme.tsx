@@ -72,11 +72,12 @@ export function ThemeButton({
             align="end"
             sideOffset={4}
             collisionPadding={8}
-            className="z-50 max-h-[calc(100dvh-4rem)] w-[min(22rem,calc(100vw-1rem))] overflow-y-auto border border-line bg-surface p-3 shadow-float animate-fade"
+            className="z-50 max-h-[calc(100dvh-4rem)] w-[min(22rem,calc(100vw-1rem))] overflow-y-auto border border-line bg-surface p-3 shadow-float animate-fade max-sm:w-[calc(100vw-1rem)]"
           >
             <fieldset>
               <legend className="mb-2 text-xs text-ink-muted">Style</legend>
-              <div className="grid grid-cols-2 gap-3">
+              {/* Four small ones a row on a phone, so the colours and paper below fit without scrolling. */}
+              <div className="grid grid-cols-4 gap-2 sm:grid-cols-2 sm:gap-3">
                 {slideStyles.map((each) => {
                   const look = styleLooks[each];
                   const picked = each === style;
@@ -88,7 +89,7 @@ export function ThemeButton({
                       aria-label={look.name}
                       title={look.description}
                       onClick={() => onChange({ ...theme, style: each })}
-                      className="group grid gap-1.5 text-left focus-visible:outline-none"
+                      className="group grid min-w-0 gap-1 text-left focus-visible:outline-none sm:gap-1.5"
                     >
                       <span
                         className={cn(
@@ -108,7 +109,14 @@ export function ThemeButton({
                           />
                         ) : null}
                       </span>
-                      <span className={cn("text-xs text-ink-soft", picked && "font-medium text-ink")}>{look.name}</span>
+                      <span
+                        className={cn(
+                          "truncate text-[11px] text-ink-soft sm:text-xs",
+                          picked && "font-medium text-ink",
+                        )}
+                      >
+                        {look.name}
+                      </span>
                     </button>
                   );
                 })}

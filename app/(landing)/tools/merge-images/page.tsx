@@ -10,7 +10,7 @@ const tool = fileTool("merge-images");
 export const metadata: Metadata = {
   title: tool.title,
   description: tool.description,
-  ...pageUrls(fileToolHref(tool.slug)),
+  ...pageUrls(fileToolHref(tool.slug), { ownCard: true }),
 };
 
 export default function MergeImagesPage() {
