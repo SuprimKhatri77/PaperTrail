@@ -188,6 +188,7 @@ export function SlidePresenter({
       role="dialog"
       aria-modal="true"
       aria-label="Presenting"
+      data-presenting
       tabIndex={-1}
       onMouseMove={wake}
       // On a phone: a swipe left or right turns the slide (a tap still does too), and a touch brings the controls back.
