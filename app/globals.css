@@ -11,6 +11,15 @@
 
 /* Inside the public site shell (shared components restyle there, admin keeps its look). */
 @custom-variant site (&:where(.site-theme *));
+/* A file tool's drawing in its "after" state (components/file-tools/tool-glyph.tsx): while its card is hovered or
+   focused, or its drop zone has a file over it. Without motion it stays in the "before" state. */
+@custom-variant glyph-on {
+  @media (prefers-reduced-motion: no-preference) {
+    &:where(.group:hover *, .group:focus-visible *, [data-glyph-on="true"] *) {
+      @slot;
+    }
+  }
+}
 
 /* ---------------------------------------------------------------------------
    Tokens: the Langfuse app palette (zinc greys, indigo accent). Dark mode
@@ -526,6 +535,23 @@ td.lp-tree-cell-last {
   to {
     opacity: 1;
     transform: none;
+  }
+}
+
+/* A file tool's result: the after-bar starts at the before-bar's length and settles at its own. */
+@keyframes meter-settle {
+  from {
+    width: var(--meter-from);
+  }
+}
+
+/* A file tool still working without a known length: a short bar slides along a hairline. */
+@keyframes progress-slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
   }
 }
 

@@ -13,6 +13,7 @@ import {
   universityHref,
 } from "@/lib/catalog/paths";
 import { papersHref } from "@/lib/catalog/explore";
+import { fileToolHref, fileTools, fileToolsHref } from "@/lib/file-tools/catalog";
 import type { querySitemapEntries } from "@/lib/catalog/queries";
 import { termNumbers } from "@/lib/catalog/terms";
 import { absoluteUrl } from "@/lib/site";
@@ -47,6 +48,8 @@ export function buildSitemap(entries: Awaited<ReturnType<typeof querySitemapEntr
     url(papersHref),
     url("/proposal-report"),
     url("/tools/slides"),
+    url(fileToolsHref),
+    ...fileTools.map((tool) => url(fileToolHref(tool.slug))),
     url("/pricing"),
     url("/privacy"),
     url("/terms"),
