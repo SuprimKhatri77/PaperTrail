@@ -1,4 +1,5 @@
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
+import { deflateSync } from "node:zlib";
 
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import postgres from "postgres";
@@ -44,6 +45,42 @@ async function newSubject() {
   return { ...subject, name };
 }
 
+const crcTable = Array.from({ length: 256 }, (_, n) => {
+  let c = n;
+  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+  return c >>> 0;
+});
+function crc32(bytes: Buffer) {
+  let c = 0xffffffff;
+  for (const byte of bytes) c = crcTable[(c ^ byte) & 0xff]! ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+/** A PNG photo of noise, which doesn't compress as PNG: over the 5 MB a picture may be. */
+function noisyPng(width: number, height: number) {
+  const chunk = (type: string, data: Buffer) => {
+    const head = Buffer.alloc(4);
+    head.writeUInt32BE(data.length);
+    const body = Buffer.concat([Buffer.from(type, "ascii"), data]);
+    const crc = Buffer.alloc(4);
+    crc.writeUInt32BE(crc32(body));
+    return Buffer.concat([head, body, crc]);
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header.set([8, 2, 0, 0, 0], 8);
+  const rows = Buffer.concat(
+    Array.from({ length: height }, () => Buffer.concat([Buffer.from([0]), randomBytes(width * 3)])),
+  );
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk("IHDR", header),
+    chunk("IDAT", deflateSync(rows, { level: 1 })),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
+}
+
 /** A visitor with no session and an IP of its own. */
 async function visitor(browser: Browser) {
   const ip = `10.${[0, 0, 0].map(() => Math.floor(Math.random() * 250) + 1).join(".")}`;
@@ -62,6 +99,8 @@ async function fillForm(page: Page, fields: { year: string; exam?: string; name?
     .setInputFiles({ name: "old-paper.pdf", mimeType: "application/pdf", buffer: pdf });
   await panel.getByLabel("Exam year").fill(fields.year);
   if (fields.exam) await panel.getByLabel("Exam", { exact: true }).fill(fields.exam);
+  // Name and email are folded away until asked for.
+  if (fields.name || fields.email) await panel.getByText("Add your name").click();
   if (fields.name) await panel.getByLabel("Name").fill(fields.name);
   if (fields.email) await panel.getByLabel("Email").fill(fields.email);
   return panel;
@@ -112,6 +151,54 @@ test("a student sends in a paper, and it shows on the site once an admin approve
   await student.goto(subject.href);
   await expect(student.getByRole("link", { name: "Back" }).first()).toBeVisible();
   await expect(student.locator("body")).not.toContainText(name);
+});
+
+test("the floating button sends a paper for any subject, found by search, and a too-big photo is compressed right there", async ({
+  browser,
+}) => {
+  const subject = await newSubject();
+  const student = await visitor(browser);
+  const photo = noisyPng(1500, 1300);
+  expect(photo.length).toBeGreaterThan(5 * 1024 * 1024);
+
+  await student.goto("/");
+  await student.getByRole("button", { name: "Send a paper or notes" }).click();
+  const panel = student.getByRole("dialog");
+  await panel.getByLabel("Find the subject").fill(subject.name);
+  await panel.getByRole("option", { name: new RegExp(subject.name) }).click();
+  await expect(panel.getByRole("button", { name: "Change" })).toBeVisible();
+
+  await panel.locator('input[type="file"]').setInputFiles({ name: "page-1.png", mimeType: "image/png", buffer: photo });
+  await expect(panel.getByText("over 5 MB")).toBeVisible();
+  await panel.getByRole("button", { name: "Compress it here" }).click();
+  // Swapped for a JPEG copy under the limit, in place.
+  await expect(panel.locator("ol > li").filter({ hasText: "page-1.jpg" })).toBeVisible({ timeout: 30_000 });
+  await expect(panel.getByText("over 5 MB")).toHaveCount(0);
+
+  await panel.getByLabel("Exam year").fill("2021");
+  await panel.getByRole("button", { name: "Send it in" }).click();
+  await expect(panel.getByText("Dhanyabad! It’s in the queue.")).toBeVisible();
+  const [row] = await sql<{ year: number }[]>`select year from submissions where subject_id = ${subject.id}`;
+  expect(row).toMatchObject({ year: 2021 });
+});
+
+test("on a subject's page the floating button starts on that subject, and a #send-paper link opens it too", async ({
+  browser,
+}) => {
+  const subject = await newSubject();
+  const student = await visitor(browser);
+  await student.goto(subject.href);
+  await student.getByRole("button", { name: "Send a paper or notes" }).click();
+  const panel = student.getByRole("dialog");
+  // Picked already (the summary beside the form names it too).
+  await expect(panel.getByText(subject.name, { exact: true }).first()).toBeVisible();
+  await panel.getByRole("button", { name: "Change" }).click();
+  await expect(panel.getByLabel("Find the subject")).toBeVisible();
+
+  // A shared link straight to the panel.
+  await student.goto("/papers#send-paper");
+  await expect(student.getByRole("dialog").getByLabel("Find the subject")).toBeVisible();
+  await expect(student).toHaveURL(/\/papers$/);
 });
 
 test("an admin rejects a submission, and it's gone", async ({ browser }) => {
