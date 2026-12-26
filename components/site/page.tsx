@@ -71,10 +71,11 @@ export const topBarClasses =
 
 /**
  * Breadcrumbs under the site navigation, sticking below it while the page
- * scrolls. On a catalog page (`bar`) they give way to the catalog bar and
- * its bar/tree switch, unless the visitor picked the sidebar tree: both are
- * rendered, and <html>'s data-nav shows one (globals.css), so the first paint
- * is right and the page stays static. The phone drawer's toggle is the tree's.
+ * scrolls. On a catalog page (`bar`) they give way to the catalog bar,
+ * unless the visitor picked the sidebar tree: both are rendered, and
+ * <html>'s data-nav shows one (globals.css), so the first paint is right
+ * and the page stays static. The bar/tree switch shows on every
+ * page while the bar is picked. The phone drawer's toggle is the tree's.
  */
 export function TopBar({ crumbs, bar, actions }: { crumbs?: Crumb[]; bar?: ReactNode; actions?: ReactNode }) {
   return (
@@ -93,12 +94,10 @@ export function TopBar({ crumbs, bar, actions }: { crumbs?: Crumb[]; bar?: React
       ) : (
         <span className={cn("flex-1", bar ? "nav-bar:hidden" : undefined)} />
       )}
-      {bar ? (
-        <>
-          <div className="-ml-1.5 flex min-w-0 flex-1 nav-tree:hidden">{bar}</div>
-          <NavSwitch className="nav-tree:hidden" />
-        </>
-      ) : null}
+      {bar ? <div className="-ml-1.5 flex min-w-0 flex-1 nav-tree:hidden">{bar}</div> : null}
+      {/* On every page, not only catalog ones: with the bar picked the sidebar (and its switch) is gone, so this is
+          the only way back to the tree. */}
+      <NavSwitch className="nav-tree:hidden" />
       {actions ? <div className="flex shrink-0 items-center gap-1.5">{actions}</div> : null}
     </header>
   );

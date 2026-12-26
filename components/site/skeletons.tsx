@@ -105,13 +105,11 @@ export function TopBarSkeleton({
       <span aria-hidden className="h-4 w-px shrink-0 bg-line nav-bar:hidden lg:hidden" />
       <CrumbsSkeleton crumbs={crumbs} className={bar ? "nav-bar:hidden" : undefined} />
       {bar ? (
-        <>
-          <div className="-ml-1.5 flex min-w-0 flex-1 nav-tree:hidden">
-            <CatalogBarSkeleton steps={bar} />
-          </div>
-          <NavSwitch className="nav-tree:hidden" />
-        </>
+        <div className="-ml-1.5 flex min-w-0 flex-1 nav-tree:hidden">
+          <CatalogBarSkeleton steps={bar} />
+        </div>
       ) : null}
+      <NavSwitch className="nav-tree:hidden" />
       {actions ? (
         <div aria-hidden className="flex shrink-0 items-center gap-1.5">
           {actions}

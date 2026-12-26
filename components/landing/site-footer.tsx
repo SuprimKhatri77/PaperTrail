@@ -32,6 +32,9 @@ const columns: { title: string; links: FooterLink[] }[] = [
     links: [
       { href: "/proposal-report", label: "Project & internship report writer" },
       { href: "/tools/slides", label: "Presentation slides" },
+      { href: "/tools/compress-image", label: "Compress a photo" },
+      { href: "/tools/image-to-pdf", label: "Photos to PDF" },
+      { href: "/tools", label: "All free tools" },
     ],
   },
   {

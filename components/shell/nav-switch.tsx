@@ -1,8 +1,9 @@
 "use client";
 
 import { Browser, SidebarSimple } from "@phosphor-icons/react";
+import { useEffect } from "react";
 
-import { writePreference } from "@/lib/preferences";
+import { readPreference, writePreference } from "@/lib/preferences";
 import { usePreference } from "@/lib/use-preference";
 import { cn } from "@/lib/utils";
 
@@ -40,7 +41,8 @@ export function NavSwitch({ className }: { className?: string }) {
           type="button"
           aria-label={label}
           aria-pressed={nav === null ? undefined : nav === value}
-          title={label}
+          aria-keyshortcuts={NAV_KEY}
+          title={`${label} (${NAV_KEY} switches)`}
           data-drawer-close={value === "bar" ? "" : undefined}
           onClick={() => writePreference("nav", value)}
           className={cn(
@@ -54,4 +56,31 @@ export function NavSwitch({ className }: { className?: string }) {
       ))}
     </div>
   );
+}
+
+/** The key that flips bar ⇄ tree, as in other apps' sidebar toggle. */
+export const NAV_KEY = "[";
+
+/**
+ * Listens for NAV_KEY anywhere on the page (not while typing in a field, nor with a modifier held) and flips the
+ * navigation between the bar and the sidebar tree. Mounted once, by the shell.
+ */
+export function NavShortcut() {
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key !== NAV_KEY || event.metaKey || event.ctrlKey || event.altKey || event.defaultPrevented) return;
+      const target = event.target;
+      if (
+        target instanceof HTMLElement &&
+        (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
+      ) {
+        return;
+      }
+      event.preventDefault();
+      writePreference("nav", readPreference("nav") === "tree" ? "bar" : "tree");
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, []);
+  return null;
 }

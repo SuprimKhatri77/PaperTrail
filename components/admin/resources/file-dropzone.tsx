@@ -1,11 +1,12 @@
 "use client";
 
-import { ArrowDown, ArrowUp, FilePdf, UploadSimple, X } from "@phosphor-icons/react";
+import { ArrowDown, ArrowsInSimple, ArrowUp, FilePdf, UploadSimple, X } from "@phosphor-icons/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { checkFileSet } from "@/lib/catalog/files";
 import { formatFileSize } from "@/lib/catalog/resources";
 import { uploadLimits } from "@/lib/catalog/upload-limits";
+import { outputName } from "@/lib/file-tools/files";
 import { cn } from "@/lib/utils";
 
 const accept = [...uploadLimits.pdfMimeTypes, ...uploadLimits.imageMimeTypes].join(",");
@@ -25,6 +26,9 @@ export function FileDropzone({
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
+  // Shrinking a too-big file in place: which one (by its place in the list), how far, and what went wrong.
+  const [shrinking, setShrinking] = useState<{ file: File; label: string } | null>(null);
+  const [shrinkProblem, setShrinkProblem] = useState<{ file: File; message: string } | null>(null);
 
   const check = files.length
     ? checkFileSet(files.map((file) => ({ mimeType: file.type, sizeBytes: file.size })))
@@ -44,6 +48,55 @@ export function FileDropzone({
       ? incoming.slice(0, 1)
       : [...files.filter((file) => file.type !== "application/pdf"), ...incoming];
     onChange(next);
+  }
+
+  const limitFor = (file: File) =>
+    file.type === "application/pdf" ? uploadLimits.pdfMaxBytes : uploadLimits.imageMaxBytes;
+
+  /**
+   * "Compress it here": the file tools' compressors, in the browser, then the smaller copy takes the big one's place
+   * in the list. Images aim a little under the limit as JPEG; a PDF is redrawn page by page (Balanced, then Strong).
+   */
+  async function shrink(file: File) {
+    setShrinkProblem(null);
+    const limit = limitFor(file);
+    try {
+      let smaller: File | null = null;
+      if (file.type === "application/pdf") {
+        setShrinking({ file, label: "Compressing pages" });
+        const { shrinkPdfUnder } = await import("@/lib/file-tools/shrink-pdf");
+        const result = await shrinkPdfUnder(file, limit * 0.97, (done, total) =>
+          setShrinking({ file, label: `Compressing page ${done} of ${total}` }),
+        );
+        if (result) smaller = new File([result.blob], file.name, { type: "application/pdf" });
+      } else {
+        setShrinking({ file, label: "Compressing" });
+        const { compressImage } = await import("@/lib/file-tools/image-client");
+        const result = await compressImage(file, {
+          type: "image/jpeg",
+          targetBytes: Math.floor(limit * 0.95),
+          maxSide: null,
+        });
+        if (result.blob.size <= limit) {
+          smaller = new File([result.blob], outputName(file.name, "", "jpg"), { type: "image/jpeg" });
+        }
+      }
+      if (!smaller) {
+        setShrinkProblem({
+          file,
+          message:
+            file.type === "application/pdf"
+              ? "It couldn't get under 20 MB. Split it into parts with Merge PDFs (keep some of the pages in each)."
+              : "It couldn't get under 5 MB.",
+        });
+        return;
+      }
+      onChange(files.map((item) => (item === file ? smaller : item)));
+    } catch (error) {
+      setShrinkProblem({ file, message: error instanceof Error ? error.message : "It couldn't be compressed." });
+    } finally {
+      setShrinking(null);
+    }
   }
 
   function move(index: number, by: -1 | 1) {
@@ -103,6 +156,26 @@ export function FileDropzone({
       {check && !check.ok ? (
         <p role="alert" className="text-[13px] text-danger">
           {check.error}
+          {files.some((file) => file.size > limitFor(file)) ? (
+            <span className="text-ink-soft">
+              {" "}
+              Use Compress it here next to it: it&rsquo;s done on your device, or open the{" "}
+              {/* A new tab, so what's typed in this form stays. */}
+              <a
+                href={
+                  files.some((file) => file.type === "application/pdf")
+                    ? "/tools/compress-pdf"
+                    : "/tools/compress-image"
+                }
+                target="_blank"
+                rel="noopener"
+                className="underline underline-offset-4 hover:text-ink"
+              >
+                compressor
+              </a>{" "}
+              for more choices.
+            </span>
+          ) : null}
         </p>
       ) : null}
 
@@ -122,9 +195,32 @@ export function FileDropzone({
                 <p className="truncate text-sm text-ink">{file.name}</p>
                 <p className="font-mono text-xs text-ink-muted">
                   {files.length > 1 ? `page ${index + 1} · ` : ""}
-                  {formatFileSize(file.size)}
+                  <span className={file.size > limitFor(file) ? "text-danger" : undefined}>
+                    {formatFileSize(file.size)}
+                  </span>
+                  {file.size > limitFor(file) ? ` · over ${file.type === "application/pdf" ? "20" : "5"} MB` : ""}
                 </p>
+                {shrinking?.file === file ? (
+                  <p role="status" className="mt-1 font-mono text-xs text-ink-soft">
+                    {shrinking.label}…
+                  </p>
+                ) : shrinkProblem?.file === file ? (
+                  <p role="alert" className="mt-1 text-xs text-danger">
+                    {shrinkProblem.message}
+                  </p>
+                ) : null}
               </div>
+              {file.size > limitFor(file) && shrinking?.file !== file ? (
+                <button
+                  type="button"
+                  disabled={disabled || Boolean(shrinking)}
+                  onClick={() => shrink(file)}
+                  className="inline-flex h-8 shrink-0 items-center gap-1.5 border border-line-strong px-2.5 text-xs font-medium text-ink transition-colors hover:bg-sunken disabled:pointer-events-none disabled:opacity-50"
+                >
+                  <ArrowsInSimple size={13} aria-hidden />
+                  Compress it here
+                </button>
+              ) : null}
               {files.length > 1 ? (
                 <div className="flex">
                   <IconButton label="Move up" disabled={disabled || index === 0} onClick={() => move(index, -1)}>
