@@ -744,3 +744,11 @@ input[list]::-webkit-calendar-picker-indicator {
     transition: none;
   }
 }
+
+/* The writer's start screen: each question slides in from the side it comes from (components/project-docs/start-screen.tsx). */
+@keyframes step-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--step-from, 0));
+  }
+}

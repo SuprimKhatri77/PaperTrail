@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { toQuestion } from "./start-screen";
 
 // Signed out, as a student would arrive.
 
@@ -33,8 +34,10 @@ test("the home page and a program's page open the proposal and report writer on 
   await csit.getByRole("link", { name: "Proposal", exact: true }).click();
   await expect(page).toHaveURL(/\/tools\/project-docs$/);
   await expect(page.getByRole("group", { name: "University" }).getByRole("radio", { name: /Tribhuvan/ })).toBeChecked();
-  await expect(page.getByRole("group", { name: "Program" }).getByRole("radio", { name: /BSc CSIT/ })).toBeChecked();
-  await expect(page.getByRole("radio", { name: /Project proposal/ })).toBeChecked();
+  await expect((await toQuestion(page, "Program")).getByRole("radio", { name: /BSc CSIT/ })).toBeChecked();
+  await expect(
+    (await toQuestion(page, "What are you writing?")).getByRole("radio", { name: /Project proposal/ }),
+  ).toBeChecked();
 
   await page.goto("/u/pokhara-university/bca");
   await page
@@ -42,8 +45,10 @@ test("the home page and a program's page open the proposal and report writer on 
     .getByRole("link", { name: "Report" })
     .click();
   await expect(page.getByRole("group", { name: "University" }).getByRole("radio", { name: /Pokhara/ })).toBeChecked();
-  await expect(page.getByRole("group", { name: "Program" }).getByRole("radio", { name: /^BCA/ })).toBeChecked();
-  await expect(page.getByRole("radio", { name: /Final project report/ })).toBeChecked();
+  await expect((await toQuestion(page, "Program")).getByRole("radio", { name: /^BCA/ })).toBeChecked();
+  await expect(
+    (await toQuestion(page, "What are you writing?")).getByRole("radio", { name: /Final project report/ }),
+  ).toBeChecked();
 });
 
 test("a shared subject link previews the subject, not the home page", async ({ page, request }) => {

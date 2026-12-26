@@ -1,4 +1,5 @@
 import { expect as baseExpect, type Page, test } from "@playwright/test";
+import { choose, startWriting } from "./start-screen";
 
 /*
  * The writer keeps several proposals and reports in the browser: a list of them, New that keeps the open one, and
@@ -11,8 +12,8 @@ const saved = (page: Page) => expect(page.getByText("Saved in this browser")).to
 
 /** Starts a draft from the start panel's outline (a proposal's, or "Final project report") and titles it. */
 async function startDraft(page: Page, outline: string, title: string) {
-  await page.getByText(outline).click();
-  await page.getByRole("button", { name: "Start writing" }).click();
+  await choose(page, outline);
+  await startWriting(page);
   await page.getByLabel("Project title").fill(title);
   await saved(page);
 }
@@ -228,7 +229,7 @@ test("several proposals: New keeps the open one, the list opens each, Delete has
   await page.getByRole("button", { name: "More for First proposal" }).click();
   await page.getByRole("menuitem", { name: "Delete" }).click();
   // None left: the start panel.
-  await expect(page.getByRole("button", { name: "Start writing" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Kun university?" })).toBeVisible();
   expect((await keys(page)).filter((key) => key.startsWith("draft:"))).toEqual([]);
 
   // A link to a draft that isn't in this browser says so.
