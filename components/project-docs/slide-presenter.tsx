@@ -16,11 +16,12 @@ import { useLatest } from "./undo";
  * panel is drawn on the same screen: with a mirrored projector the audience
  * sees the notes too, and a presenter window of its own is left out.
  *
- * Motion, kept subtle: each slide fades in with a short glide from the side it
- * comes from. With "Build points" on (P, remembered on this device), a slide's
+ * Motion: each slide comes in with the deck's animation (theme.transition, picked
+ * in the editor; none unless picked), from the side it comes from where that
+ * shows. With "Build points" on (P, remembered on this device), a slide's
  * points come in one at a time: → shows the next point before the next slide,
  * ← takes one back. Points still to come keep their space, as in PowerPoint.
- * Reduced motion drops the glide and the fades (globals.css); a build still
+ * Reduced motion drops the animations and the fades (globals.css); a build still
  * shows points one by one, without the fade.
  */
 
@@ -65,6 +66,7 @@ export function SlidePresenter({
   const [at, setAt] = useState({ index: Math.min(Math.max(startIndex, 0), total - 1), shown: 0, by: 0 as -1 | 0 | 1 });
   const index = at.index;
   const [build, setBuild] = useState(readBuild);
+  const transition = theme?.transition ?? "none";
   const [blank, setBlank] = useState(false);
   const [showNotes, setShowNotes] = useState(false);
   const [controls, setControls] = useState(true);
@@ -223,6 +225,7 @@ export function SlidePresenter({
         data-presenter-slide
         className={cn(
           "presenter-slide",
+          transition !== "none" && `presenter-anim-${transition}`,
           at.by === 1 && "presenter-from-next",
           at.by === -1 && "presenter-from-previous",
           build && "presenter-build",

@@ -67,6 +67,7 @@ import { cn } from "@/lib/utils";
 import { PictureSearch, type PictureSearchHandle, pictureDrag } from "./picture-search";
 import { useSaveOnLeave } from "./save-on-leave";
 import { SlidePresenter } from "./slide-presenter";
+import { AnimationButton } from "./slide-animation";
 import { ThemeButton } from "./slide-theme";
 import { useFramed } from "./tool-frame";
 import { type SlideFigure, SlideView, slideCss, slidePrintCss } from "./slide-view";
@@ -472,6 +473,11 @@ export function DeckWorkspace({
         <div className="ml-auto flex shrink-0 items-center gap-1">
           {actions}
           <ThemeButton
+            theme={theme ?? defaultTheme}
+            onChange={onTheme}
+            preview={slides[0] ? { slides, figures, label, defaultKicker } : undefined}
+          />
+          <AnimationButton
             theme={theme ?? defaultTheme}
             onChange={onTheme}
             preview={slides[0] ? { slides, figures, label, defaultKicker } : undefined}
