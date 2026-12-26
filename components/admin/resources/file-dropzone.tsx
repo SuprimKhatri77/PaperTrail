@@ -129,7 +129,12 @@ export function FileDropzone({
       >
         <UploadSimple size={22} className={cn("text-ink-muted", files.length > 0 && "hidden")} aria-hidden />
         <p className={cn("text-sm text-ink", !files.length && "mt-3")}>
-          {files.length ? "Drop more page images or another PDF, or " : "Drop a PDF or page images here, or "}
+          {/* A PDF replaces what's chosen and images add pages (add), so the hint follows what's there. */}
+          {!files.length
+            ? "Drop a PDF or page images here, or "
+            : files.some((file) => file.type === "application/pdf")
+              ? "Drop page images or another PDF to replace this one, or "
+              : "Drop more page images, or a PDF to replace them, or "}
           <button
             type="button"
             disabled={disabled}
