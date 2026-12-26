@@ -3,7 +3,7 @@
 import { Copy, DownloadSimple } from "@phosphor-icons/react";
 import { useMutation } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { Alert } from "@/components/ui/alert";
@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Field, useFieldIds } from "@/components/ui/field";
 import { OtpInput } from "@/components/ui/otp-input";
 import { PasswordInput } from "@/components/ui/password-input";
+import { Spinner } from "@/components/ui/spinner";
 import { actionCallFailed } from "@/lib/action-errors";
 import { authClient } from "@/lib/auth/client";
 import { authErrorMessage } from "@/lib/auth/errors";
@@ -168,6 +169,38 @@ function PasswordStep({
   );
 }
 
+/**
+ * The otpauth:// link as a QR code for the app to scan. Drawn in the browser (the secret never leaves it), with the
+ * QR library loaded only here, when an admin sets up an app.
+ */
+function SetupQr({ uri }: { uri: string }) {
+  const [svg, setSvg] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    import("qrcode")
+      .then((qr) => qr.toString(uri, { type: "svg", margin: 0, errorCorrectionLevel: "M" }))
+      .then((drawn) => live && setSvg(drawn))
+      .catch(() => live && setSvg(null));
+    return () => {
+      live = false;
+    };
+  }, [uri]);
+  return (
+    <div className="grid size-44 place-items-center border border-line bg-white p-3">
+      {svg ? (
+        // eslint-disable-next-line @next/next/no-img-element -- a data URL drawn here, nothing for next/image to optimise
+        <img
+          src={`data:image/svg+xml;utf8,${encodeURIComponent(svg)}`}
+          alt="QR code for your authenticator app"
+          className="size-full"
+        />
+      ) : (
+        <Spinner />
+      )}
+    </div>
+  );
+}
+
 /** The app's secret from its otpauth:// link, in groups of four for typing. */
 function setupKey(uri: string) {
   const secret = new URL(uri).searchParams.get("secret") ?? "";
@@ -191,9 +224,10 @@ function ScanStep({ uri, onCancel, onVerified }: { uri: string; onCancel: () => 
       <ol className="grid gap-4 text-sm text-ink-soft">
         <li className="grid gap-2">
           <span>
-            <b className="font-medium text-ink">1.</b> In your authenticator app, add an account with this setup key
-            (time-based). On a phone, &ldquo;Open in the app&rdquo; fills it in for you.
+            <b className="font-medium text-ink">1.</b> Scan this with your authenticator app. Or add an account by hand
+            with the setup key under it (time-based); on a phone, &ldquo;Open in the app&rdquo; fills it in.
           </span>
+          <SetupQr uri={uri} />
           <code className="w-fit border border-line bg-sunken px-3 py-2 font-mono text-[15px] tracking-wider text-ink select-all">
             {key}
           </code>

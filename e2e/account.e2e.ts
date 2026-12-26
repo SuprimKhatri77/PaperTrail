@@ -118,6 +118,7 @@ test("an authenticator app: set up, a backup code signs in, and it can be remove
     await first.getByRole("button", { name: "Set up an authenticator app" }).click();
     await first.getByRole("textbox", { name: "Password", exact: true }).fill(password);
     await first.getByRole("button", { name: "Continue" }).click();
+    await expect(first.getByAltText("QR code for your authenticator app")).toBeVisible();
     const setupKey = await first.locator("code").first().innerText();
     await first.getByLabel("Code from the app").fill(appCode(setupKey));
     const listed = first.getByRole("list", { name: "Backup codes" }).getByRole("listitem");
