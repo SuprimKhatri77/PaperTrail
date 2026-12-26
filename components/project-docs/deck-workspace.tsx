@@ -383,6 +383,15 @@ export function DeckWorkspace({
     });
   }
 
+  /** Drops an empty picture's box: the slide becomes text only (its title and points stay); Undo brings the box back. */
+  function noPicture(slide: Slide) {
+    const before = slide.layout;
+    onSlides((all) => slideEdits.patch(all, slide.id, { layout: "points" }));
+    toast("Picture box removed", {
+      action: { label: "Undo", onClick: () => onSlides((all) => slideEdits.patch(all, slide.id, { layout: before })) },
+    });
+  }
+
   function add(layout: TextLayout = "points", afterId: string | null = selectedId) {
     const slide = newSlide(layout);
     onSlides((all) => slideEdits.add(all, afterId, slide));
@@ -610,6 +619,7 @@ export function DeckWorkspace({
                           onSearch: toggleSearch,
                           searchOpen: showPictures,
                           onRemove: () => removePicture(selected),
+                          onNoPicture: () => noPicture(selected),
                           searchId: pictureSearchButton,
                         }
                       : undefined
