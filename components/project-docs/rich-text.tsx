@@ -40,6 +40,7 @@ import {
   type RichNode,
 } from "@/lib/project-docs/rich";
 import { cn } from "@/lib/utils";
+import { HoverGlide } from "@/components/ui/hover-glide";
 import { htmlToLines } from "./paste";
 
 /*
@@ -417,16 +418,18 @@ function Toolbar({ editor, lists, onTidy }: { editor: Editor; lists?: ListsChoic
             sideOffset={4}
             className="z-50 w-72 border border-line-strong bg-surface-raised p-1 text-sm shadow-float animate-fade"
           >
-            <TidyItem
-              title="Join lines a PDF broke"
-              detail="Text copied from a PDF breaks at the end of every printed line."
-              onSelect={() => onTidy(joinBrokenLines(docToMarkup(editor.getJSON() as RichNode)))}
-            />
-            <TidyItem
-              title="Bold headings and lead-ins"
-              detail="“Usability:” at the start of a line, and short lines like “Hardware Requirements”."
-              onSelect={() => onTidy(boldLeadIns(docToMarkup(editor.getJSON() as RichNode)))}
-            />
+            <HoverGlide items='[role^="menuitem"]'>
+              <TidyItem
+                title="Join lines a PDF broke"
+                detail="Text copied from a PDF breaks at the end of every printed line."
+                onSelect={() => onTidy(joinBrokenLines(docToMarkup(editor.getJSON() as RichNode)))}
+              />
+              <TidyItem
+                title="Bold headings and lead-ins"
+                detail="“Usability:” at the start of a line, and short lines like “Hardware Requirements”."
+                onSelect={() => onTidy(boldLeadIns(docToMarkup(editor.getJSON() as RichNode)))}
+              />
+            </HoverGlide>
           </DropdownMenu.Content>
         </DropdownMenu.Portal>
       </DropdownMenu.Root>
@@ -462,26 +465,28 @@ function ListStyleMenu({ lists }: { lists: ListsChoice }) {
           sideOffset={4}
           className="z-50 w-64 border border-line-strong bg-surface-raised p-1 text-sm shadow-float animate-fade"
         >
-          <DropdownMenu.Label className="px-2.5 pt-1.5 pb-1 text-xs leading-snug text-ink-muted">
-            {objectives
-              ? "Lists in the Objectives. They can differ from the rest of the document."
-              : lists.picked
-                ? "Every list in the document looks like this, whatever it was typed as."
-                : "Every list follows your first list. Pick one to set it for the whole document."}
-          </DropdownMenu.Label>
-          {choices.map((choice) => (
-            <DropdownMenu.Item
-              key={choice.name}
-              onSelect={() => lists.onPick(choice.value)}
-              className="flex cursor-default items-center gap-2.5 px-2.5 py-1.5 outline-none data-[highlighted]:bg-sunken"
-            >
-              <span className="w-5 font-mono text-[12px] text-ink-muted">{choice.sample}</span>
-              <span className="flex-1 text-[13px] text-ink">{choice.name}</span>
-              {choice.value === lists.picked || (choice.value === lists.style && !objectives && !lists.picked) ? (
-                <Check size={13} aria-hidden />
-              ) : null}
-            </DropdownMenu.Item>
-          ))}
+          <HoverGlide items='[role^="menuitem"]'>
+            <DropdownMenu.Label className="px-2.5 pt-1.5 pb-1 text-xs leading-snug text-ink-muted">
+              {objectives
+                ? "Lists in the Objectives. They can differ from the rest of the document."
+                : lists.picked
+                  ? "Every list in the document looks like this, whatever it was typed as."
+                  : "Every list follows your first list. Pick one to set it for the whole document."}
+            </DropdownMenu.Label>
+            {choices.map((choice) => (
+              <DropdownMenu.Item
+                key={choice.name}
+                onSelect={() => lists.onPick(choice.value)}
+                className="flex cursor-default items-center gap-2.5 px-2.5 py-1.5 outline-none"
+              >
+                <span className="w-5 font-mono text-[12px] text-ink-muted">{choice.sample}</span>
+                <span className="flex-1 text-[13px] text-ink">{choice.name}</span>
+                {choice.value === lists.picked || (choice.value === lists.style && !objectives && !lists.picked) ? (
+                  <Check size={13} aria-hidden />
+                ) : null}
+              </DropdownMenu.Item>
+            ))}
+          </HoverGlide>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>
@@ -490,10 +495,7 @@ function ListStyleMenu({ lists }: { lists: ListsChoice }) {
 
 function TidyItem({ title, detail, onSelect }: { title: string; detail: string; onSelect: () => void }) {
   return (
-    <DropdownMenu.Item
-      onSelect={onSelect}
-      className={cn("grid cursor-default gap-0.5 px-2.5 py-2 outline-none data-[highlighted]:bg-sunken")}
-    >
+    <DropdownMenu.Item onSelect={onSelect} className={cn("grid cursor-default gap-0.5 px-2.5 py-2 outline-none")}>
       <span className="text-[13px] text-ink">{title}</span>
       <span className="text-xs leading-snug text-ink-muted">{detail}</span>
     </DropdownMenu.Item>
