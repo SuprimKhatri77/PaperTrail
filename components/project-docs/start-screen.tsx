@@ -1,7 +1,7 @@
 "use client";
 
-import { ArrowRight, Check, FolderOpen } from "@phosphor-icons/react";
-import { type ReactNode, useState } from "react";
+import { ArrowLeft, ArrowRight, Check, FolderOpen } from "@phosphor-icons/react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { Corners } from "@/components/landing/frame";
 import { Badge } from "@/components/ui/badge";
@@ -13,6 +13,7 @@ import {
   formatFor,
   formatGroupsFor,
   layoutOf,
+  offersKind,
   type UniversityKey,
   universities,
   wordingOf,
@@ -22,10 +23,12 @@ import { cn } from "@/lib/utils";
 import { sameProgramme } from "./format-picker";
 
 /*
- * The writer's start screen: four questions as tiles (university, program, what you're writing, where it starts
- * from) beside a small cover that redraws as you pick, so you see the document you'll get before you start.
- * Native radios under the tiles (arrow keys move within a question); each question's group keeps a plain name for
- * screen readers ("University", "Program", …) while its heading is the playful one.
+ * The writer's start screen, one question at a time (university, program, what you're writing, where it starts
+ * from) beside a small cover that redraws with each answer, so you see the document you'll get before you start.
+ * A tile clicked moves on to the next question; Next, Back and the answers above the question (each one a link
+ * back to it) move by hand, and a question with one answer is skipped. Native radios under the tiles (arrow keys
+ * move within a question without moving on); each question's group keeps a plain name for screen readers
+ * ("University", "Program", …) while its heading is the playful one.
  */
 
 type Tile<Value extends string> = {
@@ -62,6 +65,18 @@ const headings: Record<DocKind, { title: string; aside: string }> = {
   internship: { title: "The internship report", aside: "(intern sakiyo? sabaas!)" },
 };
 
+type Step = "university" | "program" | "kind" | "outline";
+
+const questions: Record<Step, { question: string; plain: string; label: string }> = {
+  university: { question: "Kun university?", plain: "Which university is it for?", label: "University" },
+  program: { question: "Kun program?", plain: "Your program decides the chapters and the cover.", label: "Program" },
+  kind: { question: "K lekhne?", plain: "What are you writing?", label: "What are you writing?" },
+  outline: { question: "Kaha bata suru garne?", plain: "The outline your pages start from.", label: "Start from" },
+};
+
+/** How long a picked tile shows its tick before the next question slides in. */
+const ADVANCE_MS = 260;
+
 export function StartScreen({
   kind,
   university: initialUniversity,
@@ -81,6 +96,10 @@ export function StartScreen({
 }) {
   const [key, setKey] = useState<OutlineKey>("guidelines");
   const [picked, setUniversity] = useState(initialUniversity);
+  const [at, setAt] = useState<{ step: Step; by: -1 | 0 | 1 }>({ step: "university", by: 0 });
+  const advance = useRef<number>(0);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const moved = useRef(false);
   // Only formats that have this kind: the internship report is Pokhara BCA's for now.
   const university = formatFor(picked, kind);
   const formatGroups = formatGroupsFor(kind);
@@ -89,7 +108,44 @@ export function StartScreen({
   const outlines = outlineChoices(university, kind);
   const outline = outlines.some((choice) => choice.value === key) ? key : outlines[0].value;
   const group = formatGroups.find((item) => item.name === format.name) ?? formatGroups[0];
-  const heading = headings[kind];
+  const titles = headings[kind];
+
+  // One question at a time; a question with one answer is skipped (it's still on the cover and in the summary).
+  const steps: Step[] = [
+    "university",
+    ...(group.formats.length > 1 ? (["program"] as const) : []),
+    "kind",
+    ...(outlines.length > 1 ? (["outline"] as const) : []),
+  ];
+  const step = steps.includes(at.step) ? at.step : steps[steps.length - 1];
+  const position = steps.indexOf(step);
+  const last = position === steps.length - 1;
+
+  const go = (to: Step, by: -1 | 1) => {
+    window.clearTimeout(advance.current);
+    moved.current = true;
+    setAt({ step: to, by });
+  };
+  const next = () => (last ? onStart(outline, university) : go(steps[position + 1], 1));
+  const back = () => position > 0 && go(steps[position - 1], -1);
+  // A tile clicked (not an arrow key moving within the question) moves on once its tick has shown. Decided when the
+  // timer fires, from the steps then: picking the kind can add or drop the outline question.
+  const onward = useRef<() => void>(() => undefined);
+  useEffect(() => {
+    onward.current = () => {
+      if (!last) go(steps[position + 1], 1);
+    };
+  });
+  const pickedByClick = () => {
+    window.clearTimeout(advance.current);
+    advance.current = window.setTimeout(() => onward.current(), ADVANCE_MS);
+  };
+
+  // A new question takes focus, so the keyboard and screen readers follow (not on the first paint).
+  useEffect(() => {
+    if (moved.current) heading.current?.focus();
+  }, [at]);
+  useEffect(() => () => window.clearTimeout(advance.current), []);
 
   const universityTiles: Tile<string>[] = formatGroups.map((item) => {
     const logo = universityLogos[universities[item.formats[0]].logo];
@@ -105,6 +161,15 @@ export function StartScreen({
     label: universities[format].programme,
     hint: universities[format].programmeName,
   }));
+  // Only the kinds this program has (the internship report is Pokhara BCA's for now).
+  const kinds = kindTiles.filter((tile) => offersKind(university, tile.value));
+
+  const answers: { step: Step; text: string }[] = [
+    { step: "university", text: format.short },
+    { step: "program", text: format.programme },
+    { step: "kind", text: kindTiles.find((tile) => tile.value === kind)!.label },
+    { step: "outline", text: outlines.find((choice) => choice.value === outline)?.label ?? "" },
+  ];
 
   return (
     <div className="mx-auto w-full max-w-5xl px-4 py-8 sm:py-14">
@@ -114,75 +179,147 @@ export function StartScreen({
         <Badge>Your draft stays in this browser</Badge>
       </p>
       <div className="mt-4 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_17rem]">
-        <div className="relative border border-line bg-surface p-5 sm:p-7">
+        <form
+          className="relative flex min-h-[30rem] flex-col border border-line bg-surface p-5 sm:p-7"
+          onSubmit={(event) => {
+            event.preventDefault();
+            next();
+          }}
+        >
           <Corners />
-          <h2 className="text-xl font-medium tracking-[-0.015em] text-ink sm:text-2xl">
-            {heading.title} <span className="font-normal text-ink-muted">{heading.aside}</span>
-          </h2>
-          <p className="mt-1.5 text-sm leading-relaxed text-ink-soft">
-            Pick four things and start writing. The cover, the{" "}
-            {kind === "internship" ? "recommendation pages" : "approval pages"}, the contents and the captions sort
-            themselves out.
-          </p>
-          {carriesFrom ? (
-            <p className="mt-2 text-sm leading-relaxed text-ink-soft">
-              {carriesFrom === kind
-                ? `The cover details (college, students, supervisor) carry over from your last ${kindNames[kind]}.`
-                : `The cover details (college, students, supervisor, title) carry over from the ${kindNames[carriesFrom]}.`}
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-sm text-ink-soft">
+              <span className="font-medium text-ink">{titles.title}</span>{" "}
+              <span className="text-ink-muted">{titles.aside}</span>
+            </h2>
+            <p className="shrink-0 font-mono text-[11.5px] text-ink-muted" aria-hidden>
+              {position + 1} / {steps.length}
+            </p>
+          </div>
+          <ol aria-label={`Question ${position + 1} of ${steps.length}`} className="mt-3 flex gap-1">
+            {steps.map((item, index) => (
+              <li key={item} className="h-0.5 flex-1 overflow-hidden bg-line">
+                <span
+                  className={cn(
+                    "block h-full origin-left bg-ink transition-transform duration-300 ease-out",
+                    index <= position ? "scale-x-100" : "scale-x-0",
+                  )}
+                />
+                <span className="sr-only">
+                  {questions[item].label}
+                  {index < position ? ", answered" : index === position ? ", now" : ""}
+                </span>
+              </li>
+            ))}
+          </ol>
+
+          {position > 0 ? (
+            <p className="mt-4 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[13px] text-ink-muted">
+              {answers
+                .filter((answer) => steps.indexOf(answer.step) > -1 && steps.indexOf(answer.step) < position)
+                .map((answer, index) => (
+                  <span key={answer.step} className="inline-flex items-center gap-1.5">
+                    {index > 0 ? <span aria-hidden>·</span> : null}
+                    <button
+                      type="button"
+                      onClick={() => go(answer.step, -1)}
+                      className="text-ink-soft underline decoration-line-strong underline-offset-4 transition-colors hover:text-ink hover:decoration-ink/40"
+                      aria-label={`${questions[answer.step].label}: ${answer.text}. Change`}
+                    >
+                      {answer.text}
+                    </button>
+                  </span>
+                ))}
             </p>
           ) : null}
 
-          <CoverPreview university={university} kind={kind} compact className="mt-5 lg:hidden" />
+          <div
+            key={step}
+            className={cn(
+              "mt-6 flex-1 animate-[step-in_320ms_cubic-bezier(0.22,1,0.36,1)_both] motion-reduce:animate-none",
+              at.by === 1 && "[--step-from:24px]",
+              at.by === -1 && "[--step-from:-24px]",
+            )}
+          >
+            <h3
+              ref={heading}
+              tabIndex={-1}
+              className="text-2xl font-medium tracking-[-0.02em] text-ink outline-none sm:text-[1.75rem]"
+            >
+              {questions[step].question}
+            </h3>
+            <p className="mt-1 text-sm text-ink-soft">{questions[step].plain}</p>
 
-          <div className="mt-7 grid gap-7">
-            <Tiles<string>
-              name="start-university"
-              label="University"
-              question="Kun university?"
-              options={universityTiles}
-              value={format.name}
-              onChange={(name) => setUniversity(sameProgramme(university, name, kind))}
-              className="sm:grid-cols-2"
-            />
-            <Tiles<UniversityKey>
-              name="start-program"
-              label="Program"
-              question="Kun program?"
-              options={programTiles}
-              value={university}
-              onChange={setUniversity}
-              className="sm:grid-cols-2"
-            />
-            <Tiles<DocKind>
-              name="start-kind"
-              label="What are you writing?"
-              question="K lekhne?"
-              options={kindTiles}
-              value={kind}
-              onChange={onKind}
-              className="sm:grid-cols-2"
-            />
-            <Tiles<OutlineKey>
-              key={kind}
-              name="start-outline"
-              label="Start from"
-              question="Kaha bata suru garne?"
-              options={outlines}
-              value={outline}
-              onChange={setKey}
-              className="sm:grid-cols-2"
-            />
+            {step === "university" && carriesFrom ? (
+              <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+                {carriesFrom === kind
+                  ? `The cover details (college, students, supervisor) carry over from your last ${kindNames[kind]}.`
+                  : `The cover details (college, students, supervisor, title) carry over from the ${kindNames[carriesFrom]}.`}
+              </p>
+            ) : null}
+
+            <div className="mt-6">
+              {step === "university" ? (
+                <Tiles<string>
+                  name="start-university"
+                  label={questions.university.label}
+                  options={universityTiles}
+                  value={format.name}
+                  onChange={(name) => setUniversity(sameProgramme(university, name, kind))}
+                  onClickPick={pickedByClick}
+                  className="sm:grid-cols-2"
+                />
+              ) : step === "program" ? (
+                <Tiles<UniversityKey>
+                  name="start-program"
+                  label={questions.program.label}
+                  options={programTiles}
+                  value={university}
+                  onChange={setUniversity}
+                  onClickPick={pickedByClick}
+                  className="sm:grid-cols-2"
+                />
+              ) : step === "kind" ? (
+                <Tiles<DocKind>
+                  name="start-kind"
+                  label={questions.kind.label}
+                  options={kinds}
+                  value={kind}
+                  onChange={onKind}
+                  onClickPick={pickedByClick}
+                  className="sm:grid-cols-2"
+                />
+              ) : (
+                <Tiles<OutlineKey>
+                  key={kind}
+                  name="start-outline"
+                  label={questions.outline.label}
+                  options={outlines}
+                  value={outline}
+                  onChange={setKey}
+                  onClickPick={pickedByClick}
+                  className="sm:grid-cols-2"
+                />
+              )}
+            </div>
+            {/* Under the answers on a phone, so the tiles come right after the question. */}
+            <CoverPreview university={university} kind={kind} compact className="mt-5 lg:hidden" />
           </div>
 
           <div className="mt-8 flex flex-wrap items-center gap-2 border-t border-line pt-5">
-            <Button onClick={() => onStart(outline, university)}>
-              Start writing <ArrowRight size={14} aria-hidden />
+            {position > 0 ? (
+              <Button type="button" variant="ghost" onClick={back}>
+                <ArrowLeft size={14} aria-hidden /> Back
+              </Button>
+            ) : null}
+            <Button type="submit">
+              {last ? "Start writing" : "Next"} <ArrowRight size={14} aria-hidden />
             </Button>
-            <Button variant="ghost" onClick={onOpen}>
+            <Button type="button" variant="ghost" onClick={onOpen} className="ml-auto">
               <FolderOpen size={14} aria-hidden /> Open a draft file
             </Button>
           </div>
-        </div>
+        </form>
 
         <aside aria-label="Cover preview" className="sticky top-6 hidden lg:block">
           <CoverPreview university={university} kind={kind} />
@@ -196,27 +333,31 @@ export function StartScreen({
 function Tiles<Value extends string>({
   name,
   label,
-  question,
   options,
   value,
   onChange,
+  onClickPick,
   className,
 }: {
   name: string;
   label: string;
-  question: string;
   options: Tile<Value>[];
   value: Value;
   onChange: (value: Value) => void;
+  /** A tile picked with a click or tap (not with the arrow keys, which only move within the question). */
+  onClickPick?: () => void;
   className?: string;
 }) {
   return (
     <fieldset aria-label={label} className="min-w-0">
-      <legend className="mb-2.5 text-[15px] font-medium text-ink">{question}</legend>
       <div className={cn("grid gap-2", className)}>
         {options.map((option) => (
           <label
             key={option.value}
+            onClick={(event) => {
+              // detail is 0 for the click a key press or the label's own forwarding makes: only real clicks count.
+              if (event.detail > 0) onClickPick?.();
+            }}
             className={cn(
               "group/tile relative flex min-w-0 cursor-pointer items-start gap-3 border border-line bg-surface p-3.5 pr-10",
               "transition-[border-color,background-color,transform] duration-150 hover:-translate-y-0.5 hover:border-ink/40",
