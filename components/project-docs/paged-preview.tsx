@@ -113,8 +113,8 @@ const markStyle = [
  * Gives each page its watermark element, or puts back one that was removed or restyled.
  *
  * Workaround, labelled: the watermark lives in the browser, so someone set on it can still script it away (or copy
- * the pages out) and print. This only makes that real work instead of one class in the developer tools. The real
- * fix is a clean PDF made on the server after the code, like the Word file (card f6c9d02e).
+ * the pages out) and print. This only makes that real work instead of one class in the developer tools; a copy
+ * printed without the watermark still comes out blank (scrambleCss). Card f6c9d02e has the options weighed.
  */
 function stampPages(pages: HTMLElement) {
   for (const page of pages.querySelectorAll<HTMLElement>(".pagedjs_page")) {
@@ -127,6 +127,124 @@ function stampPages(pages: HTMLElement) {
     }
     if (mark.getAttribute("style") !== markStyle) mark.setAttribute("style", markStyle);
   }
+}
+
+/**
+ * Every print the writer didn't start after a code (Ctrl+P, or a script that copies the pages out and prints them)
+ * comes out as blank pages, each with a joke (blankPageJokes, in turn) and where the clean PDF is: the text and
+ * pictures aren't in that PDF at all. The screen is untouched. Only print() below switches it off, with a flag no
+ * other script can reach, so it doesn't matter who calls the browser's print.
+ *
+ * The rules are !important in a cascade layer put first in <head>: an important declaration in an earlier layer
+ * beats one in any later layer or in no layer, so a stylesheet added to undo them loses. A copy of the page's styles
+ * in another tab carries them along.
+ *
+ * Workaround, labelled: like the watermark, it lives in the browser, so someone set on it can still script around
+ * it (or take screenshots). It turns "paste five lines" into real work. Card f6c9d02e has the options that were
+ * weighed (a server-made PDF doesn't stop a copied preview either).
+ */
+const blankPageJokes = [
+  // Nepali: "Planning to steal, are you?"
+  ["Chorne horaa??? 🤨"],
+  // Nepali: "You pressed Ctrl+P, but where's the code?"
+  ["Ctrl+P ta thichyau,", "code chai khai?"],
+  ["This page intentionally left blank.", "Just like the payment."],
+  ["Your supervisor is going to love this one. 😌"],
+  ["5 lines of JavaScript ✓", "Clean report ✗"],
+  ["Printer ink saved: 100%", "Report printed: 0%"],
+  ["Error 402: Payment Required", "(yes, that's a real HTTP code)"],
+  // Nepali: "Showing this in the viva?" (the project defense)
+  ["Viva ma yo dekhaune? 💀"],
+  ["Roses are red,", "this page is white,", "grab a code,", "and sleep well tonight."],
+  ["Loading clean report…", "████░░░░░░ 40%", "(just kidding, it's 0%)"],
+  ["Achievement unlocked 🏆", "Printed a whole report of nothing"],
+  // Nepali: "Not everything on the internet is free, dai (bro)."
+  ["Internet ma sabai free hunna, dai."],
+  ["Ctrl+C, Ctrl+V, Ctrl+P…", "you forgot Ctrl+Pay 👀"],
+  ["Breaking news:", "student prints a stack of blank pages,", "calls it minimalist design."],
+  ["Dear printer,", "sorry for wasting your time.", "— Hernehoraa"],
+  // Nepali: "Bro, this is a blank page."
+  ["Bhai, yo ta khali pana ho. 📄"],
+  ["Fun fact:", "stealing this took longer", "than buying it would have."],
+  ["404: Report not found"],
+  ["Ctrl+Z won't save you now."],
+  ["Terms and conditions apply.", "(mostly: get a code)"],
+];
+
+/** CSS string content: lines joined by line breaks (shown by white-space: pre). */
+function cssLines(lines: string[]) {
+  return lines.map((line) => JSON.stringify(line)).join(' "\\A" ');
+}
+
+const scrambleCss = `@layer pd-print-guard { @media print {
+  .pagedjs_page { position: relative !important; }
+  /* Several ways at once, so forcing one back (say, visibility in inline styles) still draws nothing into the PDF. */
+  .pagedjs_page * { visibility: hidden !important; }
+  .pagedjs_page > * { content-visibility: hidden !important; opacity: 0 !important; }
+  /*
+   * A white cover over the whole page, with the joke on it. A pseudo-element can't be given inline styles, and at the
+   * top z-index, last in the page, nothing in the page can be raised above it. Exact colour keeps it printed with
+   * "Background graphics" off.
+   */
+  .pagedjs_page::after {
+    position: absolute !important; inset: 0 !important; z-index: 2147483647 !important; display: flex !important;
+    align-items: center !important; justify-content: center !important; white-space: pre !important;
+    text-align: center !important; font: 700 26px/1.6 Arial, sans-serif !important; color: #000 !important;
+    background: #fff !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important;
+    visibility: visible !important; opacity: 1 !important; transform: none !important; filter: none !important;
+    clip-path: none !important; mask: none !important;
+  }
+${blankPageJokes
+  .map(
+    (joke, index) =>
+      `  .pagedjs_page:nth-child(${blankPageJokes.length}n+${index + 1})::after { content: ${cssLines([...joke, "", "Get the clean PDF at hernehoraa.com/pricing"])} !important; }`,
+  )
+  .join("\n")}
+} }`;
+
+/** Set only while print() has the dialog open for a print the server allowed. */
+let allowedPrint = false;
+let scramble: HTMLStyleElement | null = null;
+let scrambleUsers = 0;
+let stopScramble: (() => void) | null = null;
+
+/** Puts the scramble rules back as they were, first in <head>, unless an allowed print is open. */
+function keepScramble({ fresh = false } = {}) {
+  if (allowedPrint) return;
+  // A fresh element also undoes edits made through the stylesheet object, which change no markup.
+  if (!scramble || fresh) {
+    scramble?.remove();
+    scramble = document.createElement("style");
+  }
+  if (scramble.textContent !== scrambleCss) scramble.textContent = scrambleCss;
+  for (const name of scramble.getAttributeNames()) scramble.removeAttribute(name);
+  if (document.head.firstChild !== scramble) document.head.prepend(scramble);
+  scramble.disabled = false;
+}
+
+/** Keeps the scramble rules in place while a preview is mounted. */
+function guardPrints() {
+  scrambleUsers++;
+  if (!stopScramble) {
+    keepScramble();
+    const watch = new MutationObserver(() => keepScramble());
+    watch.observe(document.head, { childList: true, subtree: true, characterData: true, attributes: true });
+    const beforePrint = () => keepScramble({ fresh: true });
+    window.addEventListener("beforeprint", beforePrint);
+    stopScramble = () => {
+      watch.disconnect();
+      window.removeEventListener("beforeprint", beforePrint);
+      scramble?.remove();
+      scramble = null;
+    };
+  }
+  return () => {
+    scrambleUsers--;
+    if (scrambleUsers === 0) {
+      stopScramble?.();
+      stopScramble = null;
+    }
+  };
 }
 
 /** A4 width in CSS pixels (210 mm). */
@@ -281,6 +399,9 @@ export function PagedPreview({
       document.body.append(host);
       host.append(node);
       document.documentElement.classList.add("pd-printing");
+      // The server allowed this print (print() is only called after a code): not blanked until the dialog closes.
+      allowedPrint = true;
+      scramble?.remove();
       // A print the server unlocked (a paid code) goes without the preview's watermark, until the dialog closes.
       if (unlocked) {
         unlocking.current = true;
@@ -289,6 +410,8 @@ export function PagedPreview({
       const restore = () => {
         window.removeEventListener("afterprint", restore);
         document.documentElement.classList.remove("pd-printing");
+        allowedPrint = false;
+        keepScramble();
         unlocking.current = false;
         stampPages(node);
         // Not if newer pages replaced these meanwhile (Safari keeps running while its print dialog is open).
@@ -300,6 +423,9 @@ export function PagedPreview({
       return "printed";
     },
   }));
+
+  // Prints the writer didn't start come out blank (scrambleCss).
+  useEffect(() => guardPrints(), []);
 
   // Fit the A4 pages to the column.
   useEffect(() => {
