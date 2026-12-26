@@ -1,12 +1,22 @@
 "use client";
 
-import { DotsThree, Plus, Trash } from "@phosphor-icons/react";
+import { ArrowSquareOut, DotsThree, FolderOpen, Plus, Trash } from "@phosphor-icons/react";
 import type { Route } from "next";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { DropdownMenu } from "radix-ui";
 
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuTrigger,
+} from "@/components/ui/context-menu";
 import { type Presentation, presentationName } from "@/lib/project-docs/slides";
 import type { SavedPresentation } from "@/lib/project-docs/storage";
+import { HoverGlide } from "@/components/ui/hover-glide";
+import { cn } from "@/lib/utils";
 import { SlideView, slideCss } from "./slide-view";
 
 /*
@@ -15,8 +25,7 @@ import { SlideView, slideCss } from "./slide-view";
  * card to start a new one.
  */
 
-const menuItem =
-  "flex cursor-default items-center gap-2.5 px-2.5 py-2 text-[13px] text-ink outline-none data-[highlighted]:bg-sunken";
+const menuItem = "flex cursor-default items-center gap-2.5 px-2.5 py-2 text-[13px] text-ink outline-none";
 
 /** "Edited today, 14:05", "Edited Dec 3". */
 export function edited(updatedAt: string) {
@@ -41,6 +50,7 @@ export function PresentationHome({
   onNew: () => void;
   onDelete: (presentation: SavedPresentation) => void;
 }) {
+  const router = useRouter();
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
       <style>{slideCss}</style>
@@ -63,33 +73,56 @@ export function PresentationHome({
             const name = nameOf(presentation);
             return (
               <li key={presentation.id} className="group relative">
-                <Link
-                  href={hrefFor(presentation.id)}
-                  aria-label={`${name}, ${presentation.slides.length} ${presentation.slides.length === 1 ? "slide" : "slides"}`}
-                  className="block focus-visible:outline-none"
-                >
-                  <span className="block outline outline-1 outline-line transition-[outline-color,outline-width] duration-150 group-hover:outline-ink/40 group-has-[:focus-visible]:outline-2 group-has-[:focus-visible]:outline-ink">
-                    {first ? (
-                      <SlideView
-                        slide={first}
-                        number={1}
-                        total={presentation.slides.length}
-                        project={presentationName(presentation.slides)}
-                        defaultKicker=""
-                        theme={presentation.theme}
-                      />
-                    ) : (
-                      <span className="flex aspect-video items-center justify-center bg-sunken text-xs text-ink-muted">
-                        No slides
+                {/* Right-click: the card's own menu (the "More" button below has Delete too). */}
+                <ContextMenu>
+                  <ContextMenuTrigger asChild>
+                    <Link
+                      href={hrefFor(presentation.id)}
+                      aria-label={`${name}, ${presentation.slides.length} ${presentation.slides.length === 1 ? "slide" : "slides"}`}
+                      className="block focus-visible:outline-none"
+                    >
+                      <span className="block outline outline-1 outline-line transition-[outline-color,outline-width] duration-150 group-hover:outline-ink/40 group-has-[:focus-visible]:outline-2 group-has-[:focus-visible]:outline-ink">
+                        {first ? (
+                          <SlideView
+                            slide={first}
+                            number={1}
+                            total={presentation.slides.length}
+                            project={presentationName(presentation.slides)}
+                            defaultKicker=""
+                            theme={presentation.theme}
+                          />
+                        ) : (
+                          <span className="flex aspect-video items-center justify-center bg-sunken text-xs text-ink-muted">
+                            No slides
+                          </span>
+                        )}
                       </span>
-                    )}
-                  </span>
-                  <span className="mt-2.5 block truncate pr-8 text-sm font-medium text-ink">{name}</span>
-                  <span className="mt-0.5 block truncate pr-8 text-xs text-ink-muted">
-                    {presentation.slides.length} {presentation.slides.length === 1 ? "slide" : "slides"}
-                    {edited(presentation.updatedAt) ? ` · ${edited(presentation.updatedAt)}` : ""}
-                  </span>
-                </Link>
+                      <span className="mt-2.5 block truncate pr-8 text-sm font-medium text-ink">{name}</span>
+                      <span className="mt-0.5 block truncate pr-8 text-xs text-ink-muted">
+                        {presentation.slides.length} {presentation.slides.length === 1 ? "slide" : "slides"}
+                        {edited(presentation.updatedAt) ? ` · ${edited(presentation.updatedAt)}` : ""}
+                      </span>
+                    </Link>
+                  </ContextMenuTrigger>
+                  <ContextMenuContent aria-label={name}>
+                    <ContextMenuItem
+                      icon={<FolderOpen size={14} />}
+                      onSelect={() => router.push(hrefFor(presentation.id))}
+                    >
+                      Open
+                    </ContextMenuItem>
+                    <ContextMenuItem
+                      icon={<ArrowSquareOut size={14} />}
+                      onSelect={() => window.open(hrefFor(presentation.id), "_blank", "noopener")}
+                    >
+                      Open in a new tab
+                    </ContextMenuItem>
+                    <ContextMenuSeparator />
+                    <ContextMenuItem icon={<Trash size={14} />} danger onSelect={() => onDelete(presentation)}>
+                      Delete
+                    </ContextMenuItem>
+                  </ContextMenuContent>
+                </ContextMenu>
                 <DropdownMenu.Root>
                   <DropdownMenu.Trigger
                     aria-label={`More for ${name}`}
@@ -104,9 +137,14 @@ export function PresentationHome({
                       collisionPadding={8}
                       className="z-50 w-44 border border-line bg-surface p-1 shadow-float animate-fade"
                     >
-                      <DropdownMenu.Item className={menuItem} onSelect={() => onDelete(presentation)}>
-                        <Trash size={14} aria-hidden className="text-ink-muted" /> Delete
-                      </DropdownMenu.Item>
+                      <HoverGlide items='[role^="menuitem"]'>
+                        <DropdownMenu.Item
+                          className={cn(menuItem, "text-danger")}
+                          onSelect={() => onDelete(presentation)}
+                        >
+                          <Trash size={14} aria-hidden className="text-danger" /> Delete
+                        </DropdownMenu.Item>
+                      </HoverGlide>
                     </DropdownMenu.Content>
                   </DropdownMenu.Portal>
                 </DropdownMenu.Root>

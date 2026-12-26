@@ -15,7 +15,7 @@ import { newSlide, type Slide, slideLimits, type TextLayout, textLayouts } from 
  * data: names, roll numbers and teachers go on the title slide in the app.
  */
 
-export type StructureKey = "blank" | "seminar" | "case" | "paper" | "pitch";
+export type StructureKey = "blank" | "seminar" | "case" | "paper" | "pitch" | "deck";
 
 /** One slide of a structure: its layout, its title and what goes on it (the prompt's guide, and the notes). */
 type Stub = { layout: TextLayout; title: string; about: string };
@@ -107,6 +107,36 @@ export const blankStructure: Structure = {
 
 export const structureOf = (key: StructureKey) =>
   key === "blank" ? blankStructure : (structures.find((each) => each.key === key) ?? blankStructure);
+
+const deckAbout: Partial<Record<TextLayout, string>> = {
+  title: "The presentation's title.",
+  section: "A short section name.",
+  end: "Thanks, and an invitation to ask questions.",
+};
+
+/**
+ * The open deck as an outline, for asking the AI to write (or rewrite) the slides already there: each slide's layout
+ * and title, and the start of what it says now. The title slide's names (Presented by, Presented to) stay out: the
+ * prompt holds no personal data. Null when the deck has nothing written to follow.
+ */
+export function deckStructure(slides: Slide[]): Structure | null {
+  if (!slides.some((slide) => slide.title.trim() || slide.points.some((point) => point.trim()))) return null;
+  const stubs = slides.slice(0, slideCount.max).map((slide): Stub => {
+    const layout = (textLayouts as readonly string[]).includes(slide.layout) ? (slide.layout as TextLayout) : "points";
+    const said = slide.points
+      .map((point) => point.trim())
+      .filter(Boolean)
+      .slice(0, 3)
+      .map((point) => (point.length > 80 ? `${point.slice(0, 79)}…` : point));
+    const about = deckAbout[layout] ?? (slide.title.trim() ? "Keep this slide's subject." : "A slide that fits here.");
+    return {
+      layout,
+      title: slide.title.trim().replace(/"/g, "'"),
+      about: said.length > 0 ? `${about} It says now: ${said.join("; ")}.` : about,
+    };
+  });
+  return { key: "deck", name: "My slides", hint: "The slides open now, in their order.", slides: stubs };
+}
 
 /** The slides a structure starts as: its titles filled in, the rest empty for the student. */
 export function structureSlides(structure: Structure): Slide[] {

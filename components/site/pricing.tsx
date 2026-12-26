@@ -141,7 +141,9 @@ export function TierCards({ className }: { className?: string }) {
               <div className="flex h-6 items-center justify-between gap-3">
                 <h3 className={cn("text-[15px] font-medium", soon && "text-ink-soft")}>{tier.name}</h3>
                 {tier.recommended ? (
-                  <span className="bg-lp-mark px-1.5 py-0.5 font-mono text-[10px] text-ink">recommended</span>
+                  <span className="bg-lp-mark px-1.5 py-0.5 font-mono text-[10px] text-ink dark:bg-lp-panel">
+                    recommended
+                  </span>
                 ) : null}
                 {soon ? (
                   <span className="bg-lp-mark px-1.5 py-0.5 font-mono text-[10px] text-ink">coming soon</span>
@@ -208,7 +210,10 @@ export function TierCards({ className }: { className?: string }) {
                     <Check
                       size={14}
                       aria-hidden
-                      className={cn("mt-[3px] shrink-0", tier.recommended ? "text-lp-mark" : "text-ink-muted")}
+                      className={cn(
+                        "mt-[3px] shrink-0",
+                        tier.recommended ? "text-lp-mark dark:text-lp-panel" : "text-ink-muted",
+                      )}
                     />
                     {feature}
                   </li>

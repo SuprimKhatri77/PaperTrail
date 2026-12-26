@@ -46,7 +46,8 @@ const steps: Step[] = ["structure", "how", "topic", "course", "length", "open", 
 
 const structureList = [blankStructure, ...structures];
 
-async function copy(text: string, then: string) {
+/** Copies the prompt and says what to do next; when the browser won't, says where to copy it by hand. */
+export async function copySlidesPrompt(text: string, then: string) {
   try {
     await navigator.clipboard.writeText(text);
     toast.success("Prompt copied", { description: then, duration: 8000 });
@@ -82,6 +83,17 @@ export function PresentationStart({
   // Follows the structure's length until the student sets it.
   const [count, setCount] = useState<number | null>(null);
   const slides = count ?? structure.slides.length;
+  /** What's in the slide-count box while it's being typed in (it may be empty); settled into `count` on leaving it. */
+  const [typedCount, setTypedCount] = useState<string | null>(null);
+  /** The typed count, kept to its bounds; an empty or unreadable box keeps the count it had. */
+  const settleCount = () => {
+    if (typedCount === null) return;
+    const value = Math.round(Number(typedCount));
+    if (typedCount.trim() && Number.isFinite(value)) {
+      setCount(Math.min(slideCount.max, Math.max(slideCount.min, value)));
+    }
+    setTypedCount(null);
+  };
   const [density, setDensity] = useState<Density>("standard");
   const [showPrompt, setShowPrompt] = useState(false);
   const [reply, setReply] = useState("");
@@ -138,7 +150,7 @@ export function PresentationStart({
 
   /** A provider's link was clicked: its tab opens, the prompt is copied, and this tab waits for the reply. */
   function opened(name: string, prefilled: boolean) {
-    void copy(
+    void copySlidesPrompt(
       prompt,
       prefilled
         ? `It's in ${name}'s box (if not, paste it).${askTopic} Then paste its reply here.`
@@ -347,13 +359,9 @@ export function PresentationStart({
                         inputMode="numeric"
                         min={slideCount.min}
                         max={slideCount.max}
-                        value={slides}
-                        onChange={(event) => {
-                          const value = Number(event.target.value);
-                          if (Number.isFinite(value))
-                            setCount(Math.min(slideCount.max, Math.max(0, Math.round(value))));
-                        }}
-                        onBlur={() => setCount(Math.min(slideCount.max, Math.max(slideCount.min, slides)))}
+                        value={typedCount ?? slides}
+                        onChange={(event) => setTypedCount(event.target.value)}
+                        onBlur={settleCount}
                       />
                     </Field>
                     <ChoiceGroup<Density>
@@ -369,7 +377,7 @@ export function PresentationStart({
                     onBack={back}
                     next="Next"
                     // The count's own bounds, as Enter skips its blur.
-                    onNext={() => setCount(Math.min(slideCount.max, Math.max(slideCount.min, slides)))}
+                    onNext={settleCount}
                   />
                 </Question>
               </form>
@@ -409,7 +417,9 @@ export function PresentationStart({
                     variant="ghost"
                     size="sm"
                     onClick={async () => {
-                      if (await copy(prompt, `Paste it into your AI.${askTopic} Then paste its reply here.`))
+                      if (
+                        await copySlidesPrompt(prompt, `Paste it into your AI.${askTopic} Then paste its reply here.`)
+                      )
                         go("paste");
                     }}
                   >

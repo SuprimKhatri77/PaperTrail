@@ -191,11 +191,28 @@ export const markPattern = /^[0-9A-F]{6}$/;
 export const slideStyles = ["paper", "editorial", "bold", "grid", "campus", "minimal", "chalk", "split"] as const;
 export type SlideStyle = (typeof slideStyles)[number];
 
+/**
+ * How each slide comes in when the deck is presented (Present mode, and the PowerPoint file's slide transitions).
+ * None unless the student picks one. Each has a PowerPoint transition of its own except Glide, a fade there.
+ */
+export const slideTransitions = ["none", "fade", "glide", "slide", "zoom", "wipe"] as const;
+export type SlideTransition = (typeof slideTransitions)[number];
+export const transitionLooks: Record<SlideTransition, { name: string; description: string }> = {
+  none: { name: "None", description: "The next slide just appears." },
+  fade: { name: "Fade", description: "Each slide fades in." },
+  glide: { name: "Glide", description: "A fade with a short glide from the side it comes from." },
+  slide: { name: "Slide in", description: "Each slide slides in over the last, from the right." },
+  zoom: { name: "Zoom", description: "Each slide grows into place as it fades in." },
+  wipe: { name: "Wipe", description: "Each slide is wiped in from the left." },
+};
+
 const themeSchema = z.object({
   mark: z.string().regex(markPattern),
   paper: z.enum(["light", "dark"]),
   /** Optional, so decks saved before styles existed still load: they get Paper. */
   style: z.enum(slideStyles).optional(),
+  /** Optional: decks saved before animations could be picked have none. */
+  transition: z.enum(slideTransitions).optional(),
 });
 export type SlideTheme = z.infer<typeof themeSchema>;
 export const defaultTheme: SlideTheme = { mark: markPresets[0].color, paper: "light", style: "paper" };
@@ -776,6 +793,29 @@ export const slideEdits = {
     const next = [...slides];
     [next[index], next[to]] = [next[to], next[index]];
     return next;
+  },
+  /**
+   * Moves a slide to just before `beforeId`, or to the end when that's null (dragging a thumbnail). Unchanged when
+   * either isn't found or the slide would land where it is.
+   */
+  moveTo(slides: Slide[], id: string, beforeId: string | null): Slide[] {
+    const moving = slides.find((slide) => slide.id === id);
+    if (!moving || id === beforeId) return slides;
+    const rest = slides.filter((slide) => slide.id !== id);
+    const at = beforeId === null ? rest.length : rest.findIndex((slide) => slide.id === beforeId);
+    if (at < 0) return slides;
+    const next = [...rest.slice(0, at), moving, ...rest.slice(at)];
+    return next.every((slide, index) => slide === slides[index]) ? slides : next;
+  },
+  /**
+   * A copy of a slide just after it, under `copyId` (made before, so an updater run twice makes the same copy). Its
+   * picture, if any, is shared: stored once.
+   */
+  duplicate(slides: Slide[], id: string, copyId: string = newId()): Slide[] {
+    const index = slides.findIndex((slide) => slide.id === id);
+    if (index < 0) return slides;
+    const copy: Slide = { ...structuredClone(slides[index]), id: copyId };
+    return [...slides.slice(0, index + 1), copy, ...slides.slice(index + 1)];
   },
   /** A new empty points slide after `afterId` (at the end when it's not found). */
   add(slides: Slide[], afterId: string | null, slide: Slide = newSlide()): Slide[] {

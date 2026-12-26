@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { deckColors, defaultTheme, newSlide, type Slide, type SlideTheme } from "./slides";
-import { deckPptxBlob, withBulletColors, withFade, withSlideFixes } from "./slides-pptx";
+import { deckPptxBlob, withBulletColors, withSlideFixes, withTransition } from "./slides-pptx";
 import { crc32, editStoredZip, readZip } from "./stored-zip";
 
 const options = { label: "Solar power", title: "Solar power", author: "Asha", defaultKicker: "BCA" };
@@ -100,9 +100,9 @@ describe("a slide's point style in the PowerPoint download", () => {
 });
 
 describe("the slide transitions in the PowerPoint download", () => {
-  test("every slide fades in, the transition right after its colour mapping as the schema orders it", async () => {
+  test("with an animation picked, every slide gets it, right after its colour mapping as the schema orders it", async () => {
     const slides = [{ ...newSlide("title"), title: "Solar power" }, newSlide("points"), newSlide("end")];
-    const file = await pptxOf(slides, defaultTheme);
+    const file = await pptxOf(slides, { ...defaultTheme, transition: "fade" });
     for (const number of [1, 2, 3]) {
       const xml = slideXml(file, number);
       expect(xml).toContain('</p:clrMapOvr><p:transition spd="med"><p:fade/></p:transition></p:sld>');
@@ -110,16 +110,33 @@ describe("the slide transitions in the PowerPoint download", () => {
     }
   });
 
+  test("no animation (the default): no transition on any slide", async () => {
+    const slides = [newSlide("title"), newSlide("points")];
+    for (const theme of [defaultTheme, { ...defaultTheme, transition: "none" as const }]) {
+      const file = await pptxOf(slides, theme);
+      for (const number of [1, 2]) expect(slideXml(file, number)).not.toContain("<p:transition");
+    }
+  });
+
+  test("each animation's own PowerPoint effect", () => {
+    const xml = "<p:sld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>";
+    expect(withTransition(xml, "slide")).toContain('<p:transition spd="med"><p:cover dir="l"/></p:transition>');
+    expect(withTransition(xml, "wipe")).toContain('<p:wipe dir="r"/>');
+    expect(withTransition(xml, "zoom")).toContain("<p:zoom/>");
+    expect(withTransition(xml, "glide")).toContain("<p:fade/>");
+    expect(withTransition(xml, "none")).toBe(xml);
+  });
+
   test("a slide with a transition already keeps it, and a second pass adds nothing", () => {
     const xml = "<p:sld><p:cSld/><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>";
-    const once = withFade(xml);
-    expect(withFade(once)).toBe(once);
+    const once = withTransition(xml, "fade");
+    expect(withTransition(once, "fade")).toBe(once);
     const own = "<p:sld><p:clrMapOvr/><p:transition><p:push/></p:transition></p:sld>";
-    expect(withFade(own)).toBe(own);
+    expect(withTransition(own, "fade")).toBe(own);
   });
 
   test("not a zip: the file as it was", () => {
     const junk = new Uint8Array([1, 2, 3, 4, 5]);
-    expect(withSlideFixes(junk, ["FFFFFF"])).toBe(junk);
+    expect(withSlideFixes(junk, ["FFFFFF"], "fade")).toBe(junk);
   });
 });

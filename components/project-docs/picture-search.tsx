@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, MagnifyingGlass, X } from "@phosphor-icons/react";
-import { useEffect, useRef, useState } from "react";
+import { type Ref, useEffect, useImperativeHandle, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,6 +9,12 @@ import { Bone } from "@/components/ui/skeletons";
 import { Spinner } from "@/components/ui/spinner";
 import { OpenverseError, type OpenversePicture, searchOpenverse } from "@/lib/project-docs/openverse";
 import { cn } from "@/lib/utils";
+
+/** What a dragged result carries (its id); the slide takes it from `onDragPicture`'s picture, not from the drag. */
+export const pictureDrag = "application/x-hernehoraa-picture";
+
+/** Puts a result on the slide as if it were clicked: the slide calls it when a result is dropped on it. */
+export type PictureSearchHandle = { pick: (picture: OpenversePicture) => Promise<void> };
 
 type Found =
   | { state: "idle" }
@@ -21,18 +27,25 @@ type Found =
  * Search pictures: a panel beside the slide (the editor's right column) that asks Openverse for pictures free to use
  * with credit. It searches only on Enter or the button, never as the student types, because a network gets 10
  * searches a day. Picking one hands it to the slide (`onPick`) and the panel stays, to try another; when that fails,
- * it says so. Remount it (a key) for a new slide, so it starts from that slide's words with no old results.
+ * it says so. A result can be dragged onto the slide too: `onDragPicture` says which one is in the air, and the
+ * slide's drop calls `ref.pick` with it. Remount it (a key) for a new slide, so it starts from that slide's words
+ * with no old results.
  */
 export function PictureSearch({
+  ref,
   initialQuery,
   slideLabel,
   onPick,
+  onDragPicture,
   onClose,
 }: {
+  ref?: Ref<PictureSearchHandle>;
   initialQuery: string;
   /** Which slide the pictures go on, e.g. "slide 4". */
   slideLabel: string;
   onPick: (picture: OpenversePicture) => Promise<void>;
+  /** The result being dragged, or null when the drag ends. */
+  onDragPicture?: (picture: OpenversePicture | null) => void;
   onClose: () => void;
 }) {
   return (
@@ -45,20 +58,31 @@ export function PictureSearch({
         onClose();
       }}
     >
-      <SearchBody initialQuery={initialQuery} slideLabel={slideLabel} onPick={onPick} onClose={onClose} />
+      <SearchBody
+        ref={ref}
+        initialQuery={initialQuery}
+        slideLabel={slideLabel}
+        onPick={onPick}
+        onDragPicture={onDragPicture}
+        onClose={onClose}
+      />
     </section>
   );
 }
 
 function SearchBody({
+  ref,
   initialQuery,
   slideLabel,
   onPick,
+  onDragPicture,
   onClose,
 }: {
+  ref?: Ref<PictureSearchHandle>;
   initialQuery: string;
   slideLabel: string;
   onPick: (picture: OpenversePicture) => Promise<void>;
+  onDragPicture?: (picture: OpenversePicture | null) => void;
   onClose: () => void;
 }) {
   const [query, setQuery] = useState(initialQuery);
@@ -102,6 +126,8 @@ function SearchBody({
     }
   }
 
+  useImperativeHandle(ref, () => ({ pick }));
+
   return (
     <>
       <div className="flex items-start justify-between gap-4">
@@ -114,6 +140,7 @@ function SearchBody({
       </div>
       <p className="text-xs leading-relaxed text-ink-muted">
         For {slideLabel}. Pictures from Openverse, free to use with credit. A network gets 10 searches a day.
+        <span className="max-lg:hidden"> Click one, or drag it onto the slide.</span>
       </p>
       <form
         className="flex gap-2"
@@ -163,6 +190,13 @@ function SearchBody({
                   <button
                     type="button"
                     disabled={Boolean(picking)}
+                    draggable={!picking}
+                    onDragStart={(event) => {
+                      event.dataTransfer.setData(pictureDrag, picture.id);
+                      event.dataTransfer.effectAllowed = "copy";
+                      onDragPicture?.(picture);
+                    }}
+                    onDragEnd={() => onDragPicture?.(null)}
                     onClick={() => void pick(picture)}
                     aria-label={`${picture.title || "Untitled"}${picture.creator ? ` by ${picture.creator}` : ""}`}
                     aria-pressed={picked === picture.id}
@@ -179,6 +213,7 @@ function SearchBody({
                         src={picture.thumbnail}
                         alt={picture.title}
                         loading="lazy"
+                        draggable={false}
                         className="size-full object-cover"
                       />
                       {picking === picture.id ? (

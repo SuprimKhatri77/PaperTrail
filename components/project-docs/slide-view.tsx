@@ -36,7 +36,7 @@ import {
   timelineSizes,
 } from "@/lib/project-docs/slides";
 import { cn } from "@/lib/utils";
-import { type PictureControls, PictureActions, SplitHandle } from "./slide-picture";
+import { type PictureControls, PictureActions, PictureOnSlide, SplitHandle } from "./slide-picture";
 import { EditableLines, EditableText } from "./slide-text";
 
 /*
@@ -404,7 +404,17 @@ export function SlideView({
                     className={cn("sd-picture-box", credited && "sd-picture-credited")}
                     style={splitStyles(slide).picture}
                   >
-                    <Picture slide={slide} figure={figure} placeholders={placeholders} controls={picture} />
+                    <Picture
+                      slide={slide}
+                      figure={figure}
+                      placeholders={placeholders}
+                      controls={picture}
+                      resize={
+                        edit
+                          ? { share: pointsShareOf(slide), onShare: (pointsShare) => edit({ pointsShare }) }
+                          : undefined
+                      }
+                    />
                     {credited ? <p className="sd-credit">{slide.image?.credit}</p> : null}
                   </div>
                   {edit ? (
@@ -485,12 +495,15 @@ function Picture({
   figure,
   placeholders,
   controls,
+  resize,
   cover = false,
 }: {
   slide: Slide;
   figure?: SlideFigure;
   placeholders: boolean;
   controls?: PictureControls;
+  /** Picture and text's split, for the picture's corner handles. */
+  resize?: { share: number; onShare: (share: number) => void };
   cover?: boolean;
 }) {
   const { alt } = imageOf(slide);
@@ -501,10 +514,15 @@ function Picture({
     );
     if (!controls) return image;
     return (
-      <div className="group/picture relative size-full">
-        {image}
+      <PictureOnSlide
+        src={figure.url}
+        alt={alt || slide.title}
+        cover={cover}
+        onRemove={controls.onRemove}
+        resize={resize}
+      >
         <PictureActions controls={controls} filled />
-      </div>
+      </PictureOnSlide>
     );
   }
   if (controls) {
@@ -845,6 +863,10 @@ export const slideCss = `
 .sd-empty { color: var(--sd-muted); font-weight: 400; }
 .sd-title, .sd-photo-title, .sd-hero, .sd-end-title, .sd-section-title, .sd-column-head, .sd-stat, .sd-quote { font-family: var(--sd-head); }
 .sd-slide[data-head="regular"] :is(.sd-title, .sd-photo-title, .sd-hero, .sd-end-title, .sd-section-title, .sd-column-head, .sd-stat) { font-weight: 400; }
+/* Headings set tight (line-height 1.05–1.15) let g, p and y hang below the last line's box, where overflow: hidden shaved them: room under the text. */
+.sd-title, .sd-photo-title, .sd-hero, .sd-end-title, .sd-section-title, .sd-column-head { box-sizing: border-box; padding-bottom: 0.1em; }
+/* The big number's line is exactly 1em, so the usual band (18%) began at the digits' tops and looked like it cut them: the PowerPoint's band (markBand, 9%–97%). */
+.sd-stat .sd-mark { background: linear-gradient(transparent 9%, var(--sd-mark) 9%, var(--sd-mark) 97%, transparent 97%); }
 .sd-slide[data-labels="upper"] :is(.sd-labels, .sd-kicker, .sd-people-label, .sd-timeline-when) { text-transform: uppercase; letter-spacing: 0.08em; }
 .sd-slide[data-highlight="off"] .sd-mark { background: none; padding: 0; color: inherit; }
 .sd-rule { position: absolute; left: ${inch(left)}; width: ${inch(textWidth)}; height: max(1px, ${u(1)}); background: var(--sd-line); }

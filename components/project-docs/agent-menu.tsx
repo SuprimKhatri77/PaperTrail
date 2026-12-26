@@ -14,6 +14,7 @@ import { plainText } from "@/lib/project-docs/markup";
 import type { ProjectDoc } from "@/lib/project-docs/model";
 import { cn } from "@/lib/utils";
 
+import { HoverGlide } from "@/components/ui/hover-glide";
 import { ChatGptLogo, ClaudeLogo, GeminiLogo } from "./provider-logos";
 
 /*
@@ -58,8 +59,7 @@ export function prefilledHref(prefill: string | null, prompt: string) {
 
 const panel = "z-50 w-72 border border-line bg-surface p-1 shadow-float animate-fade";
 const label = "px-2.5 pt-1.5 pb-1 font-mono text-[11px] text-ink-muted";
-const item =
-  "flex cursor-default items-center gap-2.5 px-2.5 py-2 text-[13px] text-ink outline-none data-[highlighted]:bg-sunken";
+const item = "flex cursor-default items-center gap-2.5 px-2.5 py-2 text-[13px] text-ink outline-none";
 
 /** Copies the prompt, and says what to do next; when the browser won't, opens the panel where it can be copied by hand. */
 async function copyPrompt(prompt: string, where: string, onFallback: () => void, prefilled = false) {
@@ -126,72 +126,77 @@ export function AgentMenu({
             document.getElementById(replyBox)?.focus();
           }}
         >
-          {prompt === null ? (
-            <>
-              <DropdownMenu.Label className={label}>Comes with the AI prompt code</DropdownMenu.Label>
-              <DropdownMenu.Item className={item} onSelect={onUnlock}>
-                <Key size={16} aria-hidden className="shrink-0 text-ink-soft" />
-                <span className="flex-1">Enter your code</span>
-              </DropdownMenu.Item>
-            </>
-          ) : (
-            <>
-              <DropdownMenu.Label className={label}>Copy the prompt and open</DropdownMenu.Label>
-              {providers.map(({ name, href, prefill, site, Logo }) => {
-                const prefilled = prefilledHref(prefill, prompt);
-                return (
-                  <DropdownMenu.Item key={name} asChild className={item}>
-                    {/* A real link, so the new tab opens on the click itself; the copy starts in the same click. */}
-                    <a
-                      href={prefilled ?? href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={() => void copyPrompt(prompt, name, onShowPrompt, prefilled !== null)}
-                    >
-                      <Logo size={16} className="shrink-0" />
-                      <span className="flex-1">{name}</span>
-                      <span className="text-xs text-ink-muted">{site}</span>
-                      <ArrowSquareOut size={12} aria-hidden className="shrink-0 text-ink-muted" />
-                    </a>
-                  </DropdownMenu.Item>
-                );
-              })}
-              <DropdownMenu.Item className={item} onSelect={() => void copyPrompt(prompt, "your agent", onShowPrompt)}>
-                <Copy size={16} aria-hidden className="shrink-0 text-ink-soft" />
-                <span className="flex-1">Copy prompt only</span>
-                <span className="text-xs text-ink-muted">any agent</span>
-              </DropdownMenu.Item>
-            </>
-          )}
-          <DropdownMenu.Item className={item} disabled>
-            <Sparkle size={16} aria-hidden className="shrink-0 text-ink-muted" />
-            <span className="flex-1 text-ink-muted">AI writes it here</span>
-            <Badge mono>soon</Badge>
-          </DropdownMenu.Item>
-          <DropdownMenu.Separator className="my-1 h-px bg-line" />
-          <DropdownMenu.Item
-            className={item}
-            onSelect={() => {
-              toPanel.current = true;
-              onPaste();
-            }}
-          >
-            <ClipboardText size={16} aria-hidden className="shrink-0 text-ink-soft" />
-            <span className="flex-1">Paste its reply</span>
-          </DropdownMenu.Item>
-          {onChat ? (
-            <DropdownMenu.Item className={item} onSelect={onChat}>
-              <ChatCircleDots size={16} aria-hidden className="shrink-0 text-ink-soft" />
-              <span className="flex-1">Chat with the agent</span>
-              <Badge mono>demo</Badge>
+          <HoverGlide items='[role^="menuitem"]'>
+            {prompt === null ? (
+              <>
+                <DropdownMenu.Label className={label}>Comes with the AI prompt code</DropdownMenu.Label>
+                <DropdownMenu.Item className={item} onSelect={onUnlock}>
+                  <Key size={16} aria-hidden className="shrink-0 text-ink-soft" />
+                  <span className="flex-1">Enter your code</span>
+                </DropdownMenu.Item>
+              </>
+            ) : (
+              <>
+                <DropdownMenu.Label className={label}>Copy the prompt and open</DropdownMenu.Label>
+                {providers.map(({ name, href, prefill, site, Logo }) => {
+                  const prefilled = prefilledHref(prefill, prompt);
+                  return (
+                    <DropdownMenu.Item key={name} asChild className={item}>
+                      {/* A real link, so the new tab opens on the click itself; the copy starts in the same click. */}
+                      <a
+                        href={prefilled ?? href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() => void copyPrompt(prompt, name, onShowPrompt, prefilled !== null)}
+                      >
+                        <Logo size={16} className="shrink-0" />
+                        <span className="flex-1">{name}</span>
+                        <span className="text-xs text-ink-muted">{site}</span>
+                        <ArrowSquareOut size={12} aria-hidden className="shrink-0 text-ink-muted" />
+                      </a>
+                    </DropdownMenu.Item>
+                  );
+                })}
+                <DropdownMenu.Item
+                  className={item}
+                  onSelect={() => void copyPrompt(prompt, "your agent", onShowPrompt)}
+                >
+                  <Copy size={16} aria-hidden className="shrink-0 text-ink-soft" />
+                  <span className="flex-1">Copy prompt only</span>
+                  <span className="text-xs text-ink-muted">any agent</span>
+                </DropdownMenu.Item>
+              </>
+            )}
+            <DropdownMenu.Item className={item} disabled>
+              <Sparkle size={16} aria-hidden className="shrink-0 text-ink-muted" />
+              <span className="flex-1 text-ink-muted">AI writes it here</span>
+              <Badge mono>soon</Badge>
             </DropdownMenu.Item>
-          ) : null}
-          <DropdownMenu.Separator className="my-1 h-px bg-line" />
-          <p className="px-2.5 py-1.5 text-xs leading-snug text-ink-muted">
-            The prompt has this {doc.kind === "internship" ? "internship report" : doc.kind}&rsquo;s outline and no
-            names or college. The agent asks about your project and how you want it (chapter by chapter gives fuller
-            text); paste each code block it writes.
-          </p>
+            <DropdownMenu.Separator className="my-1 h-px bg-line" />
+            <DropdownMenu.Item
+              className={item}
+              onSelect={() => {
+                toPanel.current = true;
+                onPaste();
+              }}
+            >
+              <ClipboardText size={16} aria-hidden className="shrink-0 text-ink-soft" />
+              <span className="flex-1">Paste its reply</span>
+            </DropdownMenu.Item>
+            {onChat ? (
+              <DropdownMenu.Item className={item} onSelect={onChat}>
+                <ChatCircleDots size={16} aria-hidden className="shrink-0 text-ink-soft" />
+                <span className="flex-1">Chat with the agent</span>
+                <Badge mono>demo</Badge>
+              </DropdownMenu.Item>
+            ) : null}
+            <DropdownMenu.Separator className="my-1 h-px bg-line" />
+            <p className="px-2.5 py-1.5 text-xs leading-snug text-ink-muted">
+              The prompt has this {doc.kind === "internship" ? "internship report" : doc.kind}&rsquo;s outline and no
+              names or college. The agent asks about your project and how you want it (chapter by chapter gives fuller
+              text); paste each code block it writes.
+            </p>
+          </HoverGlide>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>

@@ -1,6 +1,6 @@
 "use client";
 
-import { FilePlus, Sparkle } from "@phosphor-icons/react";
+import { FilePlus, MagicWand, Sparkle } from "@phosphor-icons/react";
 import type { Route } from "next";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -22,6 +22,7 @@ import {
   type SlideTheme,
 } from "@/lib/project-docs/slides";
 import { blankStructure, structureSlides } from "@/lib/project-docs/slides-prompt";
+import { cn } from "@/lib/utils";
 import {
   deletePresentation,
   imageFromFile,
@@ -41,6 +42,7 @@ import { PresentationMenu } from "./presentation-menu";
 import { PresentationStart } from "./presentation-start";
 import { ToolFrame } from "./tool-frame";
 import { SlidesAgentChat } from "./slides-agent-chat";
+import { SlidesWriteAi } from "./slides-write-ai";
 
 /*
  * The Slides tool: presentations of the student's own, for any class, not
@@ -238,6 +240,9 @@ function DeckEditor({
   const [chatOpen, setChatOpen] = useState(chat);
   // Once opened, the chat stays on the page (hidden when closed), so its conversation and Undo stay too.
   const [chatShown, setChatShown] = useState(chat);
+  // Write with AI (copy a prompt, paste the reply) beside the slides, in the agent's place; it too keeps what it holds.
+  const [aiOpen, setAiOpen] = useState(false);
+  const [aiShown, setAiShown] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
@@ -421,24 +426,38 @@ function DeckEditor({
       exporting={exporting}
       emptyText="Add a slide to start again."
       aside={
-        chatShown
+        chatShown || aiShown
           ? {
-              open: chatOpen,
+              open: chatOpen || aiOpen,
               panel: (
-                <SlidesAgentChat
-                  slides={deck.slides}
-                  onSlides={onSlides}
-                  onSelect={setSelectedId}
-                  onClose={() => setChatOpen(false)}
-                  className="flex-1"
-                />
+                <>
+                  {chatShown ? (
+                    <SlidesAgentChat
+                      slides={deck.slides}
+                      onSlides={onSlides}
+                      onSelect={setSelectedId}
+                      onClose={() => setChatOpen(false)}
+                      className={cn("flex-1", !chatOpen && "hidden")}
+                    />
+                  ) : null}
+                  {aiShown ? (
+                    <SlidesWriteAi
+                      slides={deck.slides}
+                      selectedId={selectedId}
+                      onSlides={onSlides}
+                      onSelect={setSelectedId}
+                      onClose={() => setAiOpen(false)}
+                      className={cn("flex-1", !aiOpen && "hidden")}
+                    />
+                  ) : null}
+                </>
               ),
             }
           : undefined
       }
       actions={
         <>
-          <PresentationMenu current={{ ...deck, id }} hrefFor={hrefFor} />
+          <PresentationMenu current={{ ...deck, id }} hrefFor={hrefFor} onNew={() => setStarting(true)} />
           {demoAgent ? (
             <Tip label="Chat with the agent (a demo)" side="bottom">
               <Button
@@ -446,6 +465,7 @@ function DeckEditor({
                 size="sm"
                 onClick={() => {
                   setChatShown(true);
+                  setAiOpen(false);
                   setChatOpen((open) => !open);
                 }}
                 aria-label="Agent"
@@ -456,6 +476,22 @@ function DeckEditor({
               </Button>
             </Tip>
           ) : null}
+          <Tip label="Have your own AI write the slides: copy a prompt, paste its reply" side="bottom">
+            <Button
+              variant={aiOpen ? "secondary" : "ghost"}
+              size="sm"
+              onClick={() => {
+                setAiShown(true);
+                setChatOpen(false);
+                setAiOpen((open) => !open);
+              }}
+              aria-label="Write with AI"
+              aria-pressed={aiOpen}
+              className="max-md:w-7 max-md:px-0"
+            >
+              <MagicWand size={14} aria-hidden /> <span className="hidden md:inline">Write with AI</span>
+            </Button>
+          </Tip>
           <Tip label="Start a new presentation" side="bottom">
             <Button
               variant="ghost"

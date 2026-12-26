@@ -5,6 +5,7 @@ import {
   ArrowUp,
   CaretDown,
   CheckCircle,
+  Copy,
   FilePdf,
   Image as ImageIcon,
   Keyboard,
@@ -23,12 +24,20 @@ import { toast } from "sonner";
 import { Corners } from "@/components/landing/frame";
 import { LogoMark } from "@/components/logo";
 import { Button } from "@/components/ui/button";
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuTrigger,
+} from "@/components/ui/context-menu";
 import { Field, useFieldIds } from "@/components/ui/field";
 import { Input, Textarea } from "@/components/ui/input";
 import { Kbd } from "@/components/ui/kbd";
 import { Select } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { Tip } from "@/components/ui/tooltip";
+import { newId } from "@/lib/project-docs/model";
 import { creditOf, type OpenversePicture, pictureFile } from "@/lib/project-docs/openverse";
 import {
   columnsOf,
@@ -55,9 +64,11 @@ import {
   timelineCut,
 } from "@/lib/project-docs/slides";
 import { cn } from "@/lib/utils";
-import { PictureSearch } from "./picture-search";
+import { HoverGlide } from "@/components/ui/hover-glide";
+import { PictureSearch, type PictureSearchHandle, pictureDrag } from "./picture-search";
 import { useSaveOnLeave } from "./save-on-leave";
 import { SlidePresenter } from "./slide-presenter";
+import { AnimationButton } from "./slide-animation";
 import { ThemeButton } from "./slide-theme";
 import { useFramed } from "./tool-frame";
 import { type SlideFigure, SlideView, slideCss, slidePrintCss } from "./slide-view";
@@ -364,9 +375,28 @@ export function DeckWorkspace({
     });
   }
 
-  function add(layout: TextLayout = "points") {
+  /** Takes the picture off a slide (by its Remove button, or dragged off the slide); the toast's Undo puts it back. */
+  function removePicture(slide: Slide) {
+    const before = slide.image;
+    onSlides((all) => slideEdits.patch(all, slide.id, { image: { alt: imageOf(slide).alt } }));
+    // The picture's file stays in this browser until the editor next opens, so Undo can point back at it.
+    toast("Picture removed", {
+      action: { label: "Undo", onClick: () => onSlides((all) => slideEdits.patch(all, slide.id, { image: before })) },
+    });
+  }
+
+  /** Drops an empty picture's box: the slide becomes text only (its title and points stay); Undo brings the box back. */
+  function noPicture(slide: Slide) {
+    const before = slide.layout;
+    onSlides((all) => slideEdits.patch(all, slide.id, { layout: "points" }));
+    toast("Picture box removed", {
+      action: { label: "Undo", onClick: () => onSlides((all) => slideEdits.patch(all, slide.id, { layout: before })) },
+    });
+  }
+
+  function add(layout: TextLayout = "points", afterId: string | null = selectedId) {
     const slide = newSlide(layout);
-    onSlides((all) => slideEdits.add(all, selectedId, slide));
+    onSlides((all) => slideEdits.add(all, afterId, slide));
     onSelect(slide.id);
     // The new slide's title box, once it's on the page.
     window.setTimeout(() => document.getElementById(`sd-title-${slide.id}`)?.focus(), 0);
@@ -400,6 +430,9 @@ export function DeckWorkspace({
   const index = slides.findIndex((slide) => slide.id === selectedId);
   const selected = index >= 0 ? slides[index] : undefined;
   const showPictures = Boolean(picturesOpen && onImage && selected && hasPicture(selected.layout));
+  /** Search pictures, to put a result dropped on the slide; and the result being dragged from it. */
+  const search = useRef<PictureSearchHandle>(null);
+  const draggedPicture = useRef<OpenversePicture | null>(null);
   const sideOpen = showPictures || Boolean(aside?.open);
   /** Closes the pictures and hands the focus back to the button that opened them. */
   const closePictures = () => {
@@ -450,6 +483,11 @@ export function DeckWorkspace({
         <div className="ml-auto flex shrink-0 items-center gap-1">
           {actions}
           <ThemeButton
+            theme={theme ?? defaultTheme}
+            onChange={onTheme}
+            preview={slides[0] ? { slides, figures, label, defaultKicker } : undefined}
+          />
+          <AnimationButton
             theme={theme ?? defaultTheme}
             onChange={onTheme}
             preview={slides[0] ? { slides, figures, label, defaultKicker } : undefined}
@@ -530,6 +568,27 @@ export function DeckWorkspace({
           defaultKicker={defaultKicker}
           figures={figures}
           onSelect={onSelect}
+          onReorder={(id, beforeId) => {
+            onSlides((all) => slideEdits.moveTo(all, id, beforeId));
+            onSelect(id);
+          }}
+          actions={{
+            present: (id) =>
+              setPresentFrom(
+                Math.max(
+                  0,
+                  slides.findIndex((slide) => slide.id === id),
+                ),
+              ),
+            duplicate: (id) => {
+              const copyId = newId();
+              onSlides((all) => slideEdits.duplicate(all, id, copyId));
+              onSelect(copyId);
+            },
+            addAfter: (id) => add("points", id),
+            move: (id, direction) => onSlides((all) => slideEdits.move(all, id, direction)),
+            remove,
+          }}
           theme={theme}
         />
         {/* Below lg, a panel beside the slides (the agent) takes the slide's place; the strip above shows the slides. */}
@@ -539,7 +598,18 @@ export function DeckWorkspace({
         >
           {selected ? (
             <div className="mx-auto grid max-w-4xl gap-6 px-4 py-5 sm:px-8 sm:py-8">
-              <FileDrop onFile={takesPicture ? (file) => pictureOnSlide(selected, file) : undefined}>
+              <FileDrop
+                onFile={takesPicture ? (file) => pictureOnSlide(selected, file) : undefined}
+                onFound={
+                  showPictures
+                    ? () => {
+                        const picture = draggedPicture.current;
+                        draggedPicture.current = null;
+                        if (picture) void search.current?.pick(picture);
+                      }
+                    : undefined
+                }
+              >
                 <SlideView
                   slide={selected}
                   number={index + 1}
@@ -555,10 +625,8 @@ export function DeckWorkspace({
                           onFile: (file) => receiveImage(selected.id, file),
                           onSearch: toggleSearch,
                           searchOpen: showPictures,
-                          onRemove: () =>
-                            onSlides((all) =>
-                              slideEdits.patch(all, selected.id, { image: { alt: imageOf(selected).alt } }),
-                            ),
+                          onRemove: () => removePicture(selected),
+                          onNoPicture: () => noPicture(selected),
                           searchId: pictureSearchButton,
                         }
                       : undefined
@@ -611,6 +679,7 @@ export function DeckWorkspace({
         {showPictures && selected ? (
           <div data-side-panel className="flex min-h-0 min-w-0 flex-col overflow-y-auto lg:border-l lg:border-line">
             <PictureSearch
+              ref={search}
               key={selected.id}
               initialQuery={imageOf(selected).alt.trim() || selected.title.trim()}
               slideLabel={`slide ${index + 1}`}
@@ -620,6 +689,9 @@ export function DeckWorkspace({
                   throw new Error("The slide didn't take the picture.");
                 // On a phone the panel stands in the slide's place: back to the slide to see it.
                 if (!window.matchMedia("(min-width: 64rem)").matches) closePictures();
+              }}
+              onDragPicture={(picture) => {
+                draggedPicture.current = picture;
               }}
               onClose={closePictures}
             />
@@ -655,6 +727,8 @@ function SlideList({
   defaultKicker,
   figures,
   onSelect,
+  onReorder,
+  actions,
   theme,
 }: {
   slides: Slide[];
@@ -663,9 +737,38 @@ function SlideList({
   defaultKicker: string;
   figures: ReadonlyMap<string, SlideFigure>;
   onSelect: (id: string) => void;
+  /** A thumbnail dragged to a new place: before `beforeId`, or to the end when that's null. */
+  onReorder: (id: string, beforeId: string | null) => void;
+  /** What a thumbnail's right-click menu does (each also has a button or a key elsewhere). */
+  actions: SlideActions;
   theme?: SlideTheme;
 }) {
   const list = useRef<HTMLOListElement>(null);
+  /** The slide being dragged, and where it would land (before that slide; null is the end). */
+  const [dragging, setDragging] = useState<string | null>(null);
+  const [dropBefore, setDropBefore] = useState<string | null | undefined>(undefined);
+  const endDrag = () => {
+    setDragging(null);
+    setDropBefore(undefined);
+  };
+  // A drop that leaves the slide where it is (on itself, or just after it) draws no line.
+  const draggedAt = slides.findIndex((slide) => slide.id === dragging);
+  const lands =
+    dragging !== null &&
+    dropBefore !== undefined &&
+    dropBefore !== dragging &&
+    dropBefore !== (slides[draggedAt + 1]?.id ?? null);
+  /** Where the pointer would drop: before the first thumbnail whose middle it hasn't passed (a column from lg up, a strip below). */
+  function dropTarget(event: React.DragEvent<HTMLOListElement>) {
+    const column = getComputedStyle(event.currentTarget).flexDirection === "column";
+    for (const item of event.currentTarget.querySelectorAll<HTMLElement>("[data-slide]")) {
+      const box = item.getBoundingClientRect();
+      if (column ? event.clientY < box.top + box.height / 2 : event.clientX < box.left + box.width / 2) {
+        return item.dataset.slide ?? null;
+      }
+    }
+    return null;
+  }
   // Keep the open slide in sight (after adding one, or moving it past the edge).
   useEffect(() => {
     const item = selectedId ? list.current?.querySelector(`[data-slide="${CSS.escape(selectedId)}"]`) : null;
@@ -676,53 +779,127 @@ function SlideList({
       <ol
         ref={list}
         className="flex gap-3 overflow-x-auto overscroll-contain p-3 lg:h-full lg:flex-col lg:overflow-x-hidden lg:overflow-y-auto lg:p-4"
+        onDragOver={(event) => {
+          if (!dragging || !event.dataTransfer.types.includes(slideDrag)) return;
+          event.preventDefault();
+          event.dataTransfer.dropEffect = "move";
+          const target = dropTarget(event);
+          if (target !== dropBefore) setDropBefore(target);
+        }}
+        onDragLeave={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropBefore(undefined);
+        }}
+        onDrop={(event) => {
+          if (!dragging || !event.dataTransfer.types.includes(slideDrag)) return;
+          event.preventDefault();
+          if (lands && dropBefore !== undefined) onReorder(dragging, dropBefore);
+          endDrag();
+        }}
       >
         {slides.map((slide, index) => {
           const current = slide.id === selectedId;
+          const lineBefore = lands && dropBefore === slide.id;
+          const lineAfter = lands && dropBefore === null && index === slides.length - 1;
           return (
-            <li key={slide.id} data-slide={slide.id} className="shrink-0 lg:shrink">
-              <button
-                type="button"
-                onClick={() => onSelect(slide.id)}
-                aria-current={current ? "true" : undefined}
-                aria-label={`Slide ${index + 1}: ${slide.title || "Untitled"}`}
-                className="group flex w-36 items-start gap-2 text-left lg:w-full"
-              >
+            <li key={slide.id} data-slide={slide.id} className="relative shrink-0 lg:shrink">
+              {lineBefore || lineAfter ? (
                 <span
+                  aria-hidden
                   className={cn(
-                    "w-5 shrink-0 pt-0.5 text-right font-mono text-[11px] text-ink-muted transition-colors",
-                    current && "text-ink",
+                    "pointer-events-none absolute bg-ink max-lg:inset-y-0 max-lg:w-0.5 lg:inset-x-0 lg:h-0.5",
+                    lineBefore ? "max-lg:-left-[7px] lg:-top-[7px]" : "max-lg:-right-[7px] lg:-bottom-[7px]",
                   )}
-                >
-                  {index + 1}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span
+                />
+              ) : null}
+              <ContextMenu>
+                <ContextMenuTrigger asChild>
+                  <button
+                    type="button"
+                    draggable
+                    onDragStart={(event) => {
+                      event.dataTransfer.setData(slideDrag, slide.id);
+                      event.dataTransfer.effectAllowed = "move";
+                      setDragging(slide.id);
+                    }}
+                    onDragEnd={endDrag}
+                    onClick={() => onSelect(slide.id)}
+                    aria-current={current ? "true" : undefined}
+                    aria-label={`Slide ${index + 1}: ${slide.title || "Untitled"}`}
                     className={cn(
-                      "block outline outline-1 outline-line transition-[outline-color,outline-width] duration-150 group-hover:outline-ink/40",
-                      current && "outline-2 outline-ink group-hover:outline-ink",
+                      // The thumbnail's pictures would drag themselves, not the slide.
+                      "group flex w-36 cursor-grab items-start gap-2 text-left active:cursor-grabbing lg:w-full [&_img]:pointer-events-none",
+                      dragging === slide.id && "opacity-40",
                     )}
                   >
-                    <SlideView
-                      slide={slide}
-                      number={index + 1}
-                      total={slides.length}
-                      project={label}
-                      defaultKicker={defaultKicker}
-                      figure={figures.get(slide.id)}
-                      theme={theme}
-                    />
-                  </span>
-                  <span
-                    className={cn(
-                      "mt-1.5 block truncate text-xs text-ink-muted transition-colors",
-                      current && "text-ink",
-                    )}
+                    <span
+                      className={cn(
+                        "w-5 shrink-0 pt-0.5 text-right font-mono text-[11px] text-ink-muted transition-colors",
+                        current && "text-ink",
+                      )}
+                    >
+                      {index + 1}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span
+                        className={cn(
+                          "block outline outline-1 outline-line transition-[outline-color,outline-width] duration-150 group-hover:outline-ink/40",
+                          current && "outline-2 outline-ink group-hover:outline-ink",
+                        )}
+                      >
+                        <SlideView
+                          slide={slide}
+                          number={index + 1}
+                          total={slides.length}
+                          project={label}
+                          defaultKicker={defaultKicker}
+                          figure={figures.get(slide.id)}
+                          theme={theme}
+                        />
+                      </span>
+                      <span
+                        className={cn(
+                          "mt-1.5 block truncate text-xs text-ink-muted transition-colors",
+                          current && "text-ink",
+                        )}
+                      >
+                        {slide.title || "Untitled"}
+                      </span>
+                    </span>
+                  </button>
+                </ContextMenuTrigger>
+                <ContextMenuContent aria-label={`Slide ${index + 1}`}>
+                  <ContextMenuItem icon={<Play size={14} />} shortcut="P" onSelect={() => actions.present(slide.id)}>
+                    Present from here
+                  </ContextMenuItem>
+                  <ContextMenuItem icon={<Copy size={14} />} onSelect={() => actions.duplicate(slide.id)}>
+                    Duplicate
+                  </ContextMenuItem>
+                  <ContextMenuItem icon={<Plus size={14} />} onSelect={() => actions.addAfter(slide.id)}>
+                    Add a slide after
+                  </ContextMenuItem>
+                  <ContextMenuSeparator />
+                  <ContextMenuItem
+                    icon={<ArrowUp size={14} />}
+                    shortcut="Alt ↑"
+                    disabled={index === 0}
+                    onSelect={() => actions.move(slide.id, -1)}
                   >
-                    {slide.title || "Untitled"}
-                  </span>
-                </span>
-              </button>
+                    Move up
+                  </ContextMenuItem>
+                  <ContextMenuItem
+                    icon={<ArrowDown size={14} />}
+                    shortcut="Alt ↓"
+                    disabled={index === slides.length - 1}
+                    onSelect={() => actions.move(slide.id, 1)}
+                  >
+                    Move down
+                  </ContextMenuItem>
+                  <ContextMenuSeparator />
+                  <ContextMenuItem icon={<Trash size={14} />} danger onSelect={() => actions.remove(slide.id)}>
+                    Delete
+                  </ContextMenuItem>
+                </ContextMenuContent>
+              </ContextMenu>
             </li>
           );
         })}
@@ -730,6 +907,17 @@ function SlideList({
     </nav>
   );
 }
+
+type SlideActions = {
+  present: (id: string) => void;
+  duplicate: (id: string) => void;
+  addAfter: (id: string) => void;
+  move: (id: string, direction: -1 | 1) => void;
+  remove: (id: string) => void;
+};
+
+/** What a dragged thumbnail carries: its slide's id, and only this editor takes it. */
+const slideDrag = "application/x-hernehoraa-slide";
 
 const sameList = (a: string[], b: string[]) => a.length === b.length && a.every((item, at) => item === b[at]);
 
@@ -999,8 +1187,8 @@ function SlideForm({
           title="Picture"
           hint={
             slide.layout === "photo"
-              ? "Fills the slide behind the title. Choose, search, drop or paste it on the slide."
-              : "Sits beside the points. Choose, search, drop or paste it on the slide, and drag the line between them to resize it."
+              ? "Fills the slide behind the title. Choose, search, drop or paste it on the slide; drag it off the slide to remove it."
+              : "Sits beside the points. Choose, search, drop or paste it on the slide. Click it and drag a corner to resize it, or drag it off the slide to remove it."
           }
         >
           <ImageField
@@ -1067,26 +1255,31 @@ function FormSection({ title, hint, children }: { title: string; hint: string; c
 }
 
 /**
- * Takes a picture dropped on what it wraps (the big slide, or the picture field). Without `onFile` it wraps nothing
- * extra. While a file is over it, the wrapped box gets an outline.
+ * Takes a picture dropped on what it wraps (the big slide, or the picture field): a file, or with `onFound` a result
+ * dragged from Search pictures. Without `onFile` it wraps nothing extra. While one is over it, the wrapped box gets
+ * an outline.
  */
 type PictureExtra = { credit?: string; source?: string; alt?: string };
 
 function FileDrop({
   onFile,
+  onFound,
   className,
   children,
 }: {
   onFile?: (file: File) => Promise<unknown>;
+  /** A result from Search pictures was dropped (the panel knows which one). */
+  onFound?: () => void;
   className?: string;
   children: ReactNode;
 }) {
   const [over, setOver] = useState(false);
   if (!onFile) return <>{children}</>;
-  const carriesFile = (event: React.DragEvent) => [...event.dataTransfer.types].includes("Files");
+  const found = (event: React.DragEvent) => Boolean(onFound) && event.dataTransfer.types.includes(pictureDrag);
+  const carriesFile = (event: React.DragEvent) => event.dataTransfer.types.includes("Files") || found(event);
   return (
     <div
-      className={cn(className, over && "outline-2 -outline-offset-2 outline-ink outline-dashed")}
+      className={cn(className, over && "outline-2 outline-offset-4 outline-ink outline-dashed")}
       onDragOver={(event) => {
         if (!carriesFile(event)) return;
         event.preventDefault();
@@ -1099,6 +1292,7 @@ function FileDrop({
         if (!carriesFile(event)) return;
         event.preventDefault();
         setOver(false);
+        if (found(event)) return onFound?.();
         const file = event.dataTransfer.files[0];
         if (file) void onFile(file);
       }}
@@ -1169,8 +1363,7 @@ function ImageField({
   );
 }
 
-const menuItem =
-  "flex cursor-default items-center gap-2.5 px-2.5 py-2 text-[13px] text-ink outline-none data-[highlighted]:bg-sunken";
+const menuItem = "flex cursor-default items-center gap-2.5 px-2.5 py-2 text-[13px] text-ink outline-none";
 
 /** Add a slide after the open one, in the layout picked. */
 function AddSlideMenu({ layouts, onAdd }: { layouts: readonly TextLayout[]; onAdd: (layout: TextLayout) => void }) {
@@ -1195,18 +1388,20 @@ function AddSlideMenu({ layouts, onAdd }: { layouts: readonly TextLayout[]; onAd
             event.preventDefault();
           }}
         >
-          {layouts.map((layout) => (
-            <DropdownMenu.Item
-              key={layout}
-              className={menuItem}
-              onSelect={() => {
-                picked.current = true;
-                onAdd(layout);
-              }}
-            >
-              {layoutNames[layout]}
-            </DropdownMenu.Item>
-          ))}
+          <HoverGlide items='[role^="menuitem"]'>
+            {layouts.map((layout) => (
+              <DropdownMenu.Item
+                key={layout}
+                className={menuItem}
+                onSelect={() => {
+                  picked.current = true;
+                  onAdd(layout);
+                }}
+              >
+                {layoutNames[layout]}
+              </DropdownMenu.Item>
+            ))}
+          </HoverGlide>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>

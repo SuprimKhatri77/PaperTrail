@@ -307,6 +307,30 @@ describe("editing slides", () => {
     expect(slideEdits.move(slides, ids[2], 1)).toBe(slides);
   });
 
+  test("duplicates a slide just after it, with its own id", () => {
+    const next = slideEdits.duplicate(slides, ids[0], "copy");
+    expect(next.map((slide) => slide.id)).toEqual([ids[0], "copy", ids[1], ids[2]]);
+    expect({ ...next[1], id: ids[0] }).toEqual(slides[0]);
+    expect(slideEdits.duplicate(slides, ids[0])[1].id).not.toBe(ids[0]);
+    // A deep copy: editing the copy's points leaves the first alone.
+    next[1].points.push("Only on the copy");
+    expect(slides[0].points).not.toContain("Only on the copy");
+    expect(slideEdits.duplicate(slides, "gone")).toBe(slides);
+  });
+
+  test("moves a dragged slide before another, or to the end", () => {
+    const order = (moved: typeof slides) => moved.map((slide) => slide.id);
+    expect(order(slideEdits.moveTo(slides, ids[2], ids[0]))).toEqual([ids[2], ids[0], ids[1]]);
+    expect(order(slideEdits.moveTo(slides, ids[0], ids[2]))).toEqual([ids[1], ids[0], ids[2]]);
+    expect(order(slideEdits.moveTo(slides, ids[0], null))).toEqual([ids[1], ids[2], ids[0]]);
+    // Dropped where it already is, on itself, or with an id that isn't there: the same slides back.
+    expect(slideEdits.moveTo(slides, ids[0], ids[1])).toBe(slides);
+    expect(slideEdits.moveTo(slides, ids[1], ids[1])).toBe(slides);
+    expect(slideEdits.moveTo(slides, ids[2], null)).toBe(slides);
+    expect(slideEdits.moveTo(slides, "gone", ids[0])).toBe(slides);
+    expect(slideEdits.moveTo(slides, ids[0], "gone")).toBe(slides);
+  });
+
   test("adds a slide after one, removes one and edits one", () => {
     const added = slideEdits.add(slides, ids[0]);
     expect(added).toHaveLength(4);

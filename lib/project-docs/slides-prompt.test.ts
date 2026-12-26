@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 
-import { presentationSchema } from "./slides";
+import { newSlide, presentationSchema } from "./slides";
 import {
+  deckStructure,
   parseSlidesReply,
   slidesFromReply,
   slidesPrompt,
@@ -260,5 +261,33 @@ describe("starting structures", () => {
       expect(slides.at(-1)?.layout).toBe("end");
       expect(presentationSchema.safeParse({ version: 1, slides, updatedAt: "x" }).success).toBe(true);
     }
+  });
+});
+
+describe("the open deck as the prompt's outline", () => {
+  test("a deck with nothing written has none", () => {
+    expect(deckStructure([newSlide("title"), { ...newSlide("points"), title: " " }])).toBeNull();
+  });
+
+  test("each slide's layout, title and the start of what it says, in order, without the title slide's names", () => {
+    const deck = deckStructure([
+      { ...newSlide("title"), title: "Agile in Nepal", by: ["Sita Sharma"], to: ["Ram Thapa"] },
+      { ...newSlide("points"), title: 'The "daily" stand-up', points: ["Fifteen minutes", "", "Same time", "b", "c"] },
+      { ...newSlide("points"), title: "" },
+      { ...newSlide("end"), title: "Thank you" },
+    ])!;
+    expect(deck.key).toBe("deck");
+    expect(deck.slides.map((stub) => stub.layout)).toEqual(["title", "points", "points", "end"]);
+    expect(deck.slides[1]).toEqual({
+      layout: "points",
+      title: "The 'daily' stand-up",
+      about: "Keep this slide's subject. It says now: Fifteen minutes; Same time; b.",
+    });
+    expect(deck.slides[2].about).toBe("A slide that fits here.");
+    const prompt = slidesPrompt({ topic: "Agile", course: "", slides: 4, density: "standard", structure: deck });
+    expect(prompt).toContain('1. title "Agile in Nepal": The presentation\'s title.');
+    expect(prompt).toContain("3. points: A slide that fits here.");
+    expect(prompt).not.toContain("Sita");
+    expect(prompt).not.toContain("Ram Thapa");
   });
 });
