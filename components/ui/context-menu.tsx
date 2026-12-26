@@ -3,6 +3,7 @@
 import { ContextMenu as Menu } from "radix-ui";
 import type { ComponentProps, ReactNode } from "react";
 
+import { HoverGlide } from "@/components/ui/hover-glide";
 import { cn } from "@/lib/utils";
 
 /*
@@ -23,7 +24,7 @@ export function ContextMenuContent({ className, children, ...props }: ComponentP
         className={cn("z-50 min-w-48 border border-line bg-surface p-1 shadow-float animate-fade", className)}
         {...props}
       >
-        {children}
+        <HoverGlide items='[role^="menuitem"]'>{children}</HoverGlide>
       </Menu.Content>
     </Menu.Portal>
   );
@@ -41,20 +42,20 @@ export function ContextMenuItem({
   icon?: ReactNode;
   /** The key that does the same, shown at the end, e.g. "P". */
   shortcut?: string;
-  /** Deleting: the words turn red while highlighted. */
+  /** Deleting: the words and icon are red all the time, so the item reads as destructive before it is pointed at. */
   danger?: boolean;
 }) {
   return (
     <Menu.Item
       className={cn(
-        "flex cursor-default items-center gap-2.5 px-2.5 py-2 text-[13px] text-ink outline-none data-[disabled]:opacity-40 data-[highlighted]:bg-sunken",
-        danger && "data-[highlighted]:text-danger",
+        "flex cursor-default items-center gap-2.5 px-2.5 py-2 text-[13px] text-ink outline-none data-[disabled]:opacity-40",
+        danger && "text-danger",
         className,
       )}
       {...props}
     >
       {icon ? (
-        <span aria-hidden className="text-ink-muted">
+        <span aria-hidden className={danger ? "text-danger" : "text-ink-muted"}>
           {icon}
         </span>
       ) : null}
