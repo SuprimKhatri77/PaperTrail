@@ -5,6 +5,7 @@ import {
   ArrowUp,
   CaretDown,
   CheckCircle,
+  Copy,
   FilePdf,
   Image as ImageIcon,
   Keyboard,
@@ -23,12 +24,20 @@ import { toast } from "sonner";
 import { Corners } from "@/components/landing/frame";
 import { LogoMark } from "@/components/logo";
 import { Button } from "@/components/ui/button";
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuTrigger,
+} from "@/components/ui/context-menu";
 import { Field, useFieldIds } from "@/components/ui/field";
 import { Input, Textarea } from "@/components/ui/input";
 import { Kbd } from "@/components/ui/kbd";
 import { Select } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { Tip } from "@/components/ui/tooltip";
+import { newId } from "@/lib/project-docs/model";
 import { creditOf, type OpenversePicture, pictureFile } from "@/lib/project-docs/openverse";
 import {
   columnsOf,
@@ -364,9 +373,9 @@ export function DeckWorkspace({
     });
   }
 
-  function add(layout: TextLayout = "points") {
+  function add(layout: TextLayout = "points", afterId: string | null = selectedId) {
     const slide = newSlide(layout);
-    onSlides((all) => slideEdits.add(all, selectedId, slide));
+    onSlides((all) => slideEdits.add(all, afterId, slide));
     onSelect(slide.id);
     // The new slide's title box, once it's on the page.
     window.setTimeout(() => document.getElementById(`sd-title-${slide.id}`)?.focus(), 0);
@@ -537,6 +546,23 @@ export function DeckWorkspace({
             onSlides((all) => slideEdits.moveTo(all, id, beforeId));
             onSelect(id);
           }}
+          actions={{
+            present: (id) =>
+              setPresentFrom(
+                Math.max(
+                  0,
+                  slides.findIndex((slide) => slide.id === id),
+                ),
+              ),
+            duplicate: (id) => {
+              const copyId = newId();
+              onSlides((all) => slideEdits.duplicate(all, id, copyId));
+              onSelect(copyId);
+            },
+            addAfter: (id) => add("points", id),
+            move: (id, direction) => onSlides((all) => slideEdits.move(all, id, direction)),
+            remove,
+          }}
           theme={theme}
         />
         {/* Below lg, a panel beside the slides (the agent) takes the slide's place; the strip above shows the slides. */}
@@ -678,6 +704,7 @@ function SlideList({
   figures,
   onSelect,
   onReorder,
+  actions,
   theme,
 }: {
   slides: Slide[];
@@ -688,6 +715,8 @@ function SlideList({
   onSelect: (id: string) => void;
   /** A thumbnail dragged to a new place: before `beforeId`, or to the end when that's null. */
   onReorder: (id: string, beforeId: string | null) => void;
+  /** What a thumbnail's right-click menu does (each also has a button or a key elsewhere). */
+  actions: SlideActions;
   theme?: SlideTheme;
 }) {
   const list = useRef<HTMLOListElement>(null);
@@ -758,59 +787,95 @@ function SlideList({
                   )}
                 />
               ) : null}
-              <button
-                type="button"
-                draggable
-                onDragStart={(event) => {
-                  event.dataTransfer.setData(slideDrag, slide.id);
-                  event.dataTransfer.effectAllowed = "move";
-                  setDragging(slide.id);
-                }}
-                onDragEnd={endDrag}
-                onClick={() => onSelect(slide.id)}
-                aria-current={current ? "true" : undefined}
-                aria-label={`Slide ${index + 1}: ${slide.title || "Untitled"}`}
-                className={cn(
-                  // The thumbnail's pictures would drag themselves, not the slide.
-                  "group flex w-36 cursor-grab items-start gap-2 text-left active:cursor-grabbing lg:w-full [&_img]:pointer-events-none",
-                  dragging === slide.id && "opacity-40",
-                )}
-              >
-                <span
-                  className={cn(
-                    "w-5 shrink-0 pt-0.5 text-right font-mono text-[11px] text-ink-muted transition-colors",
-                    current && "text-ink",
-                  )}
-                >
-                  {index + 1}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span
+              <ContextMenu>
+                <ContextMenuTrigger asChild>
+                  <button
+                    type="button"
+                    draggable
+                    onDragStart={(event) => {
+                      event.dataTransfer.setData(slideDrag, slide.id);
+                      event.dataTransfer.effectAllowed = "move";
+                      setDragging(slide.id);
+                    }}
+                    onDragEnd={endDrag}
+                    onClick={() => onSelect(slide.id)}
+                    aria-current={current ? "true" : undefined}
+                    aria-label={`Slide ${index + 1}: ${slide.title || "Untitled"}`}
                     className={cn(
-                      "block outline outline-1 outline-line transition-[outline-color,outline-width] duration-150 group-hover:outline-ink/40",
-                      current && "outline-2 outline-ink group-hover:outline-ink",
+                      // The thumbnail's pictures would drag themselves, not the slide.
+                      "group flex w-36 cursor-grab items-start gap-2 text-left active:cursor-grabbing lg:w-full [&_img]:pointer-events-none",
+                      dragging === slide.id && "opacity-40",
                     )}
                   >
-                    <SlideView
-                      slide={slide}
-                      number={index + 1}
-                      total={slides.length}
-                      project={label}
-                      defaultKicker={defaultKicker}
-                      figure={figures.get(slide.id)}
-                      theme={theme}
-                    />
-                  </span>
-                  <span
-                    className={cn(
-                      "mt-1.5 block truncate text-xs text-ink-muted transition-colors",
-                      current && "text-ink",
-                    )}
+                    <span
+                      className={cn(
+                        "w-5 shrink-0 pt-0.5 text-right font-mono text-[11px] text-ink-muted transition-colors",
+                        current && "text-ink",
+                      )}
+                    >
+                      {index + 1}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span
+                        className={cn(
+                          "block outline outline-1 outline-line transition-[outline-color,outline-width] duration-150 group-hover:outline-ink/40",
+                          current && "outline-2 outline-ink group-hover:outline-ink",
+                        )}
+                      >
+                        <SlideView
+                          slide={slide}
+                          number={index + 1}
+                          total={slides.length}
+                          project={label}
+                          defaultKicker={defaultKicker}
+                          figure={figures.get(slide.id)}
+                          theme={theme}
+                        />
+                      </span>
+                      <span
+                        className={cn(
+                          "mt-1.5 block truncate text-xs text-ink-muted transition-colors",
+                          current && "text-ink",
+                        )}
+                      >
+                        {slide.title || "Untitled"}
+                      </span>
+                    </span>
+                  </button>
+                </ContextMenuTrigger>
+                <ContextMenuContent aria-label={`Slide ${index + 1}`}>
+                  <ContextMenuItem icon={<Play size={14} />} shortcut="P" onSelect={() => actions.present(slide.id)}>
+                    Present from here
+                  </ContextMenuItem>
+                  <ContextMenuItem icon={<Copy size={14} />} onSelect={() => actions.duplicate(slide.id)}>
+                    Duplicate
+                  </ContextMenuItem>
+                  <ContextMenuItem icon={<Plus size={14} />} onSelect={() => actions.addAfter(slide.id)}>
+                    Add a slide after
+                  </ContextMenuItem>
+                  <ContextMenuSeparator />
+                  <ContextMenuItem
+                    icon={<ArrowUp size={14} />}
+                    shortcut="Alt ↑"
+                    disabled={index === 0}
+                    onSelect={() => actions.move(slide.id, -1)}
                   >
-                    {slide.title || "Untitled"}
-                  </span>
-                </span>
-              </button>
+                    Move up
+                  </ContextMenuItem>
+                  <ContextMenuItem
+                    icon={<ArrowDown size={14} />}
+                    shortcut="Alt ↓"
+                    disabled={index === slides.length - 1}
+                    onSelect={() => actions.move(slide.id, 1)}
+                  >
+                    Move down
+                  </ContextMenuItem>
+                  <ContextMenuSeparator />
+                  <ContextMenuItem icon={<Trash size={14} />} danger onSelect={() => actions.remove(slide.id)}>
+                    Delete
+                  </ContextMenuItem>
+                </ContextMenuContent>
+              </ContextMenu>
             </li>
           );
         })}
@@ -818,6 +883,14 @@ function SlideList({
     </nav>
   );
 }
+
+type SlideActions = {
+  present: (id: string) => void;
+  duplicate: (id: string) => void;
+  addAfter: (id: string) => void;
+  move: (id: string, direction: -1 | 1) => void;
+  remove: (id: string) => void;
+};
 
 /** What a dragged thumbnail carries: its slide's id, and only this editor takes it. */
 const slideDrag = "application/x-hernehoraa-slide";
