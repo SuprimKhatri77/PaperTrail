@@ -5,6 +5,7 @@ import { expect as baseExpect, type Locator, type Page, test } from "@playwright
 
 import { readZip } from "../lib/project-docs/stored-zip";
 import { downloadWithCode, enterCode, makeCode, ownVisitor } from "./codes";
+import { choose, pickFormat, startWriting, toQuestion } from "./start-screen";
 
 test.use(ownVisitor);
 
@@ -47,12 +48,6 @@ async function paste(box: Locator, text: string, html?: string) {
   );
 }
 
-/** Picks a format on the start screen: the university, then its program. */
-async function pickFormat(page: Page, university: string, program: string) {
-  await page.getByRole("group", { name: "University" }).getByText(university, { exact: true }).click();
-  await page.getByRole("group", { name: "Program" }).getByText(program, { exact: true }).click();
-}
-
 /** A downloaded Word file's main text: word/document.xml, inflated. */
 async function wordXml(path: string) {
   const entry = readZip(new Uint8Array(await readFile(path))).find((item) => item.name === "word/document.xml")!;
@@ -68,8 +63,8 @@ async function pagesShow(page: Page, text: string) {
 
 test("an edit made just before a reload is kept", async ({ page }) => {
   await page.goto("/tools/project-docs");
-  await page.getByText("Approved minor project").click();
-  await page.getByRole("button", { name: "Start writing" }).click();
+  await choose(page, "Approved minor project");
+  await startWriting(page);
   await expect(page.getByText("Saved in this browser")).toBeVisible();
   await page.getByLabel("Project title").fill("Kept through a quick reload");
   // No waiting for "Saved": the reload comes inside the moment the save waits for.
@@ -79,8 +74,8 @@ test("an edit made just before a reload is kept", async ({ page }) => {
 
 test("write a proposal, preview its pages, keep and reopen the draft", async ({ page, browser }) => {
   await page.goto("/tools/project-docs");
-  await page.getByText("Approved minor project").click();
-  await page.getByRole("button", { name: "Start writing" }).click();
+  await choose(page, "Approved minor project");
+  await startWriting(page);
 
   await page.getByLabel("Project title").fill("Campus Lost and Found");
   await page.getByLabel("College", { exact: true }).fill("Test College of Technology");
@@ -137,7 +132,7 @@ test("on a phone a use case diagram's form fits the screen; its table of use cas
 }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/tools/project-docs");
-  await page.getByRole("button", { name: "Start writing" }).click();
+  await startWriting(page);
   const form = page.getByRole("region", { name: /Use Case Diagram/ });
   // Four actors, long use case names and an include: the widest the form gets.
   for (const name of ["Receptionist", "Administrator"]) {
@@ -160,7 +155,7 @@ test("on a phone a use case diagram's form fits the screen; its table of use cas
 test("on a phone the top bar fits the screen: Open, Draft file and New are under More", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/tools/project-docs");
-  await page.getByRole("button", { name: "Start writing" }).click();
+  await startWriting(page);
   await expect(page.getByLabel("Project title")).toBeVisible();
   const header = page.locator("header");
   expect(await header.evaluate((bar) => bar.scrollWidth <= bar.clientWidth)).toBe(true);
@@ -191,7 +186,7 @@ test("on a phone the top bar fits the screen: Open, Draft file and New are under
 
 test("removing a section with writing in it asks first", async ({ page }) => {
   await page.goto("/tools/project-docs");
-  await page.getByRole("button", { name: "Start writing" }).click();
+  await startWriting(page);
   const intro = page.getByRole("region", { name: /^1 Introduction/ });
   await intro.getByLabel("Introduction text").fill("Some writing.");
   await intro.getByRole("button", { name: "Remove section" }).first().click();
@@ -206,7 +201,7 @@ test("removing a section with writing in it asks first", async ({ page }) => {
 
 test("Save as PDF right after typing prints the new text", async ({ page, browser }) => {
   await page.goto("/tools/project-docs");
-  await page.getByRole("button", { name: "Start writing" }).click();
+  await startWriting(page);
   await pagesShow(page, "Table of Contents");
   // Record what would print instead of opening the dialog.
   await page.evaluate(() => {
@@ -228,7 +223,7 @@ test("Save as PDF right after typing prints the new text", async ({ page, browse
 test("a second tab that saves makes the first one stop saving", async ({ context }) => {
   const first = await context.newPage();
   await first.goto("/tools/project-docs");
-  await first.getByRole("button", { name: "Start writing" }).click();
+  await startWriting(first);
   await first.getByLabel("Project title").fill("From the first tab");
   await expect(first.getByText("Saved in this browser")).toBeVisible();
 
@@ -253,7 +248,7 @@ test("write a report next to the proposal: each kind keeps its own draft", async
 
   await page.getByRole("tab", { name: "Report" }).click();
   await expect(page.getByRole("heading", { name: /^Now the report/ })).toBeVisible();
-  await page.getByRole("button", { name: "Start writing" }).click();
+  await startWriting(page);
 
   await page.getByLabel("Project title").fill("Campus Lost and Found");
   await page.getByLabel("Student 1 name").fill("Asha Rai");
@@ -279,7 +274,7 @@ test("write a report next to the proposal: each kind keeps its own draft", async
   await page.getByRole("tab", { name: "Proposal" }).click();
   await expect(page.getByRole("heading", { name: /^Start with the proposal/ })).toBeVisible();
   await expect(page.getByText("carry over from the report")).toBeVisible();
-  await page.getByRole("button", { name: "Start writing" }).click();
+  await startWriting(page);
   await expect(page.getByLabel("Student 1 name")).toHaveValue("Asha Rai");
   await expect(page.getByLabel("Project title")).toHaveValue("Campus Lost and Found");
 
@@ -296,13 +291,13 @@ test("write a report next to the proposal: each kind keeps its own draft", async
 test("a tab writing the report doesn't stop another tab saving the proposal", async ({ context }) => {
   const proposal = await context.newPage();
   await proposal.goto("/tools/project-docs");
-  await proposal.getByRole("button", { name: "Start writing" }).click();
+  await startWriting(proposal);
   await proposal.getByLabel("Project title").fill("Proposal v1");
   await expect(proposal.getByText("Saved in this browser")).toBeVisible();
 
   const report = await context.newPage();
   await report.goto("/tools/project-docs?kind=report");
-  await report.getByRole("button", { name: "Start writing" }).click();
+  await startWriting(report);
   await report.getByLabel("Project title").fill("Report v1");
   await expect(report.getByText("Saved in this browser")).toBeVisible();
 
@@ -317,7 +312,7 @@ test("a tab writing the report doesn't stop another tab saving the proposal", as
 test("opening a draft file of the other kind makes a new draft and keeps the one that was open", async ({ page }) => {
   await page.goto("/tools/project-docs");
   await page.getByRole("tab", { name: "Report" }).click();
-  await page.getByRole("button", { name: "Start writing" }).click();
+  await startWriting(page);
   await page.getByLabel("Project title").fill("Report One");
   await expect(page.getByText("Saved in this browser")).toBeVisible();
   const [draft] = await Promise.all([
@@ -329,7 +324,7 @@ test("opening a draft file of the other kind makes a new draft and keeps the one
   await expect(page.getByText("Saved in this browser")).toBeVisible();
 
   await page.getByRole("tab", { name: "Proposal" }).click();
-  await page.getByRole("button", { name: "Start writing" }).click();
+  await startWriting(page);
   const fileInput = page.locator('input[type=file][accept*="json"]');
 
   // No question: the file opens as a new report, and "Report Two" stays.
@@ -353,7 +348,7 @@ test("the writer fills the window, and the parts list moves the form and the pag
   await expect(page.getByRole("complementary", { name: "Library" })).toHaveCount(0);
   await expect(page.getByRole("contentinfo")).toHaveCount(1);
 
-  await page.getByRole("button", { name: "Start writing" }).click();
+  await startWriting(page);
   await pagesShow(page, "Table of Contents");
   // Writing, it fills the window: just the writer's own bar, with a way home.
   await expect(page.getByRole("contentinfo")).toHaveCount(0);
@@ -387,8 +382,8 @@ test("the writer fills the window, and the parts list moves the form and the pag
 
 test("the text boxes keep what Word pastes and join what a PDF broke", async ({ page }) => {
   await page.goto("/tools/project-docs");
-  await page.getByText("Approved minor project").click();
-  await page.getByRole("button", { name: "Start writing" }).click();
+  await choose(page, "Approved minor project");
+  await startWriting(page);
 
   // Word's desktop app pastes lists as paragraphs with "mso-list" levels and the marker as text.
   const word = `<p class=MsoNormal><b>Functional Requirements</b></p>
@@ -433,8 +428,8 @@ test("the text boxes keep what Word pastes and join what a PDF broke", async ({ 
 test("a report is written in Pokhara University's format, with its emblem on the cover", async ({ page }) => {
   await page.goto("/tools/project-docs");
   await expect(page.getByRole("radio", { name: "Pokhara University" })).toBeChecked();
-  await page.getByText("Final project report").click();
-  await page.getByRole("button", { name: "Start writing" }).click();
+  await choose(page, "Final project report");
+  await startWriting(page);
   const cover = preview(page).locator(".pagedjs_page").first();
   await expect(cover.locator("img.pd-logo")).toHaveAttribute("src", "/project-docs/logos/pu.png", { timeout: 20_000 });
   await expect(cover).toContainText("POKHARA UNIVERSITY");
@@ -455,11 +450,12 @@ test("a report is written in Pokhara University's format, with its emblem on the
 test("a report in Tribhuvan University's BCA format: its cover, letters, margin and outline", async ({ page }) => {
   await page.goto("/tools/project-docs");
   await pickFormat(page, "Tribhuvan University", "BCA");
-  await expect(page.getByRole("group", { name: "Program" }).getByRole("radio", { name: "BCA" })).toBeChecked();
-  await page.getByText("Final project report").click();
-  // TU has one outline: its guidelines'.
-  await expect(page.getByRole("group", { name: "Start from" }).getByRole("radio")).toHaveCount(1);
-  await page.getByRole("button", { name: "Start writing" }).click();
+  await expect(page.getByRole("button", { name: "Program: BCA. Change" })).toBeVisible();
+  await choose(page, "Final project report");
+  // TU has one outline, its guidelines', so the start screen doesn't ask where to start from.
+  await expect(page.getByRole("button", { name: "Start writing" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Start from" })).toHaveCount(0);
+  await startWriting(page);
 
   const cover = preview(page).locator(".pagedjs_page").first();
   await expect(cover.locator("img.pd-logo")).toHaveAttribute("src", "/project-docs/logos/tu.png", { timeout: 20_000 });
@@ -498,11 +494,11 @@ test("a BSc CSIT report starts structured or object-oriented, under the Institut
 }) => {
   await page.goto("/tools/project-docs");
   await pickFormat(page, "Tribhuvan University", "BSc CSIT");
-  await page.getByText("Final project report").click();
+  await choose(page, "Final project report");
   const outlines = page.getByRole("group", { name: "Start from" }).getByRole("radio");
   await expect(outlines).toHaveCount(2);
-  await page.getByText("Object-oriented analysis and design").click();
-  await page.getByRole("button", { name: "Start writing" }).click();
+  await choose(page, "Object-oriented analysis and design");
+  await startWriting(page);
 
   const cover = preview(page).locator(".pagedjs_page").first();
   await expect(cover).toContainText("Institute of Science and Technology", { timeout: 20_000 });
@@ -518,12 +514,13 @@ test("an internship report in Pokhara University's BCA format: its cover, recomm
 }) => {
   test.setTimeout(90_000);
   await page.goto("/tools/project-docs");
-  await page.getByText("Internship report", { exact: true }).click();
-  // Only Pokhara University's BCA has an internship report so far.
+  await choose(page, "Internship report");
+  // Only Pokhara University's BCA has an internship report so far: one university, and no program question.
+  await page.getByRole("button", { name: /^University: PU/ }).click();
   await expect(page.getByRole("group", { name: "University" }).getByRole("radio")).toHaveCount(1);
-  await expect(page.getByRole("group", { name: "Program" }).getByRole("radio")).toHaveCount(1);
-  await pickFormat(page, "Pokhara University", "BCA");
-  await page.getByRole("button", { name: "Start writing" }).click();
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(page.getByRole("group", { name: "What are you writing?" })).toBeVisible();
+  await startWriting(page);
 
   await expect(page.getByRole("tab", { name: "Internship" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByLabel("Symbol No.")).toHaveCount(1);
@@ -575,7 +572,7 @@ test("an internship report in Pokhara University's BCA format: its cover, recomm
 
   // The report has no draft yet, so its tab opens the start screen; the Internship tab comes back to this one.
   await page.getByRole("tab", { name: "Report" }).click();
-  await expect(page.getByRole("button", { name: "Start writing" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Kun university?" })).toBeVisible();
   await page.getByRole("tab", { name: "Internship" }).click();
   await expect(page.getByLabel("Role or position")).toHaveValue("Web Application Backend Developer");
 });
@@ -584,9 +581,11 @@ test("a link picks the format; the format menu switches it, keeping what was typ
   page,
 }) => {
   await page.goto("/tools/project-docs?format=pu-bcsit&kind=report");
-  await expect(page.getByRole("group", { name: "Program" }).getByRole("radio", { name: "BCSIT" })).toBeChecked();
-  await expect(page.getByRole("radio", { name: "Final project report" })).toBeChecked();
-  await page.getByRole("button", { name: "Start writing" }).click();
+  await expect((await toQuestion(page, "Program")).getByRole("radio", { name: "BCSIT" })).toBeChecked();
+  await expect(
+    (await toQuestion(page, "What are you writing?")).getByRole("radio", { name: "Final project report" }),
+  ).toBeChecked();
+  await startWriting(page);
 
   const cover = preview(page).locator(".pagedjs_page").first();
   await expect(cover).toContainText("Bachelor of Computer System and Information Technology (BCSIT)", {
@@ -626,7 +625,7 @@ test("a link picks the format; the format menu switches it, keeping what was typ
 
 test("a heading never ends a page on its own; it moves over with its text", async ({ page }) => {
   await page.goto("/tools/project-docs");
-  await page.getByRole("button", { name: "Start writing" }).click();
+  await startWriting(page);
   const words =
     "Queue management in small shops relies on paper tokens and verbal calls that customers often miss while waiting".split(
       " ",
@@ -662,8 +661,8 @@ test("a heading never ends a page on its own; it moves over with its text", asyn
 
 test("dragging a figure's corner in the pages resizes it", async ({ page }) => {
   await page.goto("/tools/project-docs");
-  await page.getByText("Approved minor project").click();
-  await page.getByRole("button", { name: "Start writing" }).click();
+  await choose(page, "Approved minor project");
+  await startWriting(page);
 
   // A figure with an image (drawn here, so there is no file to keep).
   await page.getByRole("button", { name: "Figure", exact: true }).first().click();
@@ -709,7 +708,7 @@ test("dragging a figure's corner in the pages resizes it", async ({ page }) => {
 
 test("every list follows one list style; the Objectives can have their own", async ({ page }) => {
   await page.goto("/tools/project-docs");
-  await page.getByRole("button", { name: "Start writing" }).click();
+  await startWriting(page);
   const intro = page.getByLabel("Introduction text");
   // Typed as numbers, then bullets: the first list sets the style, and touching lists are one list.
   await paste(intro, "We will build:\n1. A queue\n2. Notifications\n- Reports");
@@ -740,7 +739,7 @@ test("every list follows one list style; the Objectives can have their own", asy
 test("the sidebar has the theme switcher, and D flips light and dark except while typing", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto("/tools/project-docs");
-  await page.getByRole("button", { name: "Start writing" }).click();
+  await startWriting(page);
   const html = page.locator("html");
   await expect(html).toHaveAttribute("data-theme", "light");
   await page.getByRole("navigation", { name: "Document parts" }).click();
@@ -766,8 +765,8 @@ test("a figure's image comes out with Remove image or with Delete in the pages, 
   page,
 }) => {
   await page.goto("/tools/project-docs");
-  await page.getByText("Approved minor project").click();
-  await page.getByRole("button", { name: "Start writing" }).click();
+  await choose(page, "Approved minor project");
+  await startWriting(page);
   await page.getByRole("button", { name: "Figure", exact: true }).first().click();
   const png = Buffer.from(
     await page.evaluate(() => {
@@ -810,8 +809,8 @@ test("a table column's remove button shows over the column being written in, and
   page,
 }) => {
   await page.goto("/tools/project-docs");
-  await page.getByText("Approved minor project").click();
-  await page.getByRole("button", { name: "Start writing" }).click();
+  await choose(page, "Approved minor project");
+  await startWriting(page);
   await page.getByRole("button", { name: "Table", exact: true }).first().click();
   await page.getByRole("button", { name: "Column", exact: true }).click();
   const before = await page.getByLabel(/^Row 1, column \d+ \(heading\)$/).count();
@@ -832,8 +831,8 @@ test("a table column's remove button shows over the column being written in, and
 
 test("the Gantt chart is a figure the student edits: tasks, steps and weeks, drawn in the pages", async ({ page }) => {
   await page.goto("/tools/project-docs");
-  await page.getByText("Approved minor project").click();
-  await page.getByRole("button", { name: "Start writing" }).click();
+  await choose(page, "Approved minor project");
+  await startWriting(page);
   const chart = preview(page).locator(".pd-gantt-figure").first();
   await expect(chart).toContainText("Requirement Analysis", { timeout: 20_000 });
 
@@ -891,8 +890,8 @@ test("the Gantt chart is a figure the student edits: tasks, steps and weeks, dra
 
 test("a Gantt chart's names can be renamed right in the pages, and its bars recoloured", async ({ page }) => {
   await page.goto("/tools/project-docs");
-  await page.getByText("Approved minor project").click();
-  await page.getByRole("button", { name: "Start writing" }).click();
+  await choose(page, "Approved minor project");
+  await startWriting(page);
   const chart = preview(page).locator(".pd-gantt-figure").first();
   await expect(chart).toContainText("Feasibility study", { timeout: 20_000 });
   await expect(page.getByText("Up to date")).toBeVisible();
@@ -935,7 +934,7 @@ test("a use case diagram is filled in as lists, drawn in the pages, and goes to 
 }) => {
   await page.setViewportSize({ width: 1600, height: 1000 });
   await page.goto("/tools/project-docs");
-  await page.getByRole("button", { name: "Start writing" }).click();
+  await startWriting(page);
   await page.getByLabel("Project title").fill("Online Library Management System");
   const form = page.getByRole("region", { name: /Use Case Diagram/ });
   const drawn = preview(page).locator(".pd-diagram-figure").first();
@@ -980,7 +979,7 @@ test("a drawn diagram gets smaller by its Size or by dragging it in the pages, a
 }) => {
   await page.setViewportSize({ width: 1600, height: 1000 });
   await page.goto("/tools/project-docs");
-  await page.getByRole("button", { name: "Start writing" }).click();
+  await startWriting(page);
   const form = page.getByRole("region", { name: /Use Case Diagram/ });
   const drawn = preview(page).locator(".pd-diagram-figure").first();
   const svg = drawn.locator("svg");
@@ -1025,7 +1024,7 @@ test("a use case diagram opens on a canvas to change freely, and the drawing goe
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1600, height: 1000 });
   await page.goto("/tools/project-docs");
-  await page.getByRole("button", { name: "Start writing" }).click();
+  await startWriting(page);
   await page.getByLabel("Project title").fill("Online Library Management System");
   const form = page.getByRole("region", { name: /Use Case Diagram/ });
   const drawn = preview(page).locator(".pd-diagram-figure").first();
@@ -1106,7 +1105,7 @@ test("a data flow diagram starts on the canvas as a context diagram, and Done ma
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1600, height: 1000 });
   await page.goto("/tools/project-docs");
-  await page.getByRole("button", { name: "Start writing" }).click();
+  await startWriting(page);
   await page.getByLabel("Project title").fill("Online Library Management System");
   const form = page.getByRole("region", { name: /Data Flow Diagram/ }).first();
   const figure = preview(page).locator("figure").filter({ hasText: "Figure 7.3" });
@@ -1144,7 +1143,7 @@ test("the canvas switches a figure to another diagram: Undo goes back, and Done 
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1600, height: 1000 });
   await page.goto("/tools/project-docs");
-  await page.getByRole("button", { name: "Start writing" }).click();
+  await startWriting(page);
   const form = page.getByRole("region", { name: /Use Case Diagram/ });
   const caption = form.getByLabel("Caption (Figure 7.2)");
   await expect(caption).toHaveValue("Use Case Diagram");
@@ -1199,7 +1198,7 @@ test("class and ER diagrams start on the canvas from the use case diagram's acto
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1600, height: 1000 });
   await page.goto("/tools/project-docs");
-  await page.getByRole("button", { name: "Start writing" }).click();
+  await startWriting(page);
   for (const [section, link, number, kind] of [
     [/Class Diagram/, "Draw a class diagram", "7.4", "Class diagram"],
     [/^[0-9.]* *ER Diagram/, "Draw an ER diagram", "7.1", "ER diagram"],
@@ -1232,8 +1231,8 @@ test("a report's System Architecture starts on the canvas, whose Library holds t
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1600, height: 1000 });
   await page.goto("/tools/project-docs");
-  await page.getByText("Final project report").click();
-  await page.getByRole("button", { name: "Start writing" }).click();
+  await choose(page, "Final project report");
+  await startWriting(page);
   const figure = preview(page).locator("figure").filter({ hasText: "System Architecture" }).first();
   await expect(figure).toContainText("goes here]", { timeout: 20_000 });
   await page.getByRole("button", { name: "Draw the system architecture" }).click();
@@ -1260,9 +1259,9 @@ test("an object-oriented report's UML diagrams start on the canvas, from the use
   await page.setViewportSize({ width: 1600, height: 1000 });
   await page.goto("/tools/project-docs");
   await pickFormat(page, "Tribhuvan University", "BSc CSIT");
-  await page.getByText("Final project report").click();
-  await page.getByText("Object-oriented analysis and design").click();
-  await page.getByRole("button", { name: "Start writing" }).click();
+  await choose(page, "Final project report");
+  await choose(page, "Object-oriented analysis and design");
+  await startWriting(page);
   await expect(preview(page)).toContainText("Sequence Diagram", { timeout: 20_000 });
   for (const [caption, link, shows] of [
     ["Sequence Diagram", "Draw a sequence diagram", ":Database"],
@@ -1286,8 +1285,8 @@ test("an object-oriented report's UML diagrams start on the canvas, from the use
 test("the parts list slides shut and open, remembers it, and its marker follows the part picked", async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto("/tools/project-docs");
-  await page.getByText("Approved minor project").click();
-  await page.getByRole("button", { name: "Start writing" }).click();
+  await choose(page, "Approved minor project");
+  await startWriting(page);
   const parts = page.locator("#pd-parts");
   const nav = page.getByRole("navigation", { name: "Document parts" });
   await expect(nav).toBeVisible();
@@ -1339,8 +1338,8 @@ test("the parts list slides shut and open, remembers it, and its marker follows 
 test("⌘B / Ctrl+B shows and hides the parts list, except while typing, where it makes text bold", async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto("/tools/project-docs");
-  await page.getByText("Approved minor project").click();
-  await page.getByRole("button", { name: "Start writing" }).click();
+  await choose(page, "Approved minor project");
+  await startWriting(page);
   const parts = page.locator("#pd-parts");
   const width = async () => Math.round((await parts.boundingBox())?.width ?? -1);
   await expect.poll(width).toBe(240);
@@ -1364,8 +1363,8 @@ test("⌘B / Ctrl+B shows and hides the parts list, except while typing, where i
 test("sections fold shut, stay so after a reload, and open again when a part inside is picked", async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto("/tools/project-docs");
-  await page.getByText("Approved minor project").click();
-  await page.getByRole("button", { name: "Start writing" }).click();
+  await choose(page, "Approved minor project");
+  await startWriting(page);
   const intro = page.getByLabel("Context and Importance text");
   await expect(intro).toBeVisible();
 
@@ -1399,8 +1398,8 @@ test("sections fold shut, stay so after a reload, and open again when a part ins
 test("a chapter folds once everything in it is filled in, after the student leaves it", async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto("/tools/project-docs");
-  await page.getByText("Approved minor project").click();
-  await page.getByRole("button", { name: "Start writing" }).click();
+  await choose(page, "Approved minor project");
+  await startWriting(page);
   const context = page.getByLabel("Context and Importance text");
   const problem = page.getByLabel("Problem Statement text");
   const objectives = page.getByLabel("Objectives text");
@@ -1444,8 +1443,8 @@ test("Next to fill in goes from one empty box to the next, and the bar counts th
 }) => {
   await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto("/tools/project-docs");
-  await page.getByText("Approved minor project").click();
-  await page.getByRole("button", { name: "Start writing" }).click();
+  await choose(page, "Approved minor project");
+  await startWriting(page);
   const bar = page.getByRole("progressbar", { name: "Parts filled in" });
   await expect(bar).toHaveAttribute("aria-valuetext", /^\d+ of \d+ parts filled in$/);
   const before = Number(await bar.getAttribute("aria-valuenow"));
@@ -1486,8 +1485,8 @@ test("Next to fill in goes from one empty box to the next, and the bar counts th
 test("icon buttons show what they do in a tooltip, on hover and on keyboard focus", async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto("/tools/project-docs");
-  await page.getByText("Approved minor project").click();
-  await page.getByRole("button", { name: "Start writing" }).click();
+  await choose(page, "Approved minor project");
+  await startWriting(page);
   const tip = page.locator("[data-radix-popper-content-wrapper]");
 
   /** Moves the pointer onto the button from beside it, as a hand would. */
@@ -1520,7 +1519,7 @@ test("Write with AI copies a prompt for the student's own agent, and its reply p
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto("/tools/project-docs");
-  await page.getByRole("button", { name: "Start writing" }).click();
+  await startWriting(page);
   await page.getByLabel("Project title").fill("My own title");
   const bar = page.getByRole("progressbar", { name: "Parts filled in" });
   await expect(bar).toHaveAttribute("aria-valuetext", /^\d+ of \d+ parts filled in$/);
@@ -1621,7 +1620,7 @@ test("an agent's reply draws the diagrams: the use case lists, and the others on
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1600, height: 1000 });
   await page.goto("/tools/project-docs");
-  await page.getByRole("button", { name: "Start writing" }).click();
+  await startWriting(page);
   await page.getByLabel("Project title").fill("Smart Queue for Hospital OPDs");
 
   const reply = [
@@ -1694,7 +1693,7 @@ test("the agent's chat (a demo) streams its reply into the draft part by part, s
 }) => {
   await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto("/tools/project-docs?agent=demo");
-  await page.getByRole("button", { name: "Start writing" }).click();
+  await startWriting(page);
   await page.getByLabel("Project title").fill("My own title");
   // Counted while the chat hides the form (and the bar with it).
   const bar = page.getByRole("progressbar", { name: "Parts filled in", includeHidden: true });

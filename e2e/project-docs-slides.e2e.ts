@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 
 import { expect as baseExpect, type Locator, type Page, test } from "@playwright/test";
+import { choose, startWriting, toQuestion } from "./start-screen";
 
 /*
  * The defense slides (/tools/project-docs/slides): made from the report draft
@@ -33,8 +34,8 @@ const titleInput = (page: Page) => page.locator('input[id^="sd-title-"]');
 /** A short report with a problem statement, and the slides made from it. */
 async function openSlides(page: Page) {
   await page.goto("/tools/project-docs");
-  await page.getByText("Final project report").click();
-  await page.getByRole("button", { name: "Start writing" }).click();
+  await choose(page, "Final project report");
+  await startWriting(page);
   await page.getByLabel("Project title").fill("Campus Lost and Found");
   await page.getByLabel("Student 1 name").fill("Asha Rai");
   await paste(
@@ -53,15 +54,17 @@ test("without a report the slides page sends the student to write one", async ({
   await page.goto("/tools/project-docs/slides");
   await expect(page.getByRole("heading", { name: /Slides come from the report/ })).toBeVisible();
   await page.getByRole("link", { name: "Write the report" }).click();
-  await expect(page.getByRole("radio", { name: "Final project report" })).toBeChecked();
+  await expect(
+    (await toQuestion(page, "What are you writing?")).getByRole("radio", { name: "Final project report" }),
+  ).toBeChecked();
 });
 
 test("slides made from the report: edit, reorder, add, keep across a reload and download as PowerPoint", async ({
   page,
 }) => {
   await page.goto("/tools/project-docs");
-  await page.getByText("Final project report").click();
-  await page.getByRole("button", { name: "Start writing" }).click();
+  await choose(page, "Final project report");
+  await startWriting(page);
   await page.getByLabel("Project title").fill("Campus Lost and Found");
   await page.getByLabel("Student 1 name").fill("Asha Rai");
   await paste(
@@ -156,8 +159,8 @@ test("the report changed since the slides were made: the student can make them a
   page,
 }) => {
   await page.goto("/tools/project-docs");
-  await page.getByText("Final project report").click();
-  await page.getByRole("button", { name: "Start writing" }).click();
+  await choose(page, "Final project report");
+  await startWriting(page);
   await page.getByLabel("Project title").fill("First title");
   await page.getByRole("button", { name: "Slides" }).click();
   const list = page.getByRole("navigation", { name: "Slides" });
@@ -208,8 +211,8 @@ test("the report changed since the slides were made: the student can make them a
 test("on a phone the slides list runs across the top and the slide fits the screen", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/tools/project-docs");
-  await page.getByText("Final project report").click();
-  await page.getByRole("button", { name: "Start writing" }).click();
+  await choose(page, "Final project report");
+  await startWriting(page);
   await page.getByLabel("Project title").fill("Phone deck");
   // Below md, Slides sits in the More menu.
   await page.getByRole("button", { name: "More" }).click();

@@ -6,6 +6,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { readZip } from "../lib/project-docs/stored-zip";
 import { adminState } from "./env";
 import { downloadWithCode, enterCode, makeCode, ownVisitor } from "./codes";
+import { startWriting } from "./start-screen";
 
 test.use(ownVisitor);
 
@@ -17,7 +18,7 @@ test.use(ownVisitor);
 
 async function startProposal(page: Page, title: string) {
   await page.goto("/tools/project-docs");
-  await page.getByRole("button", { name: "Start writing" }).click();
+  await startWriting(page);
   await page.getByLabel("Project title").fill(title);
   await page.getByLabel("Student 1 name").fill("Asha Rai");
 }

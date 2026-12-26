@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { inflateRawSync } from "node:zlib";
 
 import { expect as baseExpect, type Page, test } from "@playwright/test";
+import { startWriting } from "./start-screen";
 
 /*
  * The Slides tool (/tools/slides): a presentation of the student's own, not
@@ -198,7 +199,7 @@ test("a picture slide: a picture chosen from a file shows on the slide, is kept 
 
   // Opening the writer (which prunes the pictures nobody uses) and the list leaves the picture alone.
   await page.goto("/tools/project-docs");
-  await page.getByRole("button", { name: "Start writing" }).click();
+  await startWriting(page);
   await expect(page.getByText("Saved in this browser")).toBeVisible();
   await page.goto("/tools/slides");
   await expect(page.getByRole("list", { name: "Your presentations" })).toBeVisible();
