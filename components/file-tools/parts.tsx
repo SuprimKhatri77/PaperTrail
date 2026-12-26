@@ -412,9 +412,10 @@ export function SizeChange({ before, after }: { before: number; after?: number }
 
 /**
  * Keeps a tool's working state on screen for a moment: a photo can be done in 40 ms, and a result that replaces the
- * button at once reads as "nothing happened" or "what happened?". Awaited before clearing the busy state.
+ * button at once reads as "nothing happened" or "what happened?". Awaited before clearing the busy state. A quarter
+ * second is enough to see the change; 700 ms made a 7 KB crop feel slow, as the floor was nearly all of the wait.
  */
-export async function unhurried(started: number, least = 700) {
+export async function unhurried(started: number, least = 250) {
   const left = least - (performance.now() - started);
   if (left > 0) await new Promise((resolve) => setTimeout(resolve, left));
 }

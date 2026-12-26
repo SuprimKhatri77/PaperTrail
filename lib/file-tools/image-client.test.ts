@@ -14,11 +14,13 @@ class SilentWorker {
   onerror: unknown = null;
   terminated = false;
   posted = 0;
+  last: { id: number } | null = null;
   constructor() {
     workers.push(this);
   }
-  postMessage() {
+  postMessage(message: { id: number }) {
     this.posted++;
+    this.last = message;
   }
   terminate() {
     this.terminated = true;
@@ -81,6 +83,45 @@ describe("a worker that never answers", () => {
       void transformImage(photo, { type: "image/jpeg", quality: 0.85, size: undefined });
       expect(workers).toHaveLength(2);
       expect(workers[1]!.posted).toBe(1);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+});
+
+describe("a slow job", () => {
+  test("one over 3 s is reported with its steps' times; a quick one isn't", async () => {
+    const { transformImage } = await import("./image-client");
+    jest.useFakeTimers();
+    try {
+      const photo = new Blob([new Uint8Array(314_000)], { type: "image/png" });
+      const answer = (worker: SilentWorker, steps: { decode: number; draw: number; encode: number }) =>
+        (worker.onmessage as (event: { data: unknown }) => void)({
+          data: {
+            id: worker.last!.id,
+            ok: true,
+            result: { blob: new Blob(["x"], { type: "image/png" }), width: 1206, height: 1647, steps },
+          },
+        });
+      const before = reported.length;
+
+      const quick = transformImage(photo, { type: "image/png", quality: 0.92 });
+      const worker = workers.at(-1)!;
+      jest.advanceTimersByTime(1_000);
+      answer(worker, { decode: 300, draw: 10, encode: 600 });
+      await quick;
+      expect(reported).toHaveLength(before);
+
+      const slow = transformImage(photo, { type: "image/png", quality: 0.92 });
+      jest.advanceTimersByTime(6_000);
+      answer(worker, { decode: 400, draw: 20, encode: 5_500 });
+      await slow;
+      expect(reported).toHaveLength(before + 1);
+      const error = reported.at(-1) as Error;
+      expect(error.name).toBe("ImageJobSlow");
+      expect(error.message).toContain("took 6.0 s on the worker");
+      expect(error.message).toContain("decode 400 ms, draw 20 ms, encode 5500 ms");
+      expect(error.message).toContain("image/png 307 KB; to image/png 1206×1647");
     } finally {
       jest.useRealTimers();
     }
