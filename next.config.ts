@@ -1,9 +1,17 @@
 import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
 
+import { printPassKeys } from "./lib/print-pass/keys";
 import { isProductionSite } from "./lib/site";
 
 const nextConfig: NextConfig = {
+  env: {
+    // The print pass's public key (lib/print-pass), from the server's own secret: built into the browser's code, so a
+    // pasted script can't swap it. Empty without the secret (clean prints are then refused).
+    NEXT_PUBLIC_PRINT_PASS_KEY: process.env.BETTER_AUTH_SECRET
+      ? printPassKeys(process.env.BETTER_AUTH_SECRET).publicKey
+      : "",
+  },
   experimental: {
     optimizePackageImports: ["@phosphor-icons/react"],
   },

@@ -250,6 +250,24 @@ test("Save as PDF right after typing prints the new text", async ({ page, browse
   ).toBe(true);
 });
 
+test("a faked unlock answer, with no pass from the server, doesn't print clean", async ({ page, browser }) => {
+  await page.goto("/tools/project-docs");
+  await startWriting(page);
+  await pagesShow(page, "Table of Contents");
+  await page.evaluate(() => {
+    window.print = () => Object.assign(window, { printCalled: true });
+  });
+  // What a script replacing fetch would answer: a download allowed, no watermark, but no signed pass (lib/print-pass).
+  await page.route("**/api/project-docs/unlock", (route) =>
+    route.fulfill({ status: 200, json: { downloadsLeft: 9, watermark: false } }),
+  );
+  await page.getByRole("button", { name: "Save as PDF" }).click();
+  await enterCode(page, await makeCode(browser, "proposal"));
+  await expect(page.getByText("Couldn't confirm this download with the server.")).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { printCalled?: boolean }).printCalled ?? false)).toBe(false);
+  await expect(page.locator("#pd-print-host")).toHaveCount(0);
+});
+
 test("a second tab that saves makes the first one stop saving", async ({ context }) => {
   const first = await context.newPage();
   await first.goto("/tools/project-docs");
