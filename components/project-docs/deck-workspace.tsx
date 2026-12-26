@@ -373,6 +373,16 @@ export function DeckWorkspace({
     });
   }
 
+  /** Takes the picture off a slide (by its Remove button, or dragged off the slide); the toast's Undo puts it back. */
+  function removePicture(slide: Slide) {
+    const before = slide.image;
+    onSlides((all) => slideEdits.patch(all, slide.id, { image: { alt: imageOf(slide).alt } }));
+    // The picture's file stays in this browser until the editor next opens, so Undo can point back at it.
+    toast("Picture removed", {
+      action: { label: "Undo", onClick: () => onSlides((all) => slideEdits.patch(all, slide.id, { image: before })) },
+    });
+  }
+
   function add(layout: TextLayout = "points", afterId: string | null = selectedId) {
     const slide = newSlide(layout);
     onSlides((all) => slideEdits.add(all, afterId, slide));
@@ -599,10 +609,7 @@ export function DeckWorkspace({
                           onFile: (file) => receiveImage(selected.id, file),
                           onSearch: toggleSearch,
                           searchOpen: showPictures,
-                          onRemove: () =>
-                            onSlides((all) =>
-                              slideEdits.patch(all, selected.id, { image: { alt: imageOf(selected).alt } }),
-                            ),
+                          onRemove: () => removePicture(selected),
                           searchId: pictureSearchButton,
                         }
                       : undefined
@@ -1163,8 +1170,8 @@ function SlideForm({
           title="Picture"
           hint={
             slide.layout === "photo"
-              ? "Fills the slide behind the title. Choose, search, drop or paste it on the slide."
-              : "Sits beside the points. Choose, search, drop or paste it on the slide, and drag the line between them to resize it."
+              ? "Fills the slide behind the title. Choose, search, drop or paste it on the slide; drag it off the slide to remove it."
+              : "Sits beside the points. Choose, search, drop or paste it on the slide. Click it and drag a corner to resize it, or drag it off the slide to remove it."
           }
         >
           <ImageField
