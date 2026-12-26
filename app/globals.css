@@ -798,3 +798,16 @@ body:has([data-presenting]) [data-sonner-toaster] {
     transform: translateX(var(--step-from, 0));
   }
 }
+
+/* Sentry's "Report a problem" form (components/site/report-problem.tsx) lives in a shadow root; its variables pass in:
+   the site's sharp corners and type. */
+#sentry-feedback {
+  --dialog-border-radius: 0;
+  --input-border-radius: 0;
+  --button-border-radius: 0;
+  --button-primary-border-radius: 0;
+  --menu-border-radius: 0;
+  --success-border-radius: 0;
+  --actor-border-radius: 0;
+  --font-family: var(--font-sans, inherit);
+}
