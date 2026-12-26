@@ -23,7 +23,7 @@ export const metadata: Metadata = {
   title: "Presentation slides for any class",
   description:
     "Make slides for a class presentation or your project defense: title, points, two columns, a big number, a quote, pictures and timelines, in eight looks. Present full screen with smooth transitions, or download PowerPoint or PDF. Free, no account.",
-  ...pageUrls("/slides"),
+  ...pageUrls("/slides", { ownCard: true }),
 };
 
 const slidesTool = "/tools/slides" as Route;
