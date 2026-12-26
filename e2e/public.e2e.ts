@@ -69,6 +69,20 @@ test("the home page's search box searches the catalog", async ({ page }) => {
   await expect(page.getByRole("link", { name: /Microprocessor/ }).first()).toBeVisible();
 });
 
+test("the universities list filters by program, and its rows open a program or the university", async ({ page }) => {
+  await page.goto("/universities?program=BCA");
+  const pokhara = page.getByRole("listitem").filter({ hasText: "Pokhara University" });
+  await expect(pokhara).toBeVisible();
+  // Kathmandu University has no BCA, so the filter leaves it out.
+  await expect(page.getByRole("listitem").filter({ hasText: "Kathmandu University" })).toHaveCount(0);
+  await pokhara.getByRole("link", { name: "BCA", exact: true }).click();
+  await expect(page).toHaveURL(/\/u\/pokhara-university\/bca$/);
+
+  await page.goto("/universities?q=pokhara");
+  await page.getByRole("link", { name: "Pokhara University" }).click();
+  await expect(page).toHaveURL(/\/u\/pokhara-university$/);
+});
+
 test("search finds a subject", async ({ page }) => {
   await page.goto("/search?q=microprocessor");
   await expect(page.getByRole("link", { name: /Microprocessor/ }).first()).toBeVisible();
