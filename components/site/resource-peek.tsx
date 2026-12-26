@@ -174,7 +174,9 @@ export function PeekSheet({
           >
             <CaretDown size={16} aria-hidden />
           </Button>
-          {first ? <FullscreenButton target={viewerId(shown.id)} shortcut={Boolean(row)} variant="ghost" /> : null}
+          {first ? (
+            <FullscreenButton target={viewerId(shown.id)} shortcut={Boolean(row)} variant="ghost" compact />
+          ) : null}
           {first?.kind === "pdf" ? (
             <DownloadButton
               resourceId={shown.id}
@@ -182,6 +184,7 @@ export function PeekSheet({
               filename={downloadName(shown.subjectName, shown.title, first.name)}
               variant="ghost"
               size="sm"
+              compact
             />
           ) : null}
           <ButtonLink href={shown.href as Route} variant="secondary" size="sm">
