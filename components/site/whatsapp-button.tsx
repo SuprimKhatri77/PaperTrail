@@ -32,8 +32,9 @@ export function WhatsappButton({ className }: { className?: string }) {
           "fixed right-4 bottom-4 z-40 grid size-12 place-items-center rounded-full bg-[#25D366] text-white shadow-float",
           "transition-transform duration-150 ease-out hover:scale-105 active:scale-95",
           "focus-visible:ring-4 focus-visible:ring-[#25D366]/35 focus-visible:outline-none",
-          // Above the install hint, which spans the bottom of a phone's screen while it shows.
-          "max-sm:[body:has([data-install-hint])_&]:bottom-28 print:hidden",
+          // Out of the way while the install hint spans the bottom of a phone's screen: the hint's height varies
+          // (iPhones get an extra Share line), so lifting the button over it can land it on the hint's close button.
+          "max-sm:[body:has([data-install-hint])_&]:hidden print:hidden",
           className,
         )}
       >
