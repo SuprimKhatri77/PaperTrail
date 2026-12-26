@@ -120,14 +120,16 @@ export function FileDropzone({
           if (!disabled) add(event.dataTransfer.files);
         }}
         className={cn(
-          "flex flex-col items-center border border-dashed px-6 py-10 text-center transition-colors duration-150",
+          "flex flex-col items-center border border-dashed px-6 text-center transition-colors duration-150",
+          // Smaller once there are files, so their list stays near the top.
+          files.length ? "py-5" : "py-10",
           dragging ? "border-ink bg-sunken" : "lp-hatch border-line-strong",
           disabled && "opacity-60",
         )}
       >
-        <UploadSimple size={22} className="text-ink-muted" aria-hidden />
-        <p className="mt-3 text-sm text-ink">
-          Drop a PDF or page images here, or{" "}
+        <UploadSimple size={22} className={cn("text-ink-muted", files.length > 0 && "hidden")} aria-hidden />
+        <p className={cn("text-sm text-ink", !files.length && "mt-3")}>
+          {files.length ? "Drop more page images or another PDF, or " : "Drop a PDF or page images here, or "}
           <button
             type="button"
             disabled={disabled}
