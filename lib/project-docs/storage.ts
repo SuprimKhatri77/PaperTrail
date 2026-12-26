@@ -3,6 +3,7 @@
 import type { ImageType, StoredImage } from "./images";
 import { type DocKind, imageIdsOf, type ProjectDoc, projectDocSchema } from "./model";
 import { type Deck, deckSchema, type Presentation, presentationImageIds, presentationSchema } from "./slides";
+import { dbName, draftPrefix, presentationPrefix } from "./saved";
 
 /*
  * Where drafts live between visits: IndexedDB in the student's browser (no
@@ -12,10 +13,6 @@ import { type Deck, deckSchema, type Presentation, presentationImageIds, present
  * localStorage. Nothing here reaches the server.
  */
 
-/** Keeps the site's old name (PaperTrail): a new name would open an empty database and hide saved drafts. */
-const dbName = "papertrail-project-docs";
-/** Each proposal and report under "draft:" and its id. */
-const draftPrefix = "draft:";
 /** Each report's defense slides under "slides:" and the report's id. They keep no images of their own: a figure's slide shows the report's, by the figure's id. */
 const deckPrefix = "slides:";
 /**
@@ -41,7 +38,6 @@ type Trashed = { doc: unknown; deck: unknown; at: number };
  * overwrites the other): each under "presentation:" and its id. The one saved
  * before there could be several sits under "presentation" until it moves over.
  */
-const presentationPrefix = "presentation:";
 const oldPresentationKey = "presentation";
 /** The id the old presentation gets: the same in every tab, so two tabs moving it at once make one, not two. */
 const oldPresentationId = "first";
