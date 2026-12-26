@@ -863,6 +863,10 @@ export const slideCss = `
 .sd-empty { color: var(--sd-muted); font-weight: 400; }
 .sd-title, .sd-photo-title, .sd-hero, .sd-end-title, .sd-section-title, .sd-column-head, .sd-stat, .sd-quote { font-family: var(--sd-head); }
 .sd-slide[data-head="regular"] :is(.sd-title, .sd-photo-title, .sd-hero, .sd-end-title, .sd-section-title, .sd-column-head, .sd-stat) { font-weight: 400; }
+/* Headings set tight (line-height 1.05–1.15) let g, p and y hang below the last line's box, where overflow: hidden shaved them: room under the text. */
+.sd-title, .sd-photo-title, .sd-hero, .sd-end-title, .sd-section-title, .sd-column-head { box-sizing: border-box; padding-bottom: 0.1em; }
+/* The big number's line is exactly 1em, so the usual band (18%) began at the digits' tops and looked like it cut them: the PowerPoint's band (markBand, 9%–97%). */
+.sd-stat .sd-mark { background: linear-gradient(transparent 9%, var(--sd-mark) 9%, var(--sd-mark) 97%, transparent 97%); }
 .sd-slide[data-labels="upper"] :is(.sd-labels, .sd-kicker, .sd-people-label, .sd-timeline-when) { text-transform: uppercase; letter-spacing: 0.08em; }
 .sd-slide[data-highlight="off"] .sd-mark { background: none; padding: 0; color: inherit; }
 .sd-rule { position: absolute; left: ${inch(left)}; width: ${inch(textWidth)}; height: max(1px, ${u(1)}); background: var(--sd-line); }
