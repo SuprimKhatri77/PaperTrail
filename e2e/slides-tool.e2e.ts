@@ -980,6 +980,31 @@ test("the agent demo writes a seminar slide by slide, adds notes and a big numbe
   await expect.poll(async () => (await slideNames(page)).length).toBe(kept);
 });
 
+test("presenting on a phone: a swipe left goes on, a swipe right goes back", async ({ page }) => {
+  await startBlank(page);
+  await page.getByRole("button", { name: "Present", exact: true }).click();
+  const show = page.getByRole("dialog", { name: "Presenting" });
+  await expect(show.getByText("Slide 1 of 3")).toBeAttached();
+  const swipe = (from: number, to: number) =>
+    show.evaluate(
+      (element, [x0, x1]) => {
+        const at = (x: number) => new Touch({ identifier: 1, target: element, clientX: x, clientY: 300 });
+        element.dispatchEvent(
+          new TouchEvent("touchstart", { touches: [at(x0)], changedTouches: [at(x0)], bubbles: true }),
+        );
+        element.dispatchEvent(new TouchEvent("touchend", { touches: [], changedTouches: [at(x1)], bubbles: true }));
+      },
+      [from, to],
+    );
+  await swipe(600, 200);
+  await expect(show.getByText("Slide 2 of 3")).toBeAttached();
+  await swipe(200, 600);
+  await expect(show.getByText("Slide 1 of 3")).toBeAttached();
+  // A short drag isn't a swipe.
+  await swipe(400, 380);
+  await expect(show.getByText("Slide 1 of 3")).toBeAttached();
+});
+
 test("presenting: points one by one (P) come in with →, go with ←, and the choice is remembered", async ({ page }) => {
   await startBlank(page);
   await page.getByRole("navigation", { name: "Slides" }).getByRole("button").nth(1).click();
