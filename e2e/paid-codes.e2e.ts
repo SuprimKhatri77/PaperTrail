@@ -69,7 +69,7 @@ test("the preview is watermarked; Word asks for a code, refuses a wrong one, and
   const printedAs = () =>
     copied.evaluate((node) => ({
       text: getComputedStyle(node.querySelector(".pagedjs_area p, .pagedjs_area h1, .pagedjs_area h2")!).visibility,
-      note: getComputedStyle(node, "::before").content,
+      note: getComputedStyle(node, "::after").content,
     }));
   await page.emulateMedia({ media: "print" });
   await expect(copied).toBeVisible();
@@ -84,6 +84,19 @@ test("the preview is watermarked; Word asks for a code, refuses a wrong one, and
       if (style.textContent?.includes("pd-print-guard")) style.remove();
   });
   await expect.poll(async () => (await printedAs()).text).toBe("hidden");
+  // Forcing it back in inline styles (which do beat the layer) still draws nothing: the page's sheet isn't drawn,
+  // and a white cover with the joke sits over the page, out of reach of inline styles.
+  await copied.evaluate((node) =>
+    node
+      .querySelectorAll<HTMLElement>("*")
+      .forEach((element) => element.style.setProperty("visibility", "visible", "important")),
+  );
+  expect(
+    await copied.evaluate((node) => ({
+      sheet: getComputedStyle(node.firstElementChild!).contentVisibility,
+      cover: getComputedStyle(node, "::after").backgroundColor,
+    })),
+  ).toEqual({ sheet: "hidden", cover: "rgb(255, 255, 255)" });
   await page.emulateMedia({ media: "screen" });
   // On screen nothing changes.
   expect(

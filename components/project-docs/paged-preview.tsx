@@ -177,17 +177,27 @@ function cssLines(lines: string[]) {
 }
 
 const scrambleCss = `@layer pd-print-guard { @media print {
+  .pagedjs_page { position: relative !important; }
+  /* Several ways at once, so forcing one back (say, visibility in inline styles) still draws nothing into the PDF. */
   .pagedjs_page * { visibility: hidden !important; }
-  .pagedjs_page::before {
-    white-space: pre !important; display: block !important; position: absolute !important; left: 0 !important;
-    right: 0 !important; top: 40% !important; z-index: 6 !important; text-align: center !important;
-    font: 700 26px/1.6 Arial, sans-serif !important; color: #000 !important; visibility: visible !important;
-    opacity: 1 !important; transform: none !important;
+  .pagedjs_page > * { content-visibility: hidden !important; opacity: 0 !important; }
+  /*
+   * A white cover over the whole page, with the joke on it. A pseudo-element can't be given inline styles, and at the
+   * top z-index, last in the page, nothing in the page can be raised above it. Exact colour keeps it printed with
+   * "Background graphics" off.
+   */
+  .pagedjs_page::after {
+    position: absolute !important; inset: 0 !important; z-index: 2147483647 !important; display: flex !important;
+    align-items: center !important; justify-content: center !important; white-space: pre !important;
+    text-align: center !important; font: 700 26px/1.6 Arial, sans-serif !important; color: #000 !important;
+    background: #fff !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important;
+    visibility: visible !important; opacity: 1 !important; transform: none !important; filter: none !important;
+    clip-path: none !important; mask: none !important;
   }
 ${blankPageJokes
   .map(
     (joke, index) =>
-      `  .pagedjs_page:nth-child(${blankPageJokes.length}n+${index + 1})::before { content: ${cssLines([...joke, "", "Get the clean PDF at hernehoraa.com/pricing"])} !important; }`,
+      `  .pagedjs_page:nth-child(${blankPageJokes.length}n+${index + 1})::after { content: ${cssLines([...joke, "", "Get the clean PDF at hernehoraa.com/pricing"])} !important; }`,
   )
   .join("\n")}
 } }`;
