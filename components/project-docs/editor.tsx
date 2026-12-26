@@ -1521,6 +1521,7 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
         <div className={cn("min-h-0 min-w-0 overflow-y-auto overscroll-contain", view === "edit" && "hidden xl:block")}>
           <PagedPreview
             ref={preview}
+            jokes={doc.kind}
             html={html}
             css={documentCss(doc.kind, doc.details.university)}
             textWidth={textWidthInches(universityOf(doc.details).layout)}

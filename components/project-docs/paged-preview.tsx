@@ -13,6 +13,7 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { checkPrintPass, type PrintPass } from "@/lib/print-pass/client";
 import { figureSize, resizedPercent } from "@/lib/project-docs/images";
+import { docKinds, type DocKind } from "@/lib/project-docs/model";
 import { reportError } from "@/lib/report-error";
 import { cn } from "@/lib/utils";
 import { registerKeepHeadings } from "./keep-headings";
@@ -134,7 +135,7 @@ function stampPages(pages: HTMLElement) {
 
 /**
  * Every print the writer didn't start after a code (Ctrl+P, or a script that copies the pages out and prints them)
- * comes out as blank pages, each with a joke (blankPageJokes, in turn) and where the clean PDF is: the text and
+ * comes out as blank pages, each with a joke (kindJokes, then blankPageJokes, in turn) and where the clean PDF is: the text and
  * pictures aren't in that PDF at all. The screen is untouched. Only print() below switches it off, with a flag no
  * other script can reach, so it doesn't matter who calls the browser's print.
  *
@@ -174,9 +175,61 @@ const blankPageJokes = [
   ["Terms and conditions apply.", "(mostly: get a code)"],
 ];
 
+/**
+ * Jokes for the document being printed, shown before the general ones (the preview marks <html> with its kind,
+ * data-pd-jokes). Without the mark, say in pages copied to another tab, the general ones show.
+ */
+const kindJokes: Record<DocKind, string[][]> = {
+  proposal: [
+    ["Proposed: a project.", "Delivered: a blank page."],
+    ["Objectives:", "1. Print the proposal for free", "2. ❌"],
+    ["Problem statement:", "no code was found."],
+    ["Expected outcome: a clean proposal.", "Actual outcome: this."],
+    ["Feasibility study:", "printing without a code", "❌ not feasible"],
+    ["Your supervisor asked for a proposal,", "not a proposal of white space. 😌"],
+    ["Methodology:", "Ctrl+P → hope → this page"],
+    ["Proposal rejected. 🙅", "Reason: it's blank."],
+    ["Gantt chart:", "Week 1: try to print it free", "Week 2: get a code"],
+    ["Scope of the project:", "about this much. ⬜"],
+  ],
+  report: [
+    ["Chapter 1: Introduction", "Chapter 2: there is no chapter 2"],
+    ["Abstract:", "so abstract it's invisible."],
+    ["Results and discussion:", "Results: none.", "Discussion: get a code."],
+    ["Testing: printed without a code", "Expected: report · Actual: blank", "Status: FAIL ❌"],
+    ["Conclusion:", "this report concluded before it began."],
+    ["Limitations of the study:", "no code was used."],
+    ["Future enhancement:", "a code. 💡"],
+    ["References:", "[1] hernehoraa.com/pricing"],
+    ["Plagiarism check: 0% ✅", "(there's nothing to check)"],
+    ["Table of contents:", "1. Nothing ........ 1"],
+  ],
+  internship: [
+    ["Days at the internship: 60", "Pages in this report: 0"],
+    ["You learned a lot at your internship.", "This page learned nothing."],
+    ["Your mentor signed the logbook.", "Nobody signed this page."],
+    ["Learning outcome:", "printing needs a code. 📚"],
+    ["Tasks performed:", "• Ctrl+P", "• that's it"],
+    ["Two months of internship,", "two seconds of blank pages."],
+    ["Supervisor's evaluation:", "Punctuality ✅", "Report ❌"],
+    ["Daily log, last day:", "tried to print the report.", "it was blank."],
+    ["Work experience: ✅", "Report experience: ⬜"],
+  ],
+};
+
 /** CSS string content: lines joined by line breaks (shown by white-space: pre). */
 function cssLines(lines: string[]) {
   return lines.map((line) => JSON.stringify(line)).join(' "\\A" ');
+}
+
+/** One joke a page, in turn, under `scope` (none: every page). */
+function jokeRules(jokes: string[][], scope = "") {
+  return jokes
+    .map(
+      (joke, index) =>
+        `  ${scope}.pagedjs_page:nth-child(${jokes.length}n+${index + 1})::after { content: ${cssLines([...joke, "", "Get the clean PDF at hernehoraa.com/pricing"])} !important; }`,
+    )
+    .join("\n");
 }
 
 const scrambleCss = `@layer pd-print-guard { @media print {
@@ -197,12 +250,9 @@ const scrambleCss = `@layer pd-print-guard { @media print {
     visibility: visible !important; opacity: 1 !important; transform: none !important; filter: none !important;
     clip-path: none !important; mask: none !important;
   }
-${blankPageJokes
-  .map(
-    (joke, index) =>
-      `  .pagedjs_page:nth-child(${blankPageJokes.length}n+${index + 1})::after { content: ${cssLines([...joke, "", "Get the clean PDF at hernehoraa.com/pricing"])} !important; }`,
-  )
-  .join("\n")}
+${jokeRules(blankPageJokes)}
+  /* The document's own jokes first: more specific, so they win in this layer. */
+${docKinds.map((kind) => jokeRules([...kindJokes[kind], ...blankPageJokes], `html[data-pd-jokes="${kind}"] `)).join("\n")}
 } }`;
 
 /** Set only while print() has the dialog open for a print the server allowed. */
@@ -262,10 +312,13 @@ export function PagedPreview({
   onResizeFigure,
   onRemoveFigureImage,
   onRenameGanttTask,
+  jokes,
   ref,
   className,
 }: {
   html: string;
+  /** The document being written, for its own blank-page jokes in a print the writer didn't start. */
+  jokes?: DocKind;
   css: string;
   /** The text's width in inches (its format's), which a figure's width is a share of. */
   textWidth: number;
@@ -432,8 +485,15 @@ export function PagedPreview({
     },
   }));
 
-  // Prints the writer didn't start come out blank (scrambleCss).
+  // Prints the writer didn't start come out blank (scrambleCss), with this document's jokes first.
   useEffect(() => guardPrints(), []);
+  useEffect(() => {
+    if (!jokes) return;
+    document.documentElement.dataset.pdJokes = jokes;
+    return () => {
+      delete document.documentElement.dataset.pdJokes;
+    };
+  }, [jokes]);
 
   // Fit the A4 pages to the column.
   useEffect(() => {

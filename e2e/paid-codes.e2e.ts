@@ -54,8 +54,8 @@ test("the preview is watermarked; Word asks for a code, refuses a wrong one, and
   await expect(firstPage).toBeHidden();
   await page.emulateMedia({ media: "screen" });
 
-  // A script that copies the pages out, strips their watermarks and prints the copy gets blank pages, each asking
-  // "Chorne horaa???" and pointing at the pricing. A stylesheet added to undo it loses, and deleting the rules
+  // A script that copies the pages out, strips their watermarks and prints the copy gets blank pages, each with a
+  // joke (the proposal's own first) and pointing at the pricing. A stylesheet added to undo it loses, and deleting the rules
   // brings them back.
   await page.evaluate(() => {
     const pages = document.querySelector(".pd-preview .pagedjs_pages")!.cloneNode(true) as HTMLElement;
@@ -75,8 +75,11 @@ test("the preview is watermarked; Word asks for a code, refuses a wrong one, and
   await expect(copied).toBeVisible();
   const printed = await printedAs();
   expect(printed.text).toBe("hidden");
-  expect(printed.note).toContain("Chorne horaa???");
+  expect(printed.note).toContain("Proposed: a project.");
   expect(printed.note).toContain("Get the clean PDF at hernehoraa.com/pricing");
+  // Without the document's mark (say, the pages copied to another tab), the general jokes show.
+  await page.evaluate(() => delete document.documentElement.dataset.pdJokes);
+  expect((await printedAs()).note).toContain("Chorne horaa???");
   await page.addStyleTag({ content: "@media print { * { visibility: visible !important; } }" });
   expect((await printedAs()).text).toBe("hidden");
   await page.evaluate(() => {
