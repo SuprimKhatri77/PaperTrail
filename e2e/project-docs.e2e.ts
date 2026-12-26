@@ -203,21 +203,36 @@ test("Save as PDF right after typing prints the new text", async ({ page, browse
   await page.goto("/tools/project-docs");
   await startWriting(page);
   await pagesShow(page, "Table of Contents");
-  // Record what would print instead of opening the dialog.
+  // Record what would print, and its watermarks, instead of opening the dialog.
   await page.evaluate(() => {
     window.print = () => {
-      (window as unknown as { printed: string }).printed = document.querySelector("#pd-print-host")?.textContent ?? "";
+      const host = document.querySelector("#pd-print-host");
+      Object.assign(window, {
+        printed: host?.textContent ?? "",
+        printedMarks: host?.querySelectorAll("[data-pd-mark]").length,
+      });
       window.dispatchEvent(new Event("afterprint"));
     };
+  });
+  // Off the live site the server keeps the watermark; answer as production does for a paid code.
+  await page.route("**/api/project-docs/unlock", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ status: response.status(), json: { ...(await response.json()), watermark: false } });
   });
   await page.getByLabel("Project title").fill("Printed Right Away");
   await page.getByRole("button", { name: "Save as PDF" }).click();
   await enterCode(page, await makeCode(browser, "proposal"));
-  await expect
-    .poll(() => page.evaluate(() => (window as unknown as { printed?: string }).printed ?? ""))
-    .toContain('"Printed Right Away"');
-  // The pages are back in the preview afterwards.
+  const printed = () =>
+    page.evaluate(() => {
+      const { printed, printedMarks } = window as unknown as { printed?: string; printedMarks?: number };
+      return { printed, printedMarks };
+    });
+  await expect.poll(async () => (await printed()).printed ?? "").toContain('"Printed Right Away"');
+  // The unlocked print went without watermarks; the pages are back in the preview afterwards, watermarked again.
+  expect((await printed()).printedMarks).toBe(0);
   await expect(preview(page)).toContainText('"Printed Right Away"');
+  const pages = await preview(page).locator(".pagedjs_page").count();
+  await expect(preview(page).locator("[data-pd-mark]")).toHaveCount(pages);
 });
 
 test("a second tab that saves makes the first one stop saving", async ({ context }) => {

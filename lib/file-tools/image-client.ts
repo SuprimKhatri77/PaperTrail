@@ -31,9 +31,23 @@ function workerCanDraw() {
   }
 }
 
+/**
+ * iPhones and iPads (every browser there is Safari underneath): the worker took the job and never answered. Sentry
+ * HERNEHORAA-K, iOS 18.7, cropping a 314 KB screenshot: the 22 s limit ran out and the page did it instead. The
+ * cause inside Safari is unknown, so these run on the page from the start. Workaround, labelled: remove it once a
+ * Safari release is shown to answer from the worker.
+ */
+export function workerHangsHere({
+  userAgent,
+  maxTouchPoints,
+}: Pick<Navigator, "userAgent" | "maxTouchPoints"> = navigator) {
+  // iPadOS asks for desktop sites as a Mac; only the touch screen gives it away.
+  return /iPhone|iPad|iPod/.test(userAgent) || (/Macintosh/.test(userAgent) && maxTouchPoints > 1);
+}
+
 function getWorker(): Worker | null {
   if (worker !== undefined) return worker;
-  if (!workerCanDraw()) return (worker = null);
+  if (!workerCanDraw() || workerHangsHere()) return (worker = null);
   try {
     worker = new Worker(new URL("./image.worker.ts", import.meta.url), { type: "module" });
   } catch {
@@ -73,17 +87,27 @@ function jobLimitMs(job: ImageJob) {
   return 20_000 + (jobBytes(job) / 1_000_000) * 5_000;
 }
 
-/** Gives up on the worker: what's waiting on it is finished on the page, and the next job starts a fresh one. */
+/**
+ * Gives up on the worker: what's waiting on it is finished on the page, and so is every later job of this visit. A
+ * browser whose worker hung once hangs again (an iPhone did, job after job), and each hang costs the whole time limit.
+ */
 function dropWorker(reason: string, job: ImageJob) {
   stalls++;
   const waiting = [...pending.values()];
   pending.clear();
   worker?.terminate();
-  worker = undefined;
+  worker = null;
   waiting.forEach((entry) => entry.reject(new Error("retry-on-page")));
   const source = job.op === "merge" ? job.sources[0] : job.op === "canWrite" ? undefined : job.source;
+  // The details in the message too: Sentry keeps an error's message but not a plain-object `cause`.
+  const said = [
+    `Image worker ${reason}`,
+    job.op,
+    source ? `${source.type} ${Math.round(source.size / 1024)} KB` : null,
+    waiting.length > 1 ? `${waiting.length} jobs waiting` : null,
+  ];
   reportError(
-    Object.assign(new Error(`Image worker ${reason}`), {
+    Object.assign(new Error(said.filter(Boolean).join("; ")), {
       name: "ImageWorkerStall",
       cause: { op: job.op, type: source?.type, bytes: jobBytes(job), waiting: waiting.length },
     }),
