@@ -33,6 +33,7 @@ import {
   slideColors,
   slideDesign,
   type SlideTheme,
+  type SlideTransition,
   splitBlockHeight,
   splitCover,
   type StyleLook,
@@ -953,26 +954,50 @@ export async function deckPptxBlob(
     else if (!figure(slide, colors, deckSlide, options.report)) failed++;
   });
   const file = (await pptx.write({ outputType: "uint8array" })) as Uint8Array<ArrayBuffer>;
-  return { blob: new Blob([withSlideFixes(file, bullets)], { type: pptxType }), failed };
+  return {
+    blob: new Blob([withSlideFixes(file, bullets, deck.theme?.transition)], { type: pptxType }),
+    failed,
+  };
 }
 
 const pptxType = "application/vnd.openxmlformats-officedocument.presentationml.presentation";
 
 /**
- * A slide's XML with a fade into it, as present mode does on screen: PowerPoint, Keynote and Google Slides play it
- * when the deck is presented. pptxgenjs has no option for transitions. The schema puts <p:transition> right after
- * the slide's colour mapping (<p:clrMapOvr>), before any timing; a slide that already has one is left alone.
+ * Each animation as a PowerPoint transition (the effect inside <p:transition>). A dir is where the slide moves:
+ * Slide in covers from the right (moving left), Wipe reveals from the left (moving right). Glide has no match:
+ * a fade. None adds no transition at all.
  */
-export function withFade(xml: string): string {
-  if (xml.includes("<p:transition")) return xml;
-  return xml.replace("</p:clrMapOvr>", '</p:clrMapOvr><p:transition spd="med"><p:fade/></p:transition>');
+const transitionEffects: Record<SlideTransition, string | null> = {
+  none: null,
+  fade: "<p:fade/>",
+  glide: "<p:fade/>",
+  slide: '<p:cover dir="l"/>',
+  zoom: "<p:zoom/>",
+  wipe: '<p:wipe dir="r"/>',
+};
+
+/**
+ * A slide's XML with the deck's animation into it, as present mode does on screen: PowerPoint, Keynote and Google
+ * Slides play it when the deck is presented. pptxgenjs has no option for transitions. The schema puts <p:transition>
+ * right after the slide's colour mapping (<p:clrMapOvr>), before any timing; a slide that already has one is left alone.
+ */
+export function withTransition(xml: string, transition: SlideTransition): string {
+  const effect = transitionEffects[transition];
+  if (!effect || xml.includes("<p:transition")) return xml;
+  return xml.replace("</p:clrMapOvr>", `</p:clrMapOvr><p:transition spd="med">${effect}</p:transition>`);
 }
 
-/** Each slide's bullets coloured (below), then a fade into it. */
-export function withSlideFixes(file: Uint8Array<ArrayBuffer>, bullets: string[]): Uint8Array<ArrayBuffer> {
+/** Each slide's bullets coloured (below), then the deck's animation into it, if it has one. */
+export function withSlideFixes(
+  file: Uint8Array<ArrayBuffer>,
+  bullets: string[],
+  transition: SlideTransition = "none",
+): Uint8Array<ArrayBuffer> {
   const coloured = withBulletColors(file, bullets);
+  if (transition === "none") return coloured;
   try {
-    return editStoredZip(coloured, (name) => (/^ppt\/slides\/slide\d+\.xml$/.test(name) ? withFade : undefined));
+    const edit = (xml: string) => withTransition(xml, transition);
+    return editStoredZip(coloured, (name) => (/^ppt\/slides\/slide\d+\.xml$/.test(name) ? edit : undefined));
   } catch (error) {
     console.warn("Couldn't add the PowerPoint's slide transitions", error);
     return coloured;

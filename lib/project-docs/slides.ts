@@ -191,11 +191,28 @@ export const markPattern = /^[0-9A-F]{6}$/;
 export const slideStyles = ["paper", "editorial", "bold", "grid", "campus", "minimal", "chalk", "split"] as const;
 export type SlideStyle = (typeof slideStyles)[number];
 
+/**
+ * How each slide comes in when the deck is presented (Present mode, and the PowerPoint file's slide transitions).
+ * None unless the student picks one. Each has a PowerPoint transition of its own except Glide, a fade there.
+ */
+export const slideTransitions = ["none", "fade", "glide", "slide", "zoom", "wipe"] as const;
+export type SlideTransition = (typeof slideTransitions)[number];
+export const transitionLooks: Record<SlideTransition, { name: string; description: string }> = {
+  none: { name: "None", description: "The next slide just appears." },
+  fade: { name: "Fade", description: "Each slide fades in." },
+  glide: { name: "Glide", description: "A fade with a short glide from the side it comes from." },
+  slide: { name: "Slide in", description: "Each slide slides in over the last, from the right." },
+  zoom: { name: "Zoom", description: "Each slide grows into place as it fades in." },
+  wipe: { name: "Wipe", description: "Each slide is wiped in from the left." },
+};
+
 const themeSchema = z.object({
   mark: z.string().regex(markPattern),
   paper: z.enum(["light", "dark"]),
   /** Optional, so decks saved before styles existed still load: they get Paper. */
   style: z.enum(slideStyles).optional(),
+  /** Optional: decks saved before animations could be picked have none. */
+  transition: z.enum(slideTransitions).optional(),
 });
 export type SlideTheme = z.infer<typeof themeSchema>;
 export const defaultTheme: SlideTheme = { mark: markPresets[0].color, paper: "light", style: "paper" };
