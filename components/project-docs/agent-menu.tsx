@@ -1,14 +1,23 @@
 "use client";
 
-import { ArrowSquareOut, ChatCircleDots, Check, ClipboardText, Copy, Key, Sparkle, X } from "@phosphor-icons/react";
+import {
+  ArrowSquareOut,
+  CaretRight,
+  ChatCircleDots,
+  Check,
+  ClipboardText,
+  Copy,
+  Key,
+  Sparkle,
+  X,
+} from "@phosphor-icons/react";
 import { DropdownMenu } from "radix-ui";
-import { type ReactNode, useMemo, useRef, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
-import { Tip } from "@/components/ui/tooltip";
 import { type Fill, matchReply, parseReply } from "@/lib/project-docs/agent";
 import { plainText } from "@/lib/project-docs/markup";
 import type { ProjectDoc } from "@/lib/project-docs/model";
@@ -18,13 +27,12 @@ import { HoverGlide } from "@/components/ui/hover-glide";
 import { ChatGptLogo, ClaudeLogo, GeminiLogo } from "./provider-logos";
 
 /*
- * Writing with the student's own AI agent: the Write with AI menu copies a prompt made from this draft's outline
+ * Writing with the student's own AI agent: the Write with AI submenu (under More) copies a prompt made from this draft's outline
  * (and opens the agent's site). The prompt comes from the server once the draft's AI prompt code is in
  * (lib/codes; `prompt` is null until then, and the menu asks for the code instead), and the paste panel, in the form's place beside the pages, takes the agent's reply,
  * shows what it fills and what it would replace, and fills it in (agent.ts has the format).
  */
 
-const iconBelowLg = "max-lg:w-7 max-lg:px-0";
 /** The paste panel's box, which the menu focuses after opening the panel. */
 const replyBox = "pd-agent-reply";
 
@@ -79,7 +87,12 @@ async function copyPrompt(prompt: string, where: string, onFallback: () => void,
   }
 }
 
-export function AgentMenu({
+/**
+ * Write with AI, as a submenu of the writer's More menu: copy the prompt and open an agent, paste its reply, and
+ * (where it's on) the agent's chat. Its items are the old Write with AI button's, which moved in here to keep the
+ * top bar short.
+ */
+export function AgentSubmenu({
   doc,
   prompt,
   onOpen,
@@ -89,43 +102,28 @@ export function AgentMenu({
   onChat,
 }: {
   doc: ProjectDoc;
-  /** The prompt for the outline as it was when the menu last opened; null without the AI prompt code. */
+  /** The prompt for the outline as it was when the submenu last opened; null without the AI prompt code. */
   prompt: string | null;
-  /** The menu opened: fetch the prompt again (the outline may have changed), if a code is saved. */
+  /** The submenu opened: fetch the prompt again (the outline may have changed), if a code is saved. */
   onOpen: () => void;
   /** Asks for the AI prompt code, then shows the prompt. */
   onUnlock: () => void;
-  /** Opens the paste panel. */
+  /** Opens the paste panel (the More menu then focuses its reply box, replyBox). */
   onPaste: () => void;
   /** Opens the paste panel with the prompt showing, to copy by hand. */
   onShowPrompt: () => void;
   /** Opens the agent's chat (a demo): only where it's on. */
   onChat?: () => void;
 }) {
-  // The paste panel takes the focus when it opens, rather than the menu handing it back to its button.
-  const toPanel = useRef(false);
   return (
-    <DropdownMenu.Root onOpenChange={(open) => open && onOpen()}>
-      <Tip label="Write a first draft with your own AI agent" side="bottom">
-        <DropdownMenu.Trigger asChild>
-          <Button variant="ghost" size="sm" aria-label="Write with AI" className={iconBelowLg}>
-            <Sparkle size={14} aria-hidden /> <span className="hidden lg:inline">Write with AI</span>
-          </Button>
-        </DropdownMenu.Trigger>
-      </Tip>
+    <DropdownMenu.Sub onOpenChange={(open) => open && onOpen()}>
+      <DropdownMenu.SubTrigger className={cn(item, "data-[state=open]:bg-sunken")}>
+        <Sparkle size={16} aria-hidden className="shrink-0 text-ink-soft" />
+        <span className="flex-1">Write with AI</span>
+        <CaretRight size={12} aria-hidden className="shrink-0 text-ink-muted" />
+      </DropdownMenu.SubTrigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content
-          align="end"
-          sideOffset={4}
-          collisionPadding={8}
-          className={panel}
-          onCloseAutoFocus={(event) => {
-            if (!toPanel.current) return;
-            toPanel.current = false;
-            event.preventDefault();
-            document.getElementById(replyBox)?.focus();
-          }}
-        >
+        <DropdownMenu.SubContent sideOffset={6} collisionPadding={8} className={panel}>
           <HoverGlide items='[role^="menuitem"]'>
             {prompt === null ? (
               <>
@@ -173,13 +171,8 @@ export function AgentMenu({
               <Badge mono>soon</Badge>
             </DropdownMenu.Item>
             <DropdownMenu.Separator className="my-1 h-px bg-line" />
-            <DropdownMenu.Item
-              className={item}
-              onSelect={() => {
-                toPanel.current = true;
-                onPaste();
-              }}
-            >
+            {/* data-pd-paste: the More menu then puts the focus in the panel's reply box, not back on its button. */}
+            <DropdownMenu.Item className={item} onSelect={onPaste} data-pd-paste>
               <ClipboardText size={16} aria-hidden className="shrink-0 text-ink-soft" />
               <span className="flex-1">Paste its reply</span>
             </DropdownMenu.Item>
@@ -197,10 +190,15 @@ export function AgentMenu({
               text); paste each code block it writes.
             </p>
           </HoverGlide>
-        </DropdownMenu.Content>
+        </DropdownMenu.SubContent>
       </DropdownMenu.Portal>
-    </DropdownMenu.Root>
+    </DropdownMenu.Sub>
   );
+}
+
+/** The paste panel's reply box, which the More menu focuses after opening the panel. */
+export function focusReplyBox() {
+  document.getElementById(replyBox)?.focus();
 }
 
 /** The agent's reply pasted in, in the form's place: what it fills, what it would replace, and Fill in. */

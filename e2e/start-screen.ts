@@ -56,3 +56,12 @@ export async function startWriting(page: Page) {
   }
   throw new Error("The start screen never offered Start writing");
 }
+
+/**
+ * Picks an item from the writer's More menu (Write with AI, Make defense slides, Download as Word, the draft's own
+ * actions): everything in the top bar but the kind, the format and Save as PDF sits there.
+ */
+export async function fromMore(page: Page, item: string | RegExp) {
+  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: item }).click();
+}
