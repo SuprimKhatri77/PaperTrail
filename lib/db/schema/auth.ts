@@ -1,4 +1,4 @@
-import { boolean, index, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { boolean, index, integer, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
 /*
  * Better Auth core tables (user, session, account, verification).
@@ -20,6 +20,9 @@ export const user = pgTable("user", {
   email: text().notNull().unique(),
   emailVerified: boolean().notNull().default(false),
   image: text(),
+  // Two-step sign-in (Better Auth's twoFactor plugin). On for every admin: the default turns it on for the accounts
+  // that already exist, the sign-up hook for new ones, and turning it off is refused (lib/auth/server.ts).
+  twoFactorEnabled: boolean().notNull().default(true),
   ...timestamps,
 });
 
@@ -70,6 +73,28 @@ export const verification = pgTable(
     ...timestamps,
   },
   (t) => [index("verification_identifier_idx").on(t.identifier)],
+);
+
+/**
+ * An admin's authenticator app and backup codes (Better Auth's twoFactor model). Only for those who set up an app:
+ * the emailed code needs no row. The secret and the codes are stored encrypted with BETTER_AUTH_SECRET.
+ */
+export const twoFactor = pgTable(
+  "two_factor",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: uuid()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    secret: text().notNull(),
+    backupCodes: text().notNull(),
+    // False until the first code from the app is checked.
+    verified: boolean().notNull().default(true),
+    failedVerificationCount: integer().notNull().default(0),
+    lockedUntil: timestamp({ withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [index("two_factor_user_id_idx").on(t.userId), index("two_factor_secret_idx").on(t.secret)],
 );
 
 export type User = typeof user.$inferSelect;

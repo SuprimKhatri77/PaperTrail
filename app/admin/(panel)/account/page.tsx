@@ -3,21 +3,34 @@ import { Suspense } from "react";
 
 import { AdminPage, PageTitle, SettingsRow } from "@/components/admin/page";
 import { ButtonSkeleton, Field, PageSkeleton, RowsSkeleton } from "@/components/admin/skeletons";
+import { and, eq } from "drizzle-orm";
+
 import { listUserSessions, requireAdmin } from "@/lib/auth/session";
+import { db } from "@/lib/db";
+import { twoFactor } from "@/lib/db/schema";
 import { describeUserAgent } from "@/lib/user-agent";
 import { PasswordForm } from "./password-form";
 import { ProfileForm } from "./profile-form";
 import { SessionList } from "./session-list";
+import { TwoFactorSection } from "./two-factor-section";
 
 export const metadata: Metadata = { title: "Account" };
 
 const crumbs = [{ label: "Account" }];
-const head = { title: "Account", description: "Your profile, password and the devices you're signed in on." };
+const head = {
+  title: "Account",
+  description: "Your profile, password, two-step sign-in and the devices you're signed in on.",
+};
 const profileRow = { id: "profile", title: "Profile", description: "Your name, as the admin panel shows it." };
 const passwordRow = {
   id: "password",
   title: "Password",
   description: "At least 10 characters. Changing it signs out your other devices.",
+};
+const twoFactorRow = {
+  id: "two-step",
+  title: "Two-step sign-in",
+  description: "After your password, a code from your email or an authenticator app. Always on for admins.",
 };
 const devicesRow = { id: "devices", title: "Signed-in devices", description: "End any session you don't recognise." };
 
@@ -49,6 +62,9 @@ export default function AccountPage() {
               </div>
             </div>
           </SettingsRow>
+          <SettingsRow {...twoFactorRow}>
+            <RowsSkeleton rows={2} />
+          </SettingsRow>
           <SettingsRow {...devicesRow}>
             <RowsSkeleton rows={2} />
           </SettingsRow>
@@ -62,7 +78,14 @@ export default function AccountPage() {
 
 async function AccountSections() {
   const { user, session } = await requireAdmin();
-  const sessions = await listUserSessions(user.id);
+  const [sessions, app] = await Promise.all([
+    listUserSessions(user.id),
+    db
+      .select({ id: twoFactor.id })
+      .from(twoFactor)
+      .where(and(eq(twoFactor.userId, user.id), eq(twoFactor.verified, true)))
+      .limit(1),
+  ]);
 
   // Only what the list needs; tokens stay on the server.
   const devices = sessions
@@ -83,6 +106,9 @@ async function AccountSections() {
       </SettingsRow>
       <SettingsRow {...passwordRow}>
         <PasswordForm />
+      </SettingsRow>
+      <SettingsRow {...twoFactorRow}>
+        <TwoFactorSection email={user.email} hasApp={app.length > 0} />
       </SettingsRow>
       <SettingsRow {...devicesRow} count={devices.length}>
         <SessionList sessions={devices} />

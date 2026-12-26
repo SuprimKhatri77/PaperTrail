@@ -20,6 +20,20 @@ export function authErrorMessage(error: AuthError, fallback = "Something went wr
       return "This link has expired or was already used. Ask for a new one.";
     case "INVALID_PASSWORD":
       return "Your current password is not correct.";
+    case "INVALID_CODE":
+      return "That code isn't right. Check it and try again.";
+    case "INVALID_BACKUP_CODE":
+      return "That backup code isn't right, or it was already used.";
+    case "OTP_HAS_EXPIRED":
+      return "That code has expired. Send a new one.";
+    case "TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE":
+      return "Too many wrong codes. Send a new one.";
+    case "ACCOUNT_TEMPORARILY_LOCKED":
+      return "Too many wrong codes from the app. Wait a few minutes, or use the emailed code.";
+    case "INVALID_TWO_FACTOR_COOKIE":
+      return "This sign-in has timed out. Enter your password again.";
+    case "TOTP_ALREADY_ENABLED":
+      return "An authenticator app is already set up. Remove it first to add another.";
   }
   if (error.status === 403) return error.message ?? "This email cannot use the admin panel.";
   return error.message || fallback;
