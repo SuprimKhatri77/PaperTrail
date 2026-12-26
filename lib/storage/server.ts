@@ -6,9 +6,18 @@ import { UTApi } from "uploadthing/server";
 
 import { extensionFor } from "./file-key";
 import { hasRoomFor, storageFullMessage } from "./quota";
-import { deleteR2Files, inThisBucket, publicFileUrl, putFile } from "./r2";
+import { deleteR2Files, inThisBucket, publicFileUrl, putFile, signedFileUrl, storageReady } from "./r2";
 
 let uploadThing: UTApi | undefined;
+
+/**
+ * A link an admin can open a file by, before it's public: a few minutes' signed link for one in this bucket (the
+ * files domain refuses students' unapproved files), its own link for anything else (UploadThing, or no R2 set up).
+ */
+export async function adminFileHref(file: { storageKey: string; url: string }) {
+  if (!storageReady() || !inThisBucket(file.storageKey, file.url)) return file.url;
+  return signedFileUrl(file.storageKey, 30 * 60);
+}
 
 /**
  * Deletes stored files, on R2 or (files from before the move) UploadThing.
