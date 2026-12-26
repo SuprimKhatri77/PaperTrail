@@ -2,9 +2,13 @@ import { expect, test } from "@playwright/test";
 
 /* The writer's product page (/proposal-report): the nav leads there, its clips have posters, and Start writing opens the writer. */
 
-test("the nav's Proposal & report opens the product page, and Start writing opens the writer", async ({ page }) => {
+test("the nav's Tools menu opens the product page, and Start writing opens the writer", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("banner").getByRole("link", { name: "Proposal & report", exact: true }).click();
+  await page.getByRole("banner").getByRole("button", { name: "Tools" }).click();
+  await page
+    .getByRole("banner")
+    .getByRole("link", { name: /^Proposal & report/ })
+    .click();
   await expect(page).toHaveURL(/\/proposal-report$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your report, in your university’s format.");
   await expect(page.getByRole("heading", { name: "Write it, or let your AI draft it." })).toBeVisible();
