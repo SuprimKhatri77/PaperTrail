@@ -152,6 +152,14 @@ const blankPageJokes = [
   ["Your supervisor is going to love this one. 😌"],
   ["5 lines of JavaScript ✓", "Clean report ✗"],
   ["Printer ink saved: 100%", "Report printed: 0%"],
+  ["Error 402: Payment Required", "(yes, that's a real HTTP code)"],
+  // Nepali: "Showing this in the viva?" (the project defense)
+  ["Viva ma yo dekhaune? 💀"],
+  ["Roses are red,", "this page is white,", "grab a code,", "and sleep well tonight."],
+  ["Loading clean report…", "████░░░░░░ 40%", "(just kidding, it's 0%)"],
+  ["Achievement unlocked 🏆", "Printed a whole report of nothing"],
+  // Nepali: "Not everything on the internet is free, dai (bro)."
+  ["Internet ma sabai free hunna, dai."],
 ];
 
 /** CSS string content: lines joined by line breaks (shown by white-space: pre). */
