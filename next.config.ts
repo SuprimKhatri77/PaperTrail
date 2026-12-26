@@ -4,6 +4,12 @@ import type { NextConfig } from "next";
 import { printPassKeys } from "./lib/print-pass/keys";
 import { isProductionSite } from "./lib/site";
 
+// A deploy without the secret would build in no key, and every paid print would be refused after its download was
+// counted: stop the build instead.
+if (process.env.VERCEL && !process.env.BETTER_AUTH_SECRET) {
+  throw new Error("BETTER_AUTH_SECRET must be set at build time: the print pass's public key comes from it");
+}
+
 const nextConfig: NextConfig = {
   env: {
     // The print pass's public key (lib/print-pass), from the server's own secret: built into the browser's code, so a
