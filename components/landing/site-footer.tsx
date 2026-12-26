@@ -5,6 +5,7 @@ import { Frame, Mono } from "@/components/landing/frame";
 import { LogoMark } from "@/components/logo";
 import { ThemeSwitcher } from "@/components/theme-switcher";
 import { legalPages } from "@/components/site/legal";
+import { ReportProblem } from "@/components/site/report-problem";
 import { HoverGlide } from "@/components/ui/hover-glide";
 import { papersHref } from "@/lib/catalog/explore";
 import { site } from "@/lib/site";
@@ -95,6 +96,11 @@ export function SiteFooter({ className }: { className?: string }) {
                       <FooterLinkItem {...link} className="text-[14px]" />
                     </li>
                   ))}
+                  {index === columns.length - 1 ? (
+                    <li>
+                      <ReportProblem className="text-[14px] text-ink-soft transition-colors hover:text-ink" />
+                    </li>
+                  ) : null}
                 </ul>
               </div>
             ))}

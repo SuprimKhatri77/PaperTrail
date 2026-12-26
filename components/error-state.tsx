@@ -4,6 +4,7 @@ import { ArrowClockwise } from "@phosphor-icons/react";
 import { useEffect } from "react";
 
 import { Corners } from "@/components/landing/frame";
+import { ReportProblem } from "@/components/site/report-problem";
 import { Button } from "@/components/ui/button";
 
 /**
@@ -40,6 +41,12 @@ export function ErrorState({
           <ArrowClockwise size={14} aria-hidden />
           Try again
         </Button>
+        <p className="mt-4 text-[13px] text-ink-muted">
+          Still broken?{" "}
+          <ReportProblem className="text-ink-soft underline decoration-ink/25 underline-offset-4 hover:text-ink">
+            Tell us what happened
+          </ReportProblem>
+        </p>
       </div>
     </div>
   );
