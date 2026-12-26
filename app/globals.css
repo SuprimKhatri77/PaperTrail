@@ -736,6 +736,10 @@ input[list]::-webkit-calendar-picker-indicator {
   opacity: 0;
   transform: translateY(0.4em);
 }
+/* Toasts ("Your slides are ready", "Saved") wait while presenting: Sonner sits above every z-index. */
+body:has([data-presenting]) [data-sonner-toaster] {
+  display: none;
+}
 @media (prefers-reduced-motion: reduce) {
   .presenter-slide {
     animation: none;

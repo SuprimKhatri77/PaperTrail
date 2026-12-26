@@ -131,7 +131,20 @@ test("photos are put in order by dragging their grip, or with the keyboard", asy
   await expect(page.getByRole("button", { name: /^Reorder one\.jpg, 3 of 3/ })).toBeFocused();
 
   await page.getByRole("button", { name: "Make PDF from 3 photos" }).click();
-  await expect(page.getByRole("region", { name: "Your PDF" }).getByRole("button", { name: /^Open page/ })).toHaveCount(
-    3,
-  );
+  const preview = page.getByRole("region", { name: "Your PDF" });
+  await expect(preview.getByRole("button", { name: /^Open page/ })).toHaveCount(3);
+
+  // A page opened large turns with the buttons under it on a phone, and with the arrows beside it on a wider
+  // screen; the last page has no Next.
+  await preview.getByRole("button", { name: "Open page 1", exact: true }).click();
+  await expect(preview.getByText("Page 1 of 3")).toBeVisible();
+  await expect(preview.getByRole("button", { name: "Previous page" })).toBeHidden();
+  await preview.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(preview.getByText("Page 2 of 3")).toBeVisible();
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect(preview.getByRole("button", { name: "Next", exact: true })).toBeHidden();
+  await preview.getByRole("button", { name: "Next page" }).click();
+  await expect(preview.getByText("Page 3 of 3")).toBeVisible();
+  await expect(preview.getByRole("button", { name: "Next page" })).toBeDisabled();
+  await expect(preview.getByRole("img", { name: "Page 3" })).toBeVisible();
 });
