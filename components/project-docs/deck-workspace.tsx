@@ -1230,11 +1230,12 @@ function ShortcutsDialog({ open, onOpenChange }: { open: boolean; onOpenChange: 
     {
       title: "Presenting",
       keys: [
-        { keys: ["→", "Space"], does: "Next slide" },
+        { keys: ["→", "Space"], does: "Next slide (or the next point, with points one by one)" },
         { keys: ["←", "Backspace"], does: "Previous slide" },
         { keys: ["Home", "End"], does: "First or last slide" },
         { keys: ["B"], does: "Black screen" },
         { keys: ["N"], does: "Speaker notes" },
+        { keys: ["P"], does: "Points one by one, on or off" },
         { keys: ["Esc"], does: "Stop presenting" },
       ],
     },

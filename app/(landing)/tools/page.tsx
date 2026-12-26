@@ -290,7 +290,7 @@ export default function ToolsPage() {
               <div className="flex flex-wrap gap-x-6 gap-y-2">
                 <ArrowLink href={papersHref as Route}>Past papers</ArrowLink>
                 <ArrowLink href={"/proposal-report" as Route}>Report writer</ArrowLink>
-                <ArrowLink href={"/tools/slides" as Route}>Slides</ArrowLink>
+                <ArrowLink href={"/slides" as Route}>Slides</ArrowLink>
               </div>
             </div>
           </section>
