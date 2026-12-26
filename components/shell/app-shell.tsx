@@ -5,6 +5,7 @@ import { Dialog } from "radix-ui";
 import type { MouseEvent, ReactNode } from "react";
 
 import { PaletteProvider } from "@/components/site/command-palette";
+import { NavShortcut } from "./nav-switch";
 import { ShellProvider, useShell } from "./shell-context";
 
 /**
@@ -40,6 +41,7 @@ export function AppShell({
   return (
     <PaletteProvider>
       <ShellProvider>
+        <NavShortcut />
         <div className="site-theme flex min-h-dvh flex-col bg-lp-bg text-ink">
           {nav}
           <div className="mx-auto grid w-full max-w-[1440px] flex-1 grid-rows-[1fr_auto] lg:grid-cols-[auto_minmax(0,1fr)_auto]">
