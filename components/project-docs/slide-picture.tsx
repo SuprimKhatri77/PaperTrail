@@ -1,10 +1,11 @@
 "use client";
 
-import { Image as ImageIcon, MagnifyingGlass, Trash } from "@phosphor-icons/react";
+import { Image as ImageIcon, MagnifyingGlass, Trash, X } from "@phosphor-icons/react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { Button } from "@/components/ui/button";
+import { Tip } from "@/components/ui/tooltip";
 import { pictureSplit, slideDesign, snapPointsShare } from "@/lib/project-docs/slides";
 import { cn } from "@/lib/utils";
 
@@ -22,6 +23,8 @@ export type PictureControls = {
   onSearch?: () => void;
   searchOpen: boolean;
   onRemove: () => void;
+  /** On an empty picture: drop the picture's box, so the slide is text only (the student changed their mind). */
+  onNoPicture?: () => void;
   /** The Search pictures button's id, so closing the panel can hand the focus back to it. */
   searchId?: string;
 };
@@ -110,6 +113,18 @@ export function PictureActions({
   }
   return (
     <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-3 text-center">
+      {controls.onNoPicture ? (
+        <Tip label="No picture on this slide">
+          <button
+            type="button"
+            onClick={controls.onNoPicture}
+            aria-label="No picture on this slide"
+            className="absolute top-1.5 right-1.5 inline-flex size-7 items-center justify-center text-ink-muted transition-colors hover:bg-sunken hover:text-ink focus-visible:outline-2 focus-visible:outline-ink"
+          >
+            <X size={14} aria-hidden />
+          </button>
+        </Tip>
+      ) : null}
       {described ? <p className="text-sm text-ink-soft @max-xl:hidden">[image: {described}]</p> : null}
       <div className="flex flex-wrap justify-center gap-2">{buttons}</div>
       <p className="text-xs text-ink-muted @max-xl:hidden">or drop or paste one here</p>
