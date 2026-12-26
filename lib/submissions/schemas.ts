@@ -7,8 +7,6 @@ import { uploadLimits } from "@/lib/catalog/upload-limits";
  * (see lib/db/schema/submissions.ts); these give readable errors first.
  */
 
-const currentYear = new Date().getFullYear();
-
 /** Empty or spaces only become null. */
 const optional = <T extends z.ZodType>(schema: T) =>
   z.preprocess((value) => (typeof value === "string" && value.trim() === "" ? null : value), schema.nullish());
@@ -26,7 +24,8 @@ export const submissionInput = z
       .number({ error: "Type a year like 2024" })
       .int("Type a year like 2024")
       .min(1950, "Type a year like 2024")
-      .max(currentYear + 1, "That year hasn't happened yet")
+      // Nepali exams print Bikram Sambat years (2081), about 57 years ahead: the same range as the database's check.
+      .max(2200, "Type a year like 2024 or 2081")
       .nullish(),
     examLabel: optional(z.string().trim().max(80, "Keep it under 80 characters")),
     name: optional(

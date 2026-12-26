@@ -1104,9 +1104,10 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
       setAiPrompt(null);
       return;
     }
-    // Opening the menu again within a minute keeps the prompt it has (the outline rarely changes that fast).
+    // Opening the menu again within a minute keeps what it has (the outline rarely changes that fast): the prompt, or
+    // no prompt for a code without it (a Manual code), which would otherwise send the whole draft on every opening.
     const fetched = promptFetched.current;
-    if (!ask && aiPrompt !== null && fetched.id === id && Date.now() - fetched.at < 60_000) return;
+    if (!ask && fetched.id === id && Date.now() - fetched.at < 60_000) return;
     promptFetched.current = { id, at: Date.now() };
     const answer = ask
       ? await gate.withCode<{ prompt: string }>("prompt", "/api/project-docs/prompt", { doc }, (message) =>
@@ -1126,6 +1127,16 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
     setView("preview");
     setPrinting(true);
     try {
+      // The pages first: a layout that fails or takes too long shouldn't use up a download on the code.
+      const pages = (await preview.current?.ready()) ?? "busy";
+      if (pages !== "ready") {
+        toast.error(
+          pages === "failed"
+            ? "Couldn't lay out the latest pages. Change something and try again."
+            : "The pages are taking long to lay out. Try again in a moment.",
+        );
+        return;
+      }
       // Counted like a Word download; staging always keeps the watermark (the route says so). The answer's pass,
       // signed for this print's number and this report, is what lets the preview print clean (lib/print-pass).
       const nonce = newPrintNonce();

@@ -63,6 +63,11 @@ export type PagedPreviewHandle = {
    */
   print: (options: { unlocked?: boolean; pass?: PrintPass }) => Promise<PrintResult>;
   /**
+   * Lays out any change still waiting and says whether the pages are ready to print: asked before a code is spent
+   * on a print, so a layout that fails or takes too long doesn't use up a download.
+   */
+  ready: () => Promise<"ready" | "failed" | "busy">;
+  /**
    * Scrolls the page holding the element with this id into view ("cover" for
    * the first page). Does nothing when the pages don't have it (yet).
    */
@@ -421,6 +426,19 @@ export function PagedPreview({
   const upToDate = !running && rendered === key;
   const busy = !upToDate && failed !== key;
 
+  /** Skips the typing pause and waits (up to 20 s) for the pages to catch up with the text. */
+  async function waitForPages(): Promise<"ready" | "failed" | "busy"> {
+    window.clearTimeout(timer.current);
+    if (!queue.current.running && renderedRef.current !== latest.current) startNow.current();
+    const deadline = Date.now() + 20_000;
+    while (queue.current.running || (renderedRef.current !== latest.current && failedRef.current !== latest.current)) {
+      if (Date.now() > deadline) return "busy";
+      await new Promise((resolve) => window.setTimeout(resolve, 100));
+    }
+    if (failedRef.current === latest.current || !current.current?.node) return "failed";
+    return "ready";
+  }
+
   useImperativeHandle(ref, () => ({
     reveal(id) {
       const host = pagesHost.current;
@@ -439,24 +457,15 @@ export function PagedPreview({
       if (/^H[2-4]$/.test(target.tagName)) scrollToTarget(target, 96);
       else scrollToTarget(target.closest(".pagedjs_page") ?? target, 48);
     },
+    ready: waitForPages,
     async print({ unlocked = false, pass }) {
       // A clean print needs the server's pass for it; checked first, as each pass is checked only once.
       if (!(await checkPrintPass(pass))) {
         reportError(new Error("A print pass didn't check out"));
         return "refused";
       }
-      // Skip the typing pause and wait for the pages to catch up with the text.
-      window.clearTimeout(timer.current);
-      if (!queue.current.running && renderedRef.current !== latest.current) startNow.current();
-      const deadline = Date.now() + 20_000;
-      while (
-        queue.current.running ||
-        (renderedRef.current !== latest.current && failedRef.current !== latest.current)
-      ) {
-        if (Date.now() > deadline) return "busy";
-        await new Promise((resolve) => window.setTimeout(resolve, 100));
-      }
-      if (failedRef.current === latest.current) return "failed";
+      const pages = await waitForPages();
+      if (pages !== "ready") return pages;
       const node = current.current?.node;
       if (!node) return "failed";
       const host = document.createElement("div");

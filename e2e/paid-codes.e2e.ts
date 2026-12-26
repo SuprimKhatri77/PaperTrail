@@ -163,6 +163,10 @@ test("a Manual code doesn't open Write with AI, and a cancelled code stops downl
   const row = adminPage.getByRole("row").filter({ hasText: code.slice(-4) });
   await expect(row).toContainText("1 / 10");
   await expect(row).toContainText("1 / 2");
+  // The download tied it to this proposal; "Reset project" unties it (for "belongs to another project" when it's theirs).
+  await row.getByRole("button", { name: "Reset project" }).click();
+  await expect(adminPage.locator("[data-sonner-toast]").filter({ hasText: "Project reset" })).toBeVisible();
+  await expect(row.getByRole("button", { name: "Reset project" })).toHaveCount(0);
   await row.getByRole("button", { name: "Cancel" }).click();
   await expect(row).toContainText("Cancelled");
   await admin.close();

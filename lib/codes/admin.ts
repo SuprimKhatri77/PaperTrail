@@ -57,6 +57,8 @@ export async function listCodes({ page }: { page: number }) {
         downloads: accessCodes.downloads,
         maxDownloads: accessCodes.maxDownloads,
         identityChanges: accessCodes.identityChanges,
+        /** Tied to a report (its names, or its text): "Reset project" can undo that. */
+        tied: sql<boolean>`(${accessCodes.identityHash} is not null or ${accessCodes.anchor} is not null)`,
         devices: sql<number>`coalesce(${devices.devices}, 0)::int`,
       })
       .from(accessCodes)
@@ -78,6 +80,18 @@ export async function setCodeStatus(id: string, status: "active" | "cancelled") 
     .where(eq(accessCodes.id, id))
     .returning({ id: accessCodes.id });
   return Boolean(row);
+}
+
+/**
+ * Unties the code from the report it was first downloaded for: its names, its text sample and the one change it
+ * allows. For "That code belongs to another project" when it's really theirs (the group grew, the report was
+ * rewritten); the next download ties it again. Downloads used stay used.
+ */
+export async function resetCodeProject(id: string) {
+  await db
+    .update(accessCodes)
+    .set({ identityHash: null, identityChanges: 0, anchor: null })
+    .where(eq(accessCodes.id, id));
 }
 
 /** Lets the code be used on new devices again (a student's laptop died). */

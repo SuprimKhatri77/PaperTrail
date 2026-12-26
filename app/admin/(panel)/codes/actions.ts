@@ -5,7 +5,7 @@ import { z } from "zod";
 
 import { adminAction } from "@/lib/admin/action";
 import { requireAdmin } from "@/lib/auth/session";
-import { createCode, resetCodeDevices, setCodeStatus } from "@/lib/codes/admin";
+import { createCode, resetCodeDevices, resetCodeProject, setCodeStatus } from "@/lib/codes/admin";
 
 // Codes aren't catalog data, so none of these expire the public catalog cache or ping IndexNow. Each refresh()es
 // instead: the action's response carries the codes page re-rendered, with no second request from the browser.
@@ -43,6 +43,16 @@ export const resetCodeDevicesAction = adminAction(
   z.object({ id: z.uuid() }),
   async ({ id }) => {
     await resetCodeDevices(id);
+    refresh();
+    return null;
+  },
+  options,
+);
+
+export const resetCodeProjectAction = adminAction(
+  z.object({ id: z.uuid() }),
+  async ({ id }) => {
+    await resetCodeProject(id);
     refresh();
     return null;
   },

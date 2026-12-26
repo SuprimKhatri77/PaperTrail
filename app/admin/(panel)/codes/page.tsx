@@ -109,7 +109,7 @@ async function Codes({ searchParams }: { searchParams: Promise<SearchParams> }) 
                 </Td>
                 <Td className="whitespace-nowrap text-ink-soft">{shortDate(row.createdAt)}</Td>
                 <Td>
-                  <CodeActions id={row.id} status={row.status} devices={row.devices} />
+                  <CodeActions id={row.id} status={row.status} devices={row.devices} tied={row.tied} />
                 </Td>
               </Tr>
             ))}
