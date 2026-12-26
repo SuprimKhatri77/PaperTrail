@@ -1,6 +1,8 @@
 "use client";
 
 import type { ImageType } from "./files";
+import { reportError } from "@/lib/report-error";
+
 import type { CompressInput, ImageJob, MergeInput, Output, TransformInput } from "./image-ops";
 
 /*
@@ -53,13 +55,57 @@ function getWorker(): Worker | null {
   return worker;
 }
 
+/** The bytes a job reads, to give a big photo longer before the worker counts as stuck. */
+function jobBytes(job: ImageJob) {
+  if (job.op === "merge") return job.sources.reduce((sum, source) => sum + source.size, 0);
+  if (job.op === "canWrite") return 0;
+  return job.source.size;
+}
+
+/**
+ * How long a job may go unanswered: 20 s, plus 5 s a megabyte. A worker that never answers (one stalled job left
+ * "Adding pages 0 of 3" spinning on production, with no error anywhere, and couldn't be reproduced) is replaced and
+ * the job done on the page, and the stall is reported so its cause can be found.
+ */
+function jobLimitMs(job: ImageJob) {
+  return 20_000 + (jobBytes(job) / 1_000_000) * 5_000;
+}
+
+/** Gives up on the worker: what's waiting on it is finished on the page, and the next job starts a fresh one. */
+function dropWorker(reason: string, job: ImageJob) {
+  const waiting = [...pending.values()];
+  pending.clear();
+  worker?.terminate();
+  worker = undefined;
+  waiting.forEach((entry) => entry.reject(new Error("retry-on-page")));
+  const source = job.op === "merge" ? job.sources[0] : job.op === "canWrite" ? undefined : job.source;
+  reportError(
+    Object.assign(new Error(`Image worker ${reason}`), {
+      name: "ImageWorkerStall",
+      cause: { op: job.op, type: source?.type, bytes: jobBytes(job), waiting: waiting.length },
+    }),
+  );
+}
+
 async function runJob(job: ImageJob): Promise<Output | boolean> {
   const target = getWorker();
   if (target) {
     try {
       return await new Promise<Output | boolean>((resolve, reject) => {
         const id = nextId++;
-        pending.set(id, { resolve, reject });
+        const timer = setTimeout(() => {
+          if (pending.has(id)) dropWorker(`gave no answer in ${Math.round(jobLimitMs(job) / 1000)} s`, job);
+        }, jobLimitMs(job));
+        pending.set(id, {
+          resolve: (value) => {
+            clearTimeout(timer);
+            resolve(value);
+          },
+          reject: (error) => {
+            clearTimeout(timer);
+            reject(error);
+          },
+        });
         target.postMessage({ id, job });
       });
     } catch (error) {
