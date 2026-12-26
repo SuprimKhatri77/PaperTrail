@@ -82,11 +82,15 @@ export type Output = {
   fits?: boolean;
   /** The original came back unchanged: it was already small enough, or redrawing it only made it bigger. */
   kept?: boolean;
+  /** Milliseconds each step took, sent with a slow job's report (image-client.ts) to show where the time went. */
+  steps?: { decode: number; draw: number; encode: number };
 };
 
 /** Crop, turn, flip and resize in one draw, then encode: behind resize, crop and convert. */
 export async function transform(source: Blob, input: TransformInput): Promise<Output> {
+  const started = performance.now();
   const bitmap = await decode(source);
+  const decoded = performance.now();
   try {
     const crop = input.crop ?? { x: 0, y: 0, width: bitmap.width, height: bitmap.height };
     const turned = input.rotate === 90 || input.rotate === 270;
@@ -103,9 +107,15 @@ export async function transform(source: Blob, input: TransformInput): Promise<Ou
     const drawW = turned ? size.height : size.width;
     const drawH = turned ? size.width : size.height;
     context.drawImage(bitmap, crop.x, crop.y, crop.width, crop.height, -drawW / 2, -drawH / 2, drawW, drawH);
+    const drawn = performance.now();
     const blob = await encode(canvas, input.type, input.quality);
     release(canvas);
-    return { blob, width: size.width, height: size.height };
+    const steps = {
+      decode: Math.round(decoded - started),
+      draw: Math.round(drawn - decoded),
+      encode: Math.round(performance.now() - drawn),
+    };
+    return { blob, width: size.width, height: size.height, steps };
   } finally {
     bitmap.close();
   }

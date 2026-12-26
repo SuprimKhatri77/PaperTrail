@@ -264,6 +264,7 @@ function ExplorerSkeleton() {
       <ToolbarSkeleton
         placeholder="Search title, subject or code"
         filters={["Kind", "Where", "Year"]}
+        filtersOneRow
         count={false}
         className="gap-2 py-2"
       />
