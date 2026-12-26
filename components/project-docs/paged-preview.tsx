@@ -79,6 +79,56 @@ function jobKey(html: string, css: string) {
   return `${css}\u0000${html}`;
 }
 
+/** The watermark's tile: tiled diagonal text, the same on screen and in a print the server didn't unlock. */
+const markTile = `url("data:image/svg+xml,${encodeURIComponent(
+  `<svg xmlns='http://www.w3.org/2000/svg' width='397' height='320'><g transform='rotate(-30 198 160)' text-anchor='middle' font-family='Arial, sans-serif' fill='rgb(190,30,30)'><text x='198' y='156' font-size='26' font-weight='700' fill-opacity='0.15'>Hernehoraa preview</text><text x='198' y='180' font-size='12' font-weight='600' fill-opacity='0.16'>Clean copy with a code: hernehoraa.com/pricing</text></g></svg>`,
+)}")`;
+
+/**
+ * Every declaration is inline and !important, which no stylesheet can override: hiding the watermark takes editing
+ * or deleting each page's element, and the observer in PagedPreview puts those back.
+ */
+const markStyle = [
+  "position: absolute",
+  "inset: 0",
+  "z-index: 5",
+  "display: block",
+  "visibility: visible",
+  "opacity: 1",
+  "pointer-events: none",
+  "transform: none",
+  "filter: none",
+  "clip-path: none",
+  "background-color: transparent",
+  `background-image: ${markTile}`,
+  "background-repeat: repeat",
+  "background-size: auto",
+  "-webkit-print-color-adjust: exact",
+  "print-color-adjust: exact",
+]
+  .map((declaration) => `${declaration} !important`)
+  .join("; ");
+
+/**
+ * Gives each page its watermark element, or puts back one that was removed or restyled.
+ *
+ * Workaround, labelled: the watermark lives in the browser, so someone set on it can still script it away (or copy
+ * the pages out) and print. This only makes that real work instead of one class in the developer tools. The real
+ * fix is a clean PDF made on the server after the code, like the Word file (card f6c9d02e).
+ */
+function stampPages(pages: HTMLElement) {
+  for (const page of pages.querySelectorAll<HTMLElement>(".pagedjs_page")) {
+    let mark = page.querySelector<HTMLElement>(":scope > [data-pd-mark]");
+    if (!mark) {
+      mark = document.createElement("div");
+      mark.setAttribute("data-pd-mark", "");
+      mark.setAttribute("aria-hidden", "true");
+      page.append(mark);
+    }
+    if (mark.getAttribute("style") !== markStyle) mark.setAttribute("style", markStyle);
+  }
+}
+
 /** A4 width in CSS pixels (210 mm). */
 const pageWidth = 794;
 
@@ -117,6 +167,9 @@ export function PagedPreview({
   const frame = useRef<HTMLDivElement>(null);
   const pagesHost = useRef<HTMLDivElement>(null);
   const current = useRef<{ previewer: Previewer; node: HTMLElement } | null>(null);
+  // Puts back a watermark taken off the pages, except while an unlocked (paid) print is open.
+  const guard = useRef<MutationObserver | null>(null);
+  const unlocking = useRef(false);
   // A render is the html with the css it's laid out with: switching between the proposal and the report changes both.
   const queue = useRef<{ running: boolean; next: Job | null }>({ running: false, next: null });
   const alive = useRef(true);
@@ -228,11 +281,16 @@ export function PagedPreview({
       document.body.append(host);
       host.append(node);
       document.documentElement.classList.add("pd-printing");
-      // A print the server unlocked (a paid code) goes without the preview's watermark.
-      if (unlocked) document.documentElement.classList.add("pd-unlocked");
+      // A print the server unlocked (a paid code) goes without the preview's watermark, until the dialog closes.
+      if (unlocked) {
+        unlocking.current = true;
+        node.querySelectorAll("[data-pd-mark]").forEach((mark) => mark.remove());
+      }
       const restore = () => {
         window.removeEventListener("afterprint", restore);
-        document.documentElement.classList.remove("pd-printing", "pd-unlocked");
+        document.documentElement.classList.remove("pd-printing");
+        unlocking.current = false;
+        stampPages(node);
         // Not if newer pages replaced these meanwhile (Safari keeps running while its print dialog is open).
         if (current.current?.node === node) pagesHost.current?.append(node);
         host.remove();
@@ -304,10 +362,16 @@ export function PagedPreview({
         if (!node) throw new Error("pagedjs drew no pages");
         node.classList.add(...(fontClassName ? fontClassName.split(" ") : []));
         onRendered?.(node);
+        stampPages(node);
         // Swap: the new pages in, the old renderer's styles out.
         pagesHost.current?.replaceChildren(node);
         current.current?.previewer.polisher.destroy();
         current.current = { previewer, node };
+        guard.current?.disconnect();
+        guard.current = new MutationObserver(() => {
+          if (!unlocking.current) stampPages(node);
+        });
+        guard.current.observe(node, { subtree: true, childList: true, attributes: true, attributeFilter: ["style"] });
         setPages(flow.total);
       } catch (error) {
         previewer.polisher.destroy();
@@ -460,6 +524,7 @@ export function PagedPreview({
     alive.current = true;
     return () => {
       alive.current = false;
+      guard.current?.disconnect();
       current.current?.previewer.polisher.destroy();
       current.current = null;
     };
@@ -568,20 +633,8 @@ export const pagedPreviewGlobalCss = `
   .pd-preview[data-gantt-editable] .pd-gantt-name[data-gantt-task] { cursor: text; }
   .pd-preview[data-gantt-editable] .pd-gantt-name[data-gantt-task]:hover { outline: 1px dashed rgb(0 0 0 / 0.45); outline-offset: -2px; }
 }
-/*
- * The watermark on every page, on screen and in any print the server didn't unlock (lib/codes): tiled diagonal
- * text over the page. Workaround, labelled: it is page CSS, so the browser's developer tools can remove it; the
- * Word file is built on the server, and server-made PDFs are the follow-up.
- */
+/* The page is what each watermark (stampPages) covers. */
 .pagedjs_page { position: relative; }
-.pagedjs_page::after {
-  content: ""; position: absolute; inset: 0; z-index: 5; pointer-events: none;
-  background-image: url("data:image/svg+xml,${encodeURIComponent(
-    `<svg xmlns='http://www.w3.org/2000/svg' width='397' height='320'><g transform='rotate(-30 198 160)' text-anchor='middle' font-family='Arial, sans-serif' fill='rgb(190,30,30)'><text x='198' y='156' font-size='26' font-weight='700' fill-opacity='0.15'>Hernehoraa preview</text><text x='198' y='180' font-size='12' font-weight='600' fill-opacity='0.16'>Clean copy with a code: hernehoraa.com/pricing</text></g></svg>`,
-  )}");
-  -webkit-print-color-adjust: exact; print-color-adjust: exact;
-}
-html.pd-unlocked .pagedjs_page::after { content: none; }
 #pd-print-host { display: none; }
 @media print {
   html.pd-printing body > *:not(#pd-print-host) { display: none !important; }
@@ -590,5 +643,11 @@ html.pd-unlocked .pagedjs_page::after { content: none; }
   html.pd-printing, html.pd-printing body { background: #fff !important; }
   /* The grey [placeholders] are for the preview; the printed pages leave the empty details blank. */
   html.pd-printing .pd-placeholder { display: none !important; }
+  /* The browser's own print (Ctrl+P) gets a pointer to the writer's buttons, not the editor or the pages. */
+  html:not(.pd-printing) body > * { display: none !important; }
+  html:not(.pd-printing) body::before {
+    content: "To save your pages, use Save as PDF or Word in the writer at hernehoraa.com.";
+    display: block; padding: 48px; font: 16px/1.5 Arial, sans-serif; color: #000;
+  }
 }
 `;
