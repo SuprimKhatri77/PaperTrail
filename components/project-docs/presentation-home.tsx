@@ -15,6 +15,8 @@ import {
 } from "@/components/ui/context-menu";
 import { type Presentation, presentationName } from "@/lib/project-docs/slides";
 import type { SavedPresentation } from "@/lib/project-docs/storage";
+import { HoverGlide } from "@/components/ui/hover-glide";
+import { cn } from "@/lib/utils";
 import { SlideView, slideCss } from "./slide-view";
 
 /*
@@ -23,8 +25,7 @@ import { SlideView, slideCss } from "./slide-view";
  * card to start a new one.
  */
 
-const menuItem =
-  "flex cursor-default items-center gap-2.5 px-2.5 py-2 text-[13px] text-ink outline-none data-[highlighted]:bg-sunken";
+const menuItem = "flex cursor-default items-center gap-2.5 px-2.5 py-2 text-[13px] text-ink outline-none";
 
 /** "Edited today, 14:05", "Edited Dec 3". */
 export function edited(updatedAt: string) {
@@ -136,9 +137,14 @@ export function PresentationHome({
                       collisionPadding={8}
                       className="z-50 w-44 border border-line bg-surface p-1 shadow-float animate-fade"
                     >
-                      <DropdownMenu.Item className={menuItem} onSelect={() => onDelete(presentation)}>
-                        <Trash size={14} aria-hidden className="text-ink-muted" /> Delete
-                      </DropdownMenu.Item>
+                      <HoverGlide items='[role^="menuitem"]'>
+                        <DropdownMenu.Item
+                          className={cn(menuItem, "text-danger")}
+                          onSelect={() => onDelete(presentation)}
+                        >
+                          <Trash size={14} aria-hidden className="text-danger" /> Delete
+                        </DropdownMenu.Item>
+                      </HoverGlide>
                     </DropdownMenu.Content>
                   </DropdownMenu.Portal>
                 </DropdownMenu.Root>

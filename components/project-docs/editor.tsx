@@ -95,6 +95,7 @@ import {
   saveDraft,
 } from "@/lib/project-docs/storage";
 import { cn } from "@/lib/utils";
+import { HoverGlide } from "@/components/ui/hover-glide";
 import { AgentChat } from "./agent-chat";
 import { AgentMenu, PastePanel } from "./agent-menu";
 import { useCodeGate } from "./code-dialog";
@@ -1916,18 +1917,20 @@ function KindSwitch({
           collisionPadding={8}
           className="z-50 w-48 border border-line bg-surface p-1 shadow-float animate-fade"
         >
-          <DropdownMenu.RadioGroup value={kind} onValueChange={(value) => onChange(value as DocKind)}>
-            {docKinds.map((item) => (
-              <DropdownMenu.RadioItem key={item} value={item} className={menuItem}>
-                <span className="grid size-4 shrink-0 place-items-center">
-                  <DropdownMenu.ItemIndicator>
-                    <Check size={13} weight="bold" aria-hidden />
-                  </DropdownMenu.ItemIndicator>
-                </span>
-                {kindNames[item][0].toUpperCase() + kindNames[item].slice(1)}
-              </DropdownMenu.RadioItem>
-            ))}
-          </DropdownMenu.RadioGroup>
+          <HoverGlide items='[role^="menuitem"]'>
+            <DropdownMenu.RadioGroup value={kind} onValueChange={(value) => onChange(value as DocKind)}>
+              {docKinds.map((item) => (
+                <DropdownMenu.RadioItem key={item} value={item} className={menuItem}>
+                  <span className="grid size-4 shrink-0 place-items-center">
+                    <DropdownMenu.ItemIndicator>
+                      <Check size={13} weight="bold" aria-hidden />
+                    </DropdownMenu.ItemIndicator>
+                  </span>
+                  {kindNames[item][0].toUpperCase() + kindNames[item].slice(1)}
+                </DropdownMenu.RadioItem>
+              ))}
+            </DropdownMenu.RadioGroup>
+          </HoverGlide>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>
@@ -2042,8 +2045,7 @@ function StartOver({
   );
 }
 
-const menuItem =
-  "flex cursor-default items-center gap-2.5 px-2.5 py-2 text-[13px] text-ink outline-none data-[highlighted]:bg-sunken";
+const menuItem = "flex cursor-default items-center gap-2.5 px-2.5 py-2 text-[13px] text-ink outline-none";
 
 /**
  * Slides (for a report), Open, Draft file and New, which fold in here below md, where the bar has no room for them;
@@ -2087,40 +2089,42 @@ function MoreMenu({
             event.preventDefault();
           }}
         >
-          <DropdownMenu.Item className={menuItem} onSelect={onDrafts}>
-            <Files size={16} aria-hidden className="shrink-0 text-ink-soft" /> All your drafts
-          </DropdownMenu.Item>
-          <DropdownMenu.Separator className="my-1 h-px bg-line" />
-          {/* What the bar shows from md up. */}
-          <div className="md:hidden">
-            {onSlides ? (
-              <>
-                <DropdownMenu.Item className={menuItem} onSelect={onSlides}>
-                  <PresentationChart size={16} aria-hidden className="shrink-0 text-ink-soft" /> Make defense slides
-                </DropdownMenu.Item>
-                <DropdownMenu.Separator className="my-1 h-px bg-line" />
-              </>
-            ) : null}
-            <DropdownMenu.Item className={menuItem} onSelect={onOpen}>
-              <FolderOpen size={16} aria-hidden className="shrink-0 text-ink-soft" /> Open a draft file
-            </DropdownMenu.Item>
-            <DropdownMenu.Item className={menuItem} onSelect={onDownload}>
-              <DownloadSimple size={16} aria-hidden className="shrink-0 text-ink-soft" /> Download a draft file
+          <HoverGlide items='[role^="menuitem"]'>
+            <DropdownMenu.Item className={menuItem} onSelect={onDrafts}>
+              <Files size={16} aria-hidden className="shrink-0 text-ink-soft" /> All your drafts
             </DropdownMenu.Item>
             <DropdownMenu.Separator className="my-1 h-px bg-line" />
-            <DropdownMenu.Item
-              className={menuItem}
-              onSelect={() => {
-                toDialog.current = true;
-                onStartOver();
-              }}
-            >
-              <FilePlus size={16} aria-hidden className="shrink-0 text-ink-soft" /> Start a new {kindNames[kind]}…
+            {/* What the bar shows from md up. */}
+            <div className="md:hidden">
+              {onSlides ? (
+                <>
+                  <DropdownMenu.Item className={menuItem} onSelect={onSlides}>
+                    <PresentationChart size={16} aria-hidden className="shrink-0 text-ink-soft" /> Make defense slides
+                  </DropdownMenu.Item>
+                  <DropdownMenu.Separator className="my-1 h-px bg-line" />
+                </>
+              ) : null}
+              <DropdownMenu.Item className={menuItem} onSelect={onOpen}>
+                <FolderOpen size={16} aria-hidden className="shrink-0 text-ink-soft" /> Open a draft file
+              </DropdownMenu.Item>
+              <DropdownMenu.Item className={menuItem} onSelect={onDownload}>
+                <DownloadSimple size={16} aria-hidden className="shrink-0 text-ink-soft" /> Download a draft file
+              </DropdownMenu.Item>
+              <DropdownMenu.Separator className="my-1 h-px bg-line" />
+              <DropdownMenu.Item
+                className={menuItem}
+                onSelect={() => {
+                  toDialog.current = true;
+                  onStartOver();
+                }}
+              >
+                <FilePlus size={16} aria-hidden className="shrink-0 text-ink-soft" /> Start a new {kindNames[kind]}…
+              </DropdownMenu.Item>
+            </div>
+            <DropdownMenu.Item className={cn(menuItem, "text-danger")} onSelect={onDelete}>
+              <Trash size={16} aria-hidden className="shrink-0 text-danger" /> Delete this {kindNames[kind]}
             </DropdownMenu.Item>
-          </div>
-          <DropdownMenu.Item className={menuItem} onSelect={onDelete}>
-            <Trash size={16} aria-hidden className="shrink-0 text-ink-soft" /> Delete this {kindNames[kind]}
-          </DropdownMenu.Item>
+          </HoverGlide>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>
