@@ -38,10 +38,21 @@ test("the preview is watermarked; Word asks for a code, refuses a wrong one, and
   await startProposal(page, "Campus Lost and Found");
   const firstPage = page.locator(".pd-preview .pagedjs_page").first();
   await expect(firstPage).toBeVisible({ timeout: 30_000 });
-  // The pages are laid out a moment before the preview's styles reach them.
+  const mark = firstPage.locator("[data-pd-mark]");
   await expect
-    .poll(() => firstPage.evaluate((node) => getComputedStyle(node, "::after").backgroundImage))
+    .poll(() => mark.evaluate((node) => getComputedStyle(node).backgroundImage))
     .toContain("Hernehoraa%20preview");
+  // A stylesheet can't hide it (its styles are inline and !important), and a deleted one comes back.
+  await page.addStyleTag({ content: "[data-pd-mark] { display: none !important; background: none !important; }" });
+  expect(await mark.evaluate((node) => getComputedStyle(node).display)).toBe("block");
+  await mark.evaluate((node) => node.remove());
+  await expect(mark).toHaveCount(1);
+  await mark.evaluate((node) => node.style.setProperty("opacity", "0", "important"));
+  await expect.poll(() => mark.evaluate((node) => getComputedStyle(node).opacity)).toBe("1");
+  // The browser's own print gets a pointer to the writer's buttons, not the pages.
+  await page.emulateMedia({ media: "print" });
+  await expect(firstPage).toBeHidden();
+  await page.emulateMedia({ media: "screen" });
 
   // A code that doesn't exist, then a report's code for this proposal: both refused in the dialog.
   await page.getByRole("button", { name: "Word" }).click();

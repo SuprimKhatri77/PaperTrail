@@ -8,9 +8,10 @@ import { projectDocSchema } from "@/lib/project-docs/model";
  * POST /api/project-docs/unlock { code, deviceId, doc }: a PDF (print) download. Checked and counted like a Word
  * download, then the page prints without its preview watermark.
  *
- * Workaround, labelled: the PDF is printed by the browser, so this lock is only as strong as the page's own code;
- * someone with the browser's developer tools can remove the watermark. Server-made PDFs are the follow-up (paid
- * codes V2). On staging the watermark always stays (`watermark: true`).
+ * Workaround, labelled: the PDF is printed by the browser, so this lock is only as strong as the page's own code.
+ * Each page carries its own watermark element that the preview puts back if it is removed (stampPages in
+ * paged-preview.tsx), so a stylesheet can't hide it, but a script still could. Server-made PDFs are the follow-up
+ * (card f6c9d02e). On staging the watermark always stays (`watermark: true`).
  */
 export async function POST(request: Request) {
   const body = await readCodeRequest(request);
