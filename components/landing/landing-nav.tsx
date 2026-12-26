@@ -10,16 +10,20 @@ import {
   MagnifyingGlass,
   PencilLine,
   PresentationChart,
+  Tag,
+  WhatsappLogo,
   X,
 } from "@phosphor-icons/react";
 import type { Route } from "next";
 import Link from "next/link";
 import { Dialog, NavigationMenu } from "radix-ui";
-import { useState, type ReactNode } from "react";
+import { Fragment, useId, useRef, useState, type ReactNode } from "react";
 
 import { LogoMark } from "@/components/logo";
 import { SearchKeyButton, KeyLink } from "@/components/landing/key-link";
+import { preloadPalette, useOpenPalette } from "@/components/site/command-palette";
 import { HoverGlide } from "@/components/ui/hover-glide";
+import { contactMessage, payment, whatsappHref } from "@/lib/pricing";
 import { cn } from "@/lib/utils";
 
 export type NavUniversity = {
@@ -360,6 +364,18 @@ function PeekSketch() {
   );
 }
 
+/** The pages a tile in the phone menu leads to (the universities and classes get their own folding sections). */
+const menuTiles = [
+  { href: "/papers", label: "Papers and notes", Icon: Files },
+  { href: "/proposal-report", label: "Proposal & report", Icon: PencilLine },
+  { href: "/tools/slides", label: "Slides", Icon: PresentationChart },
+  { href: "/pricing", label: "Pricing", Icon: Tag },
+] as const;
+
+/**
+ * The phone menu: a search field, the main pages as tiles, universities and school classes as folding sections
+ * (closed, so the menu fits about one screen), and the about links with WhatsApp at the foot.
+ */
 function MobileMenu({
   universities,
   classes,
@@ -370,8 +386,11 @@ function MobileMenu({
   totals: NavTotals;
 }) {
   const [open, setOpen] = useState(false);
+  const openPalette = useOpenPalette();
+  // Set when the search field hands over to the palette, so closing the menu doesn't pull focus back to its button.
+  const toPalette = useRef(false);
   const close = () => setOpen(false);
-  const link = "block py-2 text-[15px] text-ink-soft hover:text-ink";
+
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <Dialog.Trigger
@@ -382,110 +401,239 @@ function MobileMenu({
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/25 data-[state=closed]:animate-scrim-out data-[state=open]:animate-scrim-in lg:hidden" />
-        <Dialog.Content className="fixed inset-y-0 right-0 z-50 flex w-80 max-w-[88vw] flex-col overflow-y-auto border-l border-lp-line bg-lp-bg px-5 pt-4 pb-8 shadow-float outline-none data-[state=closed]:animate-drawer-out-right data-[state=open]:animate-drawer-in-right lg:hidden">
-          <div className="mb-4 flex items-center justify-between">
-            <Dialog.Title className="text-sm font-semibold text-ink">Menu</Dialog.Title>
+        <Dialog.Content
+          onCloseAutoFocus={(event) => {
+            if (!toPalette.current) return;
+            toPalette.current = false;
+            event.preventDefault();
+          }}
+          className="fixed inset-y-0 right-0 z-50 flex w-80 max-w-[88vw] flex-col overflow-y-auto overscroll-contain border-l border-lp-line bg-lp-bg shadow-float outline-none data-[state=closed]:animate-drawer-out-right data-[state=open]:animate-drawer-in-right lg:hidden"
+        >
+          <div className="flex items-center justify-between px-5 pt-4 pb-3">
+            <Link href="/" onClick={close} aria-label="Hernehoraa home" className="text-ink">
+              <LogoMark className="h-6" />
+            </Link>
+            <Dialog.Title className="sr-only">Menu</Dialog.Title>
             <Dialog.Close
               aria-label="Close menu"
-              className="inline-flex size-8 items-center justify-center text-ink-muted hover:text-ink"
+              className="-mr-2 inline-flex size-9 items-center justify-center text-ink-muted hover:text-ink"
             >
-              <X size={16} aria-hidden />
+              <X size={18} aria-hidden />
             </Dialog.Close>
           </div>
-          <Dialog.Description className="sr-only">Pages, universities and school classes</Dialog.Description>
-          <nav aria-label="Main" onClick={(event) => (event.target as HTMLElement).closest("a") && close()}>
-            <Mono>browse</Mono>
-            {browse.map(({ href, label }) => (
-              <Link key={href} href={href} className={link}>
-                {label}
-              </Link>
-            ))}
-            <Mono className="mt-5 block">universities</Mono>
-            {universities.map((university) => (
-              <div key={university.slug}>
-                <Link href={`/u/${university.slug}` as Route} className={link}>
-                  {university.name}
-                </Link>
-                <ul className="lp-tree mb-1">
-                  {university.programs.map((program) => (
-                    <li key={program.slug}>
-                      <Link
-                        href={`/u/${university.slug}/${program.slug}` as Route}
-                        className="block py-1 pl-1.5 text-[14px] text-ink-muted hover:text-ink"
-                      >
-                        {program.label}
-                      </Link>
-                    </li>
-                  ))}
-                  {university.programCount > university.programs.length ? (
-                    <li>
-                      <Link
-                        href={`/u/${university.slug}` as Route}
-                        className="block py-1 pl-1.5 font-mono text-[12px] text-ink-muted hover:text-ink"
-                      >
-                        +{university.programCount - university.programs.length} more
-                      </Link>
-                    </li>
-                  ) : null}
-                </ul>
-              </div>
-            ))}
-            {totals.universities > 0 ? (
-              <Link href="/universities" className="block py-1.5 font-mono text-[12px] text-ink-muted hover:text-ink">
-                All universities →
-              </Link>
-            ) : (
-              <MobileEmpty>No universities yet. They show up here as their papers are added.</MobileEmpty>
-            )}
-            <Mono className="mt-5 block">school</Mono>
-            {classes.map((schoolClass) => (
-              <div key={schoolClass.slug}>
-                <Link href={`/class/${schoolClass.slug}` as Route} className={link}>
-                  {schoolClass.name}
-                </Link>
-                {schoolClass.streams.length > 0 ? (
-                  <ul className="lp-tree mb-1">
-                    {schoolClass.streams.map((stream) => (
-                      <li key={stream.slug}>
+          <Dialog.Description className="sr-only">Search, pages, universities and school classes</Dialog.Description>
+
+          <div className="px-5">
+            <a
+              href="/search"
+              onPointerEnter={preloadPalette}
+              onFocus={preloadPalette}
+              onClick={(event) => {
+                if (!openPalette || event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) {
+                  close();
+                  return;
+                }
+                event.preventDefault();
+                toPalette.current = true;
+                close();
+                openPalette();
+              }}
+              className="flex h-11 items-center gap-2.5 border border-lp-line bg-lp-panel px-3 text-[14px] text-ink-muted transition-colors hover:border-ink/30 hover:text-ink"
+            >
+              <MagnifyingGlass size={16} aria-hidden />
+              Search subjects, codes, years
+            </a>
+          </div>
+
+          <nav
+            aria-label="Main"
+            className="flex-1 px-5 pt-4"
+            onClick={(event) => (event.target as HTMLElement).closest("a") && close()}
+          >
+            <ul className="grid grid-cols-2 border-t border-l border-lp-line">
+              {menuTiles.map(({ href, label, Icon }) => (
+                <li key={href} className="border-r border-b border-lp-line">
+                  <Link
+                    href={href as Route}
+                    className="flex h-full min-h-[4.75rem] flex-col justify-between gap-3 bg-lp-panel p-3 text-[14px] leading-tight text-ink transition-colors hover:bg-paper active:bg-paper"
+                  >
+                    <Icon size={18} aria-hidden className="text-ink-muted" />
+                    {label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+
+            <div className="mt-3">
+              <Fold label="Universities" count={totals.universities}>
+                {universities.length === 0 ? (
+                  <MobileEmpty>No universities yet. They show up here as their papers are added.</MobileEmpty>
+                ) : (
+                  <ul>
+                    {universities.map((university) => (
+                      <li key={university.slug} className="py-2">
                         <Link
-                          href={`/class/${schoolClass.slug}?group=${stream.slug}` as Route}
-                          className="block py-1 pl-1.5 text-[14px] text-ink-muted hover:text-ink"
+                          href={`/u/${university.slug}` as Route}
+                          className="flex items-baseline justify-between gap-3 text-[15px] text-ink"
                         >
-                          {stream.name}
+                          {university.name}
+                          <span className="shrink-0 font-mono text-[11px] text-ink-muted">
+                            {itemsLabel(university.items)}
+                          </span>
                         </Link>
+                        <DottedLinks
+                          links={[
+                            ...university.programs.map((program) => ({
+                              href: `/u/${university.slug}/${program.slug}`,
+                              label: program.label,
+                            })),
+                            ...(university.programCount > university.programs.length
+                              ? [
+                                  {
+                                    href: `/u/${university.slug}`,
+                                    label: `+${university.programCount - university.programs.length} more`,
+                                  },
+                                ]
+                              : []),
+                          ]}
+                        />
                       </li>
                     ))}
                   </ul>
-                ) : null}
-              </div>
-            ))}
-            {totals.classes > 0 ? (
-              <Link href="/classes" className="block py-1.5 font-mono text-[12px] text-ink-muted hover:text-ink">
-                All school classes →
-              </Link>
-            ) : (
-              <MobileEmpty>No school classes yet. They show up here as their papers are added.</MobileEmpty>
-            )}
-            <Mono className="mt-5 block">about</Mono>
-            {[
-              ["/pricing", "Pricing"],
-              ["/#how", "How it works"],
-              ["/#why", "Why Hernehoraa"],
-              ["/#faq", "FAQ"],
-            ].map(([href, label]) => (
-              <Link key={href} href={href as Route} className={link}>
-                {label}
-              </Link>
-            ))}
+                )}
+                {totals.universities > 0 ? <AllLink href="/universities">All universities</AllLink> : null}
+              </Fold>
+              <Fold label="School classes" count={totals.classes}>
+                {classes.length === 0 ? (
+                  <MobileEmpty>No school classes yet. They show up here as their papers are added.</MobileEmpty>
+                ) : (
+                  <ul>
+                    {classes.map((schoolClass) => (
+                      <li key={schoolClass.slug} className="py-2">
+                        <Link
+                          href={`/class/${schoolClass.slug}` as Route}
+                          className="flex items-baseline justify-between gap-3 text-[15px] text-ink"
+                        >
+                          {schoolClass.name}
+                          <span className="shrink-0 font-mono text-[11px] text-ink-muted">
+                            {itemsLabel(schoolClass.items)}
+                          </span>
+                        </Link>
+                        <DottedLinks
+                          links={schoolClass.streams.map((stream) => ({
+                            href: `/class/${schoolClass.slug}?group=${stream.slug}`,
+                            label: stream.name,
+                          }))}
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {totals.classes > 0 ? <AllLink href="/classes">All school classes</AllLink> : null}
+              </Fold>
+            </div>
+
+            <ul className="mt-5 flex flex-wrap gap-x-4 gap-y-1 text-[13.5px] text-ink-muted">
+              {[
+                ["/#how", "How it works"],
+                ["/#why", "Why Hernehoraa"],
+                ["/#faq", "FAQ"],
+              ].map(([href, label]) => (
+                <li key={href}>
+                  <Link href={href as Route} className="py-1 underline-offset-4 hover:text-ink hover:underline">
+                    {label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
           </nav>
+
+          <div className="mt-6 border-t border-lp-line px-5 py-4">
+            <a
+              href={whatsappHref(contactMessage)}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={close}
+              className="flex items-center gap-3 text-[14px] text-ink"
+            >
+              <span className="grid size-9 shrink-0 place-items-center rounded-full bg-[#25D366] text-white">
+                <WhatsappLogo size={20} weight="fill" aria-hidden />
+              </span>
+              <span className="min-w-0">
+                Questions? Message us
+                <span className="block font-mono text-[11px] text-ink-muted">{payment.whatsapp} on WhatsApp</span>
+              </span>
+            </a>
+          </div>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
   );
 }
 
-function Mono({ className, children }: { className?: string; children: ReactNode }) {
-  return <span className={cn("font-mono text-[11px] text-ink-muted", className)}>{children}</span>;
+/** A folding section of the phone menu, closed at first. */
+function Fold({ label, count, children }: { label: string; count: number; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  return (
+    <div className="border-b border-lp-line">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen((value) => !value)}
+        className="flex w-full items-center gap-2 py-3.5 text-left text-[15px] font-medium text-ink"
+      >
+        {label}
+        {count > 0 ? <span className="font-mono text-[11px] font-normal text-ink-muted">{count}</span> : null}
+        <CaretDown
+          size={14}
+          aria-hidden
+          className={cn(
+            "ml-auto text-ink-muted transition-transform duration-200 ease-out motion-reduce:transition-none",
+            open && "rotate-180",
+          )}
+        />
+      </button>
+      <div
+        id={id}
+        inert={!open}
+        className={cn(
+          "grid transition-[grid-template-rows] duration-250 ease-out motion-reduce:transition-none",
+          open ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
+        )}
+      >
+        <div className="min-h-0 overflow-hidden">
+          <div className="pb-3">{children}</div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Programs or streams as one line of text links split by dots. */
+function DottedLinks({ links }: { links: { href: string; label: string }[] }) {
+  if (links.length === 0) return null;
+  return (
+    <p className="mt-0.5 text-[13.5px] leading-relaxed text-ink-muted">
+      {links.map((link, index) => (
+        <Fragment key={link.href}>
+          {index > 0 ? <span aria-hidden> · </span> : null}
+          <Link href={link.href as Route} className="py-1 whitespace-nowrap hover:text-ink">
+            {link.label}
+          </Link>
+        </Fragment>
+      ))}
+    </p>
+  );
+}
+
+function AllLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <Link href={href as Route} className="mt-1 inline-block py-1.5 font-mono text-[12px] text-ink-muted hover:text-ink">
+      {children} →
+    </Link>
+  );
 }
 
 /** A dropdown with nothing to list yet: say so instead of an empty panel. */
