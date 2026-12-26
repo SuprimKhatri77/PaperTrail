@@ -153,7 +153,7 @@ const blankPageJokes = [
   ["Ctrl+P ta thichyau,", "code chai khai?"],
   ["This page intentionally left blank.", "Just like the payment."],
   ["Your supervisor is going to love this one. 😌"],
-  ["Shortcut taken ✓", "Clean report ✗"],
+  ["Shortcut taken ✅", "Clean report ✅", "(technically. it's blank.)"],
   ["Printer ink saved: 100%", "Report printed: 0%"],
   ["Error 402: Payment Required", "(yes, that's a real HTTP code)"],
   // Nepali: "Showing this in the viva?" (the project defense)
