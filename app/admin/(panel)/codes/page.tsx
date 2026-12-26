@@ -3,7 +3,7 @@ import { Suspense } from "react";
 
 import { ListEmpty, shortDate } from "@/components/admin/list";
 import { AdminPage, PageTitle } from "@/components/admin/page";
-import { type ColumnSkeleton, PageSkeleton, TableSkeleton } from "@/components/admin/skeletons";
+import { ButtonSkeleton, type ColumnSkeleton, PageSkeleton, TableSkeleton } from "@/components/admin/skeletons";
 import { Badge } from "@/components/ui/badge";
 import { Pagination } from "@/components/ui/pagination";
 import { DataTable, NumTd, NumTh, Td, Th, Tr } from "@/components/ui/table";
@@ -13,7 +13,7 @@ import { maxDevices } from "@/lib/codes/rules";
 import { pageParam, type SearchParams } from "@/lib/list-params";
 import { documentNames, tierNames } from "@/lib/pricing";
 import { CodeActions } from "./code-actions";
-import { CreateCodeForm } from "./create-code-form";
+import { MakeCodeButton } from "./create-code-form";
 
 export const metadata: Metadata = { title: "Codes" };
 
@@ -41,7 +41,7 @@ export default function CodesPage({ searchParams }: PageProps<"/admin/codes">) {
   return (
     <Suspense
       fallback={
-        <PageSkeleton crumbs={crumbs} {...head}>
+        <PageSkeleton crumbs={crumbs} {...head} actions={<ButtonSkeleton>Make code</ButtonSkeleton>}>
           <TableSkeleton minWidth={880} rows={8} columns={columns} />
         </PageSkeleton>
       }
@@ -59,15 +59,14 @@ async function Codes({ searchParams }: { searchParams: Promise<SearchParams> }) 
 
   return (
     <AdminPage crumbs={crumbs}>
-      <PageTitle {...head} />
-      <CreateCodeForm />
+      <PageTitle {...head} actions={<MakeCodeButton />} />
       {rows.length === 0 ? (
         <ListEmpty
           filtered={false}
           pathname={pathname}
           noun="codes"
           title="No codes yet"
-          description="Make one above after a student pays."
+          description="Make one with “Make code” above after a student pays."
         />
       ) : (
         <DataTable minWidth={880}>

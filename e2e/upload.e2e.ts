@@ -57,6 +57,16 @@ function png(width: number, height: number) {
 }
 const scan = png(30, 42);
 
+/** The form stays open after an upload: open the new paper from its "Uploaded just now" list. */
+async function openUploaded(page: import("@playwright/test").Page, title: string) {
+  await page.getByRole("link", { name: title, exact: true }).filter({ visible: true }).click();
+  await expect(page).toHaveURL(/\/admin\/resources\/[0-9a-f-]{36}$/);
+  return page.url().split("/").pop()!;
+}
+
+/** An exam label of its own, so reruns and other specs on this subject aren't the same paper. */
+const exam = () => `E2E ${randomUUID().slice(0, 8)}`;
+
 test("an admin uploads a paper and a visitor views and downloads it", async ({ page }) => {
   const [subject] = await sql<{ id: string }[]>`select id from subjects where slug = 'microprocessor'`;
   await fakeStorage(page, sql, { route: "resource", files: { pdf, image: scan } });
@@ -65,14 +75,14 @@ test("an admin uploads a paper and a visitor views and downloads it", async ({ p
   await page.goto(`/admin/resources/new?subject=${subject.id}`);
   await expect(page.getByText("Microprocessor ·")).toBeVisible();
   await page.getByLabel("Exam year").fill("2024");
+  await page.getByLabel("Exam", { exact: true }).fill(exam());
   await page.getByLabel("Title", { exact: true }).fill(title);
   await page
     .locator('input[type="file"]')
     .setInputFiles({ name: "paper.pdf", mimeType: "application/pdf", buffer: pdf });
   await page.getByRole("button", { name: "Upload and publish" }).click();
 
-  await expect(page).toHaveURL(/\/admin\/resources\/[0-9a-f-]{36}$/);
-  const resourceId = page.url().split("/").pop()!;
+  const resourceId = await openUploaded(page, title);
   await expect(page.getByRole("heading", { name: title })).toBeVisible();
 
   // A new question paper goes above the papers already there (other specs
@@ -117,42 +127,100 @@ test("an admin uploads a paper and a visitor views and downloads it", async ({ p
   await expect(page.getByRole("link", { name: title }).first()).toBeVisible();
 });
 
-// Next keeps the last few pages mounted (hidden) after navigating away, so
-// the upload form would come back as it was left: the last subject and files
-// still filled in, and locked by the finished save.
-test("the upload form starts fresh after a save", async ({ page }) => {
+// After an upload the form stays for the next one: same subject, kind and
+// publish switch, the rest cleared, and a list of what went up. Next keeps the
+// last few pages mounted (hidden) after navigating away, so leaving must still
+// reset it, or the next visit would come back to the last subject and list.
+test("the upload form stays for the next upload, warns about the same paper twice, and starts fresh after leaving", async ({
+  page,
+}) => {
   const [subject] = await sql<{ id: string }[]>`select id from subjects where slug = 'microprocessor'`;
   await fakeStorage(page, sql, { route: "resource", files: { pdf, image: scan } });
 
   // Hidden pages stay in the document: only the visible form counts.
   const form = page.locator("form").filter({ visible: true });
-  async function upload(title: string) {
+  const uploadedList = page.locator("section", { has: page.getByRole("heading", { name: "Uploaded just now" }) });
+  async function upload(title: string, label: string) {
     await form.getByLabel("Exam year").fill("2022");
+    await form.getByLabel("Exam", { exact: true }).fill(label);
     await form.getByLabel("Title", { exact: true }).fill(title);
     await form
       .locator('input[type="file"]')
       .setInputFiles({ name: "paper.pdf", mimeType: "application/pdf", buffer: pdf });
     await form.getByRole("button", { name: "Upload and publish" }).click();
-    await expect(page.getByRole("heading", { name: title })).toBeVisible();
   }
 
   await page.goto(`/admin/resources/new?subject=${subject.id}`);
   await expect(page.getByText("Microprocessor ·")).toBeVisible();
-  await upload(`E2E first ${randomUUID().slice(0, 8)}`);
+  const first = `E2E first ${randomUUID().slice(0, 8)}`;
+  const firstExam = exam();
+  await upload(first, firstExam);
 
-  // Back to the form from the sidebar (a client-side navigation).
+  // Still on the form: the subject kept, the files and title cleared, the year ready to type.
+  await expect(uploadedList.getByRole("link", { name: first })).toBeVisible();
+  await expect(uploadedList.getByRole("status")).toHaveText(`Published: ${first}`);
+  await expect(page).toHaveURL(/\/admin\/resources\/new/);
+  await expect(form).toContainText("Microprocessor ·");
+  await expect(form).toContainText("None added yet");
+  await expect(form.getByLabel("Title", { exact: true })).toHaveValue("");
+  await expect(form.getByLabel("Exam", { exact: true })).toHaveValue("");
+  await expect(form.getByLabel("Exam year")).toBeFocused();
+
+  // The next one needs no subject picked again.
+  const second = `E2E second ${randomUUID().slice(0, 8)}`;
+  await upload(second, exam());
+  await expect(uploadedList.getByRole("link")).toHaveText([second, first]);
+
+  // The first one again (same year and exam): a warning, then "Upload anyway".
+  const again = `E2E again ${randomUUID().slice(0, 8)}`;
+  await upload(again, firstExam);
+  await expect(form.getByText(`“${first}” is already on this subject.`)).toBeVisible();
+  await form.getByRole("button", { name: "Upload anyway" }).click();
+  await expect(uploadedList.getByRole("link")).toHaveText([again, second, first]);
+
+  // Hide takes one back to drafts.
+  await uploadedList.locator("li", { hasText: again }).getByRole("button", { name: "Hide" }).click();
+  await expect(uploadedList.locator("li", { hasText: again })).toContainText("· draft");
+  await expect(uploadedList.getByRole("status")).toHaveText(`Moved to drafts: ${again}`);
+  await expect
+    .poll(async () => (await sql<{ status: string }[]>`select status from resources where title = ${again}`)[0]?.status)
+    .toBe("draft");
+
+  // Away and back from the sidebar (client-side navigations): a new, empty form.
+  await page
+    .getByRole("navigation", { name: "Admin" })
+    .getByRole("link", { name: "Papers and notes", exact: true })
+    .filter({ visible: true })
+    .click();
+  await expect(page).toHaveURL(/\/admin\/resources$/);
   await page.getByRole("link", { name: "Upload", exact: true }).filter({ visible: true }).click();
   await expect(page).toHaveURL(/\/admin\/resources\/new$/);
   await expect(form).toContainText("Not chosen yet");
   await expect(form).toContainText("None added yet");
+  await expect(page.getByRole("heading", { name: "Uploaded just now" }).filter({ visible: true })).toHaveCount(0);
+});
 
-  // And a second upload goes through.
-  await form.getByLabel("Find the subject").fill("Microprocessor");
-  await form
-    .getByRole("option", { name: /Microprocessor/ })
-    .first()
-    .click();
-  await upload(`E2E second ${randomUUID().slice(0, 8)}`);
+test("the subject search shimmers while it loads, and its hover doesn't stay behind when the results go", async ({
+  page,
+}) => {
+  await page.goto("/admin/resources/new");
+  const search = page.getByLabel("Find the subject");
+  const loading = page.getByTestId("subject-options-loading");
+  const option = page.getByRole("option", { name: /Microprocessor/ }).first();
+
+  // Typing: shimmer rows while the search waits and loads, then the matches.
+  await search.fill("Microprocessor");
+  await expect(loading).toBeVisible();
+  await expect(option).toBeVisible();
+  await expect(loading).toHaveCount(0);
+
+  // Pointing at a match, then typing something with none: the highlight goes with the rows.
+  await option.hover();
+  const glide = page.locator(".hover-glide").filter({ visible: true }).first();
+  await expect(glide).toHaveClass(/opacity-100/);
+  await search.fill("zzzz no such subject");
+  await expect(page.getByText("No subject matches.")).toBeVisible();
+  await expect(glide).toHaveClass(/opacity-0/);
 });
 
 test("a save whose upload expired uploads the file again on the next save", async ({ page }) => {
@@ -164,6 +232,7 @@ test("a save whose upload expired uploads the file again on the next save", asyn
   await page.goto(`/admin/resources/new?subject=${subject.id}`);
   await expect(page.getByText("Microprocessor ·")).toBeVisible();
   await page.getByLabel("Exam year").fill("2021");
+  await page.getByLabel("Exam", { exact: true }).fill(exam());
   await page.getByLabel("Title", { exact: true }).fill(title);
   await page
     .locator('input[type="file"]')
@@ -175,7 +244,7 @@ test("a save whose upload expired uploads the file again on the next save", asyn
 
   // Saving again uploads the file again instead of reusing the expired key.
   await save.click();
-  await expect(page.getByRole("heading", { name: title })).toBeVisible();
+  await expect(page.getByRole("link", { name: title, exact: true })).toBeVisible();
   expect(uploads.started).toBe(2);
 });
 
@@ -199,6 +268,7 @@ test("a removed file is uploaded again when it's added back", async ({ page }, t
     return route.continue();
   });
   await page.getByLabel("Exam year").fill("2020");
+  await page.getByLabel("Exam", { exact: true }).fill(exam());
   await page.getByLabel("Title", { exact: true }).fill(title);
   await page.locator('input[type="file"]').setInputFiles(file);
   const save = page.getByRole("button", { name: "Upload and publish" });
@@ -210,7 +280,7 @@ test("a removed file is uploaded again when it's added back", async ({ page }, t
   await page.getByRole("button", { name: "Remove paper.pdf" }).click();
   await page.locator('input[type="file"]').setInputFiles(file);
   await save.click();
-  await expect(page.getByRole("heading", { name: title })).toBeVisible();
+  await expect(page.getByRole("link", { name: title, exact: true })).toBeVisible();
   expect(uploads.started).toBe(2);
 });
 
@@ -222,11 +292,11 @@ test("scanned pages keep their size, so the page doesn't jump while they load", 
   await page.goto(`/admin/resources/new?subject=${subject.id}`);
   await expect(page.getByText("Microprocessor ·")).toBeVisible();
   await page.getByLabel("Exam year").fill("2023");
+  await page.getByLabel("Exam", { exact: true }).fill(exam());
   await page.getByLabel("Title", { exact: true }).fill(title);
   await page.locator('input[type="file"]').setInputFiles({ name: "page-1.png", mimeType: "image/png", buffer: scan });
   await page.getByRole("button", { name: "Upload and publish" }).click();
-  await expect(page).toHaveURL(/\/admin\/resources\/[0-9a-f-]{36}$/);
-  const resourceId = page.url().split("/").pop()!;
+  const resourceId = await openUploaded(page, title);
 
   const [file] = await sql<{ width: number; height: number }[]>`
     select width, height from resource_files where resource_id = ${resourceId}`;
@@ -327,7 +397,7 @@ test("a paper can cover a range of years", async ({ page }) => {
     .locator('input[type="file"]')
     .setInputFiles({ name: "papers.pdf", mimeType: "application/pdf", buffer: pdf });
   await page.getByRole("button", { name: "Upload and publish" }).click();
-  await expect(page).toHaveURL(/\/admin\/resources\/[0-9a-f-]{36}$/);
+  await openUploaded(page, "2022–2024 Fall");
   await expect(page.getByRole("heading", { name: "2022–2024 Fall" })).toBeVisible();
   // By role: the upload page, kept mounted and hidden, has an Exam year too.
   await expect(page.getByRole("textbox", { name: "Exam year" })).toHaveValue("2022-2024");

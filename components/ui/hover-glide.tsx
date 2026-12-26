@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type FocusEvent, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FocusEvent, type PointerEvent, type ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
@@ -34,24 +34,52 @@ export function HoverGlide({
   const [shown, setShown] = useState(false);
   // Appearing after being hidden: place it without gliding from the last spot.
   const [instant, setInstant] = useState(true);
+  // The item under the highlight, to follow it when the list changes.
+  const current = useRef<HTMLElement | null>(null);
 
-  function moveTo(target: EventTarget | null) {
-    const container = root.current;
-    const item = (target as HTMLElement | null)?.closest<HTMLElement>(items);
-    if (!container || !item || !container.contains(item)) return;
+  function place(item: HTMLElement, container: HTMLElement) {
     const outer = container.getBoundingClientRect();
     const rect = item.getBoundingClientRect();
-    setInstant(!shown);
     setBox({
       x: rect.left - outer.left - pad,
       y: rect.top - outer.top - pad / 2,
       width: rect.width + pad * 2,
       height: rect.height + pad,
     });
+  }
+
+  // A list that changes under a still pointer (search results replaced, the field cleared) fires no pointer event:
+  // when the highlighted item goes, hide the highlight instead of leaving it on an empty spot; when it moves, follow.
+  useEffect(() => {
+    const container = root.current;
+    if (!container) return;
+    const observer = new MutationObserver(() => {
+      const item = current.current;
+      if (!item) return;
+      if (!item.isConnected || !container.contains(item)) {
+        current.current = null;
+        setShown(false);
+        setInstant(true);
+      } else place(item, container);
+    });
+    observer.observe(container, { childList: true, subtree: true });
+    return () => observer.disconnect();
+    // place reads only pad, a prop that doesn't change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function moveTo(target: EventTarget | null) {
+    const container = root.current;
+    const item = (target as HTMLElement | null)?.closest<HTMLElement>(items);
+    if (!container || !item || !container.contains(item)) return;
+    current.current = item;
+    setInstant(!shown);
+    place(item, container);
     setShown(true);
   }
 
   function hide() {
+    current.current = null;
     setShown(false);
     setInstant(true);
   }

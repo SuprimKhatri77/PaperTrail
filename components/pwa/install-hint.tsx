@@ -117,6 +117,8 @@ export function InstallHint() {
   return (
     <aside
       aria-label="Install the app"
+      // The WhatsApp button hides while this is on screen (components/site/whatsapp-button.tsx).
+      data-install-hint={open ? "" : undefined}
       onTransitionEnd={(event) => {
         if (!open && event.target === event.currentTarget) setGone(true);
       }}

@@ -28,25 +28,26 @@ export function ProfileForm({ name, email }: { name: string; email: string }) {
 
   return (
     <form
-      className="grid gap-6 sm:grid-cols-2"
+      className="grid gap-4"
       onKeyDown={submitOnModEnter}
       onSubmit={(event) => {
         event.preventDefault();
         update.mutate(String(new FormData(event.currentTarget).get("name")).trim());
       }}
     >
-      {update.error ? <Alert className="sm:col-span-2">{authErrorMessage(update.error)}</Alert> : null}
-      <Field label="Name" htmlFor={ids("name")}>
-        <Input id={ids("name")} name="name" defaultValue={name} required maxLength={80} autoComplete="name" />
-      </Field>
-      <Field label="Email" htmlFor={ids("email")} hint="Admin access follows the email allowlist.">
-        <Input id={ids("email")} value={email} readOnly disabled aria-describedby={`${ids("email")}-hint`} />
-      </Field>
-      <div className="sm:col-span-2">
+      {update.error ? <Alert>{authErrorMessage(update.error)}</Alert> : null}
+      <div className="flex items-end gap-3">
+        <Field label="Name" htmlFor={ids("name")} className="min-w-0 flex-1">
+          <Input id={ids("name")} name="name" defaultValue={name} required maxLength={80} autoComplete="name" />
+        </Field>
         <Button type="submit" variant="secondary" pending={update.isPending}>
-          Save name
+          Save
         </Button>
       </div>
+      {/* Plain text, not a locked input: it can't be changed here. */}
+      <p className="text-[13px] text-ink-muted">
+        Signed in as <span className="font-medium text-ink">{email}</span>. Admin access follows the email allowlist.
+      </p>
     </form>
   );
 }

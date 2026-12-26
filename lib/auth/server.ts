@@ -119,6 +119,11 @@ export const auth = betterAuth({
   },
 
   hooks: {
+    // A changed password always signs the other devices out, whatever the request asks: the flag comes from the browser.
+    before: createAuthMiddleware(async (ctx) => {
+      if (ctx.path !== "/change-password") return;
+      return { context: { body: { ...ctx.body, revokeOtherSessions: true } } };
+    }),
     // A password changed on the account page gets the same notice as a reset
     // (onPasswordReset only covers the emailed-link flow).
     after: createAuthMiddleware(async (ctx) => {
