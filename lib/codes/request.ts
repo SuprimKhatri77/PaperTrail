@@ -9,14 +9,16 @@ import { isProductionSite } from "@/lib/site";
 import type { CodeRefusal } from "./rules";
 
 /*
- * What the code routes share: the body's limits, the per-visitor limits, and the answers. Wrong codes are what
- * guessing looks like: 10 an hour per visitor makes guessing a 60-bit code hopeless. Every request counts toward a
- * looser cap (the Write with AI menu fetches its prompt when it opens), so a student who works normally never meets
- * either.
+ * What the code routes share: the body's limits, the per-visitor limits, and the answers. A visitor is an IP, and a
+ * whole college's Wi-Fi, or a mobile network's shared address, can be one: the caps are set for a crowd, not one
+ * student. Wrong codes are what guessing looks like: even 60 an hour leaves a 60-bit code hopeless to guess (about
+ * half a million tries a year against 10^18), while a lab full of students mistyping codes from their payment
+ * messages doesn't lock everyone out. Every request counts toward a looser cap (the Write with AI menu fetches its
+ * prompt when it opens), so students who work normally never meet either.
  */
 
-export const codeRequestLimit = { window: 60 * 60, max: 300 };
-export const wrongCodeLimit = { window: 60 * 60, max: 10 };
+export const codeRequestLimit = { window: 60 * 60, max: 1000 };
+export const wrongCodeLimit = { window: 60 * 60, max: 60 };
 const wrongCodeKey = (visitor: string) => redisKey(`pt:ratelimit:code-miss:${visitor}`);
 
 /** Counts a wrong code (unknown or malformed) against the visitor. */

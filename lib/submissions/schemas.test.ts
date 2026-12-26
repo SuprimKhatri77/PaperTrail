@@ -31,7 +31,9 @@ describe("submissionInput", () => {
 
   test("rejects years out of range or not a number", () => {
     expect(errors({ ...base, year: 1900 })).toHaveProperty("year");
-    expect(errors({ ...base, year: new Date().getFullYear() + 2 })).toHaveProperty("year");
+    expect(errors({ ...base, year: 2201 })).toHaveProperty("year");
+    // A Bikram Sambat year, as Nepali papers print them.
+    expect(errors({ ...base, year: 2081 })).not.toHaveProperty("year");
     expect(errors({ ...base, year: Number.NaN })).toHaveProperty("year");
   });
 
