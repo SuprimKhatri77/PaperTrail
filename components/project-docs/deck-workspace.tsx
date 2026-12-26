@@ -68,6 +68,7 @@ import { HoverGlide } from "@/components/ui/hover-glide";
 import { PictureSearch, type PictureSearchHandle, pictureDrag } from "./picture-search";
 import { useSaveOnLeave } from "./save-on-leave";
 import { SlidePresenter } from "./slide-presenter";
+import { AnimationButton } from "./slide-animation";
 import { ThemeButton } from "./slide-theme";
 import { useFramed } from "./tool-frame";
 import { type SlideFigure, SlideView, slideCss, slidePrintCss } from "./slide-view";
@@ -384,6 +385,15 @@ export function DeckWorkspace({
     });
   }
 
+  /** Drops an empty picture's box: the slide becomes text only (its title and points stay); Undo brings the box back. */
+  function noPicture(slide: Slide) {
+    const before = slide.layout;
+    onSlides((all) => slideEdits.patch(all, slide.id, { layout: "points" }));
+    toast("Picture box removed", {
+      action: { label: "Undo", onClick: () => onSlides((all) => slideEdits.patch(all, slide.id, { layout: before })) },
+    });
+  }
+
   function add(layout: TextLayout = "points", afterId: string | null = selectedId) {
     const slide = newSlide(layout);
     onSlides((all) => slideEdits.add(all, afterId, slide));
@@ -473,6 +483,11 @@ export function DeckWorkspace({
         <div className="ml-auto flex shrink-0 items-center gap-1">
           {actions}
           <ThemeButton
+            theme={theme ?? defaultTheme}
+            onChange={onTheme}
+            preview={slides[0] ? { slides, figures, label, defaultKicker } : undefined}
+          />
+          <AnimationButton
             theme={theme ?? defaultTheme}
             onChange={onTheme}
             preview={slides[0] ? { slides, figures, label, defaultKicker } : undefined}
@@ -611,6 +626,7 @@ export function DeckWorkspace({
                           onSearch: toggleSearch,
                           searchOpen: showPictures,
                           onRemove: () => removePicture(selected),
+                          onNoPicture: () => noPicture(selected),
                           searchId: pictureSearchButton,
                         }
                       : undefined
