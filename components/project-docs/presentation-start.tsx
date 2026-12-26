@@ -46,7 +46,8 @@ const steps: Step[] = ["structure", "how", "topic", "course", "length", "open", 
 
 const structureList = [blankStructure, ...structures];
 
-async function copy(text: string, then: string) {
+/** Copies the prompt and says what to do next; when the browser won't, says where to copy it by hand. */
+export async function copySlidesPrompt(text: string, then: string) {
   try {
     await navigator.clipboard.writeText(text);
     toast.success("Prompt copied", { description: then, duration: 8000 });
@@ -149,7 +150,7 @@ export function PresentationStart({
 
   /** A provider's link was clicked: its tab opens, the prompt is copied, and this tab waits for the reply. */
   function opened(name: string, prefilled: boolean) {
-    void copy(
+    void copySlidesPrompt(
       prompt,
       prefilled
         ? `It's in ${name}'s box (if not, paste it).${askTopic} Then paste its reply here.`
@@ -416,7 +417,9 @@ export function PresentationStart({
                     variant="ghost"
                     size="sm"
                     onClick={async () => {
-                      if (await copy(prompt, `Paste it into your AI.${askTopic} Then paste its reply here.`))
+                      if (
+                        await copySlidesPrompt(prompt, `Paste it into your AI.${askTopic} Then paste its reply here.`)
+                      )
                         go("paste");
                     }}
                   >
