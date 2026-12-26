@@ -100,7 +100,7 @@ import { AgentChat } from "./agent-chat";
 import { AgentSubmenu, focusReplyBox, PastePanel } from "./agent-menu";
 import { useCodeGate } from "./code-dialog";
 import { deviceId, postWithCode, savedCode } from "@/lib/codes/client";
-import { identityOf } from "@/lib/codes/identity";
+import { signedIdentity } from "@/lib/codes/identity";
 import { newPrintNonce } from "@/lib/print-pass/client";
 import { TextEditor } from "./block-editors";
 import { DetailsForm } from "./details-form";
@@ -220,6 +220,7 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
   const [doc, setDoc] = useState<ProjectDoc | null>(null);
   /** The draft as it is now, for a toast's Undo that runs later. */
   const latestDoc = useLatest(doc);
+  const moreButton = useRef<HTMLButtonElement>(null);
   // On the start panel: the cover details of the draft it starts from (the last of this kind, else of the other).
   const [carryFrom, setCarryFrom] = useState<{ details: Details; kind: DocKind } | null>(null);
   const [switching, setSwitching] = useState(false);
@@ -1135,7 +1136,15 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
         (message) => toast.error(message),
       );
       if (!answer) return;
-      const pass = { nonce, signature: answer.pass ?? "", identity: identityOf(doc) };
+      // The server signs the report it parsed (projectDocSchema can fill in a report's title, say), so the pass is
+      // checked against the same. A draft switched while the code was checked isn't the report the pass is for.
+      const identity = signedIdentity(doc);
+      const now = latestDoc.current;
+      if (!now || signedIdentity(now) !== identity) {
+        toast.error("The draft changed while your code was checked. Press Save as PDF again.");
+        return;
+      }
+      const pass = { nonce, signature: answer.pass ?? "", identity };
       const result = (await preview.current?.print({ unlocked: !answer.watermark, pass })) ?? "busy";
       if (result === "refused")
         toast.error("Couldn't confirm this download with the server. Reload the page and try again.");
@@ -1240,6 +1249,7 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
             onOpen={() => opener.current?.click()}
             onDownload={() => void downloadDraft()}
             onStartOver={() => setStartingOver(true)}
+            buttonRef={moreButton}
             onDelete={() => draftId && void removeDraft(draftId, doc)}
             onDrafts={() => void showDrafts()}
           />
@@ -1249,6 +1259,7 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
             open={startingOver}
             onOpenChange={setStartingOver}
             onConfirm={(key) => void startNew(key)}
+            returnFocus={moreButton}
           />
           <span aria-hidden className="mx-1 hidden h-5 w-px bg-line sm:block" />
           {/* Under 360px (the smallest phones) the bar has room for its icon only. */}
@@ -1956,12 +1967,15 @@ function StartOver({
   open,
   onOpenChange,
   onConfirm,
+  returnFocus,
 }: {
   kind: DocKind;
   university: UniversityKey;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onConfirm: (key: OutlineKey) => void;
+  /** Where the focus goes back to when it closes: it opens from the More menu, not from a trigger of its own. */
+  returnFocus: React.RefObject<HTMLButtonElement | null>;
 }) {
   const outlines = outlineChoices(university, kind);
   const [key, setKey] = useState<OutlineKey>(outlines[0].value);
@@ -1969,7 +1983,13 @@ function StartOver({
     <AlertDialog.Root open={open} onOpenChange={onOpenChange}>
       <AlertDialog.Portal>
         <AlertDialog.Overlay className="fixed inset-0 z-50 bg-ink/25 backdrop-blur-[2px] animate-fade" />
-        <AlertDialog.Content className="fixed top-1/2 left-1/2 z-50 w-[min(92vw,460px)] -translate-x-1/2 -translate-y-1/2 border border-line-strong bg-surface p-6 shadow-float animate-fade">
+        <AlertDialog.Content
+          className="fixed top-1/2 left-1/2 z-50 w-[min(92vw,460px)] -translate-x-1/2 -translate-y-1/2 border border-line-strong bg-surface p-6 shadow-float animate-fade"
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            returnFocus.current?.focus();
+          }}
+        >
           <Corners />
           <AlertDialog.Title className="text-lg font-medium tracking-[-0.01em]">
             Start a new {kindNames[kind]}?
@@ -2019,6 +2039,7 @@ function MoreMenu({
   onStartOver,
   onDelete,
   onDrafts,
+  buttonRef,
 }: {
   kind: DocKind;
   /** The Write with AI submenu (AgentSubmenu). */
@@ -2032,6 +2053,8 @@ function MoreMenu({
   onStartOver: () => void;
   onDelete: () => void;
   onDrafts: () => void;
+  /** The More button, which the start-over dialog gives the focus back to. */
+  buttonRef: React.RefObject<HTMLButtonElement | null>;
 }) {
   // Starting over opens a dialog, and Paste its reply the paste panel: the menu doesn't hand the focus back to its
   // button then, but leaves it to the dialog, or puts it in the panel's reply box.
@@ -2041,7 +2064,7 @@ function MoreMenu({
     <DropdownMenu.Root>
       <Tip label="Write with AI, slides, Word and more" side="bottom">
         <DropdownMenu.Trigger asChild>
-          <Button variant="ghost" size="sm" aria-label="More" className="w-7 px-0">
+          <Button ref={buttonRef} variant="ghost" size="sm" aria-label="More" className="w-7 px-0">
             {busy ? <Spinner className="size-3.5" /> : <DotsThree size={16} weight="bold" aria-hidden />}
           </Button>
         </DropdownMenu.Trigger>
