@@ -185,6 +185,7 @@ export function SlidePresenter({
       role="dialog"
       aria-modal="true"
       aria-label="Presenting"
+      data-presenting
       tabIndex={-1}
       onMouseMove={wake}
       onClick={(event) => {
