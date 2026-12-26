@@ -169,3 +169,44 @@ export function passwordChangedMessage({
     ),
   };
 }
+
+export function twoFactorCodeMessage({
+  user,
+  code,
+  expiresIn,
+  request,
+  siteUrl,
+}: {
+  user: Recipient;
+  code: string;
+  expiresIn: string;
+  request: RequestDetails;
+  siteUrl: string;
+}): Message {
+  return {
+    // The code leads the subject: it shows in the notification, and mail apps offer it to fill in.
+    subject: `${code} is your Hernehoraa sign-in code`,
+    react: (
+      <AccountEmail
+        preview={`Your sign-in code is ${code}. It works for ${expiresIn}.`}
+        eyebrow="sign-in code"
+        heading={{ lead: "Your", marked: "sign-in code." }}
+        greetingName={user.name}
+        intro={[
+          <>
+            Someone signed in to the Hernehoraa admin account <b>{user.email}</b> with its password. Type or paste this
+            code on the sign-in page to finish.
+          </>,
+        ]}
+        code={{ value: code, expiresIn }}
+        details={detailRows(user, request)}
+        notYou={{
+          title: "Didn't just sign in?",
+          body: "Someone has your password. Don't share this code with anyone: without it they can't get in. Then change your password from the admin's account page, or with Forgot password on the sign-in page.",
+        }}
+        siteUrl={siteUrl}
+        reason={adminReason}
+      />
+    ),
+  };
+}

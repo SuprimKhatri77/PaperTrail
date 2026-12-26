@@ -14,4 +14,10 @@ describe("authErrorMessage", () => {
     );
     expect(authErrorMessage(null)).toBe("Something went wrong. Try again.");
   });
+
+  test("two-step sign-in codes say what to do next", () => {
+    expect(authErrorMessage({ code: "INVALID_CODE", status: 401 })).toMatch(/isn't right/);
+    expect(authErrorMessage({ code: "OTP_HAS_EXPIRED", status: 400 })).toMatch(/Send a new one/);
+    expect(authErrorMessage({ code: "INVALID_TWO_FACTOR_COOKIE", status: 401 })).toMatch(/password again/);
+  });
 });
