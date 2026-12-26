@@ -100,6 +100,8 @@ import { AgentChat } from "./agent-chat";
 import { AgentMenu, PastePanel } from "./agent-menu";
 import { useCodeGate } from "./code-dialog";
 import { deviceId, postWithCode, savedCode } from "@/lib/codes/client";
+import { identityOf } from "@/lib/codes/identity";
+import { newPrintNonce } from "@/lib/print-pass/client";
 import { TextEditor } from "./block-editors";
 import { DetailsForm } from "./details-form";
 import { DraftsHome, draftName } from "./drafts-home";
@@ -1123,15 +1125,20 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
     setView("preview");
     setPrinting(true);
     try {
-      // Counted like a Word download; staging always keeps the watermark (the route says so).
-      const answer = await gate.withCode<{ downloadsLeft: number; watermark: boolean }>(
+      // Counted like a Word download; staging always keeps the watermark (the route says so). The answer's pass,
+      // signed for this print's number and this report, is what lets the preview print clean (lib/print-pass).
+      const nonce = newPrintNonce();
+      const answer = await gate.withCode<{ downloadsLeft: number; watermark: boolean; pass?: string }>(
         "download",
         "/api/project-docs/unlock",
-        { doc },
+        { doc, printNonce: nonce },
         (message) => toast.error(message),
       );
       if (!answer) return;
-      const result = (await preview.current?.print({ unlocked: !answer.watermark })) ?? "busy";
+      const pass = { nonce, signature: answer.pass ?? "", identity: identityOf(doc) };
+      const result = (await preview.current?.print({ unlocked: !answer.watermark, pass })) ?? "busy";
+      if (result === "refused")
+        toast.error("Couldn't confirm this download with the server. Reload the page and try again.");
       if (result === "failed") toast.error("Couldn't lay out the latest pages. Change something and try again.");
       if (result === "busy") toast.error("The pages are taking long to lay out. Try again in a moment.");
       if (result === "printed")
