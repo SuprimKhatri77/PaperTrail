@@ -13,7 +13,7 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { checkPrintPass, type PrintPass } from "@/lib/print-pass/client";
 import { figureSize, resizedPercent } from "@/lib/project-docs/images";
-import { docKinds, type DocKind } from "@/lib/project-docs/model";
+import type { DocKind } from "@/lib/project-docs/model";
 import { reportError } from "@/lib/report-error";
 import { cn } from "@/lib/utils";
 import { registerKeepHeadings } from "./keep-headings";
@@ -120,8 +120,12 @@ const markStyle = [
  * the pages out) and print. This only makes that real work instead of one class in the developer tools; a copy
  * printed without the watermark still comes out blank (scrambleCss). Card f6c9d02e has the options weighed.
  */
-function stampPages(pages: HTMLElement) {
-  for (const page of pages.querySelectorAll<HTMLElement>(".pagedjs_page")) {
+function stampPages(pages: HTMLElement, jokes: string[][]) {
+  for (const [index, page] of pages.querySelectorAll<HTMLElement>(".pagedjs_page").entries()) {
+    // This page's blank-print joke (scrambleCss shows it), on the page itself: still right when a script wraps or
+    // reorders the pages, where counting siblings would give every page the first one.
+    const joke = jokes[index % jokes.length]!.join("\n");
+    if (page.getAttribute("data-pd-joke") !== joke) page.setAttribute("data-pd-joke", joke);
     let mark = page.querySelector<HTMLElement>(":scope > [data-pd-mark]");
     if (!mark) {
       mark = document.createElement("div");
@@ -135,7 +139,7 @@ function stampPages(pages: HTMLElement) {
 
 /**
  * Every print the writer didn't start after a code (Ctrl+P, or a script that copies the pages out and prints them)
- * comes out as blank pages, each with a joke (kindJokes, then blankPageJokes, in turn) and where the clean PDF is: the text and
+ * comes out as blank pages, each with a joke (kindJokes, then blankPageJokes, in turn: stampPages) and where the clean PDF is: the text and
  * pictures aren't in that PDF at all. The screen is untouched. Only print() below switches it off, with a flag no
  * other script can reach, so it doesn't matter who calls the browser's print.
  *
@@ -175,47 +179,45 @@ const blankPageJokes = [
   ["Terms and conditions apply.", "(mostly: get a code)"],
 ];
 
-/**
- * Jokes for the document being printed, shown before the general ones (the preview marks <html> with its kind,
- * data-pd-jokes). Without the mark, say in pages copied to another tab, the general ones show.
- */
+/** Jokes written for the document being printed, shown before the general ones (stampPages puts them on the pages). */
 const kindJokes: Record<DocKind, string[][]> = {
   proposal: [
-    ["Proposed: a project.", "Delivered: a blank page."],
-    ["Objectives:", "1. Print the proposal for free", "2. ❌"],
-    ["Problem statement:", "no code was found."],
-    ["Expected outcome: a clean proposal.", "Actual outcome: this."],
-    ["Feasibility study:", "printing without a code", "❌ not feasible"],
-    ["Your supervisor asked for a proposal,", "not a proposal of white space. 😌"],
-    ["Methodology:", "Ctrl+P → hope → this page"],
-    ["Proposal rejected. 🙅", "Reason: it's blank."],
-    ["Gantt chart:", "Week 1: try to print it free", "Week 2: get a code"],
-    ["Scope of the project:", "about this much. ⬜"],
+    ["Feasibility study:", "Technical feasibility ✅", "Operational feasibility ✅", "Economic feasibility ❌"],
+    ["Existing system: this page.", "Proposed system: you pay, it prints."],
+    ["Expected outcome: a proposal.", "Actual outcome: a proposal", "to buy a code."],
+    ["Budget: Rs 0", "Result: exactly what you paid for."],
+    ["Methodology: Agile", "Sprint 1: press Ctrl+P", "Sprint 2: regret"],
+    ["Literature review:", "no literature was harmed", "in the making of this page."],
+    ["Supervisor's remarks:", "See me."],
+    ["Scope and limitations:", "Scope: none.", "Limitations: see scope."],
   ],
   report: [
     ["Chapter 1: Introduction", "Chapter 2: there is no chapter 2"],
     ["Abstract:", "so abstract it's invisible."],
-    ["Results and discussion:", "Results: none.", "Discussion: get a code."],
-    ["Testing: printed without a code", "Expected: report · Actual: blank", "Status: FAIL ❌"],
-    ["Conclusion:", "this report concluded before it began."],
-    ["Limitations of the study:", "no code was used."],
-    ["Future enhancement:", "a code. 💡"],
-    ["References:", "[1] hernehoraa.com/pricing"],
     ["Plagiarism check: 0% ✅", "(there's nothing to check)"],
-    ["Table of contents:", "1. Nothing ........ 1"],
+    ["Declaration:", "I declare this page is my own work.", "It's blank, so that's technically true."],
+    ["List of figures:", "Figure 1.1: this page"],
+    ["Acknowledgement:", "We'd like to thank absolutely no one", "for this page."],
+    ["Test case: print without a code", "Expected: report", "Actual: this", "Status: FAIL ❌"],
+    ["Future enhancements:", "text."],
+    ["Conclusion:", "this report concluded", "before it began."],
   ],
   internship: [
-    ["Days at the internship: 60", "Pages in this report: 0"],
-    ["You learned a lot at your internship.", "This page learned nothing."],
-    ["Your mentor signed the logbook.", "Nobody signed this page."],
-    ["Learning outcome:", "printing needs a code. 📚"],
-    ["Tasks performed:", "• Ctrl+P", "• that's it"],
-    ["Two months of internship,", "two seconds of blank pages."],
-    ["Supervisor's evaluation:", "Punctuality ✅", "Report ❌"],
-    ["Daily log, last day:", "tried to print the report.", "it was blank."],
-    ["Work experience: ✅", "Report experience: ⬜"],
+    ["Organization profile:", "a company that pays its interns", "more than you paid for this PDF."],
+    ["Roles and responsibilities:", "1. Make the tea ✅", "2. Print the report ❌"],
+    ["Skills gained:", "Teamwork ✅ · Git ✅", "Paying for things ❌"],
+    ["Mentor's feedback:", "\u201cShows initiative.\u201d", "(just not the right kind)"],
+    ["Internship: unpaid.", "This report: also unpaid. 👀"],
+    ["Challenges faced:", "this page."],
+    ["Lessons learned:", "Ctrl+P is not a payment method."],
+    ["Logbook, day 61:", "printed the report.", "it was blank."],
   ],
 };
+
+/** The jokes, in turn, for a page of this document (or of any, without one). */
+function jokesFor(kind: DocKind | undefined) {
+  return kind ? [...kindJokes[kind], ...blankPageJokes] : blankPageJokes;
+}
 
 /** CSS string content: lines joined by line breaks (shown by white-space: pre). */
 function cssLines(lines: string[]) {
@@ -251,8 +253,8 @@ const scrambleCss = `@layer pd-print-guard { @media print {
     clip-path: none !important; mask: none !important;
   }
 ${jokeRules(blankPageJokes)}
-  /* The document's own jokes first: more specific, so they win in this layer. */
-${docKinds.map((kind) => jokeRules([...kindJokes[kind], ...blankPageJokes], `html[data-pd-jokes="${kind}"] `)).join("\n")}
+  /* The page's own joke (stampPages), when it has one: more specific, so it wins in this layer. */
+  .pagedjs_page.pagedjs_page[data-pd-joke]::after { content: attr(data-pd-joke) "\\A\\A" "Get the clean PDF at hernehoraa.com/pricing" !important; }
 } }`;
 
 /** Set only while print() has the dialog open for a print the server allowed. */
@@ -341,6 +343,8 @@ export function PagedPreview({
   const frame = useRef<HTMLDivElement>(null);
   const pagesHost = useRef<HTMLDivElement>(null);
   const current = useRef<{ previewer: Previewer; node: HTMLElement } | null>(null);
+  // The blank-print jokes stampPages puts on these pages: this document's first.
+  const pageJokes = useRef(jokesFor(jokes));
   // Puts back a watermark taken off the pages, except while an unlocked (paid) print is open.
   const guard = useRef<MutationObserver | null>(null);
   const unlocking = useRef(false);
@@ -474,7 +478,7 @@ export function PagedPreview({
         allowedPrint = false;
         keepScramble();
         unlocking.current = false;
-        stampPages(node);
+        stampPages(node, pageJokes.current);
         // Not if newer pages replaced these meanwhile (Safari keeps running while its print dialog is open).
         if (current.current?.node === node) pagesHost.current?.append(node);
         host.remove();
@@ -488,11 +492,8 @@ export function PagedPreview({
   // Prints the writer didn't start come out blank (scrambleCss), with this document's jokes first.
   useEffect(() => guardPrints(), []);
   useEffect(() => {
-    if (!jokes) return;
-    document.documentElement.dataset.pdJokes = jokes;
-    return () => {
-      delete document.documentElement.dataset.pdJokes;
-    };
+    pageJokes.current = jokesFor(jokes);
+    if (current.current) stampPages(current.current.node, pageJokes.current);
   }, [jokes]);
 
   // Fit the A4 pages to the column.
@@ -556,16 +557,21 @@ export function PagedPreview({
         if (!node) throw new Error("pagedjs drew no pages");
         node.classList.add(...(fontClassName ? fontClassName.split(" ") : []));
         onRendered?.(node);
-        stampPages(node);
+        stampPages(node, pageJokes.current);
         // Swap: the new pages in, the old renderer's styles out.
         pagesHost.current?.replaceChildren(node);
         current.current?.previewer.polisher.destroy();
         current.current = { previewer, node };
         guard.current?.disconnect();
         guard.current = new MutationObserver(() => {
-          if (!unlocking.current) stampPages(node);
+          if (!unlocking.current) stampPages(node, pageJokes.current);
         });
-        guard.current.observe(node, { subtree: true, childList: true, attributes: true, attributeFilter: ["style"] });
+        guard.current.observe(node, {
+          subtree: true,
+          childList: true,
+          attributes: true,
+          attributeFilter: ["style", "data-pd-joke"],
+        });
         setPages(flow.total);
       } catch (error) {
         previewer.polisher.destroy();

@@ -75,10 +75,20 @@ test("the preview is watermarked; Word asks for a code, refuses a wrong one, and
   await expect(copied).toBeVisible();
   const printed = await printedAs();
   expect(printed.text).toBe("hidden");
-  expect(printed.note).toContain("Proposed: a project.");
+  expect(printed.note).toContain("Feasibility study:");
   expect(printed.note).toContain("Get the clean PDF at hernehoraa.com/pricing");
-  // Without the document's mark (say, the pages copied to another tab), the general jokes show.
-  await page.evaluate(() => delete document.documentElement.dataset.pdJokes);
+  // Each page carries its own joke, so pages a script puts in wrappers of their own don't all get the first one.
+  expect(
+    await page.evaluate(() => {
+      const [first, second] = document.querySelectorAll<HTMLElement>("#pd-print-host .pagedjs_page");
+      const wrap = document.createElement("div");
+      second!.replaceWith(wrap);
+      wrap.append(second!);
+      return getComputedStyle(second!, "::after").content === getComputedStyle(first!, "::after").content;
+    }),
+  ).toBe(false);
+  // With the page's joke stripped off, the general ones show.
+  await copied.evaluate((node) => node.removeAttribute("data-pd-joke"));
   expect((await printedAs()).note).toContain("Chorne horaa???");
   await page.addStyleTag({ content: "@media print { * { visibility: visible !important; } }" });
   expect((await printedAs()).text).toBe("hidden");
