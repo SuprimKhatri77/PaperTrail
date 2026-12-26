@@ -54,8 +54,8 @@ test("the preview is watermarked; Word asks for a code, refuses a wrong one, and
   await expect(firstPage).toBeHidden();
   await page.emulateMedia({ media: "screen" });
 
-  // A script that copies the pages out, strips their watermarks and prints the copy gets blank pages, each asking
-  // "Chorne horaa???" and pointing at the pricing. A stylesheet added to undo it loses, and deleting the rules
+  // A script that copies the pages out, strips their watermarks and prints the copy gets blank pages, each with a
+  // joke (the proposal's own first) and pointing at the pricing. A stylesheet added to undo it loses, and deleting the rules
   // brings them back.
   await page.evaluate(() => {
     const pages = document.querySelector(".pd-preview .pagedjs_pages")!.cloneNode(true) as HTMLElement;
@@ -75,8 +75,21 @@ test("the preview is watermarked; Word asks for a code, refuses a wrong one, and
   await expect(copied).toBeVisible();
   const printed = await printedAs();
   expect(printed.text).toBe("hidden");
-  expect(printed.note).toContain("Chorne horaa???");
+  expect(printed.note).toContain("Feasibility study:");
   expect(printed.note).toContain("Get the clean PDF at hernehoraa.com/pricing");
+  // Each page carries its own joke, so pages a script puts in wrappers of their own don't all get the first one.
+  expect(
+    await page.evaluate(() => {
+      const [first, second] = document.querySelectorAll<HTMLElement>("#pd-print-host .pagedjs_page");
+      const wrap = document.createElement("div");
+      second!.replaceWith(wrap);
+      wrap.append(second!);
+      return getComputedStyle(second!, "::after").content === getComputedStyle(first!, "::after").content;
+    }),
+  ).toBe(false);
+  // With the page's joke stripped off, the general ones show.
+  await copied.evaluate((node) => node.removeAttribute("data-pd-joke"));
+  expect((await printedAs()).note).toContain("Chorne horaa???");
   await page.addStyleTag({ content: "@media print { * { visibility: visible !important; } }" });
   expect((await printedAs()).text).toBe("hidden");
   await page.evaluate(() => {
