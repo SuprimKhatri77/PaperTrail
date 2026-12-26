@@ -11,7 +11,9 @@ import {
 } from "react";
 
 import { Spinner } from "@/components/ui/spinner";
+import { checkPrintPass, type PrintPass } from "@/lib/print-pass/client";
 import { figureSize, resizedPercent } from "@/lib/project-docs/images";
+import { reportError } from "@/lib/report-error";
 import { cn } from "@/lib/utils";
 import { registerKeepHeadings } from "./keep-headings";
 import { loadPageFonts } from "./page-fonts";
@@ -49,15 +51,16 @@ function typing(target: EventTarget | null) {
 const sizable = ".pd-figure[data-resize] > :is(img, svg)";
 export type FigureResize = "width" | "scale";
 
-export type PrintResult = "printed" | "failed" | "busy";
+export type PrintResult = "printed" | "failed" | "busy" | "refused";
 
 export type PagedPreviewHandle = {
   /**
    * Lays out any change still waiting, then opens the print dialog with
    * pages that match the text. "failed" when the latest layout failed,
-   * "busy" when it didn't finish in time.
+   * "busy" when it didn't finish in time, "refused" when the server's pass
+   * for this print didn't check out (lib/print-pass).
    */
-  print: (options?: { unlocked?: boolean }) => Promise<PrintResult>;
+  print: (options: { unlocked?: boolean; pass?: PrintPass }) => Promise<PrintResult>;
   /**
    * Scrolls the page holding the element with this id into view ("cover" for
    * the first page). Does nothing when the pages don't have it (yet).
@@ -379,7 +382,12 @@ export function PagedPreview({
       if (/^H[2-4]$/.test(target.tagName)) scrollToTarget(target, 96);
       else scrollToTarget(target.closest(".pagedjs_page") ?? target, 48);
     },
-    async print({ unlocked = false } = {}) {
+    async print({ unlocked = false, pass }) {
+      // A clean print needs the server's pass for it; checked first, as each pass is checked only once.
+      if (!(await checkPrintPass(pass))) {
+        reportError(new Error("A print pass didn't check out"));
+        return "refused";
+      }
       // Skip the typing pause and wait for the pages to catch up with the text.
       window.clearTimeout(timer.current);
       if (!queue.current.running && renderedRef.current !== latest.current) startNow.current();
@@ -399,7 +407,7 @@ export function PagedPreview({
       document.body.append(host);
       host.append(node);
       document.documentElement.classList.add("pd-printing");
-      // The server allowed this print (print() is only called after a code): not blanked until the dialog closes.
+      // The server allowed this print (its pass checked out above): not blanked until the dialog closes.
       allowedPrint = true;
       scramble?.remove();
       // A print the server unlocked (a paid code) goes without the preview's watermark, until the dialog closes.
