@@ -97,9 +97,11 @@ import {
 import { cn } from "@/lib/utils";
 import { HoverGlide } from "@/components/ui/hover-glide";
 import { AgentChat } from "./agent-chat";
-import { AgentMenu, PastePanel } from "./agent-menu";
+import { AgentSubmenu, focusReplyBox, PastePanel } from "./agent-menu";
 import { useCodeGate } from "./code-dialog";
 import { deviceId, postWithCode, savedCode } from "@/lib/codes/client";
+import { signedIdentity } from "@/lib/codes/identity";
+import { newPrintNonce } from "@/lib/print-pass/client";
 import { TextEditor } from "./block-editors";
 import { DetailsForm } from "./details-form";
 import { DraftsHome, draftName } from "./drafts-home";
@@ -218,6 +220,7 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
   const [doc, setDoc] = useState<ProjectDoc | null>(null);
   /** The draft as it is now, for a toast's Undo that runs later. */
   const latestDoc = useLatest(doc);
+  const moreButton = useRef<HTMLButtonElement>(null);
   // On the start panel: the cover details of the draft it starts from (the last of this kind, else of the other).
   const [carryFrom, setCarryFrom] = useState<{ details: Details; kind: DocKind } | null>(null);
   const [switching, setSwitching] = useState(false);
@@ -1123,15 +1126,28 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
     setView("preview");
     setPrinting(true);
     try {
-      // Counted like a Word download; staging always keeps the watermark (the route says so).
-      const answer = await gate.withCode<{ downloadsLeft: number; watermark: boolean }>(
+      // Counted like a Word download; staging always keeps the watermark (the route says so). The answer's pass,
+      // signed for this print's number and this report, is what lets the preview print clean (lib/print-pass).
+      const nonce = newPrintNonce();
+      const answer = await gate.withCode<{ downloadsLeft: number; watermark: boolean; pass?: string }>(
         "download",
         "/api/project-docs/unlock",
-        { doc },
+        { doc, printNonce: nonce },
         (message) => toast.error(message),
       );
       if (!answer) return;
-      const result = (await preview.current?.print({ unlocked: !answer.watermark })) ?? "busy";
+      // The server signs the report it parsed (projectDocSchema can fill in a report's title, say), so the pass is
+      // checked against the same. A draft switched while the code was checked isn't the report the pass is for.
+      const identity = signedIdentity(doc);
+      const now = latestDoc.current;
+      if (!now || signedIdentity(now) !== identity) {
+        toast.error("The draft changed while your code was checked. Press Save as PDF again.");
+        return;
+      }
+      const pass = { nonce, signature: answer.pass ?? "", identity };
+      const result = (await preview.current?.print({ unlocked: !answer.watermark, pass })) ?? "busy";
+      if (result === "refused")
+        toast.error("Couldn't confirm this download with the server. Reload the page and try again.");
       if (result === "failed") toast.error("Couldn't lay out the latest pages. Change something and try again.");
       if (result === "busy") toast.error("The pages are taking long to lay out. Try again in a moment.");
       if (result === "printed")
@@ -1212,81 +1228,40 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
           trigger={<FormatButton current={doc.details.university} className="max-sm:hidden" />}
         />
         {stale ? null : <SaveStatus state={saveState} />}
+        {/* Save as PDF stays in the bar; Write with AI, Slides, Word and the draft's own actions are under More. */}
         <div className="ml-auto flex shrink-0 items-center gap-1">
-          <AgentMenu
-            doc={doc}
-            prompt={aiPrompt}
-            onOpen={() => void loadPrompt(false)}
-            onUnlock={() => void loadPrompt(true)}
-            onPaste={() => openAside("paste")}
-            onShowPrompt={() => openAside("paste", true)}
-            onChat={demoAgent ? () => openAside("chat") : undefined}
-          />
-          {/* Below md, Open, Draft file and New fold into More, so Word and Save as PDF stay on a phone's screen. */}
           <MoreMenu
             kind={kind}
+            agent={
+              <AgentSubmenu
+                doc={doc}
+                prompt={aiPrompt}
+                onOpen={() => void loadPrompt(false)}
+                onUnlock={() => void loadPrompt(true)}
+                onPaste={() => openAside("paste")}
+                onShowPrompt={() => openAside("paste", true)}
+                onChat={demoAgent ? () => openAside("chat") : undefined}
+              />
+            }
+            onSlides={kind === "report" ? openSlides : undefined}
+            onWord={exportWord}
+            busy={exporting}
             onOpen={() => opener.current?.click()}
             onDownload={() => void downloadDraft()}
             onStartOver={() => setStartingOver(true)}
+            buttonRef={moreButton}
             onDelete={() => draftId && void removeDraft(draftId, doc)}
             onDrafts={() => void showDrafts()}
-            onSlides={kind === "report" ? openSlides : undefined}
           />
-          {kind === "report" ? (
-            <Tip label="Make defense slides from this report" side="bottom">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={openSlides}
-                aria-label="Slides"
-                className={cn(iconBelowXl, "max-md:hidden")}
-              >
-                <PresentationChart size={14} aria-hidden /> <span className="hidden xl:inline">Slides</span>
-              </Button>
-            </Tip>
-          ) : null}
-          <Tip label="Open a draft file" side="bottom">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => opener.current?.click()}
-              aria-label="Open"
-              className={cn(iconBelowXl, "max-md:hidden")}
-            >
-              <FolderOpen size={14} aria-hidden /> <span className="hidden xl:inline">Open</span>
-            </Button>
-          </Tip>
-          <Tip label="Download a draft file to continue on another device" side="bottom">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => void downloadDraft()}
-              aria-label="Draft file"
-              className={cn(iconBelowXl, "max-md:hidden")}
-            >
-              <DownloadSimple size={14} aria-hidden /> <span className="hidden xl:inline">Draft file</span>
-            </Button>
-          </Tip>
           <StartOver
             kind={kind}
             university={doc.details.university}
             open={startingOver}
             onOpenChange={setStartingOver}
             onConfirm={(key) => void startNew(key)}
+            returnFocus={moreButton}
           />
           <span aria-hidden className="mx-1 hidden h-5 w-px bg-line sm:block" />
-          <Tip label="Download as a Word file" side="bottom">
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={exportWord}
-              pending={exporting}
-              aria-label="Word"
-              className="max-sm:w-7 max-sm:px-0"
-            >
-              <FileText size={14} aria-hidden /> <span className="hidden sm:inline">Word</span>
-            </Button>
-          </Tip>
           {/* Under 360px (the smallest phones) the bar has room for its icon only. */}
           <Button
             size="sm"
@@ -1514,6 +1489,7 @@ function Editor({ fontClassName }: { fontClassName?: string }) {
         <div className={cn("min-h-0 min-w-0 overflow-y-auto overscroll-contain", view === "edit" && "hidden xl:block")}>
           <PagedPreview
             ref={preview}
+            jokes={doc.kind}
             html={html}
             css={documentCss(doc.kind, doc.details.university)}
             textWidth={textWidthInches(universityOf(doc.details).layout)}
@@ -1857,8 +1833,6 @@ function Gaps({ gaps, onGo }: { gaps: ReturnType<typeof findGaps>; onGo: (gap: G
 
 /** Top-bar buttons that show only their icon below lg: square, like the icon size. */
 // Open, Draft file and New keep their words for xl: at lg the parts list's head takes the room.
-const iconBelowXl = "max-xl:w-7 max-xl:px-0";
-
 const kindLabels: Record<DocKind, string> = { proposal: "Proposal", report: "Report", internship: "Internship" };
 /** The kind's name in a sentence. */
 const kindNames: Record<DocKind, string> = { proposal: "proposal", report: "report", internship: "internship report" };
@@ -1993,27 +1967,29 @@ function StartOver({
   open,
   onOpenChange,
   onConfirm,
+  returnFocus,
 }: {
   kind: DocKind;
   university: UniversityKey;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onConfirm: (key: OutlineKey) => void;
+  /** Where the focus goes back to when it closes: it opens from the More menu, not from a trigger of its own. */
+  returnFocus: React.RefObject<HTMLButtonElement | null>;
 }) {
   const outlines = outlineChoices(university, kind);
   const [key, setKey] = useState<OutlineKey>(outlines[0].value);
   return (
     <AlertDialog.Root open={open} onOpenChange={onOpenChange}>
-      <Tip label={`Start a new ${kindNames[kind]}`} side="bottom">
-        <AlertDialog.Trigger asChild>
-          <Button variant="ghost" size="sm" aria-label="New" className={cn(iconBelowXl, "max-md:hidden")}>
-            <FilePlus size={14} aria-hidden /> <span className="hidden xl:inline">New</span>
-          </Button>
-        </AlertDialog.Trigger>
-      </Tip>
       <AlertDialog.Portal>
         <AlertDialog.Overlay className="fixed inset-0 z-50 bg-ink/25 backdrop-blur-[2px] animate-fade" />
-        <AlertDialog.Content className="fixed top-1/2 left-1/2 z-50 w-[min(92vw,460px)] -translate-x-1/2 -translate-y-1/2 border border-line-strong bg-surface p-6 shadow-float animate-fade">
+        <AlertDialog.Content
+          className="fixed top-1/2 left-1/2 z-50 w-[min(92vw,460px)] -translate-x-1/2 -translate-y-1/2 border border-line-strong bg-surface p-6 shadow-float animate-fade"
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            returnFocus.current?.focus();
+          }}
+        >
           <Corners />
           <AlertDialog.Title className="text-lg font-medium tracking-[-0.01em]">
             Start a new {kindNames[kind]}?
@@ -2048,79 +2024,101 @@ function StartOver({
 const menuItem = "flex cursor-default items-center gap-2.5 px-2.5 py-2 text-[13px] text-ink outline-none";
 
 /**
- * Slides (for a report), Open, Draft file and New, which fold in here below md, where the bar has no room for them;
- * and, at every width, the list of drafts and Delete.
+ * Everything in the writer's top bar but the kind, the format and Save as PDF, so the bar stays short at every width:
+ * Write with AI (a submenu), Slides (for a report) and Word; then the draft's own actions (the list of drafts, a draft
+ * file to open or download, a new one) and Delete.
  */
 function MoreMenu({
   kind,
+  agent,
+  onSlides,
+  onWord,
+  busy,
   onOpen,
   onDownload,
   onStartOver,
   onDelete,
   onDrafts,
-  onSlides,
+  buttonRef,
 }: {
   kind: DocKind;
+  /** The Write with AI submenu (AgentSubmenu). */
+  agent: React.ReactNode;
+  onSlides?: () => void;
+  onWord: () => void;
+  /** A Word file is being made: the button shows it, and Word can't start again until it's done. */
+  busy: boolean;
   onOpen: () => void;
   onDownload: () => void;
   onStartOver: () => void;
   onDelete: () => void;
   onDrafts: () => void;
-  onSlides?: () => void;
+  /** The More button, which the start-over dialog gives the focus back to. */
+  buttonRef: React.RefObject<HTMLButtonElement | null>;
 }) {
-  // Starting over opens a dialog, which takes the focus: the menu doesn't hand it back to its button.
-  const toDialog = useRef(false);
+  // Starting over opens a dialog, and Paste its reply the paste panel: the menu doesn't hand the focus back to its
+  // button then, but leaves it to the dialog, or puts it in the panel's reply box.
+  const focusAfter = useRef<"dialog" | "reply" | null>(null);
+  const icon = "shrink-0 text-ink-soft";
   return (
     <DropdownMenu.Root>
-      <DropdownMenu.Trigger asChild>
-        <Button variant="ghost" size="sm" aria-label="More" className="w-7 px-0">
-          <DotsThree size={16} weight="bold" aria-hidden />
-        </Button>
-      </DropdownMenu.Trigger>
+      <Tip label="Write with AI, slides, Word and more" side="bottom">
+        <DropdownMenu.Trigger asChild>
+          <Button ref={buttonRef} variant="ghost" size="sm" aria-label="More" className="w-7 px-0">
+            {busy ? <Spinner className="size-3.5" /> : <DotsThree size={16} weight="bold" aria-hidden />}
+          </Button>
+        </DropdownMenu.Trigger>
+      </Tip>
       <DropdownMenu.Portal>
         <DropdownMenu.Content
           align="end"
           sideOffset={4}
           collisionPadding={8}
-          className="z-50 w-60 border border-line bg-surface p-1 shadow-float animate-fade"
+          className="z-50 w-64 border border-line bg-surface p-1 shadow-float animate-fade"
           onCloseAutoFocus={(event) => {
-            if (!toDialog.current) return;
-            toDialog.current = false;
+            const after = focusAfter.current;
+            focusAfter.current = null;
+            if (!after) return;
             event.preventDefault();
+            if (after === "reply") focusReplyBox();
+          }}
+          onClick={(event) => {
+            // Paste its reply sits in the submenu: note it on the way out, wherever the click came from.
+            if ((event.target as HTMLElement).closest("[data-pd-paste]")) focusAfter.current = "reply";
           }}
         >
           <HoverGlide items='[role^="menuitem"]'>
-            <DropdownMenu.Item className={menuItem} onSelect={onDrafts}>
-              <Files size={16} aria-hidden className="shrink-0 text-ink-soft" /> All your drafts
+            {agent}
+            {onSlides ? (
+              <DropdownMenu.Item className={menuItem} onSelect={onSlides}>
+                <PresentationChart size={16} aria-hidden className={icon} /> Make defense slides
+              </DropdownMenu.Item>
+            ) : null}
+            <DropdownMenu.Item className={cn(menuItem, "data-disabled:opacity-50")} disabled={busy} onSelect={onWord}>
+              <FileText size={16} aria-hidden className={icon} />
+              <span className="flex-1">Download as Word</span>
+              <span className="font-mono text-[11px] text-ink-muted">.docx</span>
             </DropdownMenu.Item>
             <DropdownMenu.Separator className="my-1 h-px bg-line" />
-            {/* What the bar shows from md up. */}
-            <div className="md:hidden">
-              {onSlides ? (
-                <>
-                  <DropdownMenu.Item className={menuItem} onSelect={onSlides}>
-                    <PresentationChart size={16} aria-hidden className="shrink-0 text-ink-soft" /> Make defense slides
-                  </DropdownMenu.Item>
-                  <DropdownMenu.Separator className="my-1 h-px bg-line" />
-                </>
-              ) : null}
-              <DropdownMenu.Item className={menuItem} onSelect={onOpen}>
-                <FolderOpen size={16} aria-hidden className="shrink-0 text-ink-soft" /> Open a draft file
-              </DropdownMenu.Item>
-              <DropdownMenu.Item className={menuItem} onSelect={onDownload}>
-                <DownloadSimple size={16} aria-hidden className="shrink-0 text-ink-soft" /> Download a draft file
-              </DropdownMenu.Item>
-              <DropdownMenu.Separator className="my-1 h-px bg-line" />
-              <DropdownMenu.Item
-                className={menuItem}
-                onSelect={() => {
-                  toDialog.current = true;
-                  onStartOver();
-                }}
-              >
-                <FilePlus size={16} aria-hidden className="shrink-0 text-ink-soft" /> Start a new {kindNames[kind]}…
-              </DropdownMenu.Item>
-            </div>
+            <DropdownMenu.Item className={menuItem} onSelect={onDrafts}>
+              <Files size={16} aria-hidden className={icon} /> All your drafts
+            </DropdownMenu.Item>
+            <DropdownMenu.Item className={menuItem} onSelect={onOpen}>
+              <FolderOpen size={16} aria-hidden className={icon} /> Open a draft file
+            </DropdownMenu.Item>
+            <DropdownMenu.Item className={menuItem} onSelect={onDownload}>
+              <DownloadSimple size={16} aria-hidden className={icon} /> Download a draft file
+            </DropdownMenu.Item>
+            <DropdownMenu.Item
+              className={menuItem}
+              onSelect={() => {
+                focusAfter.current = "dialog";
+                onStartOver();
+              }}
+            >
+              <FilePlus size={16} aria-hidden className={icon} /> Start a new {kindNames[kind]}…
+            </DropdownMenu.Item>
+            <DropdownMenu.Separator className="my-1 h-px bg-line" />
             <DropdownMenu.Item className={cn(menuItem, "text-danger")} onSelect={onDelete}>
               <Trash size={16} aria-hidden className="shrink-0 text-danger" /> Delete this {kindNames[kind]}
             </DropdownMenu.Item>

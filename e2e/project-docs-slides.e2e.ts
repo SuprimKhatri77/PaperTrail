@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 
 import { expect as baseExpect, type Locator, type Page, test } from "@playwright/test";
-import { choose, startWriting, toQuestion } from "./start-screen";
+import { choose, fromMore, startWriting, toQuestion } from "./start-screen";
 
 /*
  * The defense slides (/tools/project-docs/slides): made from the report draft
@@ -42,7 +42,7 @@ async function openSlides(page: Page) {
     page.getByLabel("Problem Definition text"),
     "Students lose things on campus every week. Owners rarely get them back.",
   );
-  await page.getByRole("button", { name: "Slides" }).click();
+  await fromMore(page, "Make defense slides");
   await expect(page).toHaveURL(/\/tools\/project-docs\/slides\?report=[^&]+$/);
   const list = page.getByRole("navigation", { name: "Slides" });
   await expect(list.getByRole("button", { name: "Slide 1: Campus Lost and Found" })).toBeVisible();
@@ -74,7 +74,7 @@ test("slides made from the report: edit, reorder, add, keep across a reload and 
   await paste(page.getByLabel("Project Objectives text"), "- To list found items\n- To tell owners");
 
   // Straight to the slides: the report is saved first, so its last words are on them.
-  await page.getByRole("button", { name: "Slides" }).click();
+  await fromMore(page, "Make defense slides");
   await expect(page).toHaveURL(/\/tools\/project-docs\/slides\?report=[^&]+$/);
   const list = page.getByRole("navigation", { name: "Slides" });
   await expect(list.getByRole("button", { name: "Slide 1: Campus Lost and Found" })).toBeVisible();
@@ -162,7 +162,7 @@ test("the report changed since the slides were made: the student can make them a
   await choose(page, "Final project report");
   await startWriting(page);
   await page.getByLabel("Project title").fill("First title");
-  await page.getByRole("button", { name: "Slides" }).click();
+  await fromMore(page, "Make defense slides");
   const list = page.getByRole("navigation", { name: "Slides" });
   await expect(list.getByRole("button", { name: "Slide 1: First title" })).toBeVisible();
   await expect(page.getByRole("status").getByText("Saved in this browser")).toBeVisible();
@@ -194,7 +194,7 @@ test("the report changed since the slides were made: the student can make them a
   // Long enough for the draft read to have landed: the typing must still be there.
   await page.waitForTimeout(1000);
   await expect(page.getByLabel("Project title")).toHaveValue("Second title");
-  await page.getByRole("button", { name: "Slides" }).click();
+  await fromMore(page, "Make defense slides");
   await expect(page.getByText("Your report changed since these slides were made.")).toBeVisible();
   await page.getByRole("button", { name: "Make them again" }).click();
   // The report has figures (a use case diagram, a Gantt chart), so it asks which to keep first.
@@ -214,7 +214,7 @@ test("on a phone the slides list runs across the top and the slide fits the scre
   await choose(page, "Final project report");
   await startWriting(page);
   await page.getByLabel("Project title").fill("Phone deck");
-  // Below md, Slides sits in the More menu.
+  // Slides sits in the More menu.
   await page.getByRole("button", { name: "More" }).click();
   await page.getByRole("menuitem", { name: "Make defense slides" }).click();
   await expect(page.getByRole("navigation", { name: "Slides" })).toBeVisible();

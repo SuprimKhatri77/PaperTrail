@@ -1,5 +1,7 @@
 import type { captureRouterTransitionStart } from "@sentry/nextjs";
 
+// First thing on every page: takes the browser functions the print pass checks with, before anything else can swap them.
+import "@/lib/print-pass/client";
 import { sentryOptions } from "@/lib/sentry-options";
 
 // Sentry is loaded after the page, and only with a DSN: it would otherwise add

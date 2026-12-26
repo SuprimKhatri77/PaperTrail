@@ -5,7 +5,7 @@ import { expect as baseExpect, type Locator, type Page, test } from "@playwright
 
 import { readZip } from "../lib/project-docs/stored-zip";
 import { downloadWithCode, enterCode, makeCode, ownVisitor } from "./codes";
-import { choose, pickFormat, startWriting, toQuestion } from "./start-screen";
+import { choose, fromMore, pickFormat, startWriting, toQuestion } from "./start-screen";
 
 test.use(ownVisitor);
 
@@ -104,19 +104,16 @@ test("write a proposal, preview its pages, keep and reopen the draft", async ({ 
   await expect(page.getByLabel("Project title")).toHaveValue("Campus Lost and Found");
 
   // Word file.
-  const word = await downloadWithCode(page, "Word", await makeCode(browser, "proposal"));
+  const word = await downloadWithCode(page, "Download as Word", await makeCode(browser, "proposal"));
   expect(word.suggestedFilename()).toBe("campus-lost-and-found-proposal.docx");
   const docx = await readFile((await word.path())!);
   expect(docx.subarray(0, 2).toString()).toBe("PK");
   expect(docx.length).toBeGreaterThan(5_000);
 
   // Draft file out, a new proposal (the college and students stay), then the draft back in.
-  const [draft] = await Promise.all([
-    page.waitForEvent("download"),
-    page.getByRole("button", { name: "Draft file" }).click(),
-  ]);
+  const [draft] = await Promise.all([page.waitForEvent("download"), fromMore(page, "Download a draft file")]);
   const draftPath = (await draft.path())!;
-  await page.getByRole("button", { name: "New" }).click();
+  await fromMore(page, /^Start a new/);
   await page.getByRole("button", { name: "Start it" }).click();
   await expect(page.getByLabel("Project title")).toHaveValue("");
   await expect(page.getByLabel("College", { exact: true })).toHaveValue("Test College of Technology");
@@ -150,6 +147,34 @@ test("on a phone a use case diagram's form fits the screen; its table of use cas
   expect(await cases.evaluate((table) => table.parentElement!.scrollWidth > table.parentElement!.clientWidth)).toBe(
     true,
   );
+});
+
+test("at every width the top bar fits: the kind, the format and Save as PDF, the rest under More", async ({ page }) => {
+  await page.goto("/tools/project-docs");
+  await startWriting(page);
+  await expect(page.getByLabel("Project title")).toBeVisible();
+  const header = page.locator("header");
+  for (const width of [1440, 1280, 1024, 768, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    expect(await header.evaluate((bar) => bar.scrollWidth <= bar.clientWidth), `${width}px`).toBe(true);
+    await expect(page.getByRole("button", { name: "Save as PDF" })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("button", { name: "More" })).toBeInViewport({ ratio: 1 });
+    for (const name of ["Word", "Write with AI", "Open", "Draft file", "New"]) {
+      await expect(page.getByRole("button", { name, exact: true })).toHaveCount(0);
+    }
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.getByRole("button", { name: "More" }).click();
+  await expect(page.getByRole("menuitem")).toHaveText([
+    "Write with AI",
+    "Download as Word.docx",
+    "All your drafts",
+    "Open a draft file",
+    "Download a draft file",
+    "Start a new proposal…",
+    "Delete this proposal",
+  ]);
+  await page.keyboard.press("Escape");
 });
 
 test("on a phone the top bar fits the screen: Open, Draft file and New are under More", async ({ page }) => {
@@ -210,6 +235,10 @@ test("Save as PDF right after typing prints the new text", async ({ page, browse
       Object.assign(window, {
         printed: host?.textContent ?? "",
         printedMarks: host?.querySelectorAll("[data-pd-mark]").length,
+        // The scramble for prints the writer didn't start (paged-preview.tsx) is off for this one.
+        printedScrambled: [...document.querySelectorAll("style")].some(
+          (style) => style.textContent?.includes("pd-print-guard") && !style.disabled,
+        ),
       });
       window.dispatchEvent(new Event("afterprint"));
     };
@@ -224,15 +253,44 @@ test("Save as PDF right after typing prints the new text", async ({ page, browse
   await enterCode(page, await makeCode(browser, "proposal"));
   const printed = () =>
     page.evaluate(() => {
-      const { printed, printedMarks } = window as unknown as { printed?: string; printedMarks?: number };
-      return { printed, printedMarks };
+      const { printed, printedMarks, printedScrambled } = window as unknown as {
+        printed?: string;
+        printedMarks?: number;
+        printedScrambled?: boolean;
+      };
+      return { printed, printedMarks, printedScrambled };
     });
   await expect.poll(async () => (await printed()).printed ?? "").toContain('"Printed Right Away"');
   // The unlocked print went without watermarks; the pages are back in the preview afterwards, watermarked again.
   expect((await printed()).printedMarks).toBe(0);
+  expect((await printed()).printedScrambled).toBe(false);
   await expect(preview(page)).toContainText('"Printed Right Away"');
   const pages = await preview(page).locator(".pagedjs_page").count();
   await expect(preview(page).locator("[data-pd-mark]")).toHaveCount(pages);
+  // And any later print the writer didn't start is scrambled again.
+  expect(
+    await page.evaluate(() =>
+      [...document.querySelectorAll("style")].some((style) => style.textContent?.includes("pd-print-guard")),
+    ),
+  ).toBe(true);
+});
+
+test("a faked unlock answer, with no pass from the server, doesn't print clean", async ({ page, browser }) => {
+  await page.goto("/tools/project-docs");
+  await startWriting(page);
+  await pagesShow(page, "Table of Contents");
+  await page.evaluate(() => {
+    window.print = () => Object.assign(window, { printCalled: true });
+  });
+  // What a script replacing fetch would answer: a download allowed, no watermark, but no signed pass (lib/print-pass).
+  await page.route("**/api/project-docs/unlock", (route) =>
+    route.fulfill({ status: 200, json: { downloadsLeft: 9, watermark: false } }),
+  );
+  await page.getByRole("button", { name: "Save as PDF" }).click();
+  await enterCode(page, await makeCode(browser, "proposal"));
+  await expect(page.getByText("Couldn't confirm this download with the server.")).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { printCalled?: boolean }).printCalled ?? false)).toBe(false);
+  await expect(page.locator("#pd-print-host")).toHaveCount(0);
 });
 
 test("a second tab that saves makes the first one stop saving", async ({ context }) => {
@@ -330,10 +388,7 @@ test("opening a draft file of the other kind makes a new draft and keeps the one
   await startWriting(page);
   await page.getByLabel("Project title").fill("Report One");
   await expect(page.getByText("Saved in this browser")).toBeVisible();
-  const [draft] = await Promise.all([
-    page.waitForEvent("download"),
-    page.getByRole("button", { name: "Draft file" }).click(),
-  ]);
+  const [draft] = await Promise.all([page.waitForEvent("download"), fromMore(page, "Download a draft file")]);
   const draftPath = (await draft.path())!;
   await page.getByLabel("Project title").fill("Report Two");
   await expect(page.getByText("Saved in this browser")).toBeVisible();
@@ -542,7 +597,10 @@ test("an internship report in Pokhara University's BCA format: its cover, recomm
   await expect(page.getByRole("button", { name: "Add a student" })).toHaveCount(0);
   await expect(page.getByLabel("College letterhead")).toHaveCount(0);
   await expect(page.getByLabel("Head of Department")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Slides" })).toHaveCount(0);
+  // Defense slides are made from a report only.
+  await page.getByRole("button", { name: "More" }).click();
+  await expect(page.getByRole("menuitem", { name: "Make defense slides" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
 
   await page.getByLabel("Role or position").fill("Web Application Backend Developer");
   await page.getByLabel("Organization", { exact: true }).fill("Reyansh Infosys");
@@ -575,7 +633,7 @@ test("an internship report in Pokhara University's BCA format: its cover, recomm
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
 
-  const word = await downloadWithCode(page, "Word", await makeCode(browser, "internship"));
+  const word = await downloadWithCode(page, "Download as Word", await makeCode(browser, "internship"));
   const xml = await wordXml((await word.path())!);
   expect(xml).toContain("AN INTERNSHIP REPORT AS &quot;WEB APPLICATION BACKEND DEVELOPER&quot; AT REYANSH INFOSYS");
   expect(xml).toContain("Table 1:");
@@ -976,7 +1034,7 @@ test("a use case diagram is filled in as lists, drawn in the pages, and goes to 
   await expect(drawn.locator("svg")).toContainText("Member");
 
   // Word gets the drawing as SVG, with a PNG the browser drew for readers without SVG.
-  const word = await downloadWithCode(page, "Word", await makeCode(browser, "proposal"));
+  const word = await downloadWithCode(page, "Download as Word", await makeCode(browser, "proposal"));
   const docx = (await readFile((await word.path())!)).toString("latin1");
   expect(docx).toMatch(/word\/media\/[^/]+\.svg/);
   expect(docx).toMatch(/word\/media\/[^/]+\.png/);
@@ -1100,7 +1158,7 @@ test("a use case diagram opens on a canvas to change freely, and the drawing goe
   await page.keyboard.press("Escape");
 
   // Word gets it as a picture.
-  const word = await downloadWithCode(page, "Word", await makeCode(browser, "proposal"));
+  const word = await downloadWithCode(page, "Download as Word", await makeCode(browser, "proposal"));
   const docx = (await readFile((await word.path())!)).toString("latin1");
   expect(docx).toMatch(/word\/media\/[^/]+\.png/);
   expect(docx).not.toMatch(/word\/media\/[^/]+\.svg/);
@@ -1542,14 +1600,14 @@ test("Write with AI copies a prompt for the student's own agent, and its reply p
 
   // The prompt is made from this draft's outline, and holds nothing the student typed.
   // It comes with the AI prompt code: without it the menu asks for the code, then shows the prompt beside the pages.
-  await page.getByRole("button", { name: "Write with AI" }).click();
+  await fromMore(page, "Write with AI");
   await page.getByRole("menuitem", { name: "Enter your code" }).click();
   await enterCode(page, await makeCode(browser, "proposal", "ai_prompt"), "Get the prompt");
   await expect(page.getByRole("region", { name: "Paste your agent's reply" })).toContainText(
     "@@ 6.1 Functional Requirements",
   );
   // Each agent's item copies it and opens the agent's site in a new tab; "Copy prompt only" copies it for any other.
-  await page.getByRole("button", { name: "Write with AI" }).click();
+  await fromMore(page, "Write with AI");
   const chatGpt = page.getByRole("menuitem", { name: /^ChatGPT/ });
   await expect(chatGpt).toHaveAttribute("href", /^https:\/\/chatgpt\.com\/\?q=/);
   await expect(chatGpt).toHaveAttribute("target", "_blank");
@@ -1593,7 +1651,7 @@ test("Write with AI copies a prompt for the student's own agent, and its reply p
     "Say continue for the rest!",
   ].join("\n");
   // Pasted in a panel in the form's place, beside the pages.
-  await page.getByRole("button", { name: "Write with AI" }).click();
+  await fromMore(page, "Write with AI");
   await page.getByRole("menuitem", { name: "Paste its reply" }).click();
   const dialog = page.getByRole("region", { name: "Paste your agent's reply" });
   await expect(dialog.getByLabel("Its reply")).toBeFocused();
@@ -1659,7 +1717,7 @@ test("an agent's reply draws the diagrams: the use case lists, and the others on
     "Association: Patient 1 -- * Token (books)",
     "```",
   ].join("\n");
-  await page.getByRole("button", { name: "Write with AI" }).click();
+  await fromMore(page, "Write with AI");
   await page.getByRole("menuitem", { name: "Paste its reply" }).click();
   const panel = page.getByRole("region", { name: "Paste your agent's reply" });
   await panel.getByLabel("Its reply").fill(reply);
@@ -1716,7 +1774,7 @@ test("the agent's chat (a demo) streams its reply into the draft part by part, s
   const before = Number(await bar.getAttribute("aria-valuenow"));
 
   // The chat takes the form's place, beside the pages.
-  await page.getByRole("button", { name: "Write with AI" }).click();
+  await fromMore(page, "Write with AI");
   await page.getByRole("menuitem", { name: /^Chat with the agent/ }).click();
   const chat = page.getByRole("region", { name: "Agent" });
   await expect(page.getByLabel("Project title")).toBeHidden();

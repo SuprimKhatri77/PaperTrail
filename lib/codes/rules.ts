@@ -7,6 +7,7 @@ import { accessCodeDevices, accessCodes } from "@/lib/db/schema";
 import { env } from "@/lib/env";
 import type { ProjectDoc } from "@/lib/project-docs/model";
 import { hashCode, keyedHash, normalizeCode } from "./code";
+import { identityOf } from "./identity";
 import { keptShare, minKept, sampleOf, shingles } from "./fingerprint";
 
 /*
@@ -47,16 +48,6 @@ export type CodeResult =
       downloadsLeft: number;
     }
   | { ok: false; reason: CodeRefusal };
-
-/** The title, students (names and roll numbers, in any order) and university, as one comparable string. */
-export function identityOf(doc: Pick<ProjectDoc, "details">) {
-  const clean = (text: string) => text.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
-  const students = doc.details.students
-    .map((student) => `${clean(student.name)}#${clean(student.rollNo)}`)
-    .filter((student) => student !== "#")
-    .sort();
-  return JSON.stringify([doc.details.university, clean(doc.details.title), students]);
-}
 
 /** `doc` is the draft being downloaded; a check or a prompt needs only its kind. */
 /** Whether the cover has a title and a named student yet. */

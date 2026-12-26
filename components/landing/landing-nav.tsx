@@ -12,6 +12,7 @@ import {
   PresentationChart,
   Tag,
   Toolbox,
+  UploadSimple,
   WhatsappLogo,
   X,
 } from "@phosphor-icons/react";
@@ -66,6 +67,9 @@ const browse = [
     Icon: PencilLine,
   },
   { href: "/slides", label: "Slides", text: "Presentation slides for any class", Icon: PresentationChart },
+  // Opens the "Send it in" panel (SendPaperButton) where the page has it; elsewhere (the writer, admin sign-in) the home
+  // page opens it.
+  { href: "/#send-paper", label: "Send a paper", text: "A past paper or notes we don't have", Icon: UploadSimple },
 ] as const;
 
 const triggerClasses =
@@ -340,6 +344,7 @@ export function LandingNav({
                 ["/#how", "How it works"],
                 ["/#why", "Why Hernehoraa"],
                 ["/#faq", "FAQ"],
+                ["/#send-paper", "Send a paper"],
               ].map(([href, label]) => (
                 <NavigationMenu.Item key={href}>
                   <MenuLink href={href} className={triggerClasses}>
@@ -606,6 +611,7 @@ function MobileMenu({
                 ["/#how", "How it works"],
                 ["/#why", "Why Hernehoraa"],
                 ["/#faq", "FAQ"],
+                ["/#send-paper", "Send a paper"],
               ].map(([href, label]) => (
                 <li key={href}>
                   <Link href={href as Route} className="py-1 underline-offset-4 hover:text-ink hover:underline">

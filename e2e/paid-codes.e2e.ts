@@ -6,7 +6,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { readZip } from "../lib/project-docs/stored-zip";
 import { adminState } from "./env";
 import { downloadWithCode, enterCode, makeCode, ownVisitor } from "./codes";
-import { startWriting } from "./start-screen";
+import { fromMore, startWriting } from "./start-screen";
 
 test.use(ownVisitor);
 
@@ -54,8 +54,76 @@ test("the preview is watermarked; Word asks for a code, refuses a wrong one, and
   await expect(firstPage).toBeHidden();
   await page.emulateMedia({ media: "screen" });
 
+  // A script that copies the pages out, strips their watermarks and prints the copy gets blank pages, each with a
+  // joke (the proposal's own first) and pointing at the pricing. A stylesheet added to undo it loses, and deleting the rules
+  // brings them back.
+  await page.evaluate(() => {
+    const pages = document.querySelector(".pd-preview .pagedjs_pages")!.cloneNode(true) as HTMLElement;
+    pages.querySelectorAll("[data-pd-mark]").forEach((mark) => mark.remove());
+    const host = Object.assign(document.createElement("div"), { id: "pd-print-host" });
+    host.append(pages);
+    document.body.append(host);
+    document.documentElement.classList.add("pd-printing");
+  });
+  const copied = page.locator("#pd-print-host .pagedjs_page").first();
+  const printedAs = () =>
+    copied.evaluate((node) => ({
+      text: getComputedStyle(node.querySelector(".pagedjs_area p, .pagedjs_area h1, .pagedjs_area h2")!).visibility,
+      note: getComputedStyle(node, "::after").content,
+    }));
+  await page.emulateMedia({ media: "print" });
+  await expect(copied).toBeVisible();
+  const printed = await printedAs();
+  expect(printed.text).toBe("hidden");
+  expect(printed.note).toContain("Feasibility study:");
+  expect(printed.note).toContain("Get the clean PDF at hernehoraa.com/pricing");
+  // Each page carries its own joke, so pages a script puts in wrappers of their own don't all get the first one.
+  expect(
+    await page.evaluate(() => {
+      const [first, second] = document.querySelectorAll<HTMLElement>("#pd-print-host .pagedjs_page");
+      const wrap = document.createElement("div");
+      second!.replaceWith(wrap);
+      wrap.append(second!);
+      return getComputedStyle(second!, "::after").content === getComputedStyle(first!, "::after").content;
+    }),
+  ).toBe(false);
+  // With the page's joke stripped off, the general ones show.
+  await copied.evaluate((node) => node.removeAttribute("data-pd-joke"));
+  expect((await printedAs()).note).toContain("Chorne horaa???");
+  await page.addStyleTag({ content: "@media print { * { visibility: visible !important; } }" });
+  expect((await printedAs()).text).toBe("hidden");
+  await page.evaluate(() => {
+    for (const style of document.querySelectorAll("style"))
+      if (style.textContent?.includes("pd-print-guard")) style.remove();
+  });
+  await expect.poll(async () => (await printedAs()).text).toBe("hidden");
+  // Forcing it back in inline styles (which do beat the layer) still draws nothing: the page's sheet isn't drawn,
+  // and a white cover with the joke sits over the page, out of reach of inline styles.
+  await copied.evaluate((node) =>
+    node
+      .querySelectorAll<HTMLElement>("*")
+      .forEach((element) => element.style.setProperty("visibility", "visible", "important")),
+  );
+  expect(
+    await copied.evaluate((node) => ({
+      sheet: getComputedStyle(node.firstElementChild!).contentVisibility,
+      cover: getComputedStyle(node, "::after").backgroundColor,
+    })),
+  ).toEqual({ sheet: "hidden", cover: "rgb(255, 255, 255)" });
+  await page.emulateMedia({ media: "screen" });
+  // On screen nothing changes.
+  expect(
+    await firstPage.evaluate(
+      (node) => getComputedStyle(node.querySelector(".pagedjs_area p, .pagedjs_area h1, .pagedjs_area h2")!).visibility,
+    ),
+  ).toBe("visible");
+  await page.evaluate(() => {
+    document.querySelector("#pd-print-host")?.remove();
+    document.documentElement.classList.remove("pd-printing");
+  });
+
   // A code that doesn't exist, then a report's code for this proposal: both refused in the dialog.
-  await page.getByRole("button", { name: "Word" }).click();
+  await fromMore(page, "Download as Word");
   const dialog = page.getByRole("dialog");
   await expect(dialog).toContainText("Writing and the preview stay free.");
   await enterCode(page, "HH-0000-0000-0000");
@@ -72,10 +140,7 @@ test("the preview is watermarked; Word asks for a code, refuses a wrong one, and
   await expect(page.locator("[data-sonner-toast]").filter({ hasText: "9 downloads left" })).toBeVisible();
 
   // The browser remembers the code for this draft: no dialog the second time.
-  const [again] = await Promise.all([
-    page.waitForEvent("download"),
-    page.getByRole("button", { name: "Word" }).click(),
-  ]);
+  const [again] = await Promise.all([page.waitForEvent("download"), fromMore(page, "Download as Word")]);
   expect(again.suggestedFilename()).toBe("campus-lost-and-found-proposal.docx");
 });
 
@@ -83,13 +148,13 @@ test("a Manual code doesn't open Write with AI, and a cancelled code stops downl
   await startProposal(page, "Smart Queue");
   const code = await makeCode(browser, "proposal");
 
-  await page.getByRole("button", { name: "Write with AI" }).click();
+  await fromMore(page, "Write with AI");
   await page.getByRole("menuitem", { name: "Enter your code" }).click();
   await enterCode(page, code, "Get the prompt");
   await expect(page.getByRole("dialog")).toContainText("Write with AI comes with the AI prompt code.");
   await page.keyboard.press("Escape");
 
-  await downloadWithCode(page, "Word", code);
+  await downloadWithCode(page, "Download as Word", code);
 
   // The admin sees it used once, on one device, and cancels it.
   const admin = await browser.newContext({ storageState: adminState });
@@ -102,7 +167,7 @@ test("a Manual code doesn't open Write with AI, and a cancelled code stops downl
   await expect(row).toContainText("Cancelled");
   await admin.close();
 
-  await page.getByRole("button", { name: "Word" }).click();
+  await fromMore(page, "Download as Word");
   await expect(page.getByRole("dialog")).toContainText("That code was cancelled.");
 });
 
