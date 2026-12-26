@@ -153,6 +153,7 @@ export function SlidesWriteAi({
             <ChoiceGroup
               name={`${ids}-outline`}
               legend="Follow"
+              columns={2}
               value={key}
               onChange={(value) => {
                 setKey(value);

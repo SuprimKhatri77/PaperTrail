@@ -18,6 +18,7 @@ export function ChoiceGroup<Value extends string>({
   defaultValue,
   onChange,
   size = "md",
+  columns,
   className,
 }: {
   name: string;
@@ -28,12 +29,14 @@ export function ChoiceGroup<Value extends string>({
   onChange?: (value: Value) => void;
   /** "sm": labels only, no hints. */
   size?: "sm" | "md";
+  /** Lay the options on a grid so the dots line up in columns, for longer lists. */
+  columns?: 2;
   className?: string;
 }) {
   return (
     <fieldset className={cn("min-w-0", className)}>
       <legend className="mb-3 text-xs text-ink-muted">{legend}</legend>
-      <div className="flex flex-wrap gap-x-8 gap-y-3">
+      <div className={cn(columns ? "grid grid-cols-2 gap-x-6 gap-y-3" : "flex flex-wrap gap-x-8 gap-y-3")}>
         {options.map((option) => (
           <label key={option.value} className="group flex min-w-0 cursor-pointer items-start gap-2.5">
             <input
