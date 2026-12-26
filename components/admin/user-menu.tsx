@@ -8,6 +8,7 @@ import { useTransition } from "react";
 import { toast } from "sonner";
 
 import { authClient } from "@/lib/auth/client";
+import { HoverGlide } from "@/components/ui/hover-glide";
 
 export function UserMenu({
   name,
@@ -64,34 +65,36 @@ export function UserMenu({
           sideOffset={6}
           className="z-50 w-[var(--radix-dropdown-menu-trigger-width)] min-w-56 border border-line bg-surface p-1 shadow-float animate-fade"
         >
-          {compact ? (
-            <div className="px-2.5 py-2">
-              <p className="truncate text-sm font-medium text-ink">{name}</p>
-              <p className="truncate text-xs text-ink-muted">{email}</p>
-            </div>
-          ) : null}
-          {compact ? <DropdownMenu.Separator className="my-1 h-px bg-line" /> : null}
-          <DropdownMenu.Item asChild>
-            <Link
-              href="/admin/account"
-              className="flex h-9 items-center gap-2.5 px-2.5 text-[13px] text-ink outline-none data-[highlighted]:bg-sunken"
+          <HoverGlide items='[role^="menuitem"]'>
+            {compact ? (
+              <div className="px-2.5 py-2">
+                <p className="truncate text-sm font-medium text-ink">{name}</p>
+                <p className="truncate text-xs text-ink-muted">{email}</p>
+              </div>
+            ) : null}
+            {compact ? <DropdownMenu.Separator className="my-1 h-px bg-line" /> : null}
+            <DropdownMenu.Item asChild>
+              <Link
+                href="/admin/account"
+                className="flex h-9 items-center gap-2.5 px-2.5 text-[13px] text-ink outline-none"
+              >
+                <UserCircle size={16} className="text-ink-muted" aria-hidden />
+                Account settings
+              </Link>
+            </DropdownMenu.Item>
+            <DropdownMenu.Separator className="my-1 h-px bg-line" />
+            <DropdownMenu.Item
+              disabled={pending}
+              onSelect={(event) => {
+                event.preventDefault();
+                signOut();
+              }}
+              className="flex h-9 cursor-default items-center gap-2.5 px-2.5 text-[13px] text-ink outline-none data-[disabled]:opacity-50"
             >
-              <UserCircle size={16} className="text-ink-muted" aria-hidden />
-              Account settings
-            </Link>
-          </DropdownMenu.Item>
-          <DropdownMenu.Separator className="my-1 h-px bg-line" />
-          <DropdownMenu.Item
-            disabled={pending}
-            onSelect={(event) => {
-              event.preventDefault();
-              signOut();
-            }}
-            className="flex h-9 cursor-default items-center gap-2.5 px-2.5 text-[13px] text-ink outline-none data-[disabled]:opacity-50 data-[highlighted]:bg-sunken"
-          >
-            <SignOut size={16} className="text-ink-muted" aria-hidden />
-            {pending ? "Signing out…" : "Sign out"}
-          </DropdownMenu.Item>
+              <SignOut size={16} className="text-ink-muted" aria-hidden />
+              {pending ? "Signing out…" : "Sign out"}
+            </DropdownMenu.Item>
+          </HoverGlide>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>

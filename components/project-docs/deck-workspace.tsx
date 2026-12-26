@@ -64,6 +64,7 @@ import {
   timelineCut,
 } from "@/lib/project-docs/slides";
 import { cn } from "@/lib/utils";
+import { HoverGlide } from "@/components/ui/hover-glide";
 import { PictureSearch, type PictureSearchHandle, pictureDrag } from "./picture-search";
 import { useSaveOnLeave } from "./save-on-leave";
 import { SlidePresenter } from "./slide-presenter";
@@ -1362,8 +1363,7 @@ function ImageField({
   );
 }
 
-const menuItem =
-  "flex cursor-default items-center gap-2.5 px-2.5 py-2 text-[13px] text-ink outline-none data-[highlighted]:bg-sunken";
+const menuItem = "flex cursor-default items-center gap-2.5 px-2.5 py-2 text-[13px] text-ink outline-none";
 
 /** Add a slide after the open one, in the layout picked. */
 function AddSlideMenu({ layouts, onAdd }: { layouts: readonly TextLayout[]; onAdd: (layout: TextLayout) => void }) {
@@ -1388,18 +1388,20 @@ function AddSlideMenu({ layouts, onAdd }: { layouts: readonly TextLayout[]; onAd
             event.preventDefault();
           }}
         >
-          {layouts.map((layout) => (
-            <DropdownMenu.Item
-              key={layout}
-              className={menuItem}
-              onSelect={() => {
-                picked.current = true;
-                onAdd(layout);
-              }}
-            >
-              {layoutNames[layout]}
-            </DropdownMenu.Item>
-          ))}
+          <HoverGlide items='[role^="menuitem"]'>
+            {layouts.map((layout) => (
+              <DropdownMenu.Item
+                key={layout}
+                className={menuItem}
+                onSelect={() => {
+                  picked.current = true;
+                  onAdd(layout);
+                }}
+              >
+                {layoutNames[layout]}
+              </DropdownMenu.Item>
+            ))}
+          </HoverGlide>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>
