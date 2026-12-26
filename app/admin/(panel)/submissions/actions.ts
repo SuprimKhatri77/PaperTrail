@@ -12,6 +12,8 @@ import { resourceInput } from "@/lib/catalog/schemas";
 import { db } from "@/lib/db";
 import { resourceFiles, resources, submissionFiles, submissions } from "@/lib/db/schema";
 import { fileLater } from "@/lib/storage/file-later";
+import { fileResource } from "@/lib/storage/filing";
+import { storageReady } from "@/lib/storage/r2";
 import { deleteStoredFiles } from "@/lib/storage/server";
 
 const gone = "This was already approved or rejected. The queue now shows what's left.";
@@ -19,7 +21,7 @@ const gone = "This was already approved or rejected. The queue now shows what's 
 /**
  * Publishes a student's submission as a normal paper or note, with the
  * details as the admin fixed them, and takes it off the queue. Its files
- * move over as they are (same storage keys). adminAction checks the admin
+ * move over, then are filed under the paper's readable keys. adminAction checks the admin
  * session and expires the catalog cache, like an admin upload.
  */
 export const approveSubmission = adminAction(
@@ -74,7 +76,18 @@ export const approveSubmission = adminAction(
       await tx.delete(submissions).where(eq(submissions.id, id));
       return row.id;
     });
-    fileLater(resourceId);
+    // Filed (moved to its public, readable key) before answering, not after: a student's files under submissions/
+    // aren't served on the public files domain, so the published page needs the filed links. Any file that fails
+    // is tried again once the response has gone.
+    if (storageReady()) {
+      try {
+        const filed = await fileResource(resourceId);
+        if (filed.failed.length) fileLater(resourceId);
+      } catch (error) {
+        console.error("[submissions] Approved, but filing its files failed; trying again later", { resourceId, error });
+        fileLater(resourceId);
+      }
+    }
 
     return { id: resourceId };
   },
