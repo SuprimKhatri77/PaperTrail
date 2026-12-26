@@ -11,6 +11,7 @@ import {
   PencilLine,
   PresentationChart,
   Tag,
+  Toolbox,
   WhatsappLogo,
   X,
 } from "@phosphor-icons/react";
@@ -19,10 +20,12 @@ import Link from "next/link";
 import { Dialog, NavigationMenu } from "radix-ui";
 import { useId, useRef, useState, type ReactNode } from "react";
 
+import { toolIcons } from "@/components/file-tools/tool-icon";
 import { LogoMark } from "@/components/logo";
 import { SearchKeyButton, KeyLink } from "@/components/landing/key-link";
 import { preloadPalette, useOpenPalette } from "@/components/site/command-palette";
 import { HoverGlide } from "@/components/ui/hover-glide";
+import { fileToolHref, fileTools, fileToolsHref } from "@/lib/file-tools/catalog";
 import { contactMessage, payment, whatsappHref } from "@/lib/pricing";
 import { cn } from "@/lib/utils";
 
@@ -283,9 +286,55 @@ export function LandingNav({
                 </NavigationMenu.Content>
               </NavigationMenu.Item>
 
+              <NavigationMenu.Item>
+                <Trigger>Tools</Trigger>
+                <NavigationMenu.Content className={contentClasses}>
+                  <HoverGlide items="a[href]" className="grid w-[660px] grid-cols-[230px_1fr]">
+                    <ul className="grid content-start gap-px border-r border-lp-line p-2">
+                      {writingTools.map(({ href, label, text, Icon }) => (
+                        <li key={href}>
+                          <MenuLink href={href} className="group flex gap-2.5 px-2.5 py-2.5">
+                            <Icon size={16} aria-hidden className="mt-px shrink-0 text-ink-muted" />
+                            <span>
+                              <span className="block text-[13px] font-medium text-ink">{label}</span>
+                              <span className="mt-0.5 block text-xs leading-relaxed text-ink-muted">{text}</span>
+                            </span>
+                          </MenuLink>
+                        </li>
+                      ))}
+                    </ul>
+                    <div className="p-2">
+                      <p className="px-2.5 pt-1.5 pb-1 font-mono text-[11px] text-ink-muted">
+                        Free file tools · nothing uploaded
+                      </p>
+                      <ul className="grid grid-cols-2 gap-px">
+                        {fileTools.map((tool) => {
+                          const Icon = toolIcons[tool.slug];
+                          return (
+                            <li key={tool.slug}>
+                              <MenuLink
+                                href={fileToolHref(tool.slug)}
+                                className="flex items-center gap-2 px-2.5 py-2 text-[13px] text-ink-soft transition-colors hover:text-ink"
+                              >
+                                <Icon size={15} aria-hidden className="text-ink-muted" />
+                                {tool.name}
+                              </MenuLink>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                      <MenuLink
+                        href={fileToolsHref}
+                        className="group mt-1 flex items-center justify-between border-t border-lp-line px-2.5 pt-2.5 pb-1"
+                      >
+                        <More>All free tools</More>
+                      </MenuLink>
+                    </div>
+                  </HoverGlide>
+                </NavigationMenu.Content>
+              </NavigationMenu.Item>
+
               {[
-                ["/proposal-report", "Proposal & report"],
-                ["/tools/slides", "Slides"],
                 ["/pricing", "Pricing"],
                 ["/#how", "How it works"],
                 ["/#why", "Why Hernehoraa"],
@@ -364,11 +413,22 @@ function PeekSketch() {
   );
 }
 
+/** The Tools menu's left column: the writer and the slides (the file tools fill the right). */
+const writingTools = [
+  {
+    href: "/proposal-report",
+    label: "Proposal & report",
+    text: "Your project or internship report in your university's format",
+    Icon: PencilLine,
+  },
+  { href: "/tools/slides", label: "Slides", text: "Presentation slides for any class", Icon: PresentationChart },
+] as const;
+
 /** The pages a tile in the phone menu leads to (the universities and classes get their own folding sections). */
 const menuTiles = [
   { href: "/papers", label: "Papers and notes", Icon: Files },
   { href: "/proposal-report", label: "Proposal & report", Icon: PencilLine },
-  { href: "/tools/slides", label: "Slides", Icon: PresentationChart },
+  { href: "/tools", label: "Free tools", Icon: Toolbox },
   { href: "/pricing", label: "Pricing", Icon: Tag },
 ] as const;
 
