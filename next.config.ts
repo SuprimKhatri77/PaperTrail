@@ -17,6 +17,9 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_PRINT_PASS_KEY: process.env.BETTER_AUTH_SECRET
       ? printPassKeys(process.env.BETTER_AUTH_SECRET).publicKey
       : "",
+    // Which Vercel deployment this is (production, preview), for Sentry in the browser (lib/sentry-options); empty
+    // off Vercel, which keeps Sentry off there.
+    NEXT_PUBLIC_VERCEL_ENV: process.env.VERCEL_ENV ?? "",
   },
   experimental: {
     optimizePackageImports: ["@phosphor-icons/react"],
