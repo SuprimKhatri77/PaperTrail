@@ -3,10 +3,12 @@ import { expect, test } from "bun:test";
 import { absoluteUrl } from "@/lib/site";
 import { buildSitemap } from "./sitemap-urls";
 
-test("with no catalog entries, lists the 10 static pages, home first", () => {
+test("with no catalog entries, lists the 10 static pages and the file tools, home first", () => {
   const sitemap = buildSitemap({ universities: [], programs: [], classes: [], subjects: [], resources: [] });
-  expect(sitemap).toHaveLength(10);
+  // 10 pages, then /tools and its 8 tools.
+  expect(sitemap).toHaveLength(19);
   expect(sitemap[0].url).toBe(absoluteUrl("/"));
+  expect(sitemap.map((entry) => entry.url)).toContain(absoluteUrl("/tools/compress-image"));
 });
 
 test("a university, program, term or class is listed only once it has a published paper or note", () => {
