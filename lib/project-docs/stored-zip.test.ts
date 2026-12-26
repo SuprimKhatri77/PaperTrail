@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { deckColors, defaultTheme, newSlide, type Slide, type SlideTheme } from "./slides";
-import { deckPptxBlob, withBulletColors } from "./slides-pptx";
+import { deckPptxBlob, withBulletColors, withFade, withSlideFixes } from "./slides-pptx";
 import { crc32, editStoredZip, readZip } from "./stored-zip";
 
 const options = { label: "Solar power", title: "Solar power", author: "Asha", defaultKicker: "BCA" };
@@ -96,5 +96,30 @@ describe("a slide's point style in the PowerPoint download", () => {
     expect(slideXml(file, 3)).toContain(`${colored}<a:buChar char="&#x2013;"/>`);
     expect(slideXml(file, 4)).toContain(`${colored}<a:buFont typeface="+mj-lt"/><a:buAutoNum type="arabicPeriod"`);
     expect(slideXml(file, 5)).toContain(`${colored}<a:buFont typeface="+mj-lt"/><a:buAutoNum type="alphaLcPeriod"`);
+  });
+});
+
+describe("the slide transitions in the PowerPoint download", () => {
+  test("every slide fades in, the transition right after its colour mapping as the schema orders it", async () => {
+    const slides = [{ ...newSlide("title"), title: "Solar power" }, newSlide("points"), newSlide("end")];
+    const file = await pptxOf(slides, defaultTheme);
+    for (const number of [1, 2, 3]) {
+      const xml = slideXml(file, number);
+      expect(xml).toContain('</p:clrMapOvr><p:transition spd="med"><p:fade/></p:transition></p:sld>');
+      expect(xml.match(/<p:transition/g)).toHaveLength(1);
+    }
+  });
+
+  test("a slide with a transition already keeps it, and a second pass adds nothing", () => {
+    const xml = "<p:sld><p:cSld/><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>";
+    const once = withFade(xml);
+    expect(withFade(once)).toBe(once);
+    const own = "<p:sld><p:clrMapOvr/><p:transition><p:push/></p:transition></p:sld>";
+    expect(withFade(own)).toBe(own);
+  });
+
+  test("not a zip: the file as it was", () => {
+    const junk = new Uint8Array([1, 2, 3, 4, 5]);
+    expect(withSlideFixes(junk, ["FFFFFF"])).toBe(junk);
   });
 });

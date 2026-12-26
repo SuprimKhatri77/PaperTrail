@@ -47,6 +47,7 @@ export function buildSitemap(entries: Awaited<ReturnType<typeof querySitemapEntr
     url(classesHref),
     url(papersHref),
     url("/proposal-report"),
+    url("/slides"),
     url("/tools/slides"),
     url(fileToolsHref),
     ...fileTools.map((tool) => url(fileToolHref(tool.slug))),
