@@ -177,3 +177,20 @@ test.describe("on a phone", () => {
     await expect(open).toBeHidden();
   });
 });
+
+test("the bar/tree switch is there on every page, and [ flips it", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/pricing");
+  const nav = () => page.evaluate(() => document.documentElement.dataset.nav);
+  await page.getByRole("button", { name: "Show navigation as a tree" }).filter({ visible: true }).click();
+  expect(await nav()).toBe("tree");
+  await page.getByRole("button", { name: "Show navigation as a bar" }).filter({ visible: true }).click();
+  expect(await nav()).toBe("bar");
+  // With the sidebar gone, the top bar still offers the way back.
+  await page.getByRole("button", { name: "Show navigation as a tree" }).filter({ visible: true }).click();
+  expect(await nav()).toBe("tree");
+  await page.keyboard.press("[");
+  expect(await nav()).toBe("bar");
+  await page.keyboard.press("[");
+  expect(await nav()).toBe("tree");
+});
