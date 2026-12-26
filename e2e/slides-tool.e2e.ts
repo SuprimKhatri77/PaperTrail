@@ -978,3 +978,42 @@ test("the agent demo writes a seminar slide by slide, adds notes and a big numbe
   await page.reload();
   await expect.poll(async () => (await slideNames(page)).length).toBe(kept);
 });
+
+test("presenting: points one by one (P) come in with →, go with ←, and the choice is remembered", async ({ page }) => {
+  await startBlank(page);
+  await page.getByRole("navigation", { name: "Slides" }).getByRole("button").nth(1).click();
+  await form(page).getByLabel("Points", { exact: true }).fill("Far from the grid\nDiesel is dear\nLights for study");
+
+  await page.getByRole("navigation", { name: "Slides" }).getByRole("button").first().click();
+  await page.getByRole("button", { name: "Present", exact: true }).click();
+  const show = page.getByRole("dialog", { name: "Presenting" });
+  await expect(show).toBeVisible();
+  const build = show.getByRole("button", { name: /^Build points one by one/ });
+  await expect(build).toHaveAttribute("aria-pressed", "false");
+  await page.keyboard.press("p");
+  await expect(build).toHaveAttribute("aria-pressed", "true");
+
+  const hidden = show.locator("ul.sd-points > li[data-build-hidden]");
+  const live = show.getByText(/^Slide \d of \d$/);
+  await page.keyboard.press("ArrowRight");
+  await expect(live).toHaveText("Slide 2 of 3");
+  await expect(hidden).toHaveCount(3);
+  await page.keyboard.press("ArrowRight");
+  await expect(hidden).toHaveCount(2);
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await expect(hidden).toHaveCount(0);
+  await page.keyboard.press("ArrowRight");
+  await expect(live).toHaveText("Slide 3 of 3");
+  // Back onto the slide shows all its points; ← then takes them away one by one.
+  await page.keyboard.press("ArrowLeft");
+  await expect(live).toHaveText("Slide 2 of 3");
+  await expect(hidden).toHaveCount(0);
+  await page.keyboard.press("ArrowLeft");
+  await expect(hidden).toHaveCount(1);
+
+  await page.keyboard.press("Escape");
+  await expect(show).toBeHidden();
+  await page.getByRole("button", { name: "Present", exact: true }).click();
+  await expect(show.getByRole("button", { name: /^Build points one by one/ })).toHaveAttribute("aria-pressed", "true");
+});

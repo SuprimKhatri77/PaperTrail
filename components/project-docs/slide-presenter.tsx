@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, Note, X } from "@phosphor-icons/react";
+import { ArrowLeft, ArrowRight, ListBullets, Note, X } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
@@ -15,7 +15,29 @@ import { useLatest } from "./undo";
  * (iOS Safari has none), and then the overlay alone does the job. The notes
  * panel is drawn on the same screen: with a mirrored projector the audience
  * sees the notes too, and a presenter window of its own is left out.
+ *
+ * Motion, kept subtle: each slide fades in with a short glide from the side it
+ * comes from. With "Build points" on (P, remembered on this device), a slide's
+ * points come in one at a time: → shows the next point before the next slide,
+ * ← takes one back. Points still to come keep their space, as in PowerPoint.
+ * Reduced motion drops the glide and the fades (globals.css); a build still
+ * shows points one by one, without the fade.
  */
+
+const BUILD_KEY = "hh:slides-build";
+
+/** The bulleted points on the slide now showing, in reading order (both columns of a two-column slide). */
+function pointItems(root: HTMLElement | null) {
+  return root ? Array.from(root.querySelectorAll<HTMLLIElement>("[data-presenter-slide] ul.sd-points > li")) : [];
+}
+
+function readBuild() {
+  try {
+    return localStorage.getItem(BUILD_KEY) === "on";
+  } catch {
+    return false;
+  }
+}
 
 const controlButton =
   "inline-flex size-8 items-center justify-center text-white/80 transition-colors hover:bg-white/15 hover:text-white focus-visible:outline-2 focus-visible:outline-white disabled:opacity-40 disabled:hover:bg-transparent";
@@ -39,7 +61,10 @@ export function SlidePresenter({
   onClose: (index: number) => void;
 }) {
   const total = slides.length;
-  const [index, setIndex] = useState(Math.min(Math.max(startIndex, 0), total - 1));
+  // Where the show is: the slide, how many of its points are showing (a build), and which way it moved.
+  const [at, setAt] = useState({ index: Math.min(Math.max(startIndex, 0), total - 1), shown: 0, by: 0 as -1 | 0 | 1 });
+  const index = at.index;
+  const [build, setBuild] = useState(readBuild);
   const [blank, setBlank] = useState(false);
   const [showNotes, setShowNotes] = useState(false);
   const [controls, setControls] = useState(true);
@@ -84,12 +109,44 @@ export function SlidePresenter({
 
   const go = (to: number) => {
     setBlank(false);
-    setIndex(Math.min(Math.max(to, 0), total - 1));
+    const target = Math.min(Math.max(to, 0), total - 1);
+    setAt((current) => ({
+      index: target,
+      shown: 0,
+      by: target === current.index ? 0 : target > current.index ? 1 : -1,
+    }));
   };
+  // With a build on, a step first shows or hides a point; the count comes from the slide on screen.
   const step = (by: -1 | 1) => {
     setBlank(false);
-    setIndex((current) => Math.min(Math.max(current + by, 0), total - 1));
+    const count = build ? pointItems(root.current).length : 0;
+    setAt((current) => {
+      const shown = Math.min(current.shown, count);
+      if (build && by === 1 && shown < count) return { ...current, shown: shown + 1, by: 0 };
+      if (build && by === -1 && shown > 0) return { ...current, shown: shown - 1, by: 0 };
+      const target = Math.min(Math.max(current.index + by, 0), total - 1);
+      if (target === current.index) return current;
+      // Back onto a slide shows all its points (Infinity: however many it has).
+      return { index: target, shown: by === -1 ? Number.POSITIVE_INFINITY : 0, by };
+    });
   };
+  const toggleBuild = () => {
+    const next = !build;
+    setBuild(next);
+    try {
+      localStorage.setItem(BUILD_KEY, next ? "on" : "off");
+    } catch {
+      // Storage blocked: the choice holds for this show.
+    }
+  };
+
+  // The build hides the points still to come (kept in place). A DOM attribute, so SlideView stays as it is.
+  useEffect(() => {
+    pointItems(root.current).forEach((item, position) => {
+      if (build && position >= at.shown) item.setAttribute("data-build-hidden", "");
+      else item.removeAttribute("data-build-hidden");
+    });
+  }, [at, build]);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -105,6 +162,7 @@ export function SlidePresenter({
       else if (event.key === "End") go(total - 1);
       else if (event.key === "b" || event.key === ".") setBlank((current) => !current);
       else if (event.key === "n") setShowNotes((current) => !current);
+      else if (event.key === "p") toggleBuild();
       else if (event.key === "Escape") latest.current.onClose(latest.current.index);
       else return;
       event.preventDefault();
@@ -113,9 +171,9 @@ export function SlidePresenter({
     }
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
-    // `step` and `go` only set state.
+    // `step`, `go` and `toggleBuild` only set state; `build` decides what a step does.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [total]);
+  }, [total, build]);
 
   const slide = slides[index];
   const notes = slide?.notes?.trim();
@@ -138,7 +196,17 @@ export function SlidePresenter({
         !controls && "cursor-none",
       )}
     >
-      <div style={{ width: "min(100vw, calc(100dvh * 16 / 9))" }}>
+      <div
+        key={index}
+        data-presenter-slide
+        className={cn(
+          "presenter-slide",
+          at.by === 1 && "presenter-from-next",
+          at.by === -1 && "presenter-from-previous",
+          build && "presenter-build",
+        )}
+        style={{ width: "min(100vw, calc(100dvh * 16 / 9))" }}
+      >
         <SlideView
           slide={slide}
           number={index + 1}
@@ -191,6 +259,16 @@ export function SlidePresenter({
             className={controlButton}
           >
             <ArrowRight size={16} aria-hidden />
+          </button>
+          <button
+            type="button"
+            aria-label="Build points one by one (P)"
+            title="Build points one by one (P)"
+            aria-pressed={build}
+            onClick={toggleBuild}
+            className={cn(controlButton, build && "bg-white/20 text-white")}
+          >
+            <ListBullets size={16} aria-hidden />
           </button>
           <button
             type="button"

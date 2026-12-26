@@ -953,10 +953,31 @@ export async function deckPptxBlob(
     else if (!figure(slide, colors, deckSlide, options.report)) failed++;
   });
   const file = (await pptx.write({ outputType: "uint8array" })) as Uint8Array<ArrayBuffer>;
-  return { blob: new Blob([withBulletColors(file, bullets)], { type: pptxType }), failed };
+  return { blob: new Blob([withSlideFixes(file, bullets)], { type: pptxType }), failed };
 }
 
 const pptxType = "application/vnd.openxmlformats-officedocument.presentationml.presentation";
+
+/**
+ * A slide's XML with a fade into it, as present mode does on screen: PowerPoint, Keynote and Google Slides play it
+ * when the deck is presented. pptxgenjs has no option for transitions. The schema puts <p:transition> right after
+ * the slide's colour mapping (<p:clrMapOvr>), before any timing; a slide that already has one is left alone.
+ */
+export function withFade(xml: string): string {
+  if (xml.includes("<p:transition")) return xml;
+  return xml.replace("</p:clrMapOvr>", '</p:clrMapOvr><p:transition spd="med"><p:fade/></p:transition>');
+}
+
+/** Each slide's bullets coloured (below), then a fade into it. */
+export function withSlideFixes(file: Uint8Array<ArrayBuffer>, bullets: string[]): Uint8Array<ArrayBuffer> {
+  const coloured = withBulletColors(file, bullets);
+  try {
+    return editStoredZip(coloured, (name) => (/^ppt\/slides\/slide\d+\.xml$/.test(name) ? withFade : undefined));
+  } catch (error) {
+    console.warn("Couldn't add the PowerPoint's slide transitions", error);
+    return coloured;
+  }
+}
 
 /**
  * The file with each slide's bullets in its bullet colour, as on screen. pptxgenjs has no option for a bullet's

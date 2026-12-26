@@ -21,6 +21,7 @@ export const screenshotBudgetBytes = 100 * 1000 ** 2;
 export const screenshotMainPaths = [
   "/",
   "/proposal-report",
+  "/slides",
   "/tools/slides",
   "/pricing",
   "/universities",
