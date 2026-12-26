@@ -23,26 +23,30 @@ export const getSession = cache(async () => {
 });
 
 /**
- * Data access gate for admin pages and actions. The allowlist is checked on
- * every request, so removing an email from ADMIN_EMAILS revokes access
- * immediately, even for existing sessions.
+ * Data access gate for admin pages and actions. The allowlist (and two-step
+ * sign-in) is checked on every request, so removing an email from
+ * ADMIN_EMAILS revokes access immediately, even for existing sessions.
  */
 export async function requireAdmin() {
   const session = await getSession();
   if (!session) redirect("/admin/sign-in");
-  if (!isAllowedAdminEmail(session.user.email, env.ADMIN_EMAILS)) {
-    redirect("/admin/sign-in?error=not-allowed");
-  }
+  if (!isAdmin(session)) redirect("/admin/sign-in?error=not-allowed");
   return session;
 }
 
 /** Like requireAdmin, for places that must not redirect (route handlers). */
 export async function getAdminSession() {
   const session = await getSession();
-  if (!session || !isAllowedAdminEmail(session.user.email, env.ADMIN_EMAILS)) {
-    return null;
-  }
+  if (!session || !isAdmin(session)) return null;
   return session;
+}
+
+/**
+ * An allowlisted email, with two-step sign-in on. It can't be turned off from the site (lib/auth/server.ts), so an
+ * account with it off was changed in the database: it gets no admin access until it's on again.
+ */
+function isAdmin(session: NonNullable<Awaited<ReturnType<typeof getSession>>>) {
+  return isAllowedAdminEmail(session.user.email, env.ADMIN_EMAILS) && session.user.twoFactorEnabled !== false;
 }
 
 /**

@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
-import { admin, baseURL, ci, databaseUrl, fakeFilesOrigin, port } from "./e2e/env";
+import { admin, appAdmin, baseURL, ci, databaseUrl, fakeFilesOrigin, port } from "./e2e/env";
 
 /**
  * End-to-end specs (e2e/*.e2e.ts; not *.spec.ts, which `bun test` would pick up).
@@ -55,7 +55,7 @@ export default defineConfig({
       : {
           DATABASE_URL: databaseUrl,
           NEXT_PUBLIC_SITE_URL: baseURL,
-          ADMIN_EMAILS: admin.email,
+          ADMIN_EMAILS: [admin.email, appAdmin.email].join(","),
           UPLOADTHING_TOKEN: "e2e-uploads-are-faked",
           // No R2 credentials: uploads are faked in the browser. FILES_URL
           // alone makes /stored/ links redirect to the faked files domain.
@@ -68,6 +68,13 @@ export default defineConfig({
           NEXT_PUBLIC_TURNSTILE_SITE_KEY: "",
           TURNSTILE_SECRET_KEY: "",
           REDIS_KEY_PREFIX: new URL(databaseUrl).pathname.slice(1),
+          // Emails (admin sign-in codes) go to the local Mailpit, never a real inbox, whatever .env.local says.
+          // 127.0.0.1, not "localhost": a production build refuses that name as "no email server set up".
+          EMAIL_PROVIDER: "smtp",
+          SMTP_HOST: "127.0.0.1",
+          SMTP_PORT: "1026",
+          SMTP_USER: "",
+          SMTP_PASSWORD: "",
         },
   },
 });

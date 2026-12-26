@@ -12,6 +12,8 @@ export type AccountEmailProps = {
   /** Paragraphs under the greeting. */
   intro: ReactNode[];
   action?: { label: string; url: string; expiresIn?: string };
+  /** A code to type in (the sign-in code), shown large instead of a button. */
+  code?: { value: string; expiresIn: string };
   /** "What happens next": short steps, numbered 01, 02… */
   steps?: string[];
   /** Label and value rows: account, time, device, place. Empty values are left out. */
@@ -34,6 +36,7 @@ export function AccountEmail({
   greetingName,
   intro,
   action,
+  code,
   steps,
   details,
   notYou,
@@ -81,6 +84,27 @@ export function AccountEmail({
           {action.expiresIn ? (
             <Text style={{ ...monoLabel, margin: "10px 0 0" }}>The link expires in {action.expiresIn}.</Text>
           ) : null}
+        </Section>
+      ) : null}
+
+      {code ? (
+        <Section style={{ margin: "24px 0 8px" }}>
+          <Text
+            style={{
+              fontFamily: fonts.mono,
+              fontSize: 32,
+              lineHeight: "40px",
+              letterSpacing: "0.3em",
+              color: colors.ink,
+              backgroundColor: colors.marker,
+              display: "inline-block",
+              padding: "6px 14px",
+              margin: 0,
+            }}
+          >
+            {code.value}
+          </Text>
+          <Text style={{ ...monoLabel, margin: "10px 0 0" }}>The code expires in {code.expiresIn}.</Text>
         </Section>
       ) : null}
 
