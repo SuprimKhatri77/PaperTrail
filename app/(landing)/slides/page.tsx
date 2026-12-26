@@ -1,22 +1,22 @@
-import { Cards, DownloadSimple, HardDrives, Note, Palette, PresentationChart } from "@phosphor-icons/react/ssr";
-import type { Icon } from "@phosphor-icons/react";
 import type { Metadata, Route } from "next";
 
 import { FaqItem } from "@/components/landing/faq-item";
-import { Frame, Mark, Mono, Section, SectionHead } from "@/components/landing/frame";
+import { Mark, Mono, Section, SectionHead } from "@/components/landing/frame";
 import { KeyLink } from "@/components/landing/key-link";
 import { SiteFooter } from "@/components/landing/site-footer";
 import { SiteNav } from "@/components/landing/site-nav";
+import { LayoutStrip, LookGrid } from "@/components/landing/slides-showcase";
 import { SlidesPreview } from "@/components/landing/slides-preview";
 import { pageUrls } from "@/components/site/page-meta";
 import { ArrowLink } from "@/components/ui/arrow-link";
 import { Kbd } from "@/components/ui/kbd";
-import { slideStyles, styleLooks } from "@/lib/project-docs/slides";
+import { slideCss } from "@/components/project-docs/slide-view";
 
 /*
- * The slides' own page, as /proposal-report is the writer's: the real slide renderer playing a sample deck, what a
- * deck can hold, presenting (with its motion and point-by-point builds), the looks, and questions. "Make slides"
- * opens the tool at /tools/slides; defense slides start from the report in the writer.
+ * The slides' own page, as /proposal-report is the writer's: the real slide renderer playing a sample deck, a slide
+ * of each layout, presenting (with its motion and point-by-point builds), the looks, and questions. Few boxes: the
+ * slides are the pictures, and the rest is type on the page. "Make slides" opens the tool at /tools/slides; defense
+ * slides start from the report in the writer.
  */
 
 export const metadata: Metadata = {
@@ -29,37 +29,12 @@ export const metadata: Metadata = {
 const slidesTool = "/tools/slides" as Route;
 const defenseSlides = "/tools/project-docs/slides" as Route;
 
-const features: { title: string; text: string; Icon: Icon }[] = [
-  {
-    title: "Layouts for what you say",
-    text: "A title slide with who presents and to whom, points, two columns, a big number, a quote, a picture, a timeline, a table and section breaks.",
-    Icon: Cards,
-  },
-  {
-    title: "Eight looks, your colour",
-    text: "From a quiet journal to a chalkboard. Pick a highlight colour and light or dark paper; every slide follows.",
-    Icon: Palette,
-  },
-  {
-    title: "Present from the browser",
-    text: "Full screen, with a soft fade between slides and points that come in one at a time when you want them to.",
-    Icon: PresentationChart,
-  },
-  {
-    title: "Notes only you see",
-    text: "Write what to say under each slide. Press N while presenting to read them; they never show on the slide.",
-    Icon: Note,
-  },
-  {
-    title: "PowerPoint or PDF",
-    text: "Download a PowerPoint file you can still edit, with the same fades, or a PDF to send or print.",
-    Icon: DownloadSimple,
-  },
-  {
-    title: "Saved in your browser",
-    text: "No account. Close the tab and your slides are there when you come back on the same device.",
-    Icon: HardDrives,
-  },
+/** What else a deck does, as short lines (the layouts and looks have pictures of their own). */
+const features: [string, string][] = [
+  ["Notes only you see", "Write what to say under each slide. Press N while presenting to read them."],
+  ["PowerPoint or PDF", "A PowerPoint you can still edit, with the same fades, or a PDF to send or print."],
+  ["Saved in your browser", "No account. Close the tab and your slides are there when you come back."],
+  ["Defense slides from your report", "Problem, objectives, diagrams, Gantt chart and results, made into slides."],
 ];
 
 const presentKeys: { keys: string[]; does: string }[] = [
@@ -95,91 +70,78 @@ export default function SlidesPage() {
   return (
     <>
       <SiteNav />
-      <main className="lp-hatch min-w-0 flex-1">
+      <main className="lp-hatch min-w-0 flex-1 overflow-x-clip">
+        <style>{slideCss}</style>
         <div className="mx-auto max-w-[1180px] px-4 sm:px-8">
-          <section aria-labelledby="top-title" className="pt-10 sm:pt-14">
-            <Frame className="lp-rise">
-              <p className="border-b border-lp-line px-4 py-2.5 text-center text-[13px] text-ink-muted">
-                Class presentations · Project defense · Free
+          <section aria-labelledby="top-title" className="lp-rise pt-14 sm:pt-20">
+            <div className="text-center">
+              <Mono>Class presentations · Project defense · Free</Mono>
+              <h1
+                id="top-title"
+                className="mx-auto mt-5 max-w-[18ch] text-[2.6rem] leading-[1.1] font-medium tracking-[-0.035em] text-balance text-ink sm:text-[4rem]"
+              >
+                Slides for your class, <Mark sweep>ready to present.</Mark>
+              </h1>
+              <p className="mx-auto mt-6 max-w-xl text-[15px] leading-relaxed text-ink-soft sm:text-base">
+                Type your points; the layout, the look and the numbering are done. Present full screen with soft
+                transitions, or download PowerPoint or PDF.
               </p>
-              <div className="px-5 pt-12 text-center sm:px-10 sm:pt-16">
-                <h1
-                  id="top-title"
-                  className="mx-auto max-w-[18ch] text-[2.6rem] leading-[1.1] font-medium tracking-[-0.035em] text-balance text-ink sm:text-[4rem]"
-                >
-                  Slides for your class, <Mark sweep>ready to present.</Mark>
-                </h1>
-                <p className="mx-auto mt-6 max-w-xl text-[15px] leading-relaxed text-ink-soft sm:text-base">
-                  Type your points; the layout, the look and the numbering are done. Present full screen with soft
-                  transitions, or download PowerPoint or PDF.
-                </p>
-                <div className="mt-8 flex flex-wrap justify-center gap-3">
-                  <KeyLink href={slidesTool} shortcut="s" tone="dark">
-                    Make slides
-                  </KeyLink>
-                  <KeyLink href={defenseSlides} shortcut="d">
-                    Defense slides from your report
-                  </KeyLink>
-                </div>
+              <div className="mt-8 flex flex-wrap justify-center gap-3">
+                <KeyLink href={slidesTool} shortcut="s" tone="dark">
+                  Make slides
+                </KeyLink>
+                <KeyLink href={defenseSlides} shortcut="d">
+                  Defense slides from your report
+                </KeyLink>
               </div>
-              <div className="px-4 pt-12 pb-8 sm:px-10 sm:pt-14 sm:pb-10">
-                <SlidesPreview />
-              </div>
-            </Frame>
+            </div>
+            <div className="mx-auto mt-14 max-w-[1040px] sm:mt-16">
+              <SlidesPreview />
+            </div>
           </section>
 
-          <Section id="features">
-            <SectionHead
-              id="features"
-              title={
-                <>
-                  Everything a class deck <Mark>needs.</Mark>
-                </>
-              }
-              lede="And nothing you have to fight with."
-            />
-            <Frame className="lp-reveal mt-10">
-              <ul className="grid sm:grid-cols-2 lg:grid-cols-3">
-                {features.map(({ title, text, Icon }) => (
-                  <li
-                    key={title}
-                    className="flex flex-col gap-2 border-b border-lp-line p-6 sm:nth-[odd]:border-r lg:border-r lg:nth-[odd]:border-r lg:nth-[3n]:border-r-0 sm:nth-last-[-n+2]:border-b-0 lg:nth-last-[-n+3]:border-b-0 max-sm:last:border-b-0"
-                  >
-                    <Icon size={20} aria-hidden className="text-ink-muted" />
-                    <p className="mt-2 text-[15.5px] font-medium text-ink">{title}</p>
-                    <p className="text-[13.5px] leading-relaxed text-ink-soft">{text}</p>
-                  </li>
-                ))}
-              </ul>
-            </Frame>
+          <Section id="layouts">
+            <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-4">
+              <SectionHead
+                id="layouts"
+                title={
+                  <>
+                    A slide for each <Mark>thing you say.</Mark>
+                  </>
+                }
+                lede="Points, two columns, a big number, a quote, a timeline, a table, pictures and section breaks. Pick one; the spacing and sizes follow."
+              />
+              <Mono className="pb-1 max-sm:hidden">Scroll sideways →</Mono>
+            </div>
+            <div className="mt-10">
+              <LayoutStrip />
+            </div>
           </Section>
 
           <Section id="present" className="pt-4">
-            <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-              <SectionHead
-                id="present"
-                title={
-                  <>
-                    Present it <Mark>from here.</Mark>
-                  </>
-                }
-                lede="Open the deck full screen on the projector. Each slide fades in with a slight glide; turn on points one by one and they come in as you talk, so the room listens instead of reading ahead."
-              />
-              <Frame className="lp-reveal">
-                <dl className="divide-y divide-lp-line">
-                  {presentKeys.map(({ keys, does }) => (
-                    <div key={does} className="flex items-center justify-between gap-4 px-5 py-3.5">
-                      <dt className="text-[14px] text-ink-soft">{does}</dt>
-                      <dd className="flex shrink-0 gap-1.5">
-                        {keys.map((key) => (
-                          <Kbd key={key}>{key}</Kbd>
-                        ))}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-              </Frame>
-            </div>
+            <SectionHead
+              id="present"
+              title={
+                <>
+                  Present it <Mark>from here.</Mark>
+                </>
+              }
+              lede="Full screen on the projector. Each slide fades in with a slight glide; turn on points one by one and they come in as you talk, so the room listens instead of reading ahead. On a phone, swipe."
+            />
+            <dl className="lp-reveal mt-10 grid grid-cols-2 gap-x-6 gap-y-7 sm:grid-cols-3 lg:grid-cols-6">
+              {presentKeys.map(({ keys, does }) => (
+                <div key={does} className="grid content-start gap-3">
+                  <dt className="flex gap-1.5">
+                    {keys.map((key) => (
+                      <Kbd key={key} className="h-9 min-w-9 px-2.5 text-[14px]">
+                        {key}
+                      </Kbd>
+                    ))}
+                  </dt>
+                  <dd className="text-[13.5px] leading-snug text-ink-soft">{does}</dd>
+                </div>
+              ))}
+            </dl>
           </Section>
 
           <Section id="looks" className="pt-4">
@@ -190,24 +152,31 @@ export default function SlidesPage() {
                   Eight looks, <Mark>one click apart.</Mark>
                 </>
               }
-              lede="Switch any time; your words stay where they are. Try the colours in the deck above."
+              lede="Switch any time; your words stay where they are. Each takes your highlight colour, on light or dark paper."
             />
-            <Frame className="lp-reveal mt-10">
-              <ul className="grid sm:grid-cols-2 lg:grid-cols-4">
-                {slideStyles.map((style) => (
-                  <li
-                    key={style}
-                    className="flex flex-col gap-1.5 border-b border-lp-line p-5 sm:nth-[odd]:border-r lg:border-r lg:nth-[4n]:border-r-0 sm:nth-last-[-n+2]:border-b-0 lg:nth-last-[-n+4]:border-b-0 max-sm:last:border-b-0"
-                  >
-                    <Mono>{String(slideStyles.indexOf(style) + 1).padStart(2, "0")}</Mono>
-                    <p className="text-[15px] font-medium text-ink">{styleLooks[style].name}</p>
-                    <p className="text-[13px] leading-relaxed text-ink-soft">{styleLooks[style].description}</p>
-                  </li>
-                ))}
-              </ul>
-            </Frame>
+            <div className="mt-12">
+              <LookGrid />
+            </div>
           </Section>
 
+          <Section id="more" className="pt-4">
+            <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
+              <h2
+                id="more-title"
+                className="lp-reveal text-[2.25rem] leading-[1.08] font-medium tracking-[-0.03em] text-ink"
+              >
+                And the rest <Mark>you&apos;d ask for</Mark>
+              </h2>
+              <dl className="lp-reveal grid gap-x-10 gap-y-7 sm:grid-cols-2">
+                {features.map(([title, text]) => (
+                  <div key={title} className="grid gap-1.5">
+                    <dt className="text-[15px] font-medium text-ink">{title}</dt>
+                    <dd className="text-[13.5px] leading-relaxed text-ink-soft">{text}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          </Section>
           <Section id="questions" className="pt-4">
             <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
               <h2
