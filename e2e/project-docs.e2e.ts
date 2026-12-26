@@ -210,6 +210,10 @@ test("Save as PDF right after typing prints the new text", async ({ page, browse
       Object.assign(window, {
         printed: host?.textContent ?? "",
         printedMarks: host?.querySelectorAll("[data-pd-mark]").length,
+        // The scramble for prints the writer didn't start (paged-preview.tsx) is off for this one.
+        printedScrambled: [...document.querySelectorAll("style")].some(
+          (style) => style.textContent?.includes("pd-print-guard") && !style.disabled,
+        ),
       });
       window.dispatchEvent(new Event("afterprint"));
     };
@@ -224,15 +228,26 @@ test("Save as PDF right after typing prints the new text", async ({ page, browse
   await enterCode(page, await makeCode(browser, "proposal"));
   const printed = () =>
     page.evaluate(() => {
-      const { printed, printedMarks } = window as unknown as { printed?: string; printedMarks?: number };
-      return { printed, printedMarks };
+      const { printed, printedMarks, printedScrambled } = window as unknown as {
+        printed?: string;
+        printedMarks?: number;
+        printedScrambled?: boolean;
+      };
+      return { printed, printedMarks, printedScrambled };
     });
   await expect.poll(async () => (await printed()).printed ?? "").toContain('"Printed Right Away"');
   // The unlocked print went without watermarks; the pages are back in the preview afterwards, watermarked again.
   expect((await printed()).printedMarks).toBe(0);
+  expect((await printed()).printedScrambled).toBe(false);
   await expect(preview(page)).toContainText('"Printed Right Away"');
   const pages = await preview(page).locator(".pagedjs_page").count();
   await expect(preview(page).locator("[data-pd-mark]")).toHaveCount(pages);
+  // And any later print the writer didn't start is scrambled again.
+  expect(
+    await page.evaluate(() =>
+      [...document.querySelectorAll("style")].some((style) => style.textContent?.includes("pd-print-guard")),
+    ),
+  ).toBe(true);
 });
 
 test("a second tab that saves makes the first one stop saving", async ({ context }) => {

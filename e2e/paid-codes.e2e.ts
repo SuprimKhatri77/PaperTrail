@@ -54,6 +54,61 @@ test("the preview is watermarked; Word asks for a code, refuses a wrong one, and
   await expect(firstPage).toBeHidden();
   await page.emulateMedia({ media: "screen" });
 
+  // A script that copies the pages out, strips their watermarks and prints the copy gets blank pages, each asking
+  // "Chorne horaa???" and pointing at the pricing. A stylesheet added to undo it loses, and deleting the rules
+  // brings them back.
+  await page.evaluate(() => {
+    const pages = document.querySelector(".pd-preview .pagedjs_pages")!.cloneNode(true) as HTMLElement;
+    pages.querySelectorAll("[data-pd-mark]").forEach((mark) => mark.remove());
+    const host = Object.assign(document.createElement("div"), { id: "pd-print-host" });
+    host.append(pages);
+    document.body.append(host);
+    document.documentElement.classList.add("pd-printing");
+  });
+  const copied = page.locator("#pd-print-host .pagedjs_page").first();
+  const printedAs = () =>
+    copied.evaluate((node) => ({
+      text: getComputedStyle(node.querySelector(".pagedjs_area p, .pagedjs_area h1, .pagedjs_area h2")!).visibility,
+      note: getComputedStyle(node, "::after").content,
+    }));
+  await page.emulateMedia({ media: "print" });
+  await expect(copied).toBeVisible();
+  const printed = await printedAs();
+  expect(printed.text).toBe("hidden");
+  expect(printed.note).toContain("Chorne horaa???");
+  expect(printed.note).toContain("Get the clean PDF at hernehoraa.com/pricing");
+  await page.addStyleTag({ content: "@media print { * { visibility: visible !important; } }" });
+  expect((await printedAs()).text).toBe("hidden");
+  await page.evaluate(() => {
+    for (const style of document.querySelectorAll("style"))
+      if (style.textContent?.includes("pd-print-guard")) style.remove();
+  });
+  await expect.poll(async () => (await printedAs()).text).toBe("hidden");
+  // Forcing it back in inline styles (which do beat the layer) still draws nothing: the page's sheet isn't drawn,
+  // and a white cover with the joke sits over the page, out of reach of inline styles.
+  await copied.evaluate((node) =>
+    node
+      .querySelectorAll<HTMLElement>("*")
+      .forEach((element) => element.style.setProperty("visibility", "visible", "important")),
+  );
+  expect(
+    await copied.evaluate((node) => ({
+      sheet: getComputedStyle(node.firstElementChild!).contentVisibility,
+      cover: getComputedStyle(node, "::after").backgroundColor,
+    })),
+  ).toEqual({ sheet: "hidden", cover: "rgb(255, 255, 255)" });
+  await page.emulateMedia({ media: "screen" });
+  // On screen nothing changes.
+  expect(
+    await firstPage.evaluate(
+      (node) => getComputedStyle(node.querySelector(".pagedjs_area p, .pagedjs_area h1, .pagedjs_area h2")!).visibility,
+    ),
+  ).toBe("visible");
+  await page.evaluate(() => {
+    document.querySelector("#pd-print-host")?.remove();
+    document.documentElement.classList.remove("pd-printing");
+  });
+
   // A code that doesn't exist, then a report's code for this proposal: both refused in the dialog.
   await page.getByRole("button", { name: "Word" }).click();
   const dialog = page.getByRole("dialog");
